@@ -20,7 +20,7 @@
    - add backward left/right: exact ([backward_interval_add_{left,right}_exact]);
    - sub backward left/right: exact ([backward_interval_sub_{left,right}_exact]); 
    both stated as [ternary_exact] on [nbitv] operands, and both available through the
-   [option]-pair refinement interface ([impl_backward_interval_{add,sub}_correct]).
+   packaged refinement interface ([impl_backward_interval_{add,sub}_exact]).
 
    - α-completeness is false [backward_add_not_alpha_complete],
    because [α] does not distribute over [∩]. *)
@@ -217,58 +217,73 @@ End Alpha_incompleteness.
 
 (** * The low-level refinement interface.
 
-    All that is left to check is the [option] protocol — [None] exactly when
-    nothing was learned — and [impl_backward_itv_correct] discharges that once
-    and for all, from the fact that a meet refines the operand it is taken with
-    ([itv_meet_lower_bound_l]). *)
+    Both sides are exact, so the packaged pair is too, and
+    [impl_backward_itv_exact] discharges the packaging once and for all from
+    two facts: a meet refines the operand it is taken with
+    ([itv_meet_lower_bound_l]), which is what makes [Some] a strict
+    refinement, and the two backward sets are empty together
+    ([collecting_binary_backward_empty_iff]), which is what makes hoisting ⊥
+    out of the pair sound. *)
 
-Lemma impl_backward_interval_add_correct :
-  backward_itv_correct impl_backward_interval_add
-    backward_interval_add_left backward_interval_add_right.
+Lemma impl_backward_interval_add_exact :
+  backward_itv_exact
+    (collecting_binary_backward_left Z.add) (collecting_binary_backward_right Z.add)
+    impl_backward_interval_add.
 Proof.
-  apply: impl_backward_itv_correct => i2 i1 i0; exact: itv_meet_lower_bound_l.
+  apply: (impl_backward_itv_exact
+            backward_interval_add_left backward_interval_add_right _ _
+            (@collecting_binary_backward_empty_iff _ _ _ Z.add));
+    try (move=> i2 i1 i0; exact: itv_meet_lower_bound_l).
+  - exact: backward_interval_add_left_exact.
+  - exact: backward_interval_add_right_exact.
 Qed.
 
-Lemma impl_backward_interval_sub_correct :
-  backward_itv_correct impl_backward_interval_sub
-    backward_interval_sub_left backward_interval_sub_right.
+Lemma impl_backward_interval_sub_exact :
+  backward_itv_exact
+    (collecting_binary_backward_left Z.sub) (collecting_binary_backward_right Z.sub)
+    impl_backward_interval_sub.
 Proof.
-  apply: impl_backward_itv_correct => i2 i1 i0; exact: itv_meet_lower_bound_l.
+  apply: (impl_backward_itv_exact
+            backward_interval_sub_left backward_interval_sub_right _ _
+            (@collecting_binary_backward_empty_iff _ _ _ Z.sub));
+    try (move=> i2 i1 i0; exact: itv_meet_lower_bound_l).
+  - exact: backward_interval_sub_left_exact.
+  - exact: backward_interval_sub_right_exact.
 Qed.
 
 
 (** * The interface at work.
 
     All four behaviours the refinement interface must exhibit, checked by
-    computation. *)
+    computation. Read through [view], which drops the [non_bottom] proofs
+    the refinements now carry. *)
 
 Local Notation N := WithTop.NotTop.
 
 (** Refining one operand: from [[0,0] + [0,2] = [1,3]] we learn nothing
     about the left operand, and that the right one is in [[1,2]]. *)
 Example backward_add_refines_right :
-  impl_backward_interval_add (nb (N 0, N 0)) (nb (N 0, N 2)) (nb (N 1, N 3))
-  = (None, Some (N 1, N 2)).
+  view (impl_backward_interval_add (nb (N 0, N 0)) (nb (N 0, N 2)) (nb (N 1, N 3)))
+  = Some (None, Some (N 1, N 2)).
 Proof. reflexivity. Qed.
 
 (** Nothing to learn: [[0,1] + [0,1] = [0,2]] is already consistent. *)
 Example backward_add_learns_nothing :
-  impl_backward_interval_add (nb (N 0, N 1)) (nb (N 0, N 1)) (nb (N 0, N 2))
-  = (None, None).
+  view (impl_backward_interval_add (nb (N 0, N 1)) (nb (N 0, N 1)) (nb (N 0, N 2)))
+  = Some (None, None).
 Proof. reflexivity. Qed.
 
-(** Contradiction: [[0,1] + [0,1]] can never be [5]. Both operands are
-    refined to a γ-empty interval — the reason the result of a backward
-    transfer function cannot live in [nbitv]. *)
+(** Contradiction: [[0,1] + [0,1]] can never be [5]. The step reports it
+    once, as [Bot], rather than handing back a γ-empty interval per operand
+    for the caller to test. *)
 Example backward_add_detects_contradiction :
   impl_backward_interval_add (nb (N 0, N 1)) (nb (N 0, N 1)) (nb (N 5, N 5))
-  = (Some (N 4, N 1), Some (N 4, N 1))
-  /\ ~ non_bottom (N 4, N 1).
-Proof. split; [reflexivity | rewrite /non_bottom; lia]. Qed.
+  = WithBottom.Bot.
+Proof. reflexivity. Qed.
 
 (** Backward [sub] on an unconstrained operand: [[1,2] - x = 0] pins [x]
     down to [[1,2]] out of [Top]. *)
 Example backward_sub_refines_top :
-  impl_backward_interval_sub (nb (N 1, N 2)) (nb itv_top) (nb (N 0, N 0))
-  = (None, Some (N 1, N 2)).
+  view (impl_backward_interval_sub (nb (N 1, N 2)) (nb itv_top) (nb (N 0, N 0)))
+  = Some (None, Some (N 1, N 2)).
 Proof. reflexivity. Qed.
