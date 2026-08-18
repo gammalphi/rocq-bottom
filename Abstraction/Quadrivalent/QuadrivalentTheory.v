@@ -8,6 +8,7 @@
    computation. *)
 
 Require Import Abstraction.
+Require Import AbstractionCombination.
 Require Import autoreflect.
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Ring. (* bool_eq *)
@@ -128,6 +129,21 @@ Definition ad: abstract_domain concr := qv.
 
 Lemma ad_car_ad_eq_t : ad_car ad = quadrivalent. Proof. reflexivity. Qed.
 
+(** The order is a genuine partial order — the four values are a diamond, with
+    one representation of each — so antisymmetry holds with respect to Leibniz
+    equality, by the 16-case enumeration. The counterpart of [itv_antisym]
+    ([ZIntervalTheory.v]); [Subset.Transport.anti] wants exactly this. *)
+Global Instance qv_antisym : Antisymmetric ad (=) (⊑[ad]).
+Proof. by move=> q1 q2; case: q1; case: q2. Qed.
+
+(** The non-bottom subdomain, the counterpart of [nbitv] in
+    [ZIntervalTheory.v]. [QBottom] is the only γ-empty quadrivalent, so
+    [NonEmpty]'s predicate can be spelled as the decidable [q <> QBottom] —
+    which is what makes [to_non_bottom] a plain match. The backward transfer
+    functions take their operands here and return their refinements here;
+    [QuadrivalentOps.v] says why. *)
+Definition nbqv : abstract_domain concr := NonEmpty.ad ad (fun q => q <> QBottom).
+
 
 Lemma in_QTrue_iff b : b ∈ γ QTrue <-> b = true.
 Proof. unfold_set; reflexivity. Qed.
@@ -144,6 +160,19 @@ Proof. unfold_set; reflexivity. Qed.
 Lemma in_gamma_not_bottom (q : quadrivalent) (b : bool) :
   b ∈ γ[qv_abs] q -> q <> QBottom.
 Proof. by destruct q; unfold_set. Qed.
+
+(** [nbqv]'s defining predicate is [NonEmpty]'s, spelled decidably. *)
+Lemma non_bottom_non_empty (q : quadrivalent) :
+  q <> QBottom <-> exists b, b ∈ γ[qv] q.
+Proof.
+  split; last by move=> [b Hb]; apply: in_gamma_not_bottom Hb.
+  by case: q => // _; [exists true | exists false | exists true]; unfold_set.
+Qed.
+
+(** [to_non_bottom] in the form [Backward.hoist2] asks for. *)
+Lemma to_non_bottom_spec (q : quadrivalent) :
+  if to_non_bottom q is Some b then `b = q else γ[qv] q ⊆⊇ ∅.
+Proof. case: q => //=; reflexivity. Qed.
 
 Lemma to_quadrivalent_true may_true may_false :
   true ∈ γ[qv] (to_quadrivalent may_true may_false) <-> may_true = true.

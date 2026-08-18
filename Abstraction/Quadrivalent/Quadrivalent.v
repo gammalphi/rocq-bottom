@@ -17,6 +17,28 @@ Inductive quadrivalent :=
 (* Definition t: Type := ad. *)
 Definition t: Type := quadrivalent.
 
+(** The non-bottom quadrivalents. Erases at extraction. *)
+Definition nb_quadrivalent : Type := { q : quadrivalent | q <> QBottom }.
+
+
+Definition nb_qtrue: nb_quadrivalent := 
+  (exist (fun x => x <> QBottom) QTrue  ltac:(congruence)).
+Definition nb_qfalse: nb_quadrivalent := 
+  (exist (fun x => x <> QBottom) QFalse  ltac:(congruence)).
+Definition nb_qtop: nb_quadrivalent := 
+  (exist (fun x => x <> QBottom) QTop  ltac:(congruence)).
+
+(** The partial view of a quadrivalent as non-bottom, the counterpart of
+    [ZIntervalAPI.to_non_empty]. [Backward.hoist_binary] ([Backward.v])
+    consumes exactly this. *)
+Definition to_non_bottom (q : quadrivalent) : option nb_quadrivalent :=
+  match q with
+  | QBottom => None
+  | QTrue  => Some nb_qtrue
+  | QFalse => Some nb_qfalse
+  | QTop   => Some nb_qtop
+  end.
+
 (** Exact abstraction of a single concrete boolean. [concr] itself is in
     [QuadrivalentTheory.v], next to the abstraction it names. *)
 Definition singleton (b : bool) : quadrivalent := if b then QTrue else QFalse.
