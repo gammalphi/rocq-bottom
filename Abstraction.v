@@ -385,6 +385,28 @@ Proof.
   move=> [H12 H21]. split; apply exact_order; assumption.
 Qed.
 
+(** The strict part of the abstract order: [a1] is below [a2] and [a2] is
+    not below [a1]. This is what "an operand was refined" means for a
+    backward transfer function ([BackwardTheory.v]) — progress an analyzer
+    can rely on, as opposed to a mere change of representation. *)
+Definition ad_strict_sqsubseteq {C} (A:abstract_domain C) : relation A :=
+  fun a1 a2 => a1 ⊑[A] a2 /\ ¬ (a2 ⊑[A] a1).
+
+Global Notation "(⊏[ A ])" := (@ad_strict_sqsubseteq _ A).
+Global Notation "a1 ⊏[ A ] a2" := (@ad_strict_sqsubseteq _ A a1 a2) (at level 70).
+
+(** [⊏] is [⊑] minus [⊑⊒], which is the form a client that thinks in terms
+    of the equivalence wants. *)
+Lemma strict_sqsubseteqE {C} (A:abstract_domain C) (a1 a2 : A) :
+  a1 ⊏[A] a2 <-> (a1 ⊑[A] a2 /\ ¬ (a1 ⊑⊒[A] a2)).
+Proof.
+  rewrite /ad_strict_sqsubseteq /ad_equiv_sqsubseteq. split.
+  - move=> [H12 H21]. split; first exact: H12.
+    by move=> [_ H]; exact: H21 H.
+  - move=> [H12 H]. split; first exact: H12.
+    move=> H21. by apply: H; split; [exact: H12 | exact: H21].
+Qed.
+
 (** An important property of an abstraction: that there is only one way
     to abstract a given set. This allows e.g. to test equality using
     hash-consing. When we have a Galois connection, injective gamma means
