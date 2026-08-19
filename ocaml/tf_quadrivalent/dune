@@ -9,10 +9,19 @@
 
 (library
  (name rocqbottom_tf_quadrivalent)
- (libraries rocqbottom_quadrivalent)
+ ; backward for Backward.hoist_unary/hoist_binary, the shared packaging of
+ ; the backward (refinement) interface; abstractioncombination for
+ ; WithBottom, which the direct [impl_backward_abs_negb] mentions.
+ (libraries
+   rocqbottom_backward
+   rocqbottom_abstractioncombination
+   rocqbottom_quadrivalent)
  (modules QuadrivalentOps)
  ; Extracted code is not idiomatic OCaml: unused opens/variables and
  ; non-exhaustive-looking matches are normal and must not fail the build.
- (flags (:standard -w -a -open Rocqbottom_quadrivalent)))
+ (flags (:standard -w -a
+         -open Rocqbottom_backward
+         -open Rocqbottom_abstractioncombination
+         -open Rocqbottom_quadrivalent)))
 
 (copy_files (mode promote) (files ../extraction/driver/{QuadrivalentOps}.ml*))

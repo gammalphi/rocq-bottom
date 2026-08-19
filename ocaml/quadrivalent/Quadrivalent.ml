@@ -5,6 +5,18 @@ type quadrivalent =
 | QFalse
 | QTop
 
+type nb_quadrivalent = quadrivalent
+
+(** val nb_qtrue : nb_quadrivalent **)
+
+let nb_qtrue =
+  QTrue
+
+(** val nb_qfalse : nb_quadrivalent **)
+
+let nb_qfalse =
+  QFalse
+
 (** val singleton : bool -> quadrivalent **)
 
 let singleton = function

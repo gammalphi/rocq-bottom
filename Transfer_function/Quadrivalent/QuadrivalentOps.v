@@ -6,7 +6,24 @@
 
    STATUS: negb, andb, orb, xorb, forward and backward (OpsTheory). *)
 
+Require Import base.                (* the [`x] notation for [proj1_sig] *)
+Require Backward.
+Require Import AbstractionCombination.   (* [WithBottom.Bot] / [NotBot] *)
 Require Import Quadrivalent.
+
+(** * The low-level refinement interface. *)
+
+Definition qv_result1 : Type := Backward.unary_result nb_quadrivalent.
+Definition qv_result2 : Type := Backward.binary_result nb_quadrivalent nb_quadrivalent.
+
+(** [qv_eqb] rather than [equiv]: a direct match, where [equiv] goes through
+    the [decide equality] of [dec]. *)
+Definition hoist_qv_unary (a1 : nb_quadrivalent) (r : quadrivalent) : qv_result1 :=
+  Backward.hoist_unary to_non_bottom (@proj1_sig _ _) qv_eqb a1 r.
+
+Definition hoist_qv (a2 a1 : nb_quadrivalent) (r2 r1 : quadrivalent) : qv_result2 :=
+  Backward.hoist_binary to_non_bottom (@proj1_sig _ _) qv_eqb
+                  to_non_bottom (@proj1_sig _ _) qv_eqb a2 a1 r2 r1.
 
 (* Abstract negation function *)
 Definition abs_negb (x:quadrivalent) : quadrivalent :=
@@ -28,14 +45,19 @@ Definition backward_abs_negb (a1:quadrivalent) (a0:quadrivalent) : quadrivalent 
   | _, _ => QBottom
   end.
 
-Definition impl_backward_abs_negb (a1:quadrivalent) (a0:quadrivalent) : option quadrivalent :=
-  match a1,a0 with
-  | QBottom, _ => None
-  | _, QTop => None
-  | QTop, _ => Some (abs_negb a0)
-  | QTrue, QFalse => None
-  | QFalse, QTrue => None
-  | _, _ => Some QBottom
+(** [impl_backward_abs_negb], direct: no [hoist_qv_unary]. The two cases
+    where the raw [backward_abs_negb] is [QBottom] (the operand set was
+    unsatisfiable) are reported as [Bot]; the cases where the refinement is
+    the operand unchanged are reported as [None]; the rest refine. *)
+Definition impl_backward_abs_negb (a1 a0 : nb_quadrivalent) : qv_result1 :=
+  match `a1, `a0 with
+  | QBottom, _ | _, QBottom => WithBottom.Bot
+  | QTop, QTop => WithBottom.NotBot None
+  | QTop, QTrue => WithBottom.NotBot (Some nb_qfalse)
+  | QTop, QFalse => WithBottom.NotBot (Some nb_qtrue)
+  | QTrue, (QFalse | QTop) => WithBottom.NotBot None
+  | QFalse, (QTrue | QTop) => WithBottom.NotBot None
+  | _, _ => WithBottom.Bot
   end.
 
 (* Abstract AND function *)
@@ -63,25 +85,19 @@ Definition backward_abs_andb_left (a2 a1 a0:quadrivalent) : quadrivalent :=
 
 Definition backward_abs_andb_right a2 a1 a0 := backward_abs_andb_left a1 a2 a0.
 
-Definition refine_bottom a := if Quadrivalent.equiv a QBottom then None else Some QBottom.
-Definition refine_true a := if Quadrivalent.equiv a QTrue then None else Some QTrue.
-Definition refine_false a := if Quadrivalent.equiv a QFalse then None else Some QFalse.
-
-Definition impl_backward_abs_andb (a2 a1 a0: quadrivalent): option quadrivalent * option quadrivalent :=
-  match a2, a1, a0 with
-  (** Detect impossible cases. *)
-  | QBottom, _ , _ => (None, refine_bottom a1)
-  | _, QBottom, _ => (Some QBottom, None)                                                                       
-  | _, _ , QBottom => (Some QBottom, Some QBottom)
-  | QFalse, _, QTrue => (Some QBottom, Some QBottom)
-  | _, QFalse, QTrue => (Some QBottom, Some QBottom)                         
-  | QTrue, QTrue, QFalse => (Some QBottom, Some QBottom)
-  (** If result is true, both must be true. *)
-  | _, _, QTrue => (refine_true a2, refine_true a1)
-  (** Sometimes we learn that we have to be false. *)
-  | QTop, QTrue, QFalse => (Some QFalse, None)
-  | QTrue, QTop, QFalse => (None, Some QFalse)                            
-  | _, _, _ => (None, None)
+Definition impl_backward_abs_andb (a2 a1 a0 : nb_quadrivalent) : qv_result2 :=
+  match `a2, `a1, `a0 with
+  | QBottom, _, _ | _, QBottom, _ | _, _, QBottom => WithBottom.Bot
+  | QFalse, _, QTrue => WithBottom.Bot
+  | QTrue, QTrue, QFalse => WithBottom.Bot
+  | QTrue, QFalse, QTrue => WithBottom.Bot
+  | QTop, QFalse, QTrue => WithBottom.Bot
+  | QTop, QTrue, QFalse => WithBottom.NotBot (Some nb_qfalse, None)
+  | QTop, QTrue, QTrue => WithBottom.NotBot (Some nb_qtrue, None)
+  | QTop, QTop, QTrue => WithBottom.NotBot (Some nb_qtrue, Some nb_qtrue)
+  | QTrue, QTop, QTrue => WithBottom.NotBot (None, Some nb_qtrue)
+  | QTrue, QTop, QFalse => WithBottom.NotBot (None, Some nb_qfalse)
+  | _, _, _ => WithBottom.NotBot (None, None)
   end.
 
 (* Abstract OR function *)
@@ -109,21 +125,19 @@ Definition backward_abs_orb_left (a2 a1 a0:quadrivalent) : quadrivalent :=
 
 Definition backward_abs_orb_right a2 a1 a0 := backward_abs_orb_left a1 a2 a0.
 
-Definition impl_backward_abs_orb (a2 a1 a0: quadrivalent): option quadrivalent * option quadrivalent :=
-  match a2, a1, a0 with
-  (** Detect impossible cases. *)
-  | QBottom, _ , _ => (None, refine_bottom a1)
-  | _, QBottom, _ => (Some QBottom, None)                                                                       
-  | _, _ , QBottom => (Some QBottom, Some QBottom)
-  | QTrue, _, QFalse => (Some QBottom, Some QBottom)
-  | _, QTrue, QFalse => (Some QBottom, Some QBottom)                         
-  | QFalse, QFalse, QTrue => (Some QBottom, Some QBottom)
-  (** If result is false, both must be false. *)
-  | _, _, QFalse => (refine_false a2, refine_false a1)
-  (** Sometimes we learn that we have to be true. *)
-  | QTop, QFalse, QTrue => (Some QTrue, None)
-  | QFalse, QTop, QTrue => (None, Some QTrue)                            
-  | _, _, _ => (None, None)
+Definition impl_backward_abs_orb (a2 a1 a0 : nb_quadrivalent) : qv_result2 :=
+  match `a2, `a1, `a0 with
+  | QBottom, _, _ | _, QBottom, _ | _, _, QBottom => WithBottom.Bot
+  | QTrue, _, QFalse => WithBottom.Bot
+  | QFalse, QTrue, QFalse => WithBottom.Bot
+  | QFalse, QFalse, QTrue => WithBottom.Bot
+  | QTop, QTrue, QFalse => WithBottom.Bot
+  | QTop, QFalse, QTrue => WithBottom.NotBot (Some nb_qtrue, None)
+  | QTop, QFalse, QFalse => WithBottom.NotBot (Some nb_qfalse, None)
+  | QTop, QTop, QFalse => WithBottom.NotBot (Some nb_qfalse, Some nb_qfalse)
+  | QFalse, QTop, QTrue => WithBottom.NotBot (None, Some nb_qtrue)
+  | QFalse, QTop, QFalse => WithBottom.NotBot (None, Some nb_qfalse)
+  | _, _, _ => WithBottom.NotBot (None, None)
   end.
 
 (* Abstract XOR function *)
@@ -153,24 +167,22 @@ Definition backward_abs_xorb_left (a2 a1 a0:quadrivalent) : quadrivalent :=
 
 Definition backward_abs_xorb_right a2 a1 a0 := backward_abs_xorb_left a1 a2 a0.
 
-Definition impl_backward_abs_xorb (a2 a1 a0:quadrivalent) :=
-  match a2, a1, a0 with
-  | QBottom, _ , _ => (None, refine_bottom a1)
-  | _, QBottom, _ => (Some QBottom, None)                                                                       
-  | _, _ , QBottom => (Some QBottom, Some QBottom)
-  | QTrue, QTrue, QTrue => (Some QBottom, Some QBottom) 
-  | QTrue, QFalse, QFalse => (Some QBottom, Some QBottom)
-  | QFalse, QTrue, QFalse => (Some QBottom, Some QBottom)
-  | QFalse, QFalse, QTrue => (Some QBottom, Some QBottom)
-  | QTop, QTrue, QTrue => (Some QFalse, None)
-  | QTop, QTrue, QFalse => (Some QTrue, None)
-  | QTop, QFalse, QTrue => (Some QTrue, None)
-  | QTop, QFalse, QFalse => (Some QFalse, None)
-  | QTrue, QTop, QTrue => (None, Some QFalse)
-  | QTrue, QTop, QFalse => (None, Some QTrue)
-  | QFalse,QTop, QTrue => (None, Some QTrue)
-  | QFalse,QTop, QFalse => (None, Some QFalse) 
-  | _, _, _ => (None, None)
+Definition impl_backward_abs_xorb (a2 a1 a0 : nb_quadrivalent) : qv_result2 :=
+  match `a2, `a1, `a0 with
+  | QBottom, _, _ | _, QBottom, _ | _, _, QBottom => WithBottom.Bot
+  | QTrue, QTrue, QTrue => WithBottom.Bot
+  | QTrue, QFalse, QFalse => WithBottom.Bot
+  | QFalse, QTrue, QFalse => WithBottom.Bot
+  | QFalse, QFalse, QTrue => WithBottom.Bot
+  | QTop, QTrue, QTrue => WithBottom.NotBot (Some nb_qfalse, None)
+  | QTop, QTrue, QFalse => WithBottom.NotBot (Some nb_qtrue, None)
+  | QTop, QFalse, QTrue => WithBottom.NotBot (Some nb_qtrue, None)
+  | QTop, QFalse, QFalse => WithBottom.NotBot (Some nb_qfalse, None)
+  | QTrue, QTop, QTrue => WithBottom.NotBot (None, Some nb_qfalse)
+  | QTrue, QTop, QFalse => WithBottom.NotBot (None, Some nb_qtrue)
+  | QFalse, QTop, QTrue => WithBottom.NotBot (None, Some nb_qtrue)
+  | QFalse, QTop, QFalse => WithBottom.NotBot (None, Some nb_qfalse)
+  | _, _, _ => WithBottom.NotBot (None, None)
   end.
 
 Module Boolean_Forward.

@@ -5,6 +5,12 @@ type quadrivalent =
 | QFalse
 | QTop
 
+type nb_quadrivalent = quadrivalent
+
+val nb_qtrue : nb_quadrivalent
+
+val nb_qfalse : nb_quadrivalent
+
 val singleton : bool -> quadrivalent
 
 val is_included : quadrivalent -> quadrivalent -> bool

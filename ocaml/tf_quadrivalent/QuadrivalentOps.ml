@@ -1,4 +1,10 @@
+open AbstractionCombination
+open Backward
 open Quadrivalent
+
+type qv_result1 = nb_quadrivalent unary_result
+
+type qv_result2 = (nb_quadrivalent, nb_quadrivalent) binary_result
 
 module Boolean_Forward =
  struct
@@ -69,213 +75,195 @@ module Boolean_Forward =
 
 module Boolean_Backward =
  struct
-  (** val negb : quadrivalent -> quadrivalent -> quadrivalent option **)
+  (** val negb : nb_quadrivalent -> nb_quadrivalent -> qv_result1 **)
 
   let negb a1 a0 =
     match a1 with
-    | QBottom -> None
+    | QBottom -> WithBottom.Bot
     | QTrue ->
       (match a0 with
-       | QBottom -> Some QBottom
-       | QTrue -> Some QBottom
-       | _ -> None)
+       | QBottom -> WithBottom.Bot
+       | QTrue -> WithBottom.Bot
+       | _ -> WithBottom.NotBot None)
     | QFalse ->
       (match a0 with
-       | QBottom -> Some QBottom
-       | QFalse -> Some QBottom
-       | _ -> None)
+       | QBottom -> WithBottom.Bot
+       | QFalse -> WithBottom.Bot
+       | _ -> WithBottom.NotBot None)
     | QTop ->
       (match a0 with
-       | QTop -> None
-       | _ -> Some (match a0 with
-                    | QTrue -> QFalse
-                    | QFalse -> QTrue
-                    | x -> x))
+       | QBottom -> WithBottom.Bot
+       | QTrue -> WithBottom.NotBot (Some nb_qfalse)
+       | QFalse -> WithBottom.NotBot (Some nb_qtrue)
+       | QTop -> WithBottom.NotBot None)
 
   (** val andb :
-      quadrivalent -> quadrivalent -> quadrivalent -> quadrivalent
-      option * quadrivalent option **)
+      nb_quadrivalent -> nb_quadrivalent -> nb_quadrivalent -> qv_result2 **)
 
   let andb a2 a1 a0 =
     match a2 with
-    | QBottom -> (None, (if equiv a1 QBottom then None else Some QBottom))
+    | QBottom -> WithBottom.Bot
     | QTrue ->
       (match a1 with
-       | QBottom -> ((Some QBottom), None)
+       | QBottom -> WithBottom.Bot
        | QTrue ->
          (match a0 with
-          | QTrue ->
-            ((if equiv a2 QTrue then None else Some QTrue),
-              (if equiv a1 QTrue then None else Some QTrue))
-          | QTop -> (None, None)
-          | _ -> ((Some QBottom), (Some QBottom)))
+          | QBottom -> WithBottom.Bot
+          | QFalse -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None))
        | QFalse ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None))
        | QTop ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue ->
-            ((if equiv a2 QTrue then None else Some QTrue),
-              (if equiv a1 QTrue then None else Some QTrue))
-          | QFalse -> (None, (Some QFalse))
-          | QTop -> (None, None)))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.NotBot (None, (Some nb_qtrue))
+          | QFalse -> WithBottom.NotBot (None, (Some nb_qfalse))
+          | QTop -> WithBottom.NotBot (None, None)))
     | QFalse ->
       (match a1 with
-       | QBottom -> ((Some QBottom), None)
+       | QBottom -> WithBottom.Bot
        | _ ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None)))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None)))
     | QTop ->
       (match a1 with
-       | QBottom -> ((Some QBottom), None)
+       | QBottom -> WithBottom.Bot
        | QTrue ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue ->
-            ((if equiv a2 QTrue then None else Some QTrue),
-              (if equiv a1 QTrue then None else Some QTrue))
-          | QFalse -> ((Some QFalse), None)
-          | QTop -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.NotBot ((Some nb_qtrue), None)
+          | QFalse -> WithBottom.NotBot ((Some nb_qfalse), None)
+          | QTop -> WithBottom.NotBot (None, None))
        | QFalse ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None))
        | QTop ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue ->
-            ((if equiv a2 QTrue then None else Some QTrue),
-              (if equiv a1 QTrue then None else Some QTrue))
-          | _ -> (None, None)))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.NotBot ((Some nb_qtrue), (Some nb_qtrue))
+          | _ -> WithBottom.NotBot (None, None)))
 
   (** val orb :
-      quadrivalent -> quadrivalent -> quadrivalent -> quadrivalent
-      option * quadrivalent option **)
+      nb_quadrivalent -> nb_quadrivalent -> nb_quadrivalent -> qv_result2 **)
 
   let orb a2 a1 a0 =
     match a2 with
-    | QBottom -> (None, (if equiv a1 QBottom then None else Some QBottom))
+    | QBottom -> WithBottom.Bot
     | QTrue ->
       (match a1 with
-       | QBottom -> ((Some QBottom), None)
+       | QBottom -> WithBottom.Bot
        | _ ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QFalse -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None)))
+          | QBottom -> WithBottom.Bot
+          | QFalse -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None)))
     | QFalse ->
       (match a1 with
-       | QBottom -> ((Some QBottom), None)
+       | QBottom -> WithBottom.Bot
        | QTrue ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QFalse -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QFalse -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None))
        | QFalse ->
          (match a0 with
-          | QFalse ->
-            ((if equiv a2 QFalse then None else Some QFalse),
-              (if equiv a1 QFalse then None else Some QFalse))
-          | QTop -> (None, None)
-          | _ -> ((Some QBottom), (Some QBottom)))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None))
        | QTop ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue -> (None, (Some QTrue))
-          | QFalse ->
-            ((if equiv a2 QFalse then None else Some QFalse),
-              (if equiv a1 QFalse then None else Some QFalse))
-          | QTop -> (None, None)))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.NotBot (None, (Some nb_qtrue))
+          | QFalse -> WithBottom.NotBot (None, (Some nb_qfalse))
+          | QTop -> WithBottom.NotBot (None, None)))
     | QTop ->
       (match a1 with
-       | QBottom -> ((Some QBottom), None)
+       | QBottom -> WithBottom.Bot
        | QTrue ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QFalse -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QFalse -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None))
        | QFalse ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue -> ((Some QTrue), None)
-          | QFalse ->
-            ((if equiv a2 QFalse then None else Some QFalse),
-              (if equiv a1 QFalse then None else Some QFalse))
-          | QTop -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.NotBot ((Some nb_qtrue), None)
+          | QFalse -> WithBottom.NotBot ((Some nb_qfalse), None)
+          | QTop -> WithBottom.NotBot (None, None))
        | QTop ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QFalse ->
-            ((if equiv a2 QFalse then None else Some QFalse),
-              (if equiv a1 QFalse then None else Some QFalse))
-          | _ -> (None, None)))
+          | QBottom -> WithBottom.Bot
+          | QFalse -> WithBottom.NotBot ((Some nb_qfalse), (Some nb_qfalse))
+          | _ -> WithBottom.NotBot (None, None)))
 
   (** val xorb :
-      quadrivalent -> quadrivalent -> quadrivalent -> quadrivalent
-      option * quadrivalent option **)
+      nb_quadrivalent -> nb_quadrivalent -> nb_quadrivalent -> qv_result2 **)
 
   let xorb a2 a1 a0 =
     match a2 with
-    | QBottom -> (None, (if equiv a1 QBottom then None else Some QBottom))
+    | QBottom -> WithBottom.Bot
     | QTrue ->
       (match a1 with
-       | QBottom -> ((Some QBottom), None)
+       | QBottom -> WithBottom.Bot
        | QTrue ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None))
        | QFalse ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QFalse -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QFalse -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None))
        | QTop ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue -> (None, (Some QFalse))
-          | QFalse -> (None, (Some QTrue))
-          | QTop -> (None, None)))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.NotBot (None, (Some nb_qfalse))
+          | QFalse -> WithBottom.NotBot (None, (Some nb_qtrue))
+          | QTop -> WithBottom.NotBot (None, None)))
     | QFalse ->
       (match a1 with
-       | QBottom -> ((Some QBottom), None)
+       | QBottom -> WithBottom.Bot
        | QTrue ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QFalse -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QFalse -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None))
        | QFalse ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None))
        | QTop ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTop -> (None, None)
-          | x -> (None, (Some x))))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.NotBot (None, (Some nb_qtrue))
+          | QFalse -> WithBottom.NotBot (None, (Some nb_qfalse))
+          | QTop -> WithBottom.NotBot (None, None)))
     | QTop ->
       (match a1 with
-       | QBottom -> ((Some QBottom), None)
+       | QBottom -> WithBottom.Bot
        | QTrue ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTrue -> ((Some QFalse), None)
-          | QFalse -> ((Some QTrue), None)
-          | QTop -> (None, None))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.NotBot ((Some nb_qfalse), None)
+          | QFalse -> WithBottom.NotBot ((Some nb_qtrue), None)
+          | QTop -> WithBottom.NotBot (None, None))
        | QFalse ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | QTop -> (None, None)
-          | x -> ((Some x), None))
+          | QBottom -> WithBottom.Bot
+          | QTrue -> WithBottom.NotBot ((Some nb_qtrue), None)
+          | QFalse -> WithBottom.NotBot ((Some nb_qfalse), None)
+          | QTop -> WithBottom.NotBot (None, None))
        | QTop ->
          (match a0 with
-          | QBottom -> ((Some QBottom), (Some QBottom))
-          | _ -> (None, None)))
+          | QBottom -> WithBottom.Bot
+          | _ -> WithBottom.NotBot (None, None)))
  end

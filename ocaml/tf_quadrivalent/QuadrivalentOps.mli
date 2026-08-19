@@ -1,4 +1,10 @@
+open AbstractionCombination
+open Backward
 open Quadrivalent
+
+type qv_result1 = nb_quadrivalent unary_result
+
+type qv_result2 = (nb_quadrivalent, nb_quadrivalent) binary_result
 
 module Boolean_Forward :
  sig
@@ -13,17 +19,14 @@ module Boolean_Forward :
 
 module Boolean_Backward :
  sig
-  val negb : quadrivalent -> quadrivalent -> quadrivalent option
+  val negb : nb_quadrivalent -> nb_quadrivalent -> qv_result1
 
   val andb :
-    quadrivalent -> quadrivalent -> quadrivalent -> quadrivalent
-    option * quadrivalent option
+    nb_quadrivalent -> nb_quadrivalent -> nb_quadrivalent -> qv_result2
 
   val orb :
-    quadrivalent -> quadrivalent -> quadrivalent -> quadrivalent
-    option * quadrivalent option
+    nb_quadrivalent -> nb_quadrivalent -> nb_quadrivalent -> qv_result2
 
   val xorb :
-    quadrivalent -> quadrivalent -> quadrivalent -> quadrivalent
-    option * quadrivalent option
+    nb_quadrivalent -> nb_quadrivalent -> nb_quadrivalent -> qv_result2
  end

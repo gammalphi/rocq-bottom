@@ -1,9 +1,12 @@
 Require Import Abstraction.
+Require Import AbstractionCombination.
+(* Qualified: [BackwardTheory.unary_spec] / [binary_spec] would otherwise
+   shadow [Abstraction.v]'s. *)
+Require BackwardTheory.
 Require Import ssrbool ssreflect.
 Require Import autoreflect.
 Require Import QuadrivalentTheory.
 Require Import Transfer_function.Quadrivalent.QuadrivalentOps.
-Require Import Extraction.
 Include QuadrivalentTheory.
 
 (** Svaquadrivalent: extends a boolean lattice with boolean
@@ -115,31 +118,80 @@ Proof.
 Qed.
 
 
-(* Proof by "symbolic execution" on every path. *)
-Tactic Notation "symbolic_run" :=
-  repeat (
-      match goal with
-      (** If there is a match: try both branches, remember the branch we are in. *)
-      | |- context [match ?x with _ => _ end] => destruct x eqn:?
-      (** We cannot do this rewrite untill we have introduced the variables *)
-      (* | |- context [_ ⊑γ _] => rewrite <- quadrivalent_sqsubseteq_iff *)
-      (** injection is to simplify hypotheses like (None, Some q) = (None, Some p).  *)
-      (** congruence is to reject hypotheses like Some true = Some false. *)
-      | H: _ = _ |- _ => try injection H as H; try congruence; try subst
-      end;
-      simpl in *;
-      try congruence;             (* Remove impossible cases. *)
-      try done
-    ).
+(** * The low-level refinement interface.
 
-Local Instance Equiv_eq : Equiv QuadrivalentTheory.t := (=).
+    The generic packaging of [Backward.v] / [BackwardTheory.v] instantiated
+    at [nbqv], exactly as [BackwardInterfaceTheory.v] instantiates it at
+    [nbitv]. Every quadrivalent backward function is *exact*, so each of the
+    four lands on [BackwardTheory.binary_exact] / [unary_exact], the
+    strongest of the three interface statements.
 
-Lemma impl_backward_abs_negb_correct: backward_unary_function_correct (A1:=qv) (A0:=qv) impl_backward_abs_negb backward_abs_negb.
+    Two ingredients are needed per operation, and both are already proved
+    above: the raw function is exact at γ, and it refines — it never grows
+    its operand. The third, that the two backward sets are empty together, is
+    generic ([collecting_binary_backward_empty_iff]). *)
+
+Notation backward_qv_exact := (BackwardTheory.binary_exact (A2:=nbqv) (A1:=nbqv) (A0:=nbqv)).
+Notation backward_qv_exact1 := (BackwardTheory.unary_exact (A1:=nbqv) (A0:=nbqv)).
+
+(** Every backward function here refines the operand it is about, and does
+    so unconditionally — the [QBottom] rows return [QBottom], which is below
+    everything — so the non-bottomness of the operands is not needed and the
+    obligation is a plain 64-case enumeration on the raw function. *)
+Lemma backward_qv_lower_bound_l
+  (b : quadrivalent -> quadrivalent -> quadrivalent -> quadrivalent) :
+  (forall q2 q1 q0, is_included (b q2 q1 q0) q2) ->
+  forall (a2 a1 a0 : nb_quadrivalent), b (`a2) (`a1) (`a0) ⊑[qv] (`a2).
+Proof. move=> H a2 a1 a0. exact: (elimT (qv_sqsubseteqP _ _) (H _ _ _)). Qed.
+
+Lemma backward_qv_lower_bound_r
+  (b : quadrivalent -> quadrivalent -> quadrivalent -> quadrivalent) :
+  (forall q2 q1 q0, is_included (b q2 q1 q0) q1) ->
+  forall (a2 a1 a0 : nb_quadrivalent), b (`a2) (`a1) (`a0) ⊑[qv] (`a1).
+Proof. move=> H a2 a1 a0. exact: (elimT (qv_sqsubseteqP _ _) (H _ _ _)). Qed.
+
+Section Impl.
+  Variables (bleft bright :
+    nb_quadrivalent -> nb_quadrivalent -> nb_quadrivalent -> quadrivalent).
+  Variables (FL FR : setop3 bool bool bool bool).
+
+  Hypothesis Hempty : forall S2 S1 S0, FL S2 S1 S0 ⊆⊇ ∅ <-> FR S2 S1 S0 ⊆⊇ ∅.
+  Hypothesis HleL : forall a2 a1 a0, bleft  a2 a1 a0 ⊑[qv] (`a2).
+  Hypothesis HleR : forall a2 a1 a0, bright a2 a1 a0 ⊑[qv] (`a1).
+
+  Lemma impl_backward_qv_exact :
+    ternary_exact nbqv nbqv nbqv qv bleft  FL ->
+    ternary_exact nbqv nbqv nbqv qv bright FR ->
+    backward_qv_exact FL FR
+      (fun a2 a1 a0 => hoist_qv a2 a1 (bleft a2 a1 a0) (bright a2 a1 a0)).
+  Proof using Hempty HleL HleR.
+    exact: (BackwardTheory.hoist_binary_exact (R2:=ad) (R1:=ad) (A0:=nbqv)
+              (fun q => q <> QBottom) (fun q => q <> QBottom)
+              (Subset.Transport.anti (R:=ad) (fun q => q <> QBottom))
+              (Subset.Transport.anti (R:=ad) (fun q => q <> QBottom))
+              to_non_bottom to_non_bottom to_non_bottom_spec to_non_bottom_spec
+              qv_eqb qv_eqb qv_eqbP qv_eqbP
+              bleft bright HleL HleR FL FR Hempty).
+  Qed.
+End Impl.
+
+Lemma impl_backward_abs_negb_exact :
+  backward_qv_exact1 (collecting_backward Concrete.negb) impl_backward_abs_negb.
 Proof.
-  (* (assert (H: bool_decide(backward_unary_function_correct impl_backward_abs_negb backward_abs_negb) = true)). *)
-  intros a1 a0.
-  (* unfold equiv, quadrivalent_equiv. *)
-  destruct a1 eqn:Ha1, a0 eqn:Ha0; symbolic_run.
+  have Heq : forall a1 a0, impl_backward_abs_negb a1 a0 =
+                          hoist_qv_unary a1 (backward_abs_negb (`a1) (`a0)).
+  { move=> [q1 H1] [q0 H0].
+    rewrite /impl_backward_abs_negb /hoist_qv_unary /Backward.hoist_unary
+            /Backward.refinement /to_non_bottom /backward_abs_negb /abs_negb.
+    case: q1 H1; case: q0 H0; simpl; try reflexivity; try congruence. }
+  move=> a1 a0. rewrite (Heq a1 a0).
+  apply: (BackwardTheory.hoist_unary_exact (R1:=ad) (A0:=nbqv) (fun q => q <> QBottom)
+            (Subset.Transport.anti (R:=ad) (fun q => q <> QBottom))
+            to_non_bottom to_non_bottom_spec
+            qv_eqb qv_eqbP
+            (fun a1 a0 => backward_abs_negb (`a1) (`a0))).
+  - (* refines *) by move=> [q1 H1] [q0 H0] /=; apply/qv_sqsubseteqP; case: q1 H1; case: q0 H0.
+  - (* exact at γ *) by move=> [q1 H1] [q0 H0]; exact: (backward_abs_negb_exact q1 q0).
 Qed.
 
 (** Abstract and. *)
@@ -165,10 +217,31 @@ Proof.
   move=> a2 a1 a0. to_set. move: a2 a1 a0. solve_with_autoreflect.
 Qed.    
 
-Lemma impl_backward_abs_andb_correct: backward_binary_function_correct (A2:=qv) (A1:=qv) (A0:=qv) impl_backward_abs_andb backward_abs_andb_left backward_abs_andb_right.
+Lemma impl_backward_abs_andb_exact :
+  backward_qv_exact
+    (collecting_binary_backward_left andb) (collecting_binary_backward_right andb)
+    impl_backward_abs_andb.
 Proof.
-  intros a2 a1 a0.
-  destruct a2 eqn:Ha2, a1 eqn:Ha1, a0 eqn:Ha0; symbolic_run; unfold refine_bottom in *; symbolic_run; solve_with_autoreflect.
+  have Heq : forall a2 a1 a0, impl_backward_abs_andb a2 a1 a0 =
+      hoist_qv a2 a1 (backward_abs_andb_left  (`a2) (`a1) (`a0))
+                     (backward_abs_andb_right (`a2) (`a1) (`a0)).
+  { move=> [q2 H2] [q1 H1] [q0 H0].
+    rewrite /impl_backward_abs_andb /hoist_qv /Backward.hoist_binary
+            /Backward.refinement /to_non_bottom
+            /backward_abs_andb_left /backward_abs_andb_right.
+    case: q2 H2; case: q1 H1; case: q0 H0; simpl;
+      try reflexivity; try congruence;
+      try (case: (qv_eqb _ _) => [|]; case: (qv_eqb _ _) => [|];
+           try reflexivity; try congruence). }
+  move=> a2 a1 a0. rewrite (Heq a2 a1 a0).
+  apply: (impl_backward_qv_exact
+            (fun a2 a1 a0 => backward_abs_andb_left  (`a2) (`a1) (`a0))
+            (fun a2 a1 a0 => backward_abs_andb_right (`a2) (`a1) (`a0)) _ _
+            (@collecting_binary_backward_empty_iff _ _ _ andb)).
+  - by apply: backward_qv_lower_bound_l => q2 q1 q0; case: q2; case: q1; case: q0.
+  - by apply: backward_qv_lower_bound_r => q2 q1 q0; case: q2; case: q1; case: q0.
+  - by move=> [q2 H2] [q1 H1] [q0 H0]; exact: (backward_abs_andb_left_exact q2 q1 q0).
+  - by move=> [q2 H2] [q1 H1] [q0 H0]; exact: (backward_abs_andb_right_exact q2 q1 q0).
 Qed.
 
 
@@ -201,10 +274,31 @@ Qed.
 
 
 
-Lemma impl_backward_abs_orb_correct: backward_binary_function_correct (A2:=qv) (A1:=qv) (A0:=qv) impl_backward_abs_orb backward_abs_orb_left backward_abs_orb_right.
+Lemma impl_backward_abs_orb_exact :
+  backward_qv_exact
+    (collecting_binary_backward_left orb) (collecting_binary_backward_right orb)
+    impl_backward_abs_orb.
 Proof.
-  intros a2 a1 a0.
-  destruct a2 eqn:Ha2, a1 eqn:Ha1, a0 eqn:Ha0; symbolic_run; unfold refine_bottom in *; symbolic_run.
+  have Heq : forall a2 a1 a0, impl_backward_abs_orb a2 a1 a0 =
+      hoist_qv a2 a1 (backward_abs_orb_left  (`a2) (`a1) (`a0))
+                     (backward_abs_orb_right (`a2) (`a1) (`a0)).
+  { move=> [q2 H2] [q1 H1] [q0 H0].
+    rewrite /impl_backward_abs_orb /hoist_qv /Backward.hoist_binary
+            /Backward.refinement /to_non_bottom
+            /backward_abs_orb_left /backward_abs_orb_right.
+    case: q2 H2; case: q1 H1; case: q0 H0; simpl;
+      try reflexivity; try congruence;
+      try (case: (qv_eqb _ _) => [|]; case: (qv_eqb _ _) => [|];
+           try reflexivity; try congruence). }
+  move=> a2 a1 a0. rewrite (Heq a2 a1 a0).
+  apply: (impl_backward_qv_exact
+            (fun a2 a1 a0 => backward_abs_orb_left  (`a2) (`a1) (`a0))
+            (fun a2 a1 a0 => backward_abs_orb_right (`a2) (`a1) (`a0)) _ _
+            (@collecting_binary_backward_empty_iff _ _ _ orb)).
+  - by apply: backward_qv_lower_bound_l => q2 q1 q0; case: q2; case: q1; case: q0.
+  - by apply: backward_qv_lower_bound_r => q2 q1 q0; case: q2; case: q1; case: q0.
+  - by move=> [q2 H2] [q1 H1] [q0 H0]; exact: (backward_abs_orb_left_exact q2 q1 q0).
+  - by move=> [q2 H2] [q1 H1] [q0 H0]; exact: (backward_abs_orb_right_exact q2 q1 q0).
 Qed.
 
 Lemma abs_xorb_exact: binary_exact qv qv qv abs_xorb
@@ -229,9 +323,30 @@ Proof.
 Qed.    
 
 
-Lemma impl_backward_abs_xorb_correct: backward_binary_function_correct (A2:=qv) (A1:=qv) (A0:=qv) impl_backward_abs_xorb backward_abs_xorb_left backward_abs_xorb_right.
+Lemma impl_backward_abs_xorb_exact :
+  backward_qv_exact
+    (collecting_binary_backward_left xorb) (collecting_binary_backward_right xorb)
+    impl_backward_abs_xorb.
 Proof.
-  intros a2 a1 a0.
-  destruct a2 eqn:Ha2, a1 eqn:Ha1, a0 eqn:Ha0; symbolic_run; unfold refine_bottom in *; symbolic_run.
+  have Heq : forall a2 a1 a0, impl_backward_abs_xorb a2 a1 a0 =
+      hoist_qv a2 a1 (backward_abs_xorb_left  (`a2) (`a1) (`a0))
+                     (backward_abs_xorb_right (`a2) (`a1) (`a0)).
+  { move=> [q2 H2] [q1 H1] [q0 H0].
+    rewrite /impl_backward_abs_xorb /hoist_qv /Backward.hoist_binary
+            /Backward.refinement /to_non_bottom
+            /backward_abs_xorb_left /backward_abs_xorb_right.
+    case: q2 H2; case: q1 H1; case: q0 H0; simpl;
+      try reflexivity; try congruence;
+      try (case: (qv_eqb _ _) => [|]; case: (qv_eqb _ _) => [|];
+           try reflexivity; try congruence). }
+  move=> a2 a1 a0. rewrite (Heq a2 a1 a0).
+  apply: (impl_backward_qv_exact
+            (fun a2 a1 a0 => backward_abs_xorb_left  (`a2) (`a1) (`a0))
+            (fun a2 a1 a0 => backward_abs_xorb_right (`a2) (`a1) (`a0)) _ _
+            (@collecting_binary_backward_empty_iff _ _ _ xorb)).
+  - by apply: backward_qv_lower_bound_l => q2 q1 q0; case: q2; case: q1; case: q0.
+  - by apply: backward_qv_lower_bound_r => q2 q1 q0; case: q2; case: q1; case: q0.
+  - by move=> [q2 H2] [q1 H1] [q0 H0]; exact: (backward_abs_xorb_left_exact q2 q1 q0).
+  - by move=> [q2 H2] [q1 H1] [q0 H0]; exact: (backward_abs_xorb_right_exact q2 q1 q0).
 Qed.
 
