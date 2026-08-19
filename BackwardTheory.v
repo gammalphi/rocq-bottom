@@ -12,28 +12,27 @@ Require Import Abstraction AbstractLattice AbstractionCombination Backward.
 Require Import ssreflect ssrbool ssrfun.
 Require Import base.
 
-(* As in [Abstraction.v]: the domain binders below are written
-   [`{A : abstract_domain C}] and leave [C] to be generalized. *)
 Generalizable All Variables.
 
 (** * One operand's answer.
 
     [None] claims the incoming operand already is [rel] of the backward set;
-    [Some a'] claims the refinement is, and that it is a *strict* refinement
-    of the previous value : this lets an analyzer treat [Some] as progress. *)
-Definition operand_spec `{A : abstract_domain C} `{Equiv A}
-  (rel : A -> ℘ C -> Prop) (o : option A) (a : A) (S : ℘ C) : Prop :=
-  match o with
-  | None => rel a S
-  | Some a' => rel a' S /\ a' ⊑[A] a /\ a' ≢ a
+    [Some a'] claims the refinement is [rel], and that it is a *strict*
+    refinement of the previous value — [⊏]; i.e. [Some] represents a progress in
+    precision. *)
+Definition operand_spec `{A : abstract_domain C}
+  (rel : A -> ℘ C -> Prop) (result : option A) (input : A) (S : ℘ C) : Prop :=
+  match result with
+  | None => rel input S
+  | Some output => rel output S /\ output ⊏[A] input
   end.
 
 (** Weakening the precision claim about one operand (e.g. best -> sound). *)
-Lemma operand_spec_weaken `{A : abstract_domain C} `{Equiv A}
-  (rel rel' : A -> ℘ C -> Prop) o a S :
-  (forall x T, rel x T -> rel' x T) -> operand_spec rel o a S -> operand_spec rel' o a S.
+Lemma operand_spec_weaken `{A : abstract_domain C}
+  (rel rel' : A -> ℘ C -> Prop) result input S :
+  (forall x T, rel x T -> rel' x T) -> operand_spec rel result input S -> operand_spec rel' result input S.
 Proof.
-  move=> Hw. case: o => [b|] /=; last exact: Hw.
+  move=> Hw. case: result => [b|] /=; last exact: Hw.
   by move=> [Hr Hrest]; split; first exact: Hw.
 Qed.
 
@@ -42,14 +41,14 @@ Qed.
     There is one projection, so "the two are empty together" is vacuous and
     [Bot] simply reports that projection empty. *)
 Section UnarySpec.
-  Context `{A1 : abstract_domain C1} `{A0 : abstraction C0} `{Equiv A1}.
+  Context `{A1 : abstract_domain C1} `{A0 : abstraction C0}.
 
   Definition unary_spec (rel1 : A1 -> ℘ C1 -> Prop)
     (F : setop2 C1 C0 C1) (f' : A1 -> A0 -> unary_result A1) : Prop :=
     forall a1 a0,
       match f' a1 a0 with
       | WithBottom.Bot => F (γ[A1] a1) (γ[A0] a0) ⊆⊇ ∅
-      | WithBottom.NotBot o1 => operand_spec rel1 o1 a1 (F (γ[A1] a1) (γ[A0] a0))
+      | WithBottom.NotBot res1 => operand_spec rel1 res1 a1 (F (γ[A1] a1) (γ[A0] a0))
       end.
 
   Definition unary_overapproximation := unary_spec Overapproximates.
@@ -78,7 +77,7 @@ End UnarySpec.
 
 Section BinarySpec.
   Context `{A2 : abstract_domain C2} `{A1 : abstract_domain C1}
-          `{A0 : abstraction C0} `{Equiv A2} `{Equiv A1}.
+          `{A0 : abstraction C0}.
 
   Definition binary_spec (rel2 : A2 -> ℘ C2 -> Prop) (rel1 : A1 -> ℘ C1 -> Prop)
     (FL : setop3 C2 C1 C0 C2) (FR : setop3 C2 C1 C0 C1)
@@ -88,9 +87,9 @@ Section BinarySpec.
       | WithBottom.Bot =>
           FL (γ[A2] a2) (γ[A1] a1) (γ[A0] a0) ⊆⊇ ∅ /\
           FR (γ[A2] a2) (γ[A1] a1) (γ[A0] a0) ⊆⊇ ∅
-      | WithBottom.NotBot (o2, o1) =>
-          operand_spec rel2 o2 a2 (FL (γ[A2] a2) (γ[A1] a1) (γ[A0] a0)) /\
-          operand_spec rel1 o1 a1 (FR (γ[A2] a2) (γ[A1] a1) (γ[A0] a0))
+      | WithBottom.NotBot (res2, res1) =>
+          operand_spec rel2 res2 a2 (FL (γ[A2] a2) (γ[A1] a1) (γ[A0] a0)) /\
+          operand_spec rel1 res1 a1 (FR (γ[A2] a2) (γ[A1] a1) (γ[A0] a0))
       end.
 
   Definition binary_overapproximation := binary_spec Overapproximates Overapproximates.
