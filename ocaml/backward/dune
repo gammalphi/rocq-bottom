@@ -1,0 +1,15 @@
+; Backward.v — the low-level interface of backward (refinement) transfer
+; functions: the result type and the packaging that builds one.
+
+(include_subdirs no)
+
+(library
+ (name rocqbottom_backward)
+ ; abstractioncombination for WithBottom.with_bottom, the result type.
+ (libraries rocqbottom_abstractioncombination)
+ (modules Backward)
+ (flags (:standard -w -a -open Rocqbottom_abstractioncombination)))
+
+; Extraction writes into _build; this copies our module into the source tree
+; on every build. hand-edits do not survive.
+(copy_files (mode promote) (files ../extraction/driver/{Backward}.ml*))
