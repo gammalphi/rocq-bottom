@@ -132,7 +132,7 @@ Lemma ad_car_ad_eq_t : ad_car ad = quadrivalent. Proof. reflexivity. Qed.
 (** The order is a genuine partial order — the four values are a diamond, with
     one representation of each — so antisymmetry holds with respect to Leibniz
     equality, by the 16-case enumeration. The counterpart of [itv_antisym]
-    ([ZIntervalTheory.v]); [Subset.Transport.anti] wants exactly this. *)
+    ([ZIntervalTheory.v]). *)
 Global Instance qv_antisym : Antisymmetric ad (=) (⊑[ad]).
 Proof. by move=> q1 q2; case: q1; case: q2. Qed.
 

@@ -29,8 +29,8 @@ Definition nb_qtop: nb_quadrivalent :=
   (exist (fun x => x <> QBottom) QTop  ltac:(congruence)).
 
 (** The partial view of a quadrivalent as non-bottom, the counterpart of
-    [ZIntervalAPI.to_non_empty]. [Backward.hoist_binary] ([Backward.v])
-    consumes exactly this. *)
+    [ZIntervalAPI.to_non_empty]. The backward interface consumes exactly
+    this, to decide the [Bot] of [Backward.unary_result] ([Backward.v]). *)
 Definition to_non_bottom (q : quadrivalent) : option nb_quadrivalent :=
   match q with
   | QBottom => None
