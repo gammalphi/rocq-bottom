@@ -426,6 +426,22 @@ Proof.
   move: i1 i2 => [[|l1] [|h1]] [[|l2] [|h2]]; split; unfold_set; simpl; lia.
 Qed.
 
+(** The meet of two bounds is always *one of them*, and the inclusion test
+    on that bound says which. *)
+Lemma meet_lb_E (a b : WithTop.with_top Z) :
+  ZInterval.meet_lb a b = if ZInterval.glbtop_is_includedb a b then a else b.
+Proof.
+  move: a b => [|x] [|y] //=.
+  case: (Z.leb_spec0 y x) => H; f_equal; lia.
+Qed.
+
+Lemma meet_ub_E (a b : WithTop.with_top Z) :
+  ZInterval.meet_ub a b = if ZInterval.lubtop_is_includedb a b then a else b.
+Proof.
+  move: a b => [|x] [|y] //=.
+  case: (Z.leb_spec0 x y) => H; f_equal; lia.
+Qed.
+
 (** The meet is a lower bound in the abstract order. *)
 Lemma itv_meet_lower_bound_l (i1 i2 : interval) : ZInterval.meet i1 i2 ⊑[itv] i1.
 Proof.
