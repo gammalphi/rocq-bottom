@@ -15,3 +15,10 @@ module WithTop =
                     | Top -> Top
                     | NotTop b0 -> NotTop (f a0 b0))
  end
+
+module WithBottom =
+ struct
+  type 'a with_bottom =
+  | Bot
+  | NotBot of 'a
+ end

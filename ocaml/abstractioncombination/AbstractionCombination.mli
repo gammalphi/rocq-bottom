@@ -8,3 +8,10 @@ module WithTop :
   val lift2 :
     ('a1 -> 'a2 -> 'a3) -> 'a1 with_top -> 'a2 with_top -> 'a3 with_top
  end
+
+module WithBottom :
+ sig
+  type 'a with_bottom =
+  | Bot
+  | NotBot of 'a
+ end
