@@ -16,15 +16,6 @@ Require Import Quadrivalent.
 Definition qv_result1 : Type := Backward.unary_result nb_quadrivalent.
 Definition qv_result2 : Type := Backward.binary_result nb_quadrivalent nb_quadrivalent.
 
-(** [qv_eqb] rather than [equiv]: a direct match, where [equiv] goes through
-    the [decide equality] of [dec]. *)
-Definition hoist_qv_unary (a1 : nb_quadrivalent) (r : quadrivalent) : qv_result1 :=
-  Backward.hoist_unary to_non_bottom (@proj1_sig _ _) qv_eqb a1 r.
-
-Definition hoist_qv (a2 a1 : nb_quadrivalent) (r2 r1 : quadrivalent) : qv_result2 :=
-  Backward.hoist_binary to_non_bottom (@proj1_sig _ _) qv_eqb
-                  to_non_bottom (@proj1_sig _ _) qv_eqb a2 a1 r2 r1.
-
 (* Abstract negation function *)
 Definition abs_negb (x:quadrivalent) : quadrivalent :=
   match x with
@@ -45,10 +36,12 @@ Definition backward_abs_negb (a1:quadrivalent) (a0:quadrivalent) : quadrivalent 
   | _, _ => QBottom
   end.
 
-(** [impl_backward_abs_negb], direct: no [hoist_qv_unary]. The two cases
-    where the raw [backward_abs_negb] is [QBottom] (the operand set was
-    unsatisfiable) are reported as [Bot]; the cases where the refinement is
-    the operand unchanged are reported as [None]; the rest refine. *)
+(** [impl_backward_abs_negb] is a direct match, and so are the three binary
+    functions below: on a four-element domain writing the answer out is
+    cheaper than computing it. The two cases where the raw
+    [backward_abs_negb] is [QBottom] (the operand set was unsatisfiable) are
+    reported as [Bot]; the cases where the refinement is the operand
+    unchanged are reported as [None]; the rest refine. *)
 Definition impl_backward_abs_negb (a1 a0 : nb_quadrivalent) : qv_result1 :=
   match `a1, `a0 with
   | QBottom, _ | _, QBottom => WithBottom.Bot
