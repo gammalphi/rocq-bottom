@@ -81,6 +81,18 @@ let itv_strictly_positive_part = function
     | WithTop.Top -> WithTop.NotTop Z.one
     | WithTop.NotTop z -> WithTop.NotTop (Z.max z Z.one)), h)
 
+(** val pos_part_low : Z.t WithTop.with_top -> Z.t **)
+
+let pos_part_low = function
+| WithTop.Top -> Z.one
+| WithTop.NotTop z -> Z.max z Z.one
+
+(** val neg_part_high : Z.t WithTop.with_top -> Z.t **)
+
+let neg_part_high = function
+| WithTop.Top -> Z.neg Z.one
+| WithTop.NotTop z -> Z.min z (Z.neg Z.one)
+
 (** val equiv : interval -> interval -> bool **)
 
 let equiv i1 i2 =
