@@ -1,12 +1,18 @@
-(* BackwardTheory.v - What the backward (refinement) interface of
-   [Backward.v] promises, and the proof that the packaging there delivers it.
-   Proofs only; nothing here is extracted, which is why it may mention the
-   [abstraction] / [abstract_domain] records that [Backward.v] must not.
+(* BackwardTheory.v - What the backward (refinement) interface of [Backward.v]
+   promises, and the generic combination. Proofs only; nothing here is
+   extracted.
 
    The specification is parameterised by the precision relation, exactly as
    [unary_spec] / [binary_spec] / [ternary_spec] are ([Abstraction.v]), so
-   soundness and optimality are two instances of one statement rather than
-   two interfaces. *)
+   soundness and optimality are two instances of one statement rather than two
+   interfaces.
+
+   Producing one operand's answer is the abstraction's business: it needs a
+   γ-emptiness test and a comparison of the operand with its refinement, neither
+   of which exists at this level. What *is* generic is the pairing — that a
+   binary answer is two unary ones with [Bot] hoisted out — and that is
+   [pair_spec], whose only hypothesis is that the two backward sets are empty
+   together. *)
 
 Require Import Abstraction AbstractLattice AbstractionCombination Backward.
 Require Import ssreflect ssrbool ssrfun.
@@ -16,40 +22,65 @@ Generalizable All Variables.
 
 (** * One operand's answer.
 
-    [None] claims the incoming operand already is [rel] of the backward set;
+    The value the answer says the operand now has: unchanged on [None], the
+    refinement on [Some]. This is the whole meaning of the [option], and
+    naming it lets [operand_spec] below be read as one precision claim plus
+    one progress claim rather than as a case split. *)
+Definition refined_operand `{A : abstract_domain C} (input : A) (result : option A) : A :=
+  odflt input result.
+
+(** [None] claims the incoming operand already is [rel] of the backward set;
     [Some a'] claims the refinement is [rel], and that it is a *strict*
-    refinement of the previous value — [⊏]; i.e. [Some] represents a progress in
-    precision. *)
+    refinement of the previous value — [⊏]; i.e. [Some] represents a progress
+    in precision. *)
 Definition operand_spec `{A : abstract_domain C}
   (rel : A -> ℘ C -> Prop) (result : option A) (input : A) (S : ℘ C) : Prop :=
-  match result with
-  | None => rel input S
-  | Some output => rel output S /\ output ⊏[A] input
-  end.
+  rel (refined_operand input result) S /\
+  if result is Some output then output ⊏[A] input else True.
 
 (** Weakening the precision claim about one operand (e.g. best -> sound). *)
 Lemma operand_spec_weaken `{A : abstract_domain C}
   (rel rel' : A -> ℘ C -> Prop) result input S :
   (forall x T, rel x T -> rel' x T) -> operand_spec rel result input S -> operand_spec rel' result input S.
-Proof.
-  move=> Hw. case: result => [b|] /=; last exact: Hw.
-  by move=> [Hr Hrest]; split; first exact: Hw.
-Qed.
+Proof. by move=> Hw [Hr Hprog]; split; first exact: Hw. Qed.
+
+
+(** * One operand's answer, with unsatisfiability.
+
+    [Bot] is a claim about the result of the whole operation (the backward set
+    is empty), not about a particular operand. That claim does not fit inside
+    operand_spec (whose subject is an operand), so [result_spec] wraps
+    [operand_spec] and owns the [Bot | NotBot] distinction.
+
+    It is [S ⊆⊇ ∅] whatever [rel] is, and that is not a simplification: on an
+    empty set [Overapproximates], [MostPrecise] and [ExactlyRepresents]
+    coincide, so there is nothing to weaken or strengthen there. It is
+    [BestAbstraction] that would not follow (a γ-empty element need not be
+    ⊑-below every over-approximation), but the distinction between empty
+    elements matters less than just knowing that result is empty. *)
+Definition result_spec `{A : abstract_domain C}
+  (rel : A -> ℘ C -> Prop) (res : unary_result A) (input : A) (S : ℘ C) : Prop :=
+  match res with
+  | WithBottom.Bot => S ⊆⊇ ∅
+  | WithBottom.NotBot result => operand_spec rel result input S
+  end.
+
+Lemma result_spec_weaken `{A : abstract_domain C}
+  (rel rel' : A -> ℘ C -> Prop) res input S :
+  (forall x T, rel x T -> rel' x T) -> result_spec rel res input S -> result_spec rel' res input S.
+Proof. move=> Hw. case: res => [|result] //=. exact: operand_spec_weaken. Qed.
 
 (** * The unary specification.
 
     There is one projection, so "the two are empty together" is vacuous and
-    [Bot] simply reports that projection empty. *)
+    [Bot] simply reports that projection empty — which is to say a unary
+    backward step is [result_spec] and nothing more. *)
 Section UnarySpec.
   Context `{A1 : abstract_domain C1} `{A0 : abstraction C0}.
 
   Definition unary_spec (rel1 : A1 -> ℘ C1 -> Prop)
     (F : setop2 C1 C0 C1) (f' : A1 -> A0 -> unary_result A1) : Prop :=
-    forall a1 a0,
-      match f' a1 a0 with
-      | WithBottom.Bot => F (γ[A1] a1) (γ[A0] a0) ⊆⊇ ∅
-      | WithBottom.NotBot res1 => operand_spec rel1 res1 a1 (F (γ[A1] a1) (γ[A0] a0))
-      end.
+    forall a1 a0, result_spec rel1 (f' a1 a0) a1 (F (γ[A1] a1) (γ[A0] a0)).
 
   Definition unary_overapproximation := unary_spec Overapproximates.
   Definition unary_most_precise := unary_spec MostPrecise.
@@ -57,10 +88,7 @@ Section UnarySpec.
 
   Lemma unary_spec_weaken (rel rel' : A1 -> ℘ C1 -> Prop) F f' :
     (forall a S, rel a S -> rel' a S) -> unary_spec rel F f' -> unary_spec rel' F f'.
-  Proof.
-    move=> Hw Hs a1 a0. move: (Hs a1 a0).
-    case: (f' a1 a0) => [|o1] //=. exact: operand_spec_weaken.
-  Qed.
+  Proof. move=> Hw Hs a1 a0. exact: (result_spec_weaken _ _ _ _ _ Hw (Hs a1 a0)). Qed.
 
   Lemma unary_exact_overapproximation F f' :
     unary_exact F f' -> unary_overapproximation F f'.
@@ -72,7 +100,7 @@ Section UnarySpec.
     unary_most_precise F f' -> unary_overapproximation F f'.
   Proof. by apply: unary_spec_weaken => a S []. Qed.
 End UnarySpec.
-  
+
 (** * The binary specification. *)
 
 Section BinarySpec.
@@ -121,225 +149,43 @@ Section BinarySpec.
 End BinarySpec.
 
 
+(** * The binary answer is the two unary ones.
 
-(** An over-approximation of a set that concretises to ∅ forces the set to be
-    ∅. This is the whole content of the [Bot] branch. *)
-Lemma empty_of_over `{R : abstract_domain C} (r : R) (S : ℘ C) :
-  Overapproximates (A:=R) r S -> γ[R] r ⊆⊇ ∅ -> S ⊆⊇ ∅.
-Proof.
-  move=> Hover Hemp. rewrite propset_equiv_empty_iff => -[c Hc].
-  exact: (proj1 (propset_elem_of_empty c) (proj1 Hemp c (Hover c Hc))).
-Qed.
+    The only thing a binary backward step adds to two independent unary ones
+    is that [Bot] is hoisted out of the pair, and the only thing that makes
+    the hoisting sound is that the two backward sets are empty together —
+    [collecting_binary_backward_empty_iff] ([Abstraction.v]) for a total
+    operation and its [_partial] twin for partial ones. That is the sole
+    hypothesis here, and it mentions no abstraction: everything an
+    abstraction contributes has already happened inside the two
+    [result_spec]s. *)
 
-(** …and [Bot] needs no more than that, so the two stronger precisions reach
-    it through their own [Overapproximates] component. *)
-Lemma most_precise_over `{R : abstract_domain C} (r : R) (S : ℘ C) :
-  MostPrecise r S -> Overapproximates r S.
-Proof. by case. Qed.
-
-Lemma exact_over `{R : abstract_domain C} (r : R) (S : ℘ C) :
-  ExactlyRepresents r S -> Overapproximates r S.
-Proof. by move=> Hx; apply: Exactly_represents_overapproximates. Qed.
-
-(** * One operand's answer is correct.
-
-    The [NotBot] branch of both packagings is this lemma, applied once per
-    operand: given that the raw refinement [r] of [a] is non-empty — [b] is
-    [r] seen as such — and that [r] is [relR] of that operand's backward set,
-    the [option] that [refinement] builds satisfies [operand_spec].
-
-    Nothing in it is binary, which is the point: the binary packaging is not
-    twice the unary one, it is the unary one twice plus the [Bot] argument
-    that couples the two sides. *)
-
-Section OperandCorrect.
-  Context `{R : abstract_domain C} (P : R -> Prop).
-  Local Notation A := (Subset.ad R P).
-  Context `{Equiv A}.
-  Hypothesis HE : forall a b : A, a ≡ b <-> `a = `b.
-  Variable eqb : R -> R -> bool.
-  Hypothesis Heqb : forall r r', reflect (r = r') (eqb r r').
-
-  Lemma refinement_spec (relR : R -> ℘ C -> Prop) (relA : A -> ℘ C -> Prop)
-    (Hup : forall (b : A) S, relR (`b) S -> relA b S)
-    {a b : A} {r : R} {S : ℘ C} :
-    `b = r -> r ⊑[R] `a -> relR r S ->
-    operand_spec relA (refinement (@proj1_sig _ _) eqb a r b) a S.
-  Proof using HE Heqb.
-    move=> Hb Hle Hrel. rewrite /refinement.
-    case: (Heqb r (`a)) => [Heq|Hne] /=.
-    - apply: Hup. by rewrite -Heq.
-    - have Hne' : `b <> `a by rewrite Hb.
-      split; first by apply: Hup; rewrite Hb.
-      split; first by apply: Subset.Transport.le; rewrite Hb; exact: Hle.
-      by move=> /HE Habs; apply: Hne'.
-  Qed.
-End OperandCorrect.
-
-(** * Correctness of the packaging, once and for all.
-
-    The only real inputs are: the raw functions are sound at the chosen
-    precision [relR], they refine (never grow) their operand, and the two
-    backward sets are empty together. *)
-
-Section PackagingBinary.
-  Context `{R2 : abstract_domain C2} `{R1 : abstract_domain C1}
+Section Pairing.
+  Context `{A2 : abstract_domain C2} `{A1 : abstract_domain C1}
           `{A0 : abstraction C0}.
-  Variables (P2 : R2 -> Prop) (P1 : R1 -> Prop).
-  Local Notation A2 := (Subset.ad R2 P2).
-  Local Notation A1 := (Subset.ad R1 P1).
-  Context `{Equiv A2} `{Equiv A1}.
-
-  (** Equivalence on the operands is equality of the underlying elements:
-      the proof component is never looked at. *)
-  Hypothesis HE2 : forall a b : A2, a ≡ b <-> `a = `b.
-  Hypothesis HE1 : forall a b : A1, a ≡ b <-> `a = `b.
-
-  Variables (to_non_empty2 : R2 -> option A2) (to_non_empty1 : R1 -> option A1).
-  Hypothesis to_non_empty2P :
-    forall r, if to_non_empty2 r is Some b then `b = r else γ[R2] r ⊆⊇ ∅.
-  Hypothesis to_non_empty1P :
-    forall r, if to_non_empty1 r is Some b then `b = r else γ[R1] r ⊆⊇ ∅.
-
-  Variables (eqb2 : R2 -> R2 -> bool) (eqb1 : R1 -> R1 -> bool).
-  Hypothesis Heqb2 : forall r r', reflect (r = r') (eqb2 r r').
-  Hypothesis Heqb1 : forall r r', reflect (r = r') (eqb1 r r').
-
-  Variables (bleft : A2 -> A1 -> A0 -> R2) (bright : A2 -> A1 -> A0 -> R1).
-  Hypothesis Hle2 : forall a2 a1 a0, bleft a2 a1 a0 ⊑[R2] `a2.
-  Hypothesis Hle1 : forall a2 a1 a0, bright a2 a1 a0 ⊑[R1] `a1.
-
   Variables (FL : setop3 C2 C1 C0 C2) (FR : setop3 C2 C1 C0 C1).
   Hypothesis Hempty : forall S2 S1 S0, FL S2 S1 S0 ⊆⊇ ∅ <-> FR S2 S1 S0 ⊆⊇ ∅.
 
-  Local Notation pack :=
-    (fun a2 a1 a0 =>
-       hoist_binary to_non_empty2 (@proj1_sig _ _) eqb2
-                    to_non_empty1 (@proj1_sig _ _) eqb1
-         a2 a1 (bleft a2 a1 a0) (bright a2 a1 a0)).
-
-  Theorem hoist_binary_spec
-    (relR2 : R2 -> ℘ C2 -> Prop) (relA2 : A2 -> ℘ C2 -> Prop)
-    (relR1 : R1 -> ℘ C1 -> Prop) (relA1 : A1 -> ℘ C1 -> Prop) :
-    (forall (b : A2) S, relR2 (`b) S -> relA2 b S) ->
-    (forall (b : A1) S, relR1 (`b) S -> relA1 b S) ->
-    (forall (r : R2) S, relR2 r S -> Overapproximates (A:=R2) r S) ->
-    (forall (r : R1) S, relR1 r S -> Overapproximates (A:=R1) r S) ->
-    ternary_spec A2 A1 A0 R2 bleft FL relR2 ->
-    ternary_spec A2 A1 A0 R1 bright FR relR1 ->
-    binary_spec relA2 relA1 FL FR pack.
-  Proof using HE1 HE2 Hempty Heqb1 Heqb2 Hle1 Hle2 to_non_empty1P to_non_empty2P.
-    move=> Hup2 Hup1 Hov2 Hov1 Hsl Hsr a2 a1 a0.
-    have HL := Hsl a2 a1 a0. have HR := Hsr a2 a1 a0.
-    rewrite /binary_spec /hoist_binary.
-    move: (to_non_empty2P (bleft a2 a1 a0)) (to_non_empty1P (bright a2 a1 a0)).
-    case: (to_non_empty2 (bleft a2 a1 a0)) => [b2|];
-      case: (to_non_empty1 (bright a2 a1 a0)) => [b1|] /= H2 H1.
-    (* Both sides non-empty: [refinement_spec], once per operand. *)
-    - split.
-      + exact: (refinement_spec P2 HE2 eqb2 Heqb2 _ _ Hup2 H2 (Hle2 _ _ _) HL).
-      + exact: (refinement_spec P1 HE1 eqb1 Heqb1 _ _ Hup1 H1 (Hle1 _ _ _) HR).
-    (* One side empty, or both: either report is reliable, and [Hempty]
-       carries it to the other operand. *)
-    - have HRe := empty_of_over _ _ (Hov1 _ _ HR) H1.
-      by split; [exact: (proj2 (Hempty _ _ _) HRe) | exact: HRe].
-    - have HLe := empty_of_over _ _ (Hov2 _ _ HL) H2.
-      by split; [exact: HLe | exact: (proj1 (Hempty _ _ _) HLe)].
-    - split.
-      + exact: (empty_of_over _ _ (Hov2 _ _ HL) H2).
-      + exact: (empty_of_over _ _ (Hov1 _ _ HR) H1).
+  Theorem pair_spec
+    (rel2 : A2 -> ℘ C2 -> Prop) (rel1 : A1 -> ℘ C1 -> Prop)
+    (f2 : A2 -> A1 -> A0 -> unary_result A2)
+    (f1 : A2 -> A1 -> A0 -> unary_result A1) :
+    (forall a2 a1 a0,
+        result_spec rel2 (f2 a2 a1 a0) a2 (FL (γ[A2] a2) (γ[A1] a1) (γ[A0] a0))) ->
+    (forall a2 a1 a0,
+        result_spec rel1 (f1 a2 a1 a0) a1 (FR (γ[A2] a2) (γ[A1] a1) (γ[A0] a0))) ->
+    binary_spec rel2 rel1 FL FR
+      (fun a2 a1 a0 => Backward.pair (f2 a2 a1 a0) (f1 a2 a1 a0)).
+  Proof using Hempty.
+    move=> H2 H1 a2 a1 a0. move: (H2 a2 a1 a0) (H1 a2 a1 a0). rewrite /Backward.pair.
+    case: (f2 a2 a1 a0) => [|o2]; case: (f1 a2 a1 a0) => [|o1] /= HL HR.
+    (* Both sides detected the contradiction, or one did: either report is
+       reliable, and [Hempty] carries it to the other operand. *)
+    - by split.
+    - by split; last exact: (proj1 (Hempty _ _ _) HL).
+    - by split; first exact: (proj2 (Hempty _ _ _) HR).
+    (* Neither did: the pair is the two answers, unchanged. *)
+    - by split.
   Qed.
+End Pairing.
 
-  (** The three instances. [relR] occurs only in the hypotheses, never in the
-      conclusion, so each of them pins it down by naming the transfer lemmas
-      rather than leaving it to unification. *)
-
-  Corollary hoist_binary_overapproximation :
-    ternary_overapproximation A2 A1 A0 R2 bleft FL ->
-    ternary_overapproximation A2 A1 A0 R1 bright FR ->
-    binary_overapproximation FL FR pack.
-  Proof using HE1 HE2 Hempty Heqb1 Heqb2 Hle1 Hle2 to_non_empty1P to_non_empty2P.
-    apply: (hoist_binary_spec _ _ _ _ (Subset.Transport.over P2) (Subset.Transport.over P1)
-              (fun _ _ Hx => Hx) (fun _ _ Hx => Hx)).
-  Qed.
-
-  Corollary hoist_binary_most_precise :
-    ternary_best A2 A1 A0 R2 bleft FL ->
-    ternary_best A2 A1 A0 R1 bright FR ->
-    binary_most_precise FL FR pack.
-  Proof using HE1 HE2 Hempty Heqb1 Heqb2 Hle1 Hle2 to_non_empty1P to_non_empty2P.
-    apply: (hoist_binary_spec _ _ _ _ (Subset.Transport.most_precise P2) (Subset.Transport.most_precise P1)
-              most_precise_over most_precise_over).
-  Qed.
-
-  Corollary hoist_binary_exact :
-    ternary_exact A2 A1 A0 R2 bleft FL ->
-    ternary_exact A2 A1 A0 R1 bright FR ->
-    binary_exact FL FR pack.
-  Proof using HE1 HE2 Hempty Heqb1 Heqb2 Hle1 Hle2 to_non_empty1P to_non_empty2P.
-    apply: (hoist_binary_spec _ _ _ _ (Subset.Transport.exact P2) (Subset.Transport.exact P1)
-              exact_over exact_over).
-  Qed.
-End PackagingBinary.
-
-(** The unary case, the same way and shorter: one projection, so [Bot] simply
-    reports it empty and no "empty together" argument is needed. *)
-Section PackagingUnary.
-  Context `{R1 : abstract_domain C1} `{A0 : abstraction C0}.
-  Variable P1 : R1 -> Prop.
-  Local Notation A1 := (Subset.ad R1 P1).
-  Context `{Equiv A1}.
-
-  Hypothesis HE1 : forall a b : A1, a ≡ b <-> `a = `b.
-  Variable to_non_empty1 : R1 -> option A1.
-  Hypothesis to_non_empty1P :
-    forall r, if to_non_empty1 r is Some b then `b = r else γ[R1] r ⊆⊇ ∅.
-  Variable eqb1 : R1 -> R1 -> bool.
-  Hypothesis Heqb1 : forall r r', reflect (r = r') (eqb1 r r').
-  Variable bfun : A1 -> A0 -> R1.
-  Hypothesis Hle1 : forall a1 a0, bfun a1 a0 ⊑[R1] `a1.
-  Variable F : setop2 C1 C0 C1.
-
-  Local Notation pack1 :=
-    (fun a1 a0 => hoist_unary to_non_empty1 (@proj1_sig _ _) eqb1 a1 (bfun a1 a0)).
-
-  Theorem hoist_unary_spec
-    (relR1 : R1 -> ℘ C1 -> Prop) (relA1 : A1 -> ℘ C1 -> Prop) :
-    (forall (b : A1) S, relR1 (`b) S -> relA1 b S) ->
-    (forall (r : R1) S, relR1 r S -> Overapproximates (A:=R1) r S) ->
-    (forall a1 a0, relR1 (bfun a1 a0) (F (γ[A1] a1) (γ[A0] a0))) ->
-    unary_spec relA1 F pack1.
-  Proof using HE1 Heqb1 Hle1 to_non_empty1P.
-    move=> Hup Hov Hs a1 a0.
-    have HS := Hs a1 a0.
-    rewrite /unary_spec /hoist_unary.
-    move: (to_non_empty1P (bfun a1 a0)).
-    case: (to_non_empty1 (bfun a1 a0)) => [b1|] /= H1.
-    - exact: (refinement_spec P1 HE1 eqb1 Heqb1 _ _ Hup H1 (Hle1 _ _) HS).
-    - exact: (empty_of_over _ _ (Hov _ _ HS) H1).
-  Qed.
-
-  Corollary hoist_unary_overapproximation :
-    (forall a1 a0, Overapproximates (A:=R1) (bfun a1 a0)
-                     (F (γ[A1] a1) (γ[A0] a0))) ->
-    unary_overapproximation F pack1.
-  Proof using HE1 Heqb1 Hle1 to_non_empty1P.
-    apply: (hoist_unary_spec _ _ (Subset.Transport.over P1) (fun _ _ Hx => Hx)).
-  Qed.
-
-  Corollary hoist_unary_exact :
-    (forall a1 a0, ExactlyRepresents (A:=R1) (bfun a1 a0)
-                     (F (γ[A1] a1) (γ[A0] a0))) ->
-    unary_exact F pack1.
-  Proof using HE1 Heqb1 Hle1 to_non_empty1P.
-    apply: (hoist_unary_spec _ _ (Subset.Transport.exact P1) exact_over).
-  Qed.
-
-  Corollary hoist_unary_most_precise :
-    (forall a1 a0, MostPrecise (A:=R1) (bfun a1 a0)
-                     (F (γ[A1] a1) (γ[A0] a0))) ->
-    unary_most_precise F pack1.
-  Proof using HE1 Heqb1 Hle1 to_non_empty1P.
-    apply: (hoist_unary_spec _ _ (Subset.Transport.most_precise P1) most_precise_over).
-  Qed.
-End PackagingUnary.
