@@ -714,6 +714,14 @@ Instance Exactly_represents_underapproximates
   `{A:abstraction C}  (a : A) (S : propset C) `{!ExactlyRepresents a S}: Underapproximates a S.
 Proof. firstorder. Qed.
 
+(** An over-approximation that concretises to ∅ forces the abstracted set to be ∅. *)
+Lemma empty_overapproximation_is_empty `{A : abstraction C} (a : A) (S : propset C) :
+  Overapproximates a S -> γ[A] a ⊆⊇ ∅ -> S ⊆⊇ ∅.
+Proof.
+  move=> Hover Hemp. rewrite propset_equiv_empty_iff => -[c Hc].
+  exact: (proj1 (propset_elem_of_empty c) (proj1 Hemp c (Hover c Hc))).
+Qed.
+
 (** ** Transporting a precision claim between γ-equivalent abstractions.
 
     All three notions are stated through γ alone, so a γ-equivalence carries
