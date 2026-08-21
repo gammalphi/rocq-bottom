@@ -714,6 +714,34 @@ Instance Exactly_represents_underapproximates
   `{A:abstraction C}  (a : A) (S : propset C) `{!ExactlyRepresents a S}: Underapproximates a S.
 Proof. firstorder. Qed.
 
+(** ** Transporting a precision claim between γ-equivalent abstractions.
+
+    All three notions are stated through γ alone, so a γ-equivalence carries
+    them across. The proof of backward transfer functions relies on this: when
+    [None] is returned, the computed refinement is γ-equivalent to the operand
+    it refines, but may not be equal to it. *)
+
+Lemma overapproximates_gamma_equiv `{A : abstraction C} (a b : A) (S : propset C) :
+  γ[A] a ⊆⊇ γ[A] b -> Overapproximates a S -> Overapproximates b S.
+Proof. by move=> [Hab _] Hover c /Hover /Hab. Qed.
+
+Lemma most_precise_gamma_equiv `{A : abstraction C} (a b : A) (S : propset C) :
+  γ[A] a ⊆⊇ γ[A] b -> MostPrecise a S -> MostPrecise b S.
+Proof.
+  move=> [Hab Hba] [Hover Hopt].
+  split.
+  - exact: (overapproximates_gamma_equiv a b S (conj Hab Hba) Hover).
+  - move=> x Hx c Hc.
+    exact: (Hopt x Hx c (Hba c Hc)).
+Qed.
+
+Lemma exactly_represents_gamma_equiv `{A : abstraction C} (a b : A) (S : propset C) :
+  γ[A] a ⊆⊇ γ[A] b -> ExactlyRepresents a S -> ExactlyRepresents b S.
+Proof.
+  move=> Hg Hx. rewrite /ExactlyRepresents.
+  transitivity (γ[A] a); last exact: Hx. by symmetry.
+Qed.
+
 
 Lemma exact_is_most_precise
   `{A:abstract_domain C} (αS : A) (S : propset C) :
