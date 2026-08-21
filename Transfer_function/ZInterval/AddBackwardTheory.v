@@ -230,6 +230,11 @@ Lemma impl_backward_interval_add_exact :
     (collecting_binary_backward_left Z.add) (collecting_binary_backward_right Z.add)
     impl_backward_interval_add.
 Proof.
+  (* The interface is stated on the solve sets; [impl_backward_itv_solve_eq]
+     ([BackwardInterfaceTheory.v]) turns it back into the meet the
+     [ternary_*] lemmas below are about. *)
+  move=> i2 i1 i0.
+  rewrite /impl_backward_interval_add impl_backward_itv_solve_eq. move: i2 i1 i0.
   apply: (impl_backward_itv_exact
             backward_interval_add_left backward_interval_add_right _ _
             (@collecting_binary_backward_empty_iff _ _ _ Z.add));
@@ -243,6 +248,11 @@ Lemma impl_backward_interval_sub_exact :
     (collecting_binary_backward_left Z.sub) (collecting_binary_backward_right Z.sub)
     impl_backward_interval_sub.
 Proof.
+  (* The interface is stated on the solve sets; [impl_backward_itv_solve_eq]
+     ([BackwardInterfaceTheory.v]) turns it back into the meet the
+     [ternary_*] lemmas below are about. *)
+  move=> i2 i1 i0.
+  rewrite /impl_backward_interval_sub impl_backward_itv_solve_eq. move: i2 i1 i0.
   apply: (impl_backward_itv_exact
             backward_interval_sub_left backward_interval_sub_right _ _
             (@collecting_binary_backward_empty_iff _ _ _ Z.sub));
