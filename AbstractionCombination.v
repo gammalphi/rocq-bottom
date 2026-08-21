@@ -584,12 +584,6 @@ Module Subset.
       Lemma le (b a : A) : `b ⊑[R] `a -> b ⊑[A] a.
       Proof. by case: b => b Hb; case: a => a Ha. Qed.
 
-      Lemma anti `{!Antisymmetric R (=) (⊑[R])} (a b : A) :
-        a ⊑[A] b -> b ⊑[A] a -> `a = `b.
-      Proof.
-        case: a => a Ha; case: b => b Hb /= H1 H2. exact: (antisymmetry H1 H2).
-      Qed.
-
       Lemma over (b : A) S :
         Overapproximates (A:=R) (`b) S -> Overapproximates (A:=A) b S.
       Proof. by case: b. Qed.
