@@ -13,7 +13,6 @@ Require Import BoundAbstraction.
 Require Import AbstractionCombination.
 Require Import BoundLattice.
 Require Import autoreflect.
-Require Import Tactics.
 Require Import Stdlib.Bool.Bool.
 Require Import QuadrivalentTheory.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)

@@ -65,7 +65,6 @@ Require Import BoundAbstraction.
 Require Import AbstractionCombination.
 Require Import BoundLattice.
 Require Import autoreflect.
-Require Import Tactics.
 Require Import Quadrivalent.
 From Stdlib Require Import Lia.
 Require Import Stdlib.ZArith.ZArith.

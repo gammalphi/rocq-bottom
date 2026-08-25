@@ -26,7 +26,6 @@ Require Import BoundAbstraction.
 Require Import AbstractionCombination.
 Require Import BoundLattice.
 Require Import autoreflect.
-Require Import Tactics.
 Require Import Stdlib.Bool.Bool.
 Require Import Quadrivalent.
 Require Import ZInterval.
