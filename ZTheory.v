@@ -122,6 +122,21 @@ Definition collecting_quot_backward_right (S2 S1 S0 : propset Z) : propset Z :=
   collecting_binary_backward_right_partial is_nonzero Z.quot S2 S1 S0.
 Hint Unfold collecting_quot_backward_right: to_set.
 
+(** The same three for [Z.rem].  Same guard, same shapes: the divisor of a
+    remainder is no more allowed to be [0] than a quotient's is, and the
+    backward direction inherits that from [collecting_rem] above. *)
+Definition collecting_rem_solve_left (S1 S0 : propset Z) : propset Z :=
+  collecting_binary_solve_left_partial is_nonzero Z.rem S1 S0.
+Hint Unfold collecting_rem_solve_left: to_set.
+
+Definition collecting_rem_backward_left (S2 S1 S0 : propset Z) : propset Z :=
+  collecting_binary_backward_left_partial is_nonzero Z.rem S2 S1 S0.
+Hint Unfold collecting_rem_backward_left: to_set.
+
+Definition collecting_rem_backward_right (S2 S1 S0 : propset Z) : propset Z :=
+  collecting_binary_backward_right_partial is_nonzero Z.rem S2 S1 S0.
+Hint Unfold collecting_rem_backward_right: to_set.
+
 (** Restricting the divisor to its nonzero elements leaves [collecting_quot]
     unchanged, so a ⊆⊇-equivalence between a divisor set and "divisors of [S1']
     distinct from 0" lifts to [collecting_quot].  Used by the dispatcher to
