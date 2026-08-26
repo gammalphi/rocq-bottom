@@ -190,6 +190,26 @@ Definition is_singleton (i : interval) : option Z :=
   | _ => None
   end.
 
+(** The hull of [γ i] with one point removed.  Only an endpoint can move: a
+    point strictly inside [i] leaves both bounds where they are, and a point
+    outside leaves the interval alone.  Backward [Z.eqb] against [QFalse] is
+    what needs it -- and that lost hole is exactly why that refinement is
+    [best] but not [exact] ([EqbBackwardTheory.v]).
+
+    No emptiness test: on the one interval where both bounds move,
+    [i = [x,x]], the answer [(x+1, x-1)] is γ-empty already, which is all
+    [refine_operand] asks of it. *)
+Definition itv_remove_point (i : interval) (x : Z) : interval :=
+  let (l, h) := i in
+  ((match l with
+    | WithTop.NotTop l' => if Z.eqb l' x then WithTop.NotTop (x + 1) else l
+    | WithTop.Top => l
+    end),
+   (match h with
+    | WithTop.NotTop h' => if Z.eqb h' x then WithTop.NotTop (x - 1) else h
+    | WithTop.Top => h
+    end)).
+
 Inductive classification := Pos | Neg | Across.
 
 Definition classify (i:interval) :=
