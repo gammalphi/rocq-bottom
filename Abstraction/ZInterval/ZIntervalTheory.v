@@ -1,20 +1,11 @@
 (* ZIntervalTheory.v - Interval arithmetic for integers *)
 (* Noth: there are intervals in mathcomp; we could reuse their notations. *)
 
-(* STATUS (ladder: sound < best < exact < α-complete).
-
-   All transfer functions now live in Transfer_function/ZInterval/; what is
+(* All transfer functions now live in Transfer_function/ZInterval/; what is
    left here is the abstraction itself, the generic α-machinery the operation
-   proofs share, and the [classify] inversion lemmas.
-     opp:  exact                      -- OppTheory.v
-     add:  sound + best (α-complete)  -- AddTheory.v
-     sub:  sound + exact (non-bottom) -- AddTheory.v
-     backward add/sub: exact          -- AddBackwardTheory.v
-     backward mul:  sound             -- MulBackwardTheory.v
-     quot: best, all 9 sign cases     -- QuotTheory.v
-     mul:  sound + best (α-complete)  -- MulTheory.v
-     leb:  exact                      -- LeTheory.v
-     eqb:  exact                      -- EqbTheory.v
+   proofs share, and the [classify] inversion lemmas. Each operation's
+   strongest result is stated in the header of the file that proves it, and
+   status/zinterval.md is the map across them.
 
    NOTE: this file still bundles the computational core of the abstraction
    (the extractable lattice/bound definitions) and its mathematical theory.
@@ -510,6 +501,26 @@ Proof.
   by split=> -[H1 H2]; split=> //; move: H2; unfold_set; simpl; lia.
 Qed.
 
+(** The same, for the halves cut at [0] ([itv_negative_or_zero_part] /
+    [itv_positive_or_zero_part]).  Proved directly: unlike the ∓1 halves these have no
+    [meet] form to go through, the clamp constant being the same [0] the
+    bound is compared against. *)
+Lemma itv_negative_or_zero_partE (i : interval) (c : Z) :
+  c ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i) <-> c ∈ γ[itv] i /\ c <= 0.
+Proof.
+  move: i => [l h]; split=> H; move: H;
+    rewrite /ZInterval.itv_negative_or_zero_part; case: l => [|l]; case: h => [|h];
+    unfold_set; simpl; move=> *; repeat split; lia.
+Qed.
+
+Lemma itv_positive_or_zero_partE (i : interval) (c : Z) :
+  c ∈ γ[itv] (ZInterval.itv_positive_or_zero_part i) <-> c ∈ γ[itv] i /\ 0 <= c.
+Proof.
+  move: i => [l h]; split=> H; move: H;
+    rewrite /ZInterval.itv_positive_or_zero_part; case: l => [|l]; case: h => [|h];
+    unfold_set; simpl; move=> *; repeat split; lia.
+Qed.
+
 (** ** Absorbing a sign clamp into a meet.
 
      Clamping one operand of a meet changes nothing when the *other* operand
@@ -517,7 +528,7 @@ Qed.
      already present on one side makes a [1] on the other side invisible.
 
      This is what makes the ∓1 clamp on the incoming divisor redundant in
-     [interval_quot_solve_right_split] ([ZIntervalBackwardOps.v]) — the solve
+     [interval_quot_solve_divisor_split] ([ZIntervalBackwardOps.v]) — the solve
      half it is met with is itself clamped off zero. It stops being redundant
      the moment the half carries a *better* bound than ∓1, which is what the
      congruence product's snapped divisor halves supply. *)
@@ -773,6 +784,115 @@ Proof.
         exact: (proj2 (Ha b) Hle).
 Qed.
 
+(** * Membership through the guarded join.
+
+    [join_possibly_bottom] ([ZInterval.v]) is what every backward transfer
+    function whose answer is a join of sign halves returns, so soundness of
+    each half and the join's universal property are needed once per such
+    operation. *)
+
+(**
+    Both are [join_sound] ([AbstractLattice.v]) at the computational join,
+    which [itv_join_eq_al_join] identifies with the lattice's ⊔. Proved that
+    way rather than by cases on the bounds, so that they follow the lattice
+    rather than [ZInterval.join]'s definition.
+ *)
+Lemma itv_join_sound_l (a b : interval) (c : Z) :
+  c ∈ γ[itv] a -> c ∈ γ[itv] (ZInterval.join a b).
+
+Proof.
+  rewrite itv_join_eq_al_join => Hc; by apply: join_sound; unfold_set; left.
+Qed.
+
+Lemma itv_join_sound_r (a b : interval) (c : Z) :
+  c ∈ γ[itv] b -> c ∈ γ[itv] (ZInterval.join a b).
+
+Proof.
+  rewrite itv_join_eq_al_join => Hc; by apply: join_sound; unfold_set; right.
+Qed.
+
+Lemma join_possibly_bottom_sound_l (a b : interval) (c : Z) :
+  c ∈ γ[itv] a -> c ∈ γ[itv] (join_possibly_bottom a b).
+
+Proof.
+  move=> Hc.
+  rewrite /join_possibly_bottom.
+  have Hnb : ZInterval.non_bottomb a by apply/non_bottombP; apply/non_bottom_non_empty; exists c.
+  rewrite Hnb.
+  case: (ZInterval.non_bottomb b) => //.
+  exact: itv_join_sound_l.
+Qed.
+
+Lemma join_possibly_bottom_sound_r (a b : interval) (c : Z) :
+  c ∈ γ[itv] b -> c ∈ γ[itv] (join_possibly_bottom a b).
+
+Proof.
+  move=> Hc.
+  rewrite /join_possibly_bottom.
+  have Hnb : ZInterval.non_bottomb b by apply/non_bottombP; apply/non_bottom_non_empty; exists c.
+  rewrite Hnb.
+  case: (ZInterval.non_bottomb a) => //.
+  exact: itv_join_sound_r.
+Qed.
+
+Lemma join_possibly_bottom_lower_bound (a b x : interval) :
+  a ⊑[itv] x -> b ⊑[itv] x -> join_possibly_bottom a b ⊑[itv] x.
+
+Proof.
+  move=> Ha Hb.
+  rewrite /join_possibly_bottom.
+  case: (ZInterval.non_bottomb a) => //.
+  case: (ZInterval.non_bottomb b) => //.
+  exact: join_lub.
+Qed.
+
+(** * Best abstractions on the collapsed-bottom interval domain.
+
+    Three helpers every backward transfer function whose answer is a guarded
+    join of sign halves needs. *)
+
+(**
+    [join_possibly_bottom_is_alpha_canon] with [IsAlpha] sides instead of
+    exactness. The dividend needs this and the divisor did not: a divisor's
+    sign half is *exactly* its part of the backward set, but a dividend's is a
+    union of blocks with gaps, so only the weaker [IsAlpha] is available.
+    [is_alpha_join_split] already takes [IsAlpha], so this is the original
+    proof with its [Hside] converter deleted.
+ *)
+Lemma is_alpha_itv_to_canon (a : interval) (S : ℘ Z) :
+  IsAlpha (A:=itv) a S -> IsAlpha (A:=itv_canon_ad) a S.
+
+Proof.
+  move=> Ha.
+  apply/is_alpha_itv_canon_iff.
+  split=> //.
+  by apply: (proj2 (Ha _)); reflexivity.
+Qed.
+
+Lemma join_possibly_bottom_is_alpha_canon_gen (a b : interval) (S Sa Sb : ℘ Z) :
+  S ⊆⊇ Sa ∪ Sb -> IsAlpha (A:=itv_canon_ad) a Sa ->
+  IsAlpha (A:=itv_canon_ad) b Sb ->
+  IsAlpha (A:=itv_canon_ad) (join_possibly_bottom a b) S.
+
+Proof.
+  move=> HS Ha Hb.
+  rewrite -itv_canon_join_eq.
+  exact: (is_alpha_join_split itv_canon_ajsl _ _ _ _ _ HS Ha Hb).
+Qed.
+
+Lemma is_alpha_canon_of_bottom (a : interval) (S : ℘ Z) :
+  ZInterval.non_bottomb a = false -> (forall c, c ∈ S -> False) ->
+  IsAlpha (A:=itv_canon_ad) a S.
+
+Proof.
+  move=> Ha HS.
+  apply/is_alpha_itv_canon_iff.
+  split.
+  - move=> c Hc.
+    by exfalso; exact: HS c Hc.
+  - by rewrite Ha.
+Qed.
+
 (** Non-bottom intervals are maximally reduced on [itv]. ExactOrder on
     the non-bottom subtype [nbitv] is the source — the only extra step
     is handling the case where the "competing" interval is bottom, in
@@ -897,6 +1017,66 @@ Proof.
   move=> Hl Hh Hb; apply/Conjunction.is_alpha_pair_iff; split.
   - apply: glbtop_of_min => // z Hz. by have := Hb _ Hz; lia.
   - apply: lubtop_of_max => // z Hz. by have := Hb _ Hz; lia.
+Qed.
+
+(** γ of an interval is convex: the two bounds are all there is, so anything
+    between two members is a member. *)
+Lemma itv_gamma_convex (b : interval) (lo hi c : Z) :
+  lo ∈ γ[itv] b -> hi ∈ γ[itv] b -> lo <= c <= hi -> c ∈ γ[itv] b.
+Proof. move: b => [[|lb] [|hb]]; unfold_set; simpl; lia. Qed.
+
+(** [is_alpha_itv_attained] above wants *one* pair of extremes attained, which
+    a set with a [Top] side cannot supply.  This is the same argument without
+    that restriction: it is enough that every point of the candidate is
+    sandwiched between two members, each pair chosen per point.  Any
+    over-approximation contains both, and γ is convex, so it contains the
+    point.
+
+    Stated on a predicate rather than a set so that the [P lo] obligations
+    come out as plain conjunctions at the use site instead of set
+    memberships. *)
+Lemma most_precise_itv_of_between (a : interval) (P : Z -> Prop) :
+  (forall z, P z -> z ∈ γ[itv] a) ->
+  (forall c, c ∈ γ[itv] a -> exists lo hi, P lo /\ P hi /\ lo <= c <= hi) ->
+  MostPrecise (A:=itv) a {[z | P z]}.
+Proof.
+  move=> Hsub Hbtw. split; first by move=> z Hz; apply: Hsub.
+  move=> b Hb c Hc.
+  have [lo [hi [Hlo [Hhi Hle]]]] := Hbtw c Hc.
+  apply: (itv_gamma_convex b lo hi c _ _ Hle); apply: Hb; by unfold_set.
+Qed.
+
+(** [itv_remove_point] never grows its argument. *)
+Lemma itv_remove_point_gamma_sub (i : interval) (x z : Z) :
+  z ∈ γ[itv] (ZInterval.itv_remove_point i x) -> z ∈ γ[itv] i.
+Proof.
+  case: i => [[|l] [|h]]; rewrite /ZInterval.itv_remove_point /=;
+    repeat (case: Z.eqb_spec => ?); unfold_set; simpl; lia.
+Qed.
+
+(** ...and it is the *best* interval for γ with that point removed.
+
+    The witness pair per point is the whole content.  When the point is not
+    [x] it is its own pair.  When it is -- which can only happen with [x]
+    strictly inside, since otherwise a bound moved past it -- the pair is the
+    two bounds, or [x ∓ 1] on a side that is [Top]. *)
+Lemma most_precise_itv_remove_point (i : interval) (x : Z) :
+  MostPrecise (A:=itv) (ZInterval.itv_remove_point i x)
+    {[z | z ∈ γ[itv] i /\ z <> x]}.
+Proof.
+  apply: most_precise_itv_of_between.
+  - move=> z [Hz Hzx]. move: Hz. case: i => [[|l] [|h]];
+      rewrite /ZInterval.itv_remove_point /=; repeat (case: Z.eqb_spec => ?);
+      unfold_set; simpl; lia.
+  - move=> c Hc. move: Hc. case: i => [[|l] [|h]];
+      rewrite /ZInterval.itv_remove_point /=; repeat (case: Z.eqb_spec => ?);
+      unfold_set; simpl => Hc.
+    all: first
+      [ (exists c; exists c; repeat split; lia)
+      | (exists (Z.min c (x-1)); exists (Z.max c (x+1)); repeat split; lia)
+      | (exists (Z.min c (x-1)); exists h; repeat split; lia)
+      | (exists l; exists (Z.max c (x+1)); repeat split; lia)
+      | (exists l; exists h; repeat split; lia) ].
 Qed.
 
 (** When the upper bound of a non-bottom positive interval is [Top],
@@ -1125,11 +1305,11 @@ Qed.
 
     The hypothesis strengthens with it.  A bound merely [<= 0] may *be* [0], and
     then the strict half is empty and the bound is no longer its glb — so
-    [0 ∈ γ[glbtop] l] is not enough and [low_neg l] is what is needed.  That is
+    [0 ∈ γ[glbtop] l] is not enough and [is_low_strictly_negative l] is what is needed.  That is
     exactly what an [across_interval] carries, which is why these apply to
     precisely the divisors that cross zero. *)
 Lemma glbtop_lt0_restrict (l : WithTop.with_top Z) (S : ℘ Z) :
-  low_neg l -> attained S l ->
+  is_low_strictly_negative l -> attained S l ->
   IsAlpha (A:=glbtop) l S ->
   IsAlpha (A:=glbtop) l {[ z | z ∈ S /\ z < 0 ]}.
 Proof.
@@ -1150,7 +1330,7 @@ Qed.
 
 (** Mirror: restricting to the strictly positive part keeps the upper bound. *)
 Lemma lubtop_gt0_restrict (h : WithTop.with_top Z) (S : ℘ Z) :
-  high_pos h -> attained S h ->
+  is_high_strictly_positive h -> attained S h ->
   IsAlpha (A:=lubtop) h S ->
   IsAlpha (A:=lubtop) h {[ z | z ∈ S /\ 0 < z ]}.
 Proof.
@@ -1378,6 +1558,36 @@ Proof.
     apply/non_bottom_non_empty. exists c. by apply: Hsub; apply/HS'.
 Qed.
 
+(** A cheaper meet than the covered one, for the common case where the set is
+    already inside the operand: every [collecting_binary_backward_*] set
+    carries its operand's conjunct, so backward transfer functions that meet
+    with an operand at the end need only this.  On [itv_canon_ad], which has
+    [ExactOrder], it is three lines; on raw [itv] it would not hold, ∅ having
+    no best abstraction there. *)
+Lemma is_alpha_meet_of_subset_canon (a' a : interval) (S : ℘ Z) :
+  S ⊆ γ[itv] a' -> IsAlpha (A:=itv_canon_ad) a S ->
+  IsAlpha (A:=itv_canon_ad) (ZInterval.meet a' a) S.
+
+Proof.
+  move=> HSa' Ha.
+  have HSa : S ⊆ γ[itv] a by apply: (proj2 (Ha a)); reflexivity.
+  have HSm : S ⊆ γ[itv] (ZInterval.meet a' a).
+  { move=> c Hc. apply/itv_meetE; split; [exact: HSa' c Hc | exact: HSa c Hc]. }
+  move=> x. split.
+  - move=> HSx.
+    have Hax : a ⊑[itv_canon_ad] x by apply/(Ha x).
+    have Hg : γ[itv] a ⊆ γ[itv] x.
+    { rewrite -sqsubseteq_gammaE. exact: (proj1 (@exact_order _ itv_canon_ad _ a x) Hax). }
+    apply/(@exact_order _ itv_canon_ad _).
+    rewrite sqsubseteq_gammaE => c /itv_meetE [_ Hc].
+    exact: Hg c Hc.
+  - move=> Hmx c Hc.
+    have Hg : γ[itv] (ZInterval.meet a' a) ⊆ γ[itv] x.
+    { rewrite -sqsubseteq_gammaE.
+      exact: (proj1 (@exact_order _ itv_canon_ad _ (ZInterval.meet a' a) x) Hmx). }
+    exact: Hg c (HSm c Hc).
+Qed.
+
 (** Split the abstraction of an across-zero abstract set into its two
     sign halves: the non-positive part keeps the low bound [l2] and gets
     a fresh finite high bound [m ≤ 0] (its lub); the non-negative part
@@ -1423,13 +1633,13 @@ Proof.
 Qed.
 
 (** Strict counterparts of [across_le0_witness] / [across_ge0_witness]: an
-    element strictly on one side of 0.  [low_neg] / [high_pos] replace the
+    element strictly on one side of 0.  [is_low_strictly_negative] / [is_high_strictly_positive] replace the
     [0 ∈ γ[..]] hypotheses, and in exchange the non-emptiness witness is no
     longer needed — a bound that is [Top] already says the set is unbounded, and
     a finite one is attained. *)
 Lemma across_lt0_witness {G : Prop} `{Stable G}
   (l : WithTop.with_top Z) (S : ℘ Z) :
-  low_neg l -> IsAlpha (A:=glbtop) l S ->
+  is_low_strictly_negative l -> IsAlpha (A:=glbtop) l S ->
   ((exists c, c ∈ S /\ c < 0) -> G) -> G.
 Proof.
   case: l => [|a] /= Hl0 Ha Hk.
@@ -1442,7 +1652,7 @@ Qed.
 
 Lemma across_gt0_witness {G : Prop} `{Stable G}
   (h : WithTop.with_top Z) (S : ℘ Z) :
-  high_pos h -> IsAlpha (A:=lubtop) h S ->
+  is_high_strictly_positive h -> IsAlpha (A:=lubtop) h S ->
   ((exists c, c ∈ S /\ 0 < c) -> G) -> G.
 Proof.
   case: h => [|a] /= Hh0 Ha Hk.
@@ -1470,11 +1680,11 @@ Qed.
     lemma is in CPS: the continuation receives [m] and [p] together with their
     [IsAlpha] facts on the two halves.
 
-    The [low_neg l] / [high_pos h] guarantee the halves are non-empty, and they
+    The [is_low_strictly_negative l] / [is_high_strictly_positive h] guarantee the halves are non-empty, and they
     are exactly what [across_interval] carries. *)
 Lemma itv_split_at_zero_strict_alpha {G : Prop} `{Stable G}
   (l h : WithTop.with_top Z) (S : ℘ Z) :
-  low_neg l -> high_pos h -> (exists c, c ∈ S) ->
+  is_low_strictly_negative l -> is_high_strictly_positive h -> (exists c, c ∈ S) ->
   IsAlpha (A:=itv) (l, h) S ->
   (forall m p,
      m ∈ S -> m < 0 -> p ∈ S -> 0 < p ->
@@ -1546,27 +1756,27 @@ Qed.
 (** Building a sign-definite interval from its bounds.  A lemma that fixes the
     bounds and their sign states its operand this way. *)
 Definition pos_itv (l : Z) (h : WithTop.with_top Z)
-  (Hl : 0 < l) (Hnb : non_bottom (WithTop.NotTop l, h)) : pos_interval :=
+  (Hl : 0 < l) (Hnb : non_bottom (WithTop.NotTop l, h)) : strictly_positive_interval :=
   exist _ (WithTop.NotTop l, h) (conj Hnb Hl).
 
 Definition neg_itv (l : WithTop.with_top Z) (h : Z)
-  (Hh : h < 0) (Hnb : non_bottom (l, WithTop.NotTop h)) : neg_interval :=
+  (Hh : h < 0) (Hnb : non_bottom (l, WithTop.NotTop h)) : strictly_negative_interval :=
   exist _ (l, WithTop.NotTop h) (conj Hnb Hh).
 
 (** An [across_interval] is non-bottom: its low bound is at most -1 and its
     high bound at least 1. *)
 Lemma across_non_bottom (i : interval) :
-  low_neg (fst i) -> high_pos (snd i) -> non_bottom i.
+  is_low_strictly_negative (fst i) -> is_high_strictly_positive (snd i) -> non_bottom i.
 Proof. case: i => [[|l'] [|h']] //= Hl Hh; lia. Qed.
 
 (** The two halves an [across_interval] splits into at ∓1 are themselves
     non-bottom, hence best abstractions of their own γ. *)
 Lemma across_neg_half_non_bottom (l : WithTop.with_top Z) :
-  low_neg l -> non_bottom (l, WithTop.NotTop (-1)).
+  is_low_strictly_negative l -> non_bottom (l, WithTop.NotTop (-1)).
 Proof. case: l => [|z] /= Hz //; unfold_set; simpl; lia. Qed.
 
 Lemma across_pos_half_non_bottom (h : WithTop.with_top Z) :
-  high_pos h -> non_bottom (WithTop.NotTop 1, h).
+  is_high_strictly_positive h -> non_bottom (WithTop.NotTop 1, h).
 Proof. case: h => [|z] /= Hz //; unfold_set; simpl; lia. Qed.
 
 (** The interval's own [divisor_snap]: [classify_divisor] with the crossing
@@ -1575,11 +1785,11 @@ Proof. case: h => [|z] /= Hz //; unfold_set; simpl; lia. Qed.
     there.  A domain that does know supplies a sharper [divisor_snap] and
     inherits the whole quotient chain unchanged; that is the point of the
     indirection. *)
-Definition across_neg_itv (i : across_interval) : neg_interval :=
+Definition across_neg_itv (i : across_interval) : strictly_negative_interval :=
   neg_itv (fst (`i)) (-1) ltac:(lia)
     (across_neg_half_non_bottom _ (proj1 (proj2_sig i))).
 
-Definition across_pos_itv (i : across_interval) : pos_interval :=
+Definition across_pos_itv (i : across_interval) : strictly_positive_interval :=
   pos_itv 1 (snd (`i)) ltac:(lia)
     (across_pos_half_non_bottom _ (proj2 (proj2_sig i))).
 
@@ -1587,7 +1797,7 @@ Definition across_pos_itv (i : across_interval) : pos_interval :=
     [snapped_interval] agrees with the operand in the crossing case, and so why
     the uniform "hull of the halves" reading costs nothing here. *)
 Lemma across_hull (l h : WithTop.with_top Z) :
-  low_neg l -> high_pos h ->
+  is_low_strictly_negative l -> is_high_strictly_positive h ->
   ZInterval.join (l, WithTop.NotTop (-1)) (WithTop.NotTop 1, h) = (l, h).
 Proof. by case: l => [|l']; case: h => [|h'] /= Hl Hh; f_equal; f_equal; lia. Qed.
 
