@@ -16,9 +16,9 @@ val itv_strictly_negative_part : interval -> interval
 
 val itv_strictly_positive_part : interval -> interval
 
-val pos_part_low : Z.t WithTop.with_top -> Z.t
+val strictly_positive_part_low : Z.t WithTop.with_top -> Z.t
 
-val neg_part_high : Z.t WithTop.with_top -> Z.t
+val strictly_negative_part_high : Z.t WithTop.with_top -> Z.t
 
 val equiv : interval -> interval -> bool
 
@@ -32,6 +32,8 @@ val singleton : Z.t -> interval
 
 val is_singleton : interval -> Z.t option
 
+val itv_remove_point : interval -> Z.t -> interval
+
 type classification =
 | Pos
 | Neg
@@ -39,13 +41,13 @@ type classification =
 
 val classify : interval -> classification
 
-type pos_interval = interval
+type strictly_positive_interval = interval
 
-type neg_interval = interval
+type strictly_negative_interval = interval
 
 type divisor_classification =
-| DivPos of pos_interval
-| DivNeg of neg_interval
+| DivPos of strictly_positive_interval
+| DivNeg of strictly_negative_interval
 | DivZero
 | DivAcross
 

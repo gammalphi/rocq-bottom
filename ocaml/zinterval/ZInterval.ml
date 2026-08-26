@@ -81,15 +81,15 @@ let itv_strictly_positive_part = function
     | WithTop.Top -> WithTop.NotTop Z.one
     | WithTop.NotTop z -> WithTop.NotTop (Z.max z Z.one)), h)
 
-(** val pos_part_low : Z.t WithTop.with_top -> Z.t **)
+(** val strictly_positive_part_low : Z.t WithTop.with_top -> Z.t **)
 
-let pos_part_low = function
+let strictly_positive_part_low = function
 | WithTop.Top -> Z.one
 | WithTop.NotTop z -> Z.max z Z.one
 
-(** val neg_part_high : Z.t WithTop.with_top -> Z.t **)
+(** val strictly_negative_part_high : Z.t WithTop.with_top -> Z.t **)
 
-let neg_part_high = function
+let strictly_negative_part_high = function
 | WithTop.Top -> Z.neg Z.one
 | WithTop.NotTop z -> Z.min z (Z.neg Z.one)
 
@@ -161,6 +161,19 @@ let is_singleton = function
       | WithTop.Top -> None
       | WithTop.NotTop h' -> if Z.equal l' h' then Some l' else None))
 
+(** val itv_remove_point : interval -> Z.t -> interval **)
+
+let itv_remove_point i x =
+  let (l, h) = i in
+  ((match l with
+    | WithTop.Top -> l
+    | WithTop.NotTop l' ->
+      if Z.equal l' x then WithTop.NotTop (Z.add x Z.one) else l),
+  (match h with
+   | WithTop.Top -> h
+   | WithTop.NotTop h' ->
+     if Z.equal h' x then WithTop.NotTop (Z.sub x Z.one) else h))
+
 type classification =
 | Pos
 | Neg
@@ -182,13 +195,13 @@ let classify = function
            | WithTop.Top -> Across
            | WithTop.NotTop z' -> if Z.leq z' Z.zero then Neg else Across))
 
-type pos_interval = interval
+type strictly_positive_interval = interval
 
-type neg_interval = interval
+type strictly_negative_interval = interval
 
 type divisor_classification =
-| DivPos of pos_interval
-| DivNeg of neg_interval
+| DivPos of strictly_positive_interval
+| DivNeg of strictly_negative_interval
 | DivZero
 | DivAcross
 
