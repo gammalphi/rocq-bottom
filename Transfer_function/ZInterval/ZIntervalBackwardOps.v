@@ -109,8 +109,6 @@ Definition impl_backward_itv_solve {I0 : Type}
 Definition refine_by (i : nb_interval) (solve : interval) : interval :=
   ZInterval.meet (`i) solve.
 
-Definition itv_top : interval := (WithTop.Top, WithTop.Top).
-
 (** * Backward [Z.add] and [Z.sub]. See [AddBackwardTheory.v].
 
     Both [Z.add] and [Z.sub] are invertible in each argument, so in
