@@ -169,7 +169,7 @@ Qed.
     from [γ i1] and a quotient from [γ i0], with no incoming constraint on the
     dividend.  The transfer function refines the divisor first and then solves
     against the refined one — see §"Refining the dividend, after the divisor"
-    below, and [todo/quot_backward_dividend.md].
+    below.
 
     [c2] is determined by [c0] and [c1] up to the remainder, which
     [Z.rem_bound_abs] bounds by [|c1| - 1] — and, when the quotient cannot be
@@ -1631,7 +1631,7 @@ Qed.
 
     Both halves meet the incoming [i1] *before* the join, which is not a
     stylistic choice: meeting afterwards re-admits the points between the two
-    halves. See [todo/done-quot_backward_divisor.md] for the measurements.
+    halves.
  *)
 
 (**
@@ -2555,8 +2555,7 @@ Qed.
     two [_complete] lemmas can hand back a witness rather than a bound.
     Bestness at γ is the ceiling here — α-completeness fails on every quadrant
     ([backward_quot_divisor_not_alpha_complete]) — and it matches the
-    measurement (0 loose on all 3 581 577 boxes over [[-8,8]],
-    [todo/done-quot_backward_divisor.md]).
+    measurement (0 loose on all 3 581 577 boxes over [[-8,8]]).
 
     The empty case is why this is [ternary_best] ([MostPrecise]) rather than a
     [BestAbstraction]: the function reports a contradiction by returning a
@@ -2604,7 +2603,7 @@ Qed.
     ([backward_interval_quot_divisor_best]), and the covering lemma
     [itv_meet_is_alpha_covered] commutes hull with intersection under that
     condition. The covering lemma is generic, in [ZIntervalTheory.v], and
-    mentions no division; see [todo/done-quot_backward_dividend.md] §5.
+    mentions no division.
 
     [impl_backward_interval_quot] computes each sign half once and shares it
     between the two refinements, so this dependence on the divisor's
@@ -2890,7 +2889,42 @@ Proof.
   have [ln [vn [Hvn Hn]]] := interval_quot_solve_divisor_neg_high i2 i0.
   have Hsnd : snd (interval_quot_solve_divisor_neg i2 i0) = WithTop.NotTop vn by rewrite Hn.
   rewrite -(itv_meet_strictly_negative_part_absorb i1 _ vn Hsnd Hvn).
-  exact: interval_quot_solve_divisor_neg_half_exact.
+  exact: interval_quot_solve_divisor_strictly_negative_half_exact.
+Qed.
+
+(**
+    ** The negative half, by negating the divisor.
+
+    Negating the divisor leaves the *dividend* alone — [Z.quot c2 (-c1)] is
+    [- Z.quot c2 c1], so it is the divisor and the quotient that move, not
+    [c2]. That makes the whole negative half a transport of the positive one:
+    the concrete sets differ by [c1 ↦ -c1], the abstract sides by
+    [interval_opp], and nothing about division has to be re-proved. This is
+    the same move as [interval_quot_solve_dividend_neg_alpha_complete]
+    (above), one layer out.
+
+    The one missing link is that [interval_quot_dividend_from_divisor_half]
+    itself does not see the negation: it is a [ZInterval.meet] with [i2]
+    around [interval_quot_solve_dividend], and that is already known to be
+    invariant ([interval_quot_solve_dividend_opp_opp]). Only the
+    [non_bottomb] guard has to be checked, and that is
+    [interval_opp_preserves_non_bottom] read in both directions —
+    [interval_opp_involutive] supplies the converse.
+ *)
+Lemma dividend_from_divisor_half_opp_opp (i2 F i0 : interval) :
+  non_bottom F -> non_bottom i0 ->
+  interval_quot_dividend_from_divisor_half i2 (interval_opp F) (interval_opp i0) =
+  interval_quot_dividend_from_divisor_half i2 F i0.
+
+Proof.
+  move=> HF H0.
+  rewrite /interval_quot_dividend_from_divisor_half
+          (interval_quot_solve_dividend_opp_opp F i0 HF H0).
+  have -> : ZInterval.non_bottomb (interval_opp F) = ZInterval.non_bottomb F.
+  { apply/Bool.eq_true_iff_eq; split=> /non_bottombP H; apply/non_bottombP;
+      last exact: interval_opp_preserves_non_bottom.
+    by rewrite -(interval_opp_involutive F); exact: interval_opp_preserves_non_bottom.
+  } by [].
 Qed.
 
 Lemma interval_quot_dividend_from_divisor_half_neg_is_alpha (i2 i1 i0 : interval) :
@@ -2905,120 +2939,41 @@ Lemma interval_quot_dividend_from_divisor_half_neg_is_alpha (i2 i1 i0 : interval
 
 Proof.
   move=> Hnb2 Hnb0 Hex.
-  have HF := quot_dividend_F_neg_exact i2 i1 i0 Hnb2 Hnb0.
-  set F := ZInterval.meet i1 (interval_quot_solve_divisor_neg i2 i0).
-  have HFmem : forall c1,
-      c1 ∈ γ[itv] F <->
-      (c1 < 0 /\ c1 ∈ γ[itv] i1 /\ exists c2, c2 ∈ γ[itv] i2 /\ Z.quot c2 c1 ∈ γ[itv] i0).
-  { move=> c1; split.
-    - move=> /(proj1 HF) Hc.
-      unfold_set in Hc.
-      move: Hc => [Hbw Hsign].
-      move: Hbw => /backward_divisor_memE [_ [Hi1 [c2 [Hc2 Hq]]]].
-      by split; [exact: Hsign | split=> //; exists c2].
-    - move=> [Hs [Hi1 [c2 [Hc2 Hq]]]].
-      apply: (proj2 HF).
-      unfold_set.
-      split=> //.
-      by apply/backward_divisor_memE; split; [lia | split=> //; exists c2].
-  } have HexF : exists c, c ∈ γ[itv] F /\ c <> 0.
+  (* The mirrored hypothesis: the same witness pair with the divisor negated. *)
+  have Hex' : exists c2, c2 ∈ γ[itv] i2 /\ exists c1,
+      0 < c1 /\ c1 ∈ γ[itv] (interval_opp i1) /\
+      Z.quot c2 c1 ∈ γ[itv] (interval_opp i0).
   { move: Hex => [c2 [Hc2 [c1 [Hs [Hi1 Hq]]]]].
-    exists c1.
-    split; last lia.
-    apply/HFmem.
-    split=> //.
-    split=> //.
-    by exists c2.
-  } have Hnbf : ZInterval.non_bottomb F
-    by apply/non_bottombP; apply/non_bottom_non_empty; move: HexF => [c [Hc _]]; exists c.
-  rewrite /interval_quot_dividend_from_divisor_half Hnbf.
-  (* [F]'s high bound is the divisor solver's, [≤ -1] — the mirror of the
-     positive half's clamp, and the same bridge to the split form.
+    exists c2; split=> //; exists (- c1); split; first lia.
+    split; first by apply/gamma_interval_opp; rewrite Z.opp_involutive.
+    apply/gamma_interval_opp.
+    by rewrite -(Z.quot_opp_r c2 (- c1) (ltac:(lia) : - c1 <> 0)) Z.opp_involutive.
+  } have Hnb0' := interval_opp_preserves_non_bottom _ Hnb0.
+  have Hpos := interval_quot_dividend_from_divisor_half_pos_is_alpha
+    i2 (interval_opp i1) (interval_opp i0) Hnb2 Hnb0' Hex'.
+  (* The abstract sides agree: [interval_quot_solve_divisor_neg_eq] is exactly
+     the [interval_opp] of the positive solver, so the refined divisor the
+     positive theorem was handed is the negation of this one's.
    *)
-  have [ln [vn [Hvn Hn]]] := interval_quot_solve_divisor_neg_high i2 i0.
-  have Hnsnd : snd (interval_quot_solve_divisor_neg i2 i0) = WithTop.NotTop vn by rewrite Hn.
-  have [h0 [Hh0 Hsnd]] := itv_meet_high_le i1 _ vn Hnsnd.
-  have HnbF : non_bottom F by apply/non_bottombP; exact: Hnbf.
-  rewrite -(interval_quot_solve_dividend_split_neg_preclamped F i0 h0 Hsnd (ltac:(lia)) HnbF).
-  have Hb : IsAlpha (A:=itv) (interval_quot_solve_dividend_split F i0)
-      (collecting_quot_solve_left (γ[itv] F) (γ[itv] i0))
-    by apply: interval_quot_solve_dividend_split_best => //;
-      [ move: Hnb0 => /non_bottom_non_empty | exact: non_bottom_is_alpha_gamma ].
-  apply: (is_alpha_set_equiv _ _ _ _
-    (itv_meet_is_alpha_covered i2 (interval_quot_solve_dividend_split F i0)
-      (collecting_quot_solve_left (γ[itv] F) (γ[itv] i0)) (γ[itv] F)
-      (fun k => quot_window (interval_opp i0) (- k)) Hb _ _ _)).
-  - split=> c2 Hc2; unfold_set in Hc2; unfold_set.
-    + move: Hc2 => [Hi2 Hsolve].
-      unfold_set in Hsolve.
-      move: Hsolve => [c1 [c0 [HcF [Hc0 [Hne Heq]]]]].
-      have [Hs [Hi1 _]] := proj1 (HFmem c1) HcF.
-      by split=> //; exists c1; split=> //; split=> //; rewrite Heq.
-    + move: Hc2 => [Hi2 [c1 [Hs [Hi1 Hq]]]].
-      split=> //.
-      unfold_set.
-      exists c1, (Z.quot c2 c1).
-      split; first by apply/HFmem; split=> //; split=> //; exists c2.
-      split; first exact: Hq.
-      split; last done.
-      by rewrite /is_nonzero; lia.
-  - split=> c2 Hc2; unfold_set in Hc2; unfold_set.
-    + move: Hc2 => [c1 [c0 [HcF [Hc0 [Hne Heq]]]]].
-      have [Hs _] := proj1 (HFmem c1) HcF.
-      exists c1.
-      split=> //.
-      apply/(quot_window_iff_neg i0 c1 c2 Hs).
-      by rewrite Heq.
-    + move: Hc2 => [c1 [HcF Hw]].
-      have [Hs _] := proj1 (HFmem c1) HcF.
-      exists c1, (Z.quot c2 c1).
-      split; first exact: HcF.
-      split; first by apply/(quot_window_iff_neg i0 c1 c2 Hs).
-      split; last done.
-      by rewrite /is_nonzero; lia.
-  - move=> k HkF.
-    have [Hs [_ [c2 [Hc2 Hq]]]] := proj1 (HFmem k) HkF.
-    exists c2.
-    split=> //.
-    by apply/(quot_window_iff_neg i0 k c2 Hs).
-  - move: Hex => [c2 [Hc2 [c1 [Hs [Hi1 Hq]]]]].
-    exists c2.
-    split=> //.
-    unfold_set.
-    exists c1, (Z.quot c2 c1).
-    split; first by apply/HFmem; split=> //; split=> //; exists c2.
-    split; first exact: Hq.
-    split; last done.
-    by rewrite /is_nonzero; lia.
-Qed.
-
-(**
-    [join_possibly_bottom_is_alpha_canon] with [IsAlpha] sides instead of
-    exactness. The dividend needs this and the divisor did not: a divisor's
-    sign half is *exactly* its part of the backward set, but a dividend's is a
-    union of blocks with gaps, so only the weaker [IsAlpha] is available.
-    [is_alpha_join_split] already takes [IsAlpha], so this is the original
-    proof with its [Hside] converter deleted.
- *)
-Lemma is_alpha_itv_to_canon (a : interval) (S : ℘ Z) :
-  IsAlpha (A:=itv) a S -> IsAlpha (A:=itv_canon_ad) a S.
-
-Proof.
-  move=> Ha.
-  apply/is_alpha_itv_canon_iff.
-  split=> //.
-  by apply: (proj2 (Ha _)); reflexivity.
-Qed.
-
-Lemma join_possibly_bottom_is_alpha_canon_gen (a b : interval) (S Sa Sb : ℘ Z) :
-  S ⊆⊇ Sa ∪ Sb -> IsAlpha (A:=itv_canon_ad) a Sa ->
-  IsAlpha (A:=itv_canon_ad) b Sb ->
-  IsAlpha (A:=itv_canon_ad) (join_possibly_bottom a b) S.
-
-Proof.
-  move=> HS Ha Hb.
-  rewrite -itv_canon_join_eq.
-  exact: (is_alpha_join_split itv_canon_ajsl _ _ _ _ _ HS Ha Hb).
+  have HnbF : non_bottom (ZInterval.meet i1 (interval_quot_solve_divisor_neg i2 i0)).
+  { move: Hex => [c2 [Hc2 [c1 [Hs [Hi1 Hq]]]]].
+    apply/non_bottom_non_empty; exists c1; apply/itv_meetE; split=> //.
+    exact: (interval_quot_solve_divisor_neg_sound i2 i0 c2 c1).
+  } rewrite -(dividend_from_divisor_half_opp_opp i2 _ i0 HnbF Hnb0)
+      interval_opp_meet interval_quot_solve_divisor_neg_eq
+      /interval_quot_solve_divisor_neg_unopt interval_opp_involutive in Hpos *.
+  (* The concrete sides agree, by [c1 ↦ -c1] in both directions. *)
+  apply: (is_alpha_set_equiv _ _ _ _ Hpos).
+  split=> c2 H; unfold_set in H; unfold_set;
+    move: H => [Hc2 [c1 [Hs [Hi1 Hq]]]]; split=> //; exists (- c1);
+    (split; first lia); split.
+  all: first
+    [ by apply/gamma_interval_opp; rewrite Z.opp_involutive
+    | by move: Hi1 => /gamma_interval_opp
+    | by apply/gamma_interval_opp;
+         rewrite -(Z.quot_opp_r c2 (- c1) (ltac:(lia) : - c1 <> 0)) Z.opp_involutive
+    | by move: Hq => /gamma_interval_opp Hq;
+         rewrite (Z.quot_opp_r c2 c1 (ltac:(lia) : c1 <> 0)) ].
 Qed.
 
 (**
@@ -3056,19 +3011,6 @@ Proof.
   move=> HF.
   rewrite /interval_quot_dividend_from_divisor_half HF.
   by move: i2 => [[|l] [|h]] /=; apply/Z.leb_gt; lia.
-Qed.
-
-Lemma is_alpha_canon_of_bottom (a : interval) (S : ℘ Z) :
-  ZInterval.non_bottomb a = false -> (forall c, c ∈ S -> False) ->
-  IsAlpha (A:=itv_canon_ad) a S.
-
-Proof.
-  move=> Ha HS.
-  apply/is_alpha_itv_canon_iff.
-  split.
-  - move=> c Hc.
-    by exfalso; exact: HS c Hc.
-  - by rewrite Ha.
 Qed.
 
 Lemma quot_dividend_jpb_is_alpha (i2 i1 i0 : interval) :
@@ -3187,11 +3129,11 @@ Qed.
     sharpening the solve step — the solve set is non-convex and its hull meets
     [i2] too generously. It is reachable by shrinking the *divisor* first, and
     then the covering lemma applies because every surviving block meets [γ
-    i2]. See [todo/quot_backward_dividend.md].
+    i2].
 
     [_best], not [_alpha_complete], and that is a ceiling rather than a
     missing proof: no backward transfer function on intervals can be
-    α-complete ([todo/zinterval_backward_gaps.md]).
+    α-complete.
  *)
 Theorem backward_interval_quot_dividend_best :
   ternary_best nbitv nbitv nbitv itv backward_interval_quot_dividend
@@ -3207,7 +3149,7 @@ Qed.
 
 (**
     Both halves are a meet with [i2] when they are anything at all, so the
-    [option] protocol's "never grows the operand" is immediate.
+    interface's "never grows the operand" is immediate.
  *)
 Lemma backward_interval_quot_dividend_lower_bound (i2 i1 i0 : nb_interval) :
   backward_interval_quot_dividend i2 i1 i0 ⊑[itv] (`i2).
@@ -3236,16 +3178,38 @@ Proof.
   by case: (classify (`i1)).
 Qed.
 
-Lemma impl_backward_interval_quot_correct :
-  backward_itv_correct impl_backward_interval_quot backward_interval_quot_dividend
-    backward_interval_quot_divisor.
+(**
+    Both sides are [ternary_best], so the packaged pair is [most_precise2] —
+    the strongest of the three interface statements, and the one that pins
+    ⊥-detection down exactly. It has to: the refinements live in [nbitv],
+    which has no bottom element, so no [NotBot] answer can be [MostPrecise]
+    of an empty backward set. Reaching [most_precise2] therefore says that
+    [Bot] comes back **exactly** when [x ÷ y = q] is unsatisfiable — the
+    measurement (0 one-sided detections for quot over [[-3,3]], against 1 752
+    for mul) confirms it.
+
+    The guard is the partial one: [Z.quot] is undefined at [0], so the two
+    backward sets are the [is_nonzero]-guarded ones and it is
+    [collecting_binary_backward_partial_empty_iff] that says they are empty
+    together.
+ *)
+Lemma impl_backward_interval_quot_most_precise :
+  backward_itv_most_precise
+    collecting_quot_backward_left collecting_quot_backward_right
+    impl_backward_interval_quot.
 
 Proof.
-  move=> i2 i1 i0.
-  rewrite impl_backward_interval_quot_eq.
-  exact: (impl_backward_itv_correct backward_interval_quot_dividend backward_interval_quot_divisor
-    backward_interval_quot_dividend_lower_bound backward_interval_quot_divisor_lower_bound
-    i2 i1 i0).
+  have H := impl_backward_itv_most_precise nbitv
+              backward_interval_quot_dividend backward_interval_quot_divisor
+              collecting_quot_backward_left collecting_quot_backward_right
+              (@collecting_binary_backward_partial_empty_iff _ _ _ is_nonzero Z.quot)
+              backward_interval_quot_dividend_lower_bound
+              backward_interval_quot_divisor_lower_bound
+              backward_interval_quot_dividend_best
+              backward_interval_quot_divisor_best.
+  (* [impl_backward_interval_quot] shares the two sign halves between the
+     components; [_eq] is the case split that recovers the composed form. *)
+  move=> i2 i1 i0. rewrite impl_backward_interval_quot_eq. exact: H.
 Qed.
 
 
@@ -3268,8 +3232,8 @@ Local Notation nb i := (nbI i ltac:(by simpl; try lia)) (only parsing).
     positive dividend is non-negative, so [x] cannot be below [15].
  *)
 Example backward_quot_bounds_dividend :
-  impl_backward_interval_quot (nb itv_top) (nb (N 3, N 3)) (nb (N 5, N 5)) =
-  (Some (N 15, N 17), None).
+  view (impl_backward_interval_quot (nb itv_top) (nb (N 3, N 3)) (nb (N 5, N 5))) =
+  Some (Some (N 15, N 17), None).
 
 Proof.
   reflexivity.
@@ -3279,8 +3243,8 @@ Qed.
     …and symmetrically below zero: [x ÷ 3 = -5] gives [[-17,-15]].
  *)
 Example backward_quot_bounds_dividend_neg :
-  impl_backward_interval_quot (nb itv_top) (nb (N 3, N 3)) (nb (N (-5), N (-5))) =
-  (Some (N (-17), N (-15)), None).
+  view (impl_backward_interval_quot (nb itv_top) (nb (N 3, N 3)) (nb (N (-5), N (-5)))) =
+  Some (Some (N (-17), N (-15)), None).
 
 Proof.
   reflexivity.
@@ -3291,8 +3255,8 @@ Qed.
     so the window stays symmetric — and is still exact.
  *)
 Example backward_quot_zero_quotient :
-  impl_backward_interval_quot (nb itv_top) (nb (N 3, N 3)) (nb (N 0, N 0)) =
-  (Some (N (-2), N 2), None).
+  view (impl_backward_interval_quot (nb itv_top) (nb (N 3, N 3)) (nb (N 0, N 0))) =
+  Some (Some (N (-2), N 2), None).
 
 Proof.
   reflexivity.
@@ -3305,8 +3269,8 @@ Qed.
     above. Before the clamp the answer was [[0,23]].
  *)
 Example backward_quot_divisor_nonzero :
-  impl_backward_interval_quot (nb itv_top) (nb (N 0, N 4)) (nb (N 5, N 5)) =
-  (Some (N 5, N 23), Some (N 1, N 4)).
+  view (impl_backward_interval_quot (nb itv_top) (nb (N 0, N 4)) (nb (N 5, N 5))) =
+  Some (Some (N 5, N 23), Some (N 1, N 4)).
 
 Proof.
   reflexivity.
@@ -3320,8 +3284,8 @@ Qed.
     divisor — and the join drops it.
  *)
 Example backward_quot_bounds_divisor :
-  impl_backward_interval_quot (nb (N 100, N 100)) (nb itv_top) (nb (N 3, N 3)) =
-  (None, Some (N 26, N 33)).
+  view (impl_backward_interval_quot (nb (N 100, N 100)) (nb itv_top) (nb (N 3, N 3))) =
+  Some (None, Some (N 26, N 33)).
 
 Proof.
   reflexivity.
@@ -3335,20 +3299,26 @@ Qed.
     the join has nothing to return but a contradiction. The magnitude bound
     used to answer [[-20,-1]] here, which is sound but says nothing.
 
-    Which γ-empty pair the divisor comes back as is the one place where the
-    extracted [interval_quot_solve_divisor_split] and the [_unopt] it is
-    proved against part company
-    ([interval_quot_solve_divisor_split_gamma_eq]): this divisor classifies
-    [Neg], so the dispatch reports the negative half's [(0, -1)] where the
-    left-biased [join_possibly_bottom] reported the positive half's [(1, 0)].
-    Both are ⊥.
+    At the interface this is one [Bot]. Which γ-empty *pair* the raw
+    components come back as is the one place where the extracted
+    [interval_quot_solve_divisor_split] and the [_unopt] it is proved against
+    part company ([interval_quot_solve_divisor_split_gamma_eq]): this divisor
+    classifies [Neg], so the dispatch reports the negative half's [(0, -1)]
+    where the left-biased [join_possibly_bottom] reported the positive half's
+    [(1, 0)]. Both are ⊥, and the hoisting is what makes the difference
+    invisible to a caller rather than merely harmless — which is checked on
+    the raw components below, since the packaged answer no longer shows it.
  *)
 Example backward_quot_divisor_nonzero_neg :
-  impl_backward_interval_quot (nb (N 0, N 100)) (nb ((WithTop.Top, N 0) : interval))
-    (nb (N 5, N 5)) = (Some (N 1, N 0), Some (N 0, N (-1))).
+  backward_interval_quot_dividend (nb (N 0, N 100))
+    (nb ((WithTop.Top, N 0) : interval)) (nb (N 5, N 5)) = (N 1, N 0)
+  /\ backward_interval_quot_divisor (nb (N 0, N 100))
+       (nb ((WithTop.Top, N 0) : interval)) (nb (N 5, N 5)) = (N 0, N (-1))
+  /\ impl_backward_interval_quot (nb (N 0, N 100))
+       (nb ((WithTop.Top, N 0) : interval)) (nb (N 5, N 5)) = WithBottom.Bot.
 
 Proof.
-  reflexivity.
+  split; [reflexivity | split; reflexivity].
 Qed.
 
 (**
@@ -3362,8 +3332,8 @@ Qed.
     *incoming* [y ∈ [-2,2]] answered [[0,11]].
  *)
 Example backward_quot_divisor_straddling_zero :
-  impl_backward_interval_quot (nb (N 0, N 100)) (nb (N (-2), N 2)) (nb (N 5, N 5)) =
-  (Some (N 5, N 11), Some (N 1, N 2)).
+  view (impl_backward_interval_quot (nb (N 0, N 100)) (nb (N (-2), N 2)) (nb (N 5, N 5))) =
+  Some (Some (N 5, N 11), Some (N 1, N 2)).
 
 Proof.
   reflexivity.
@@ -3378,8 +3348,8 @@ Qed.
     This is the case the dividend used to get wrong.
  *)
 Example backward_quot_dividend_block_gap :
-  impl_backward_interval_quot (nb (N 12, N 16)) (nb (N 2, N 3)) (nb (N 5, N 5)) =
-  (Some (N 15, N 16), Some (N 3, N 3)).
+  view (impl_backward_interval_quot (nb (N 12, N 16)) (nb (N 2, N 3)) (nb (N 5, N 5))) =
+  Some (Some (N 15, N 16), Some (N 3, N 3)).
 
 Proof.
   reflexivity.
@@ -3389,8 +3359,8 @@ Qed.
     Nothing to learn.
  *)
 Example backward_quot_learns_nothing :
-  impl_backward_interval_quot (nb (N 0, N 10)) (nb (N 1, N 1)) (nb (N 0, N 10)) =
-  (None, None).
+  view (impl_backward_interval_quot (nb (N 0, N 10)) (nb (N 1, N 1)) (nb (N 0, N 10))) =
+  Some (None, None).
 
 Proof.
   reflexivity.
@@ -3423,7 +3393,7 @@ Qed.
     sign-definite, 20 559 of 361 179 triples fail, the same count in each
     quadrant. What survives is bestness at γ, where the operands *are*
     intervals and the holes cannot arise; the same brute force finds that
-    exact on every box ([todo/quot_backward_divisor.md] §5).
+    exact on every box.
  *)
 
 Section Alpha_incompleteness.

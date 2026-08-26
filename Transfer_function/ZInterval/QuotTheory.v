@@ -1290,7 +1290,7 @@ Qed.
     their proofs: it is forced.  What *can* be recovered is α-completeness
     relative to the nearest-to-zero bounds of the divisor's two sign halves —
     which is precisely the extra information a congruence or known-bits
-    component supplies (see [todo/quot_alpha_completeness_shape.md]). *)
+    component supplies. *)
 
 Example quot_across_no_alpha_complete :
   ~ (exists f : interval -> interval -> interval,
