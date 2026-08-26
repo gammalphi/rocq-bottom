@@ -25,7 +25,7 @@
    the code does not trigger any division by zero error when extracted.
 
    Divisor sign facts come from the typed [classify_divisor] payload
-   ([pos_interval] / [neg_interval] / [across_interval]), not from after-the-
+   ([strictly_positive_interval] / [strictly_negative_interval] / [across_interval]), not from after-the-
    fact inversion lemmas. MAYBE: Change this as this may make the extracted code
    more efficient? *)
 
@@ -133,7 +133,7 @@ Qed.
     halves.  This is what makes the interval-only case the [m := -1], [p := 1]
     instance of the split lemmas below. *)
 Lemma gamma_itv_neg_half (l h : WithTop.with_top Z) :
-  high_pos h ->
+  is_high_strictly_positive h ->
   γ[itv] (l, WithTop.NotTop (-1)) ⊆⊇ {[ z | z ∈ γ[itv] (l, h) /\ z < 0 ]}.
 Proof.
   move=> Hh; split=> z; case: l => [|l]; case: h Hh => [|h] Hh;
@@ -141,7 +141,7 @@ Proof.
 Qed.
 
 Lemma gamma_itv_pos_half (l h : WithTop.with_top Z) :
-  low_neg l ->
+  is_low_strictly_negative l ->
   γ[itv] (WithTop.NotTop 1, h) ⊆⊇ {[ z | z ∈ γ[itv] (l, h) /\ 0 < z ]}.
 Proof.
   move=> Hl; split=> z; case: l Hl => [|l] Hl; case: h => [|h];
@@ -153,7 +153,7 @@ Qed.
     non-bottom, and it best-abstracts the corresponding sign-restricted part
     of γ.  Bundled because the three are always wanted together. *)
 Lemma across_neg_half_alpha (l h : WithTop.with_top Z) :
-  low_neg l -> high_pos h ->
+  is_low_strictly_negative l -> is_high_strictly_positive h ->
   (-1) ∈ γ[itv] (l, h)
   /\ non_bottom (l, WithTop.NotTop (-1))
   /\ IsAlpha (A:=itv) (l, WithTop.NotTop (-1))
@@ -170,7 +170,7 @@ Proof.
 Qed.
 
 Lemma across_pos_half_alpha (l h : WithTop.with_top Z) :
-  low_neg l -> high_pos h ->
+  is_low_strictly_negative l -> is_high_strictly_positive h ->
   1 ∈ γ[itv] (l, h)
   /\ non_bottom (WithTop.NotTop 1, h)
   /\ IsAlpha (A:=itv) (WithTop.NotTop 1, h)
@@ -237,31 +237,31 @@ Qed.
   result = [l2/h1, h2/l1]. The two obligations are the divisor's bounds
   being non-zero: the one its type names by its sign, the other because
   [non_bottom] orders the two. *)
-Program Definition interval_quot_pos (i2 : interval) (i1 : pos_interval) : interval :=
+Program Definition interval_quot_pos (i2 : interval) (i1 : strictly_positive_interval) : interval :=
   let (l2, h2) := i2 in
   let '(l1, h1) := i1 in
   (quot_bound l2 h1 _, quot_bound h2 l1 _).
 
 (** Quarter functions: both dividend and divisor have definite sign. *)
 
-Definition interval_quot_neg_pos (i2 : interval) (i1 : pos_interval) : interval :=
+Definition interval_quot_neg_pos (i2 : interval) (i1 : strictly_positive_interval) : interval :=
   interval_opp (interval_quot_pos (interval_opp i2) i1).
 
-Program Definition interval_quot_pos_neg (i2 : interval) (i1 : neg_interval) : interval :=
+Program Definition interval_quot_pos_neg (i2 : interval) (i1 : strictly_negative_interval) : interval :=
   interval_opp (interval_quot_pos i2 (interval_opp i1)).
 
-Program Definition interval_quot_neg_neg (i2 : interval) (i1 : neg_interval) : interval :=
+Program Definition interval_quot_neg_neg (i2 : interval) (i1 : strictly_negative_interval) : interval :=
   interval_quot_pos (interval_opp i2) (interval_opp i1).
 
 (** Across-dividend functions: dividend crosses zero, divisor has definite sign.
     Split the dividend at 0. *)
 
-Definition interval_quot_across_pos (i2 : interval) (i1 : pos_interval) : interval :=
+Definition interval_quot_across_pos (i2 : interval) (i1 : strictly_positive_interval) : interval :=
   ZInterval.join
     (interval_quot_neg_pos (fst i2, WithTop.NotTop 0) i1)
     (interval_quot_pos (WithTop.NotTop 0, snd i2) i1).
 
-Definition interval_quot_across_neg (i2 : interval) (i1 : neg_interval) : interval :=
+Definition interval_quot_across_neg (i2 : interval) (i1 : strictly_negative_interval) : interval :=
   ZInterval.join
     (interval_quot_neg_neg (fst i2, WithTop.NotTop 0) i1)
     (interval_quot_pos_neg (WithTop.NotTop 0, snd i2) i1).
@@ -272,15 +272,15 @@ Definition interval_quot_across_neg (i2 : interval) (i1 : neg_interval) : interv
     obligations say. *)
 
 Definition interval_quot_pos_across (i2 : interval)
-  (n : neg_interval) (p : pos_interval) : interval :=
+  (n : strictly_negative_interval) (p : strictly_positive_interval) : interval :=
   ZInterval.join (interval_quot_pos_neg i2 n) (interval_quot_pos i2 p).
 
 Definition interval_quot_neg_across (i2 : interval)
-  (n : neg_interval) (p : pos_interval) : interval :=
+  (n : strictly_negative_interval) (p : strictly_positive_interval) : interval :=
   ZInterval.join (interval_quot_neg_neg i2 n) (interval_quot_neg_pos i2 p).
 
 Definition interval_quot_across_across (i2 : interval)
-  (n : neg_interval) (p : pos_interval) : interval :=
+  (n : strictly_negative_interval) (p : strictly_positive_interval) : interval :=
   ZInterval.join (interval_quot_across_neg i2 n) (interval_quot_across_pos i2 p).
 
 (** Optimized across-divisor functions.  These are ∓1-specific: they answer
@@ -402,7 +402,7 @@ Proof.
 Qed.
 
 Lemma interval_quot_pos_alpha_complete
-    (l2 : Z) (h2 : WithTop.with_top Z) (i1 : pos_interval) (S2 S1 : ℘ Z) :
+    (l2 : Z) (h2 : WithTop.with_top Z) (i1 : strictly_positive_interval) (S2 S1 : ℘ Z) :
   0 <= l2 ->
   (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
   IsAlpha (A:=itv) (WithTop.NotTop l2, h2) S2 ->
@@ -411,7 +411,7 @@ Lemma interval_quot_pos_alpha_complete
     (interval_quot_pos (WithTop.NotTop l2, h2) i1)
     (collecting_quot S2 S1).
 Proof.
-  (* A [pos_interval] with a [Top] low bound is refuted by [low_pos]; on
+  (* A [strictly_positive_interval] with a [Top] low bound is refuted by [is_low_strictly_positive]; on
      [NotTop] its payload is exactly [pos_itv]'s, so destructing it puts the
      divisor's bounds and sign facts in the context. *)
   move: i1 => [[[|l1] h1] [Hnb1 Hl1pos]]; first by case: Hl1pos.
@@ -496,7 +496,7 @@ Qed.
     defines each case as exactly that composition of [interval_opp]s. *)
 
 Lemma interval_quot_neg_pos_alpha_complete
-    (l2 : WithTop.with_top Z) (h2 : Z) (i1 : pos_interval) (S2 S1 : ℘ Z) :
+    (l2 : WithTop.with_top Z) (h2 : Z) (i1 : strictly_positive_interval) (S2 S1 : ℘ Z) :
   h2 <= 0 ->
   (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
   IsAlpha (A:=itv) (l2, WithTop.NotTop h2) S2 ->
@@ -515,7 +515,7 @@ Proof.
 Qed.
 
 Lemma interval_quot_pos_neg_alpha_complete
-    (l2 : Z) (h2 : WithTop.with_top Z) (i1 : neg_interval) (S2 S1 : ℘ Z) :
+    (l2 : Z) (h2 : WithTop.with_top Z) (i1 : strictly_negative_interval) (S2 S1 : ℘ Z) :
   0 <= l2 ->
   (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
   IsAlpha (A:=itv) (WithTop.NotTop l2, h2) S2 ->
@@ -534,7 +534,7 @@ Proof.
 Qed.
 
 Lemma interval_quot_neg_neg_alpha_complete
-    (l2 : WithTop.with_top Z) (h2 : Z) (i1 : neg_interval) (S2 S1 : ℘ Z) :
+    (l2 : WithTop.with_top Z) (h2 : Z) (i1 : strictly_negative_interval) (S2 S1 : ℘ Z) :
   h2 <= 0 ->
   (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
   IsAlpha (A:=itv) (l2, WithTop.NotTop h2) S2 ->
@@ -650,7 +650,7 @@ Local Ltac quot_signs :=
     this file.) *)
 
 Local Lemma interval_quot_across_pos_join_eq
-    (l2 h2 : WithTop.with_top Z) (m p : Z) (i1 : pos_interval) :
+    (l2 h2 : WithTop.with_top Z) (m p : Z) (i1 : strictly_positive_interval) :
   0 ∈ γ[glbtop] l2 -> 0 ∈ γ[lubtop] h2 -> m <= 0 -> 0 <= p ->
   ZInterval.join (interval_quot_neg_pos (l2, WithTop.NotTop m) i1)
                  (interval_quot_pos (WithTop.NotTop p, h2) i1)
@@ -670,7 +670,7 @@ Qed.
     non-positive dividend over a negative divisor is non-negative), but the
     inner ends are absorbed just the same. *)
 Local Lemma interval_quot_across_neg_join_eq
-    (l2 h2 : WithTop.with_top Z) (m p : Z) (i1 : neg_interval) :
+    (l2 h2 : WithTop.with_top Z) (m p : Z) (i1 : strictly_negative_interval) :
   0 ∈ γ[glbtop] l2 -> 0 ∈ γ[lubtop] h2 -> m <= 0 -> 0 <= p ->
   ZInterval.join (interval_quot_neg_neg (l2, WithTop.NotTop m) i1)
                  (interval_quot_pos_neg (WithTop.NotTop p, h2) i1)
@@ -690,7 +690,7 @@ Qed.
 (** Dividend crossing 0, divisor strictly positive: split the dividend at 0
     into a negative and a positive half. *)
 Lemma interval_quot_across_pos_alpha_complete
-    (l2 h2 : WithTop.with_top Z) (i1 : pos_interval) (S2 S1 : ℘ Z) :
+    (l2 h2 : WithTop.with_top Z) (i1 : strictly_positive_interval) (S2 S1 : ℘ Z) :
   0 ∈ γ[glbtop] l2 -> 0 ∈ γ[lubtop] h2 ->
   (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
   IsAlpha (A:=itv) (l2, h2) S2 ->
@@ -718,7 +718,7 @@ Qed.
 
 (** Mirror: dividend crossing 0, divisor strictly negative. *)
 Lemma interval_quot_across_neg_alpha_complete
-    (l2 h2 : WithTop.with_top Z) (i1 : neg_interval) (S2 S1 : ℘ Z) :
+    (l2 h2 : WithTop.with_top Z) (i1 : strictly_negative_interval) (S2 S1 : ℘ Z) :
   0 ∈ γ[glbtop] l2 -> 0 ∈ γ[lubtop] h2 ->
   (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
   IsAlpha (A:=itv) (l2, h2) S2 ->
@@ -768,7 +768,7 @@ Qed.
     [_abstract] corollary below. *)
 
 Lemma interval_quot_pos_across_split_alpha_complete
-    (l2 : Z) (h2 : WithTop.with_top Z) (n : neg_interval) (p : pos_interval)
+    (l2 : Z) (h2 : WithTop.with_top Z) (n : strictly_negative_interval) (p : strictly_positive_interval)
     (S2 S1 : ℘ Z) :
   0 <= l2 ->
   (exists c, c ∈ S2) ->
@@ -793,7 +793,7 @@ Qed.
 
 (** Mirror, for a non-positive dividend. *)
 Lemma interval_quot_neg_across_split_alpha_complete
-    (l2 : WithTop.with_top Z) (h2 : Z) (n : neg_interval) (p : pos_interval)
+    (l2 : WithTop.with_top Z) (h2 : Z) (n : strictly_negative_interval) (p : strictly_positive_interval)
     (S2 S1 : ℘ Z) :
   h2 <= 0 ->
   (exists c, c ∈ S2) ->
@@ -818,7 +818,7 @@ Qed.
 
 (** Divisor crossing 0, dividend non-negative: split the divisor at ±1.  The
     two halves are the sign-definite divisors the chain builds; their
-    [pos_interval] / [neg_interval] payloads come from the goal, so the sign
+    [strictly_positive_interval] / [strictly_negative_interval] payloads come from the goal, so the sign
     facts never have to be rebuilt here — [across_interval] carries them. *)
 Lemma interval_quot_pos_across_best
     (l2 : Z) (h2 : WithTop.with_top Z) (i1 : across_interval) (S2 : ℘ Z) :
@@ -983,7 +983,7 @@ Qed.
     each half is then sign-definite, and [interval_quot_across_{neg,pos}]
     handles the crossing dividend. *)
 Lemma interval_quot_across_across_split_alpha_complete
-    (l2 h2 : WithTop.with_top Z) (n : neg_interval) (p : pos_interval)
+    (l2 h2 : WithTop.with_top Z) (n : strictly_negative_interval) (p : strictly_positive_interval)
     (S2 S1 : ℘ Z) :
   0 ∈ γ[glbtop] l2 -> 0 ∈ γ[lubtop] h2 ->
   (exists c, c ∈ S2) ->
@@ -1028,7 +1028,7 @@ Qed.
     [divisor_snap] indirection: a domain that can split its divisor by sign gets
     the crossing case for free from the two halves. *)
 Lemma interval_quot_unopt_across_split (i2 : interval)
-    (n : neg_interval) (p : pos_interval) :
+    (n : strictly_negative_interval) (p : strictly_positive_interval) :
   interval_quot_unopt i2 (SnapAcross n p)
   = ZInterval.join (interval_quot_unopt i2 (SnapNeg n))
                    (interval_quot_unopt i2 (SnapPos p)).
@@ -1044,7 +1044,7 @@ Proof. rewrite /interval_quot_unopt; by case: (classify i2). Qed.
     this with its own numbers and inherits the quotient.
 
     The sign facts are not listed: they are already carried by the
-    [pos_interval] / [neg_interval] payloads, and [IsAlpha] forces the set
+    [strictly_positive_interval] / [strictly_negative_interval] payloads, and [IsAlpha] forces the set
     inside the corresponding γ. *)
 Definition divisor_snap_alpha (d : divisor_snap) (S1 : ℘ Z) : Prop :=
   match d with
@@ -1254,7 +1254,7 @@ Qed.
     notions (Abstraction.v); this is the witness that the second does not imply
     the first. *)
 Example interval_quot_not_exact :
-  ~ (forall (i2 : interval) (i1 : pos_interval),
+  ~ (forall (i2 : interval) (i1 : strictly_positive_interval),
        γ[itv] (interval_quot_pos i2 i1) ⊆ collecting_quot (γ[itv] i2) (γ[itv] (`i1))).
 Proof.
   move=> Hex.
