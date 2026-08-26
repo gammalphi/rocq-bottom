@@ -531,18 +531,18 @@ Qed.
     [rho = -((-r2) mod |n|)] (nonpositive dividend). Flagship example:
     [[0,100] ∩ (3 + 10ℤ)] rem [{10}] yields the point interval [[3,3]]. *)
 
-Lemma itv_nonnegb_spec (i : interval) (c : Z) :
-  itv_nonnegb i -> c ∈ γ[itv] i -> 0 <= c.
+Lemma itv_positive_or_zerob_spec (i : interval) (c : Z) :
+  itv_positive_or_zerob i -> c ∈ γ[itv] i -> 0 <= c.
 Proof.
-  rewrite /itv_nonnegb. case: i => [[|l] h] //.
+  rewrite /itv_positive_or_zerob. case: i => [[|l] h] //.
   move=> /Z.leb_le Hl [Hlo _].
   have : l <= c by exact: Hlo. lia.
 Qed.
 
-Lemma itv_nonposb_spec (i : interval) (c : Z) :
-  itv_nonposb i -> c ∈ γ[itv] i -> c <= 0.
+Lemma itv_negative_or_zerob_spec (i : interval) (c : Z) :
+  itv_negative_or_zerob i -> c ∈ γ[itv] i -> c <= 0.
 Proof.
-  rewrite /itv_nonposb. case: i => [l [|h]] //.
+  rewrite /itv_negative_or_zerob. case: i => [l [|h]] //.
   move=> /Z.leb_le Hh [_ Hhi].
   have : c <= h by exact: Hhi. lia.
 Qed.
@@ -565,25 +565,25 @@ Proof.
   have HN : 0 < Z.abs n by lia.
   have [j Hj] := proj1 (Zmod_divides m2 (Z.abs n) ltac:(lia)) Hdiv.
   have HNdvd : (Z.abs n | m2) by rewrite Hj; apply Z.divide_factor_l.
-  case Hnn: (itv_nonnegb i2).
+  case Hnn: (itv_positive_or_zerob i2).
   - move=> [= <-]. exists n.
     split; first exact: Hn0.
     split; first exact: is_singleton_sound a1 n Hsg.
     move=> c2 [Hc2i Hc2g].
     unfold_set in Hc2g.
-    have Hc2nn : 0 <= c2 := itv_nonnegb_spec i2 c2 Hnn Hc2i.
+    have Hc2nn : 0 <= c2 := itv_positive_or_zerob_spec i2 c2 Hnn Hc2i.
     have [k Hk] : exists k, c2 - r2 = k * Z.abs n
       := Z.divide_trans _ _ _ HNdvd Hc2g.
     rewrite -(Z_rem_abs_r c2 n).
     rewrite (Zrem_Zmod_pos c2 (Z.abs n) Hc2nn HN).
     have -> : c2 = r2 + k * Z.abs n by lia.
     exact: Z_mod_plus_full.
-  - case Hnp: (itv_nonposb i2) => // [= <-]. exists n.
+  - case Hnp: (itv_negative_or_zerob i2) => // [= <-]. exists n.
     split; first exact: Hn0.
     split; first exact: is_singleton_sound a1 n Hsg.
     move=> c2 [Hc2i Hc2g].
     unfold_set in Hc2g.
-    have Hc2np : c2 <= 0 := itv_nonposb_spec i2 c2 Hnp Hc2i.
+    have Hc2np : c2 <= 0 := itv_negative_or_zerob_spec i2 c2 Hnp Hc2i.
     have [k Hk] : exists k, c2 - r2 = k * Z.abs n
       := Z.divide_trans _ _ _ HNdvd Hc2g.
     rewrite -(Z.opp_involutive c2) (Z.rem_opp_l _ _ Hn0).
