@@ -345,13 +345,13 @@ Qed.
     ([classify_Across_inv], [ZIntervalTheory.v], gives the weaker non-strict
     reading and wants [non_bottom].) *)
 Lemma classify_Across_of_signs (l h : WithTop.with_top Z) :
-  low_neg l -> high_pos h -> classify (l, h) = Across.
+  is_low_strictly_negative l -> is_high_strictly_positive h -> classify (l, h) = Across.
 Proof.
   move: l h => [|a] [|b] /= Hl Hh; rewrite /classify; by bcase.
 Qed.
 
 Lemma classify_Across_signs (l h : WithTop.with_top Z) :
-  classify (l, h) = Across -> low_neg l /\ high_pos h.
+  classify (l, h) = Across -> is_low_strictly_negative l /\ is_high_strictly_positive h.
 Proof.
   move: l h => [|a] [|b]; rewrite /classify /= => H; (repeat split=> //); move: H; by bcase.
 Qed.
@@ -1089,7 +1089,7 @@ Qed.
 (** On a strict straddle the clamps hit ∓1 exactly, so the two halves are the
     ones the across theorems are stated about. *)
 Lemma itv_strictly_negative_part_across (l h : WithTop.with_top Z) :
-  high_pos h -> ZInterval.itv_strictly_negative_part (l, h) = (l, WithTop.NotTop (-1)).
+  is_high_strictly_positive h -> ZInterval.itv_strictly_negative_part (l, h) = (l, WithTop.NotTop (-1)).
 
 Proof.
   move=> Hh.
@@ -1099,7 +1099,7 @@ Proof.
 Qed.
 
 Lemma itv_strictly_positive_part_across (l h : WithTop.with_top Z) :
-  low_neg l -> ZInterval.itv_strictly_positive_part (l, h) = (WithTop.NotTop 1, h).
+  is_low_strictly_negative l -> ZInterval.itv_strictly_positive_part (l, h) = (WithTop.NotTop 1, h).
 
 Proof.
   move=> Hl.
@@ -1289,14 +1289,14 @@ Qed.
     [across_{neg,pos}_half_non_bottom] ([ZIntervalTheory.v]) supplies the ∓1
     caps. *)
 Lemma across_low_neg_of_half (l : WithTop.with_top Z) (m : Z) :
-  m < 0 -> non_bottom (l, WithTop.NotTop m) -> low_neg l.
+  m < 0 -> non_bottom (l, WithTop.NotTop m) -> is_low_strictly_negative l.
 
 Proof.
   move=> Hm; case: l => [|a] Hnb; [exact I | simpl in Hnb; simpl; lia].
 Qed.
 
 Lemma across_high_pos_of_half (p : Z) (h : WithTop.with_top Z) :
-  0 < p -> non_bottom (WithTop.NotTop p, h) -> high_pos h.
+  0 < p -> non_bottom (WithTop.NotTop p, h) -> is_high_strictly_positive h.
 
 Proof.
   move=> Hp; case: h => [|b] Hnb; [exact I | simpl in Hnb; simpl; lia].
@@ -1304,7 +1304,7 @@ Qed.
 
 (** An interval that misses [0] is strictly of one sign. *)
 Lemma itv_gammab_zero_false_sign (i0 : interval) :
-  itv_gammab i0 0 = false -> low_pos (fst i0) \/ high_neg (snd i0).
+  itv_gammab i0 0 = false -> is_low_strictly_positive (fst i0) \/ is_high_strictly_negative (snd i0).
 
 Proof.
   move: i0 => [l0 h0]; rewrite /itv_gammab /glb_gammab /lub_gammab /=.
@@ -1519,7 +1519,7 @@ Qed.
  *)
 Lemma interval_quot_solve_dividend_split_across_alpha_complete
     (l h : WithTop.with_top Z) (i0 : interval) (S1 S0 : ℘ Z) :
-  low_neg l -> high_pos h -> (exists c, c ∈ S1) -> (exists c, c ∈ S0) ->
+  is_low_strictly_negative l -> is_high_strictly_positive h -> (exists c, c ∈ S1) -> (exists c, c ∈ S0) ->
   binary_alpha_complete itv itv itv interval_quot_solve_dividend_split
     collecting_quot_solve_left (l, h) i0 S1 S0.
 
@@ -1631,7 +1631,7 @@ Qed.
 
     Both halves meet the incoming [i1] *before* the join, which is not a
     stylistic choice: meeting afterwards re-admits the points between the two
-    halves. See [todo/quot_backward_divisor.md] for the measurements.
+    halves. See [todo/done-quot_backward_divisor.md] for the measurements.
  *)
 
 (**
@@ -2225,62 +2225,11 @@ Qed.
     [join_lub_compat] ([AbstractionCombination.v]) at the interval domain,
     written on [non_bottomb] so that it stays in the computational core: a
     γ-empty half is dropped rather than contributing its stray bounds.
+
+    Membership through it, and its universal property, are in
+    [ZIntervalTheory.v] ([join_possibly_bottom_sound_l] / [_sound_r] /
+    [_lower_bound]) — backward rem was the third client, so they moved.
  *)
-
-(**
-    Both are [join_sound] ([AbstractLattice.v]) at the computational join,
-    which [itv_join_eq_al_join] identifies with the lattice's ⊔. Proved that
-    way rather than by cases on the bounds, so that they follow the lattice
-    rather than [ZInterval.join]'s definition.
- *)
-Lemma itv_join_sound_l (a b : interval) (c : Z) :
-  c ∈ γ[itv] a -> c ∈ γ[itv] (ZInterval.join a b).
-
-Proof.
-  rewrite itv_join_eq_al_join => Hc; by apply: join_sound; unfold_set; left.
-Qed.
-
-Lemma itv_join_sound_r (a b : interval) (c : Z) :
-  c ∈ γ[itv] b -> c ∈ γ[itv] (ZInterval.join a b).
-
-Proof.
-  rewrite itv_join_eq_al_join => Hc; by apply: join_sound; unfold_set; right.
-Qed.
-
-Lemma join_possibly_bottom_sound_l (a b : interval) (c : Z) :
-  c ∈ γ[itv] a -> c ∈ γ[itv] (join_possibly_bottom a b).
-
-Proof.
-  move=> Hc.
-  rewrite /join_possibly_bottom.
-  have Hnb : ZInterval.non_bottomb a by apply/non_bottombP; apply/non_bottom_non_empty; exists c.
-  rewrite Hnb.
-  case: (ZInterval.non_bottomb b) => //.
-  exact: itv_join_sound_l.
-Qed.
-
-Lemma join_possibly_bottom_sound_r (a b : interval) (c : Z) :
-  c ∈ γ[itv] b -> c ∈ γ[itv] (join_possibly_bottom a b).
-
-Proof.
-  move=> Hc.
-  rewrite /join_possibly_bottom.
-  have Hnb : ZInterval.non_bottomb b by apply/non_bottombP; apply/non_bottom_non_empty; exists c.
-  rewrite Hnb.
-  case: (ZInterval.non_bottomb a) => //.
-  exact: itv_join_sound_r.
-Qed.
-
-Lemma join_possibly_bottom_lower_bound (a b x : interval) :
-  a ⊑[itv] x -> b ⊑[itv] x -> join_possibly_bottom a b ⊑[itv] x.
-
-Proof.
-  move=> Ha Hb.
-  rewrite /join_possibly_bottom.
-  case: (ZInterval.non_bottomb a) => //.
-  case: (ZInterval.non_bottomb b) => //.
-  exact: join_lub.
-Qed.
 
 (**
     The precision counterpart of the three lemmas above:
@@ -2444,29 +2393,6 @@ Proof.
   - by split.
 Qed.
 
-(**
-    [Overapproximates] and [MostPrecise] are stated only through gamma, so a
-    gamma-equivalence carries them across. Generic, but kept here with their
-    only client rather than added to [Abstraction.v] unused — the rule of
-    [todo/quot_backward_divisor.md] §6.
- *)
-Lemma overapproximates_gamma_equiv `{A : abstraction C} (a b : A) (S : propset C) :
-  γ[A] a ⊆⊇ γ[A] b -> Overapproximates a S -> Overapproximates b S.
-
-Proof.
-  by move=> [Hab _] Hover c /Hover /Hab.
-Qed.
-
-Lemma most_precise_gamma_equiv `{A : abstraction C} (a b : A) (S : propset C) :
-  γ[A] a ⊆⊇ γ[A] b -> MostPrecise a S -> MostPrecise b S.
-
-Proof.
-  move=> [Hab Hba] [Hover Hopt].
-  split.
-  - exact: (overapproximates_gamma_equiv a b S (conj Hab Hba) Hover).
-  - move=> x Hx c Hc.
-    exact: (Hopt x Hx c (Hba c Hc)).
-Qed.
 
 Lemma backward_interval_quot_divisor_lower_bound (i2 i1 i0 : nb_interval) :
   backward_interval_quot_divisor i2 i1 i0 ⊑[itv] (`i1).
@@ -2551,7 +2477,7 @@ Proof.
     by exists c2, (Z.quot c2 c1); do 4 (split=> //).
 Qed.
 
-Lemma interval_quot_solve_divisor_pos_half_exact (i2 i1 i0 : interval) :
+Lemma interval_quot_solve_divisor_strictly_positive_half_exact (i2 i1 i0 : interval) :
   non_bottom i2 -> non_bottom i0 ->
   γ[itv] (ZInterval.meet (ZInterval.itv_strictly_positive_part i1)
     (interval_quot_solve_divisor_pos i2 i0)) ⊆⊇
@@ -2576,7 +2502,7 @@ Proof.
     + exact: (interval_quot_solve_divisor_pos_sound i2 i0 c2 c1 Hsign Hc2 Hq).
 Qed.
 
-Lemma interval_quot_solve_divisor_neg_half_exact (i2 i1 i0 : interval) :
+Lemma interval_quot_solve_divisor_strictly_negative_half_exact (i2 i1 i0 : interval) :
   non_bottom i2 -> non_bottom i0 ->
   γ[itv] (ZInterval.meet (ZInterval.itv_strictly_negative_part i1)
     (interval_quot_solve_divisor_neg i2 i0)) ⊆⊇
@@ -2630,7 +2556,7 @@ Qed.
     Bestness at γ is the ceiling here — α-completeness fails on every quadrant
     ([backward_quot_divisor_not_alpha_complete]) — and it matches the
     measurement (0 loose on all 3 581 577 boxes over [[-8,8]],
-    [todo/quot_backward_divisor.md]).
+    [todo/done-quot_backward_divisor.md]).
 
     The empty case is why this is [ternary_best] ([MostPrecise]) rather than a
     [BestAbstraction]: the function reports a contradiction by returning a
@@ -2652,16 +2578,16 @@ Proof.
       c ∈ collecting_quot_backward_right (γ[itv] i2) (γ[itv] i1) (γ[itv] i0) -> c <> 0
     by move=> c /backward_divisor_memE [].
   apply: (join_possibly_bottom_most_precise _ _ _ _ _ (propset_sign_split _ Hnz)).
-  - exact: interval_quot_solve_divisor_neg_half_exact.
-  - exact: interval_quot_solve_divisor_pos_half_exact.
+  - exact: interval_quot_solve_divisor_strictly_negative_half_exact.
+  - exact: interval_quot_solve_divisor_strictly_positive_half_exact.
 Qed.
 
 (**
     * The low-level refinement interface.
 
     Both refinements are meets — the divisor's is a meet inside each sign half
-    — so both sides of the [option] protocol are discharged by a "only ever
-    shrinks" lemma.
+    — so the "never grows the operand" side of the interface is discharged by
+    an "only ever shrinks" lemma on each.
  *)
 
 (**
@@ -2678,7 +2604,7 @@ Qed.
     ([backward_interval_quot_divisor_best]), and the covering lemma
     [itv_meet_is_alpha_covered] commutes hull with intersection under that
     condition. The covering lemma is generic, in [ZIntervalTheory.v], and
-    mentions no division; see [todo/quot_backward_dividend.md] §5.
+    mentions no division; see [todo/done-quot_backward_dividend.md] §5.
 
     [impl_backward_interval_quot] computes each sign half once and shares it
     between the two refinements, so this dependence on the divisor's
@@ -2849,7 +2775,7 @@ Proof.
   have [vp [hp [Hvp Hp]]] := interval_quot_solve_divisor_pos_low i2 i0.
   have Hfst : fst (interval_quot_solve_divisor_pos i2 i0) = WithTop.NotTop vp by rewrite Hp.
   rewrite -(itv_meet_strictly_positive_part_absorb i1 _ vp Hfst Hvp).
-  exact: interval_quot_solve_divisor_pos_half_exact.
+  exact: interval_quot_solve_divisor_strictly_positive_half_exact.
 Qed.
 
 Lemma interval_quot_dividend_from_divisor_half_pos_is_alpha (i2 i1 i0 : interval) :
@@ -2951,22 +2877,6 @@ Proof.
     split; first exact: Hq.
     split; last done.
     by rewrite /is_nonzero; lia.
-Qed.
-
-(**
-    The negative half, by the same argument on negated blocks: for [b < 0] the
-    dividends landing in [γ i0] are those landing in [γ (-i0)] under division
-    by [-b], which is a block again.
- *)
-Lemma quot_window_iff_neg (i0 : interval) (b c2 : Z) :
-  b < 0 -> (Z.quot c2 b ∈ γ[itv] i0 <-> c2 ∈ γ[itv] (quot_window (interval_opp i0) (- b))).
-
-Proof.
-  move=> Hb.
-  rewrite -(quot_window_iff (interval_opp i0) (- b) c2 ltac:(lia)).
-  rewrite gamma_interval_opp.
-  have -> : - Z.quot c2 (- b) = Z.quot c2 b by rewrite (Z.quot_opp_r c2 b ltac:(lia)); lia.
-  by [].
 Qed.
 
 Lemma quot_dividend_F_neg_exact (i2 i1 i0 : interval) :
