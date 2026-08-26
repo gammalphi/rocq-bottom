@@ -136,9 +136,49 @@ Section Interval_opp.
               interval_opp_sound interval_opp_sound a S).
   Qed.
 
+  (** ** Best abstraction transport on the collapsed-bottom domain.
+
+      The leaf bestness lemmas of the backward transfer functions that take
+      the [bottom] contradiction branch ([Z.rem], the quotient quadrants) are
+      stated on [itv_canon_ad], which has a least element — raw [itv] does
+      not, so [bottom] is α of ∅ only on the canon domain. The sign-cut
+      transports those leaves rest on must therefore run on [itv_canon_ad]
+      too. [itv_canon_ad] shares [γ] and the carrier with [itv]
+      ([ZIntervalTheory.v]), and has [ExactOrder], so
+      [bijection_monotone_of_exact_order] supplies the order hypotheses for
+      free — this is the same shape as [is_alpha_cong_opp_iff]. *)
+
+  (** Same soundness on the collapsed domain (γ and carrier unchanged). *)
+  Lemma itv_canon_opp_sound :
+    unary_overapproximation itv_canon_ad itv_canon_ad interval_opp (collecting_forward Z.opp).
+  Proof. exact: interval_opp_sound. Qed.
+
+  Lemma itv_canon_opp_monotone (a b : interval) :
+    a ⊑[itv_canon_ad] b -> interval_opp a ⊑[itv_canon_ad] interval_opp b.
+  Proof.
+    exact: (bijection_monotone_of_exact_order itv_canon_ad Z.opp Z.opp
+              interval_opp interval_opp
+              Z.opp_involutive interval_opp_involutive
+              itv_canon_opp_sound itv_canon_opp_sound a b).
+  Qed.
+
+  (** α transports through [interval_opp] / [Z.opp] on [itv_canon_ad].  Twin of
+      [is_alpha_opp_iff] on raw [itv]; needed because a canon-domain α is not
+      in general an [itv]-α when the abstract side is [bottom]. *)
+  Lemma is_alpha_itv_canon_opp_iff (a : interval) (S : ℘ Z) :
+    IsAlpha (A:=itv_canon_ad) a S <->
+    IsAlpha (A:=itv_canon_ad) (interval_opp a) {[ z | -z ∈ S ]}.
+  Proof.
+    exact: (is_alpha_bijection_iff itv_canon_ad Z.opp Z.opp interval_opp interval_opp
+              Z.opp_involutive Z.opp_involutive
+              interval_opp_involutive interval_opp_involutive
+              itv_canon_opp_monotone itv_canon_opp_monotone
+              itv_canon_opp_sound itv_canon_opp_sound a S).
+  Qed.
+
   (** Negating a sign-definite interval flips its type.  Only the proofs need
       this: in [ZIntervalOps.v] the [Program] coercion builds it inline. *)
-  Program Definition opp_neg_pos (i : neg_interval) : pos_interval :=
+  Program Definition opp_neg_pos (i : strictly_negative_interval) : strictly_positive_interval :=
     interval_opp i.
   Next Obligation.
     move: i => [[[|l] [|h]] [Hnb Hh]] //=; simpl in Hnb, Hh; split=> //; lia.
@@ -148,6 +188,43 @@ Section Interval_opp.
   Lemma interval_opp_preserves_non_bottom i:
     non_bottom i -> non_bottom (interval_opp i).
   Proof. move: i => [[|l] [|h]] //=; lia. Qed.
+
+  (** ** Which operations are odd, and which are even, under negation.
+
+      The sign-case transports in [MulTheory.v], [QuotTheory.v] and
+      [QuotBackwardTheory.v] all run on the same two laws: an *odd* operation
+      lets [interval_opp] through ([interval_opp_meet],
+      [interval_opp_strictly_positive_part], [collecting_mul_opp_{l,r}],
+      [collecting_quot_opp_{l,r}]), and an *even* one absorbs it
+      ([itv_max_abs_opp], [itv_gammab_opp_zero], [interval_mul_opp_opp],
+      [interval_quot_solve_dividend_opp_opp]).
+
+      They are deliberately *not* a rewrite database.  Two reasons, both
+      observed rather than guessed: half of them are conditional on
+      [non_bottom], so [autorewrite] would fail silently wherever the side
+      condition is not to hand; and the call sites want both orientations —
+      [interval_quot_solve_divisor_neg_eq] rewrites [interval_opp_meet]
+      backwards to *expose* an [interval_opp], while
+      [interval_quot_dividend_from_divisor_half_neg_is_alpha] rewrites it
+      forwards to *eliminate* one.  A database has one orientation.
+
+      [classify] is the awkward member: it is **not** odd.  It answers [Pos]
+      on the singleton [{0}], whose negation is itself, and on any γ-empty
+      [(l, h)] with [h <= 0 <= l].  Excluding both — [non_bottom] and
+      [0 ∉ γ i] — is exactly enough, and neither hypothesis can be dropped. *)
+  Definition classification_opp (c : classification) : classification :=
+    match c with Pos => Neg | Neg => Pos | Across => Across end.
+
+  Lemma classify_opp (i : interval) :
+    non_bottom i -> ZInterval.itv_gammab i 0 = false ->
+    classify (interval_opp i) = classification_opp (classify i).
+  Proof.
+    move: i => [[|l] [|h]] Hnb Hz;
+      move: Hnb Hz;
+      rewrite /ZInterval.itv_gammab /ZInterval.glb_gammab /ZInterval.lub_gammab
+              /interval_opp /bound_opp /classify /classification_opp /= ?Z.geb_leb;
+      repeat (case: Z.leb_spec => ?) => //=; lia.
+  Qed.
 
   Program Definition nb_interval_opp (i : nb_interval) : nb_interval := interval_opp i.
   Next Obligation.
