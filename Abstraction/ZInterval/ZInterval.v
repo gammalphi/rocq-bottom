@@ -266,20 +266,21 @@ Definition classify (i:interval) :=
     [Top] low bound is -∞ and so never positive, a [Top] high bound is
     +∞ and so never negative. Either way [Top] is not [0], which is all
     [quot_bound] asks of it. *)
-Definition low_pos  (b : WithTop.with_top Z) : Prop :=
+(* What it does is testing the sign of the low/high bound of an interval. *)
+Definition is_low_strictly_positive  (b : WithTop.with_top Z) : Prop :=
   match b with WithTop.Top => False | WithTop.NotTop z => 0 < z end.
-Definition high_pos (b : WithTop.with_top Z) : Prop :=
+Definition is_high_strictly_positive (b : WithTop.with_top Z) : Prop :=
   match b with WithTop.Top => True  | WithTop.NotTop z => 0 < z end.
-Definition low_neg  (b : WithTop.with_top Z) : Prop :=
+Definition is_low_strictly_negative  (b : WithTop.with_top Z) : Prop :=
   match b with WithTop.Top => True  | WithTop.NotTop z => z < 0 end.
-Definition high_neg (b : WithTop.with_top Z) : Prop :=
+Definition is_high_strictly_negative (b : WithTop.with_top Z) : Prop :=
   match b with WithTop.Top => False | WithTop.NotTop z => z < 0 end.
 
 (** An interval with a definite sign. [across] needs no [non_bottom] (it is
     redundant with the bounds). All three erase to [interval]. *)
-Definition pos_interval : Type := { i : interval | non_bottom i /\ low_pos (fst i) }.
-Definition neg_interval : Type := { i : interval | non_bottom i /\ high_neg (snd i) }.
-Definition across_interval : Type := { i : interval | low_neg (fst i) /\ high_pos (snd i) }.
+Definition strictly_positive_interval : Type := { i : interval | non_bottom i /\ is_low_strictly_positive (fst i) }.
+Definition strictly_negative_interval : Type := { i : interval | non_bottom i /\ is_high_strictly_negative (snd i) }.
+Definition across_interval : Type := { i : interval | is_low_strictly_negative (fst i) /\ is_high_strictly_positive (snd i) }.
 
 (** Indexed by the interval being classified. [DivPos]/[DivNeg] carry a payload
     because they sanitize : [(NotTop 0, h)] classifies as [DivPos (NotTop 1,
@@ -287,10 +288,10 @@ Definition across_interval : Type := { i : interval | low_neg (fst i) /\ high_po
     carry only the two sign facts, which are [Prop] and erase. MAYBE: separate
     sanitization and classification could be make the code cleaner. *)
 Inductive divisor_classification (i : interval) : Type :=
-  | DivPos : pos_interval -> divisor_classification i
-  | DivNeg : neg_interval -> divisor_classification i
+  | DivPos : strictly_positive_interval -> divisor_classification i
+  | DivNeg : strictly_negative_interval -> divisor_classification i
   | DivZero : divisor_classification i
-  | DivAcross : low_neg (fst i) -> high_pos (snd i) -> divisor_classification i.
+  | DivAcross : is_low_strictly_negative (fst i) -> is_high_strictly_positive (snd i) -> divisor_classification i.
 
 Arguments DivPos {i}. Arguments DivNeg {i}.
 Arguments DivZero {i}. Arguments DivAcross {i}.
@@ -309,10 +310,10 @@ Arguments DivZero {i}. Arguments DivAcross {i}.
     lets the crossing branch join with plain [ZInterval.join] — a hull is the
     least upper bound only when both sides are inhabited. *)
 Inductive divisor_snap : Type :=
-  | SnapPos : pos_interval -> divisor_snap
-  | SnapNeg : neg_interval -> divisor_snap
+  | SnapPos : strictly_positive_interval -> divisor_snap
+  | SnapNeg : strictly_negative_interval -> divisor_snap
   | SnapZero : divisor_snap
-  | SnapAcross : neg_interval -> pos_interval -> divisor_snap.
+  | SnapAcross : strictly_negative_interval -> strictly_positive_interval -> divisor_snap.
 
 (** The interval a classification actually describes: the sanitized payload in
     the sign-definite cases, and — uniformly — the hull of the two halves in the
