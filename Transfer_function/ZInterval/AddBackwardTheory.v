@@ -234,7 +234,7 @@ Proof.
      [ternary_*] lemmas below are about. *)
   move=> i2 i1 i0.
   rewrite /impl_backward_interval_add impl_backward_itv_solve_eq. move: i2 i1 i0.
-  apply: (impl_backward_itv_exact
+  apply: (impl_backward_itv_exact nbitv
             backward_interval_add_left backward_interval_add_right _ _
             (@collecting_binary_backward_empty_iff _ _ _ Z.add));
     try (move=> i2 i1 i0; exact: itv_meet_lower_bound_l).
@@ -252,7 +252,7 @@ Proof.
      [ternary_*] lemmas below are about. *)
   move=> i2 i1 i0.
   rewrite /impl_backward_interval_sub impl_backward_itv_solve_eq. move: i2 i1 i0.
-  apply: (impl_backward_itv_exact
+  apply: (impl_backward_itv_exact nbitv
             backward_interval_sub_left backward_interval_sub_right _ _
             (@collecting_binary_backward_empty_iff _ _ _ Z.sub));
     try (move=> i2 i1 i0; exact: itv_meet_lower_bound_l).
