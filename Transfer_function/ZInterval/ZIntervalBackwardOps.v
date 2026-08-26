@@ -11,7 +11,12 @@ From Stdlib Require Import ZArith Lia.
 Require Import
   base                       (* the [`x] notation for [proj1_sig] *)
   AbstractionCombination
+  Primitives                 (* [fdiv_non_zero] / [cdiv_non_zero], for mul *)
+  Quadrivalent               (* the result operand of backward [eqb] / [leb] *)
   ZInterval.
+(* Qualified: [Backward.binary_result] and friends would otherwise shadow
+   nothing in particular, but the qualifier is what says where to look. *)
+Require Backward.
 Require Import Transfer_function.ZInterval.ZIntervalOps.
 
 Open Scope Z_scope.
@@ -123,23 +128,34 @@ Definition refine_by (i : nb_interval) (solve : interval) : interval :=
     Note the argument order of the [_right] case of [sub]: the inverse
     is [fun c0 c2 => c2 - c0], not [Z.sub]. *)
 
+(** The solve sets, named apart from the meet that follows them: the
+    interface takes these ([impl_backward_itv_solve]), while the
+    [backward_interval_*] below are the meet applied to them and are what the
+    [ternary_*] theorems in [AddBackwardTheory.v] are stated on. Two views of
+    one function. *)
+
+Definition solve_add_left  (i2 i1 i0 : nb_interval) : interval := interval_sub (`i0) (`i1).
+Definition solve_add_right (i2 i1 i0 : nb_interval) : interval := interval_sub (`i0) (`i2).
+Definition solve_sub_left  (i2 i1 i0 : nb_interval) : interval := interval_add (`i0) (`i1).
+Definition solve_sub_right (i2 i1 i0 : nb_interval) : interval := interval_sub (`i2) (`i0).
+
 Definition backward_interval_add_left (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i2 (interval_sub (`i0) (`i1)).
+  refine_by i2 (solve_add_left i2 i1 i0).
 
 Definition backward_interval_add_right (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i1 (interval_sub (`i0) (`i2)).
+  refine_by i1 (solve_add_right i2 i1 i0).
 
 Definition backward_interval_sub_left (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i2 (interval_add (`i0) (`i1)).
+  refine_by i2 (solve_sub_left i2 i1 i0).
 
 Definition backward_interval_sub_right (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i1 (interval_sub (`i2) (`i0)).
+  refine_by i1 (solve_sub_right i2 i1 i0).
 
 Definition impl_backward_interval_add :=
-  impl_backward_itv backward_interval_add_left backward_interval_add_right.
+  impl_backward_itv_solve solve_add_left solve_add_right.
 
 Definition impl_backward_interval_sub :=
-  impl_backward_itv backward_interval_sub_left backward_interval_sub_right.
+  impl_backward_itv_solve solve_sub_left solve_sub_right.
 
 (** * Backward [Z.mul]. See [MulBackwardTheory.v].
 
