@@ -743,6 +743,17 @@ Proof.
     exact: (Hopt x Hx c (Hba c Hc)).
 Qed.
 
+(** The dual of [most_precise_gamma_equiv]: replacing the *set* by an
+    equivalent one preserves being most precise for it.  Both halves of
+    [MostPrecise] are stated through γ and S alone, so both transport. *)
+Lemma most_precise_set_equiv `{A : abstraction C} (a : A) (S S' : propset C) :
+  S ⊆⊇ S' -> MostPrecise a S -> MostPrecise a S'.
+Proof.
+  move=> [H1 H2] [Hover Hopt]. split.
+  - move=> c Hc. by apply: Hover; apply: H2.
+  - move=> b Hb. apply: Hopt => c Hc. by apply: Hb; apply: H1.
+Qed.
+
 Lemma exactly_represents_gamma_equiv `{A : abstraction C} (a b : A) (S : propset C) :
   γ[A] a ⊆⊇ γ[A] b -> ExactlyRepresents a S -> ExactlyRepresents b S.
 Proof.
