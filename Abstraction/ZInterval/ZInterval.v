@@ -120,10 +120,46 @@ Definition itv_strictly_negative_part (i : interval) : interval :=
 Definition itv_strictly_positive_part (i : interval) : interval :=
   let (l, h) := i in (clamp_lower_bound 1 l, h).
 
-(** Structural equality of intervals. Used by the backward transfer
-    functions to report "nothing learned" ([None]) in the low-level
-    [option]-based refinement interface; it is not a γ-level test (two
-    distinct γ-empty intervals compare unequal). *)
+(** The sign halves cut at [0] rather than at ∓1.  [Z.rem] splits its
+    *dividend* here: [Z.rem 0 d = 0] belongs to both halves, so neither has to
+    drop it, and the split is exact where the ∓1 one would lose the value [0].
+    The divisor keeps the ∓1 cut, which is what removes the zero divisors. *)
+Definition itv_negative_or_zero_part (i : interval) : interval :=
+  let (l, h) := i in (l, clamp_upper_bound 0 h).
+
+Definition itv_positive_or_zero_part (i : interval) : interval :=
+  let (l, h) := i in (clamp_lower_bound 0 l, h).
+
+(** The clamped bound of each sign half, as the [Z] it always is:
+    [clamp_lower_bound 1] and [clamp_upper_bound (-1)] never yield [Top], so
+    these need no unreachable branch and no [Prop] to eliminate.
+
+    Backward [Z.mul] wants them.  Its solve step divides *by* the multiplier,
+    so the endpoint it divides by is a value and not a bound — unlike
+    [quot_bound], whose divisor is an interval bound and which therefore has
+    to give [Top] a meaning. *)
+Definition strictly_positive_part_low (b : WithTop.with_top Z) : Z :=
+  match b with WithTop.Top => 1 | WithTop.NotTop z => Z.max z 1 end.
+
+Definition strictly_negative_part_high (b : WithTop.with_top Z) : Z :=
+  match b with WithTop.Top => -1 | WithTop.NotTop z => Z.min z (-1) end.
+
+Lemma strictly_positive_part_low_pos (b : WithTop.with_top Z) : 0 < strictly_positive_part_low b.
+Proof. destruct b; simpl; lia. Qed.
+
+Lemma strictly_negative_part_high_neg (b : WithTop.with_top Z) : strictly_negative_part_high b < 0.
+Proof. destruct b; simpl; lia. Qed.
+
+(** The form the division bounds ask for, [Z.lt_neq] being oriented the
+    other way. *)
+Lemma strictly_positive_part_low_nz (b : WithTop.with_top Z) : strictly_positive_part_low b <> 0.
+Proof. destruct b; simpl; lia. Qed.
+
+Lemma strictly_negative_part_high_nz (b : WithTop.with_top Z) : strictly_negative_part_high b <> 0.
+Proof. destruct b; simpl; lia. Qed.
+
+(** Structural equality of intervals, exported through [ZIntervalAPI.equiv].
+    It is not a γ-level test: two distinct γ-empty intervals compare unequal. *)
 Definition bound_equal (a b : WithTop.with_top Z) : bool :=
   match a, b with
   | WithTop.Top, WithTop.Top => true
