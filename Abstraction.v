@@ -752,7 +752,7 @@ Qed.
 
 
 Lemma exact_is_most_precise
-  `{A:abstract_domain C} (αS : A) (S : propset C) :
+  `{A:abstraction C} (αS : A) (S : propset C) :
   ExactlyRepresents αS S -> MostPrecise αS S.
 Proof.
   move=> [Hunder Hover]. split.
