@@ -1,9 +1,22 @@
 (* Primitives.v - Additional Rocq operations, directly mapping to native OCaml
 primitives. *)
 
-From Stdlib Require Import ZArith.
+From Stdlib Require Import ZArith Lia.
 
 Open Scope Z_scope.
+
+(** The two ways a sign becomes the [<> 0] the divisions below ask for.
+    [Z.lt_neq] covers the negative case on the nose but yields [0 <> c] in the
+    positive one, which is the wrong orientation, so both are named here.
+
+    The negative form takes the *magnitude*: its callers work on magnitudes and
+    negate at the end, so [0 < c] is what they hold and [- c <> 0] is what they
+    owe. *)
+Lemma strictly_positive_non_zero (c : Z) : 0 < c -> c <> 0.
+Proof. lia. Qed.
+
+Lemma strictly_negative_non_zero (c : Z) : 0 < c -> - c <> 0.
+Proof. lia. Qed.
 
 (** Truncated (C99) division as the partial function it is in OCaml: the
     proof erases, so this extracts to zarith's [Z.div] itself, rather than
