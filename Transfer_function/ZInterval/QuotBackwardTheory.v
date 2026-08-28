@@ -73,6 +73,7 @@ Require Import ZInterval.
 Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.ZIntervalOps.
 Require Import Transfer_function.ZInterval.ZIntervalBackwardOps.
+Require Import Transfer_function.ZInterval.BackwardInterface.
 Require Import Transfer_function.ZInterval.AddTheory.
 (* [interval_opp_preserves_non_bottom], for the divisor's negative half. *)
 Require Import Transfer_function.ZInterval.MulTheory.
