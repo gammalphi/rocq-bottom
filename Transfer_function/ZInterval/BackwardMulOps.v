@@ -208,6 +208,20 @@ Definition mul_clamp_mag (i0 : interval) : option Z :=
   | (WithTop.NotTop a, WithTop.NotTop b) => Some (Z.max (Z.abs a) (Z.abs b))
   end.
 
+(** The clamp magnitude is a magnitude: non-negative.  What [mul_snap_threshold]
+    needs to call [sqrt_positive_or_zero]. *)
+Lemma mul_clamp_mag_nonneg (i0 : interval) (m : Z) :
+  mul_clamp_mag i0 = Some m -> 0 <= m.
+Proof.
+  destruct i0 as [a0 b0]; simpl.
+  destruct a0 as [|a]; destruct b0 as [|b]; simpl; intros H.
+  - discriminate.
+  - injection H; intros; subst; exact (Z.abs_nonneg b).
+  - injection H; intros; subst; exact (Z.abs_nonneg a).
+  - injection H; intros; subst.
+    pose proof (Z.le_max_l (Z.abs a) (Z.abs b)). pose proof (Z.abs_nonneg a). lia.
+Qed.
+
 (** The far endpoint of the multiplier half — the largest-magnitude
     multiplier the hull or scan will evaluate [B] at. [mul_pos_hi] is for
     a positive half (far = high bound); [mul_neg_lo] is for a negative
@@ -498,11 +512,22 @@ Definition mul_blk_start_blk (i0 B : interval) : Z :=
     linear, phase 2 jumps. The [None] case (unbounded [γ i0]) returns 0
     (always jump), but [mul_scan_hull_pos] answers ⊤ before any scan runs
     there, so it never executes. *)
-Definition mul_snap_threshold (i0 : interval) : Z :=
+(* [mul_snap_threshold] is the one [Program Definition] here whose obligation
+   needs the scrutinee equation [mul_clamp_mag i0 = Some m] (to prove
+   [0 <= m]), so it re-enables the dependent match compilation the file's
+   [Unset Program Cases] disables — and pays the [filtered_var] wrapper in the
+   extraction, which is fine on a function this small. *)
+#[local] Set Program Cases.
+#[local] Obligation Tactic :=
+  intros i0 m Hm H; symmetry in H; pose proof (mul_clamp_mag_nonneg i0 Hm H); lia.
+Program Definition mul_snap_threshold (i0 : interval) : Z :=
   match mul_clamp_mag i0 with
   | None => 0
-  | Some m => Z.sqrt (m * 2) + 1
+  | Some m => sqrt_positive_or_zero (m * 2) _ + 1
   end.
+#[local] Obligation Tactic :=
+  cbn beta; intros; first [ solve [eauto 6 with mul_pf] | lia ].
+#[local] Unset Program Cases.
 
 (** The next candidate after an infeasible [n] — going away from zero,
     then towards it — taking [n]'s block. The end of [n]'s block, clipped

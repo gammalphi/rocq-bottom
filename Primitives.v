@@ -53,3 +53,11 @@ Proof. reflexivity. Qed.
 
 Arguments fdiv_non_zero : simpl never.
 Arguments cdiv_non_zero : simpl never.
+
+(** Integer square root as the partial function it is in OCaml: the proof
+    erases, so this extracts to zarith's [Z.sqrt] itself.  Rocq's [Z.sqrt] is
+    total on [Z] and returns [0] on a negative; zarith's [Z.sqrt] raises on a
+    negative, so we put non-negativity of the argument as an hypothesis. *)
+Definition sqrt_positive_or_zero (x : Z) (Hx : 0 <= x) : Z := Z.sqrt x.
+
+Arguments sqrt_positive_or_zero : simpl never.

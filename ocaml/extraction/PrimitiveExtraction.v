@@ -113,6 +113,12 @@ Extract Inlined Constant Z.abs => "Z.abs".
 (* Extract Inlined Constant Z.sgn => "(fun x -> Z.of_int (Z.sign x))". *)
 Extract Inlined Constant Z.min => "Z.min".
 Extract Inlined Constant Z.max => "Z.max".
+(** [Z.sqrt] is total on [Z] and returns [0] on a negative, but zarith's
+    [Z.sqrt] raises on a negative, so it is realized through
+    [Primitives.sqrt_positive_or_zero], which carries the non-negativity of
+    the argument as a hypothesis. Used once per scan, in
+    [mul_snap_threshold]. *)
+Extract Inlined Constant sqrt_positive_or_zero => "Z.sqrt".
 (* Extract Inlined Constant Z.double => "(fun x -> Z.shift_left x 1)". *)
 (* Extract Inlined Constant Z.succ_double => "(fun x -> Z.succ (Z.shift_left x 1))". *)
 (* Extract Inlined Constant Z.pred_double => "(fun x -> Z.pred (Z.shift_left x 1))". *)

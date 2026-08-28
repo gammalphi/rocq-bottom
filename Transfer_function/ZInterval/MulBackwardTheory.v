@@ -1328,16 +1328,6 @@ Definition mul_snap_fuel_for (i0 : interval) : nat :=
   | Some m => Z.to_nat (m + 1)
   end.
 
-Lemma mul_clamp_mag_nonneg (i0 : interval) (m : Z) :
-  mul_clamp_mag i0 = Some m -> 0 <= m.
-Proof.
-  move: i0 => [a0 b0]; case: a0 => [|a]; case: b0 => [|b] //=.
-  - move=> [] <-; exact: Z.abs_nonneg.
-  - move=> [] <-; exact: Z.abs_nonneg.
-  - move=> [] <-.
-    have := Z.le_max_l (Z.abs a) (Z.abs b). have := Z.abs_nonneg a. lia.
-Qed.
-
 Lemma mul_snap_fuel_for_val (i0 : interval) (m : Z) :
   mul_clamp_mag i0 = Some m -> Z.of_nat (mul_snap_fuel_for i0) = m + 1.
 Proof.
