@@ -140,6 +140,22 @@ Lemma gamma_itv_high (l : WithTop.with_top Z) (h : Z) c :
   c ∈ γ[itv] (l, WithTop.NotTop h) -> c <= h.
 Proof. by move=> [_ Hh]; unfold_set in Hh. Qed.
 
+(** The same reads, with the bound produced by unification rather than named:
+    the shape a hypothesis [snd i = NotTop x] selects.  The mirror of
+    [gamma_itv_low] / [gamma_itv_high], for the proofs that destructure the
+    interval instead of building it. *)
+Lemma itv_high_bound (i : interval) (c x : Z) :
+  c ∈ γ[itv] i -> snd i = WithTop.NotTop x -> c <= x.
+Proof.
+  move: i => [[|l] [|h]] Hc //= [<-]; unfold_set in Hc; simpl in *; lia.
+Qed.
+
+Lemma itv_low_bound (i : interval) (c x : Z) :
+  c ∈ γ[itv] i -> fst i = WithTop.NotTop x -> x <= c.
+Proof.
+  move: i => [[|l] [|h]] Hc //= [<-]; unfold_set in Hc; simpl in *; lia.
+Qed.
+
 (** Exact order. *)
 
 Global Instance z_leP (z2 z1:Z): (AutoReflect(z2 <= z1)(Z.leb z2 z1)).
@@ -414,6 +430,17 @@ Lemma itv_meetE (i1 i2 : interval) (c : Z) :
   c ∈ γ[itv] (ZInterval.meet i1 i2) <-> c ∈ γ[itv] i1 /\ c ∈ γ[itv] i2.
 Proof.
   move: i1 i2 => [[|l1] [|h1]] [[|l2] [|h2]]; split; unfold_set; simpl; lia.
+Qed.
+
+(** Non-bottomness of a meet from the four mixed bounds — the shape the
+    backward solvers that bound one operand end per constraint reach: each
+    [fst a, snd b] pair is exactly one of the two [_complete] conclusions, so
+    a witness follows from [non_bottom_non_empty] with no case analysis. *)
+Lemma itv_meet_non_bottom (a b : interval) :
+  non_bottom a -> non_bottom b -> non_bottom (fst a, snd b) ->
+  non_bottom (fst b, snd a) -> non_bottom (ZInterval.meet a b).
+Proof.
+  move: a b => [[|la] [|ha]] [[|lb] [|hb]] //=; rewrite /ZInterval.meet /=; lia.
 Qed.
 
 (** The meet of two bounds is always *one of them*, and the inclusion test
