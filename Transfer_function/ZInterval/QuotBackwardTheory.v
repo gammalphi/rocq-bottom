@@ -123,8 +123,11 @@ Lemma quot_rem_sign_nonpos (c2 c1 c0 : Z) :
 
 Proof.
   move=> Hne1 Hne0 Heq Hneg.
-  have := quot_rem_sign_nonneg (- c2) c1 (- c0) Hne1 (ltac:(lia))
-    (ltac:(rewrite (Z.quot_opp_l c2 c1 Hne1) Heq; lia)) (ltac:(nia)).
+  (* The [nonneg] case applied to [-c2]: the quotient equation flips sign,
+     and so does the product's. *)
+  have Hopp : Z.quot (- c2) c1 = - c0
+    by rewrite (Z.quot_opp_l c2 c1 Hne1) Heq.
+  have := quot_rem_sign_nonneg (- c2) c1 (- c0) Hne1 ltac:(lia) Hopp ltac:(nia).
   rewrite (Z.rem_opp_l c2 c1 Hne1).
   lia.
 Qed.
@@ -1603,13 +1606,6 @@ Proof.
 Qed.
 
 (**
-    The dividend's transfer function is *not* [refine_by i2] of the solve set
-    above — see [ZIntervalBackwardOps.v] — so its results live after the
-    divisor's, below, which is what they are built on.
- *)
-
-
-(**
     * Refining the divisor — solve per sign half, meet inside, join.
 
     This is the one backward step in the file that is not a widening of a
@@ -1693,7 +1689,8 @@ Qed.
     each of the two lemmas above into its mirror, so only two of the four
     directions carry arithmetic. Same manoeuvre the sign cases make on the
     forward side ([collecting_quot_opp_l], [QuotTheory.v]).
- *) Lemma quot_le_iff_neg (b z c2 : Z) : 0 < b -> z < 0 -> (Z.quot c2 b <= z <-> c2 <= z * b).
+ *)
+Lemma quot_le_iff_neg (b z c2 : Z) : 0 < b -> z < 0 -> (Z.quot c2 b <= z <-> c2 <= z * b).
 
 Proof.
   move=> Hb Hz.
@@ -1865,22 +1862,9 @@ Qed.
  *)
 
 (**
-    Reading one bound off a membership.
+    Reading one bound off a membership is [itv_high_bound] / [itv_low_bound]
+    ([ZIntervalTheory.v]).
  *)
-Lemma itv_high_bound (i : interval) (c x : Z) :
-  c ∈ γ[itv] i -> snd i = WithTop.NotTop x -> c <= x.
-
-Proof.
-  move: i => [[|l] [|h]] Hc //= [<-]; unfold_set in Hc; simpl in *; lia.
-Qed.
-
-Lemma itv_low_bound (i : interval) (c x : Z) :
-  c ∈ γ[itv] i -> fst i = WithTop.NotTop x -> x <= c.
-
-Proof.
-  move: i => [[|l] [|h]] Hc //= [<-]; unfold_set in Hc; simpl in *; lia.
-Qed.
-
 Lemma quot_divisor_pos_qlow_sound (h2 l0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 < c1 ->
   (forall x, h2 = WithTop.NotTop x -> c2 <= x) ->
@@ -2011,19 +1995,11 @@ Qed.
     The converse, and the witness. Every [b] the positive half returns is
     realised by an actual dividend, and finding it needs no arithmetic: the
     two [_complete] lemmas say the window overlaps [i2] at both ends, so
-    [ZInterval.meet i2 (quot_window i0 b)] is non-bottom and
-    [non_bottom_non_empty] hands the dividend over. The four bound comparisons
-    the meet needs are exactly the two [_complete] conclusions plus the two
-    operands' own non-bottomness.
+    [ZInterval.meet i2 (quot_window i0 b)] is non-bottom — [itv_meet_non_bottom]
+    ([ZIntervalTheory.v]) — and [non_bottom_non_empty] hands the dividend
+    over. The four bound comparisons the meet needs are exactly the two
+    [_complete] conclusions plus the two operands' own non-bottomness.
  *)
-
-Lemma itv_meet_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (fst a, snd b) ->
-  non_bottom (fst b, snd a) -> non_bottom (ZInterval.meet a b).
-
-Proof.
-  move: a b => [[|la] [|ha]] [[|lb] [|hb]] //=; rewrite /ZInterval.meet /=; lia.
-Qed.
 
 (**
     [l0 ≤ h0] carries over to [m(b) ≤ M(b)]: the gap the ∓1 of a zero-crossing
@@ -2065,48 +2041,15 @@ Proof.
 Qed.
 
 (**
-    [interval_opp] at the level of a single member.
- *)
-Lemma gamma_interval_opp (i : interval) (c : Z) :
-  c ∈ γ[itv] (interval_opp i) <-> (- c) ∈ γ[itv] i.
-
-Proof.
-  move: i => [[|l] [|h]]; split; unfold_set; simpl; lia.
-Qed.
-
-(**
     ** Pushing the two negations through.
 
     [interval_quot_solve_divisor_neg] is [_unopt] with the [interval_opp]
     round trip pushed into the computation, and the next few lemmas are the
-    steps that push it. Only the last is about division: the others say that
-    [interval_opp] is an order-reversing involution, so it commutes with the
-    meet and exchanges each construct with its mirror.
+    steps that push it. The generic [interval_opp] facts are in
+    [OppTheory.v] — [gamma_interval_opp] for the one-member view,
+    [interval_opp_meet] and [interval_opp_strictly_positive_part] for the
+    odd-operation laws; only the last lemma below is about division.
  *)
-
-Lemma interval_opp_meet (a b : interval) :
-  interval_opp (ZInterval.meet a b) = ZInterval.meet (interval_opp a) (interval_opp b).
-
-Proof.
-  have Hl : forall x y,
-      bound_opp (ZInterval.meet_ub x y) = ZInterval.meet_lb (bound_opp x) (bound_opp y)
-    by move=> [|x] [|y] //=; f_equal; lia.
-  have Hu : forall x y,
-      bound_opp (ZInterval.meet_lb x y) = ZInterval.meet_ub (bound_opp x) (bound_opp y)
-    by move=> [|x] [|y] //=; f_equal; lia.
-  by move: a b => [la ha] [lb hb] /=; rewrite Hl Hu.
-Qed.
-
-Lemma interval_opp_strictly_positive_part (i : interval) :
-  interval_opp (ZInterval.itv_strictly_positive_part i) =
-  ZInterval.itv_strictly_negative_part (interval_opp i).
-
-Proof.
-  have H : forall b,
-      bound_opp (ZInterval.clamp_lower_bound 1 b) = ZInterval.clamp_upper_bound (-1) (bound_opp b)
-    by move=> [|z] //=; f_equal; lia.
-  by move: i => [l h] /=; rewrite H.
-Qed.
 
 (**
     [quot_bound_nz] with the non-zero obligation discharged, so that the
@@ -2529,23 +2472,11 @@ Proof.
 Qed.
 
 (**
-    A set of non-zero integers is the union of its two sign parts: there is
-    nothing on the seam. Nothing about intervals or division enters — the
-    backward set qualifies only because the guard [is_nonzero] puts it in
-    ([backward_divisor_memE]), and that is exactly why the two halves below
-    partition it.
+    A set of non-zero integers is the union of its two sign parts:
+    [propset_sign_split] ([ZTheory.v]). The backward set qualifies only
+    because the guard [is_nonzero] puts it in ([backward_divisor_memE]),
+    which is exactly why the two halves below partition it.
  *)
-Lemma propset_sign_split (S : ℘ Z) :
-  (forall c, c ∈ S -> c <> 0) ->
-  S ⊆⊇ (S ∩ {[ c : Z | c < 0 ]}) ∪ (S ∩ {[ c : Z | 0 < c ]}).
-
-Proof.
-  move=> Hnz; split=> c Hc.
-  - have Hne := Hnz c Hc; unfold_set.
-    case: (Z.lt_ge_cases c 0) => Hs; [left | right]; split=> //; lia.
-  - unfold_set in Hc.
-    by case: Hc => [[? _]|[? _]].
-Qed.
 
 (**
     The meet with the incoming divisor is taken inside each sign half, where
@@ -2581,14 +2512,6 @@ Proof.
   - exact: interval_quot_solve_divisor_strictly_negative_half_exact.
   - exact: interval_quot_solve_divisor_strictly_positive_half_exact.
 Qed.
-
-(**
-    * The low-level refinement interface.
-
-    Both refinements are meets — the divisor's is a meet inside each sign half
-    — so the "never grows the operand" side of the interface is discharged by
-    an "only ever shrinks" lemma on each.
- *)
 
 (**
     * Refining the dividend, after the divisor.
