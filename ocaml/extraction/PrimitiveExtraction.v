@@ -181,8 +181,12 @@ Extract Inlined Constant cdiv_non_zero => "Z.cdiv".
 (* Extract Inlined Constant Z.testbit => "(fun x n -> if Z.sign n < 0 then false else Z.testbit x (Z.to_int n))". *)
 (* Extract Inlined Constant Z.setbit => "(fun x n -> if Z.sign n < 0 then x else Z.logor x (Z.shift_left Z.one (Z.to_int n)))". *)
 (* Extract Inlined Constant Z.clearbit => "(fun x n -> if Z.sign n < 0 then x else Z.logand x (Z.lognot (Z.shift_left Z.one (Z.to_int n))))". *)
-(* Extract Inlined Constant Z.shiftl => "(fun x y -> let y = Z.to_int y in if y < 0 then Z.shift_right x (-y) else Z.shift_left x y)". *)
-(* Extract Inlined Constant Z.shiftr => "(fun x y -> let y = Z.to_int y in if y < 0 then Z.shift_left x (-y) else Z.shift_right x y)". *)
+(** This assertions generate literate values but keeps OCaml and Rocq in sync.  *)
+Remark shiftl_count_limit_pinned : shiftl_count_limit = 65536.
+Proof. reflexivity. Qed.
+Extract Inlined Constant shiftl_count_limit => "(Z.of_int 65536)".
+Extract Inlined Constant shiftl_nonneg => "(fun x n -> Z.shift_left x (Z.to_int n))".
+Extract Inlined Constant shiftr_nonneg => "(fun x n -> Z.shift_right x (Z.to_int n))".
 (** [Z.div2] is the arithmetic shift, i.e. floor: [div2 (-1) = -1]. *)
 (* Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)". *)
 (** Rocq's [log2] is 0 below 1; zarith's raises there. *)

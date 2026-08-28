@@ -61,3 +61,53 @@ Arguments cdiv_non_zero : simpl never.
 Definition sqrt_positive_or_zero (x : Z) (Hx : 0 <= x) : Z := Z.sqrt x.
 
 Arguments sqrt_positive_or_zero : simpl never.
+
+(** * Shifts
+
+    Rocq's [Z.shiftl] is one total function — [x * 2^n] for [0 <= n],
+    [x / 2^(-n)] for [n < 0] — and zarith has no operation with that graph.
+    It has two, each partial, and between them they fail three ways.
+    Measured against the zarith in this switch:
+
+    - [Z.shift_left x (-1)] raises [Invalid_argument "Z.shift_left: count
+      argument must be positive"], and [Z.shift_right] the same at a negative
+      count;
+    - [Z.to_int] raises [Z.Overflow] on a count outside the [int] range,
+      whichever way the count points;
+    - a large positive count does not raise at all — it *succeeds*.
+      [Z.shift_left Z.one (1 lsl 30)] returns, after allocating 134 MB;
+      [1 lsl 40] gets as far as [Out_of_memory].
+
+    To cleanly extract to OCaml without issue, we add as a precondition that the
+    shift is positive and not too large ([shiftl_count_limit], which should
+    suffice for the widest integers anyone models, like a 16384-bit RSA modulus,
+    or an 8192-bit Diffie-Hellman group, and costs at worst a few kb of allocation. *)
+Definition shiftl_count_limit : Z := 65536.
+
+Lemma shiftl_count_limit_pos : 0 < shiftl_count_limit.
+Proof. reflexivity. Qed.
+
+Definition shiftl_nonneg (x n : Z) (Hn : 0 <= n <= shiftl_count_limit) : Z :=
+  Z.shiftl x n.
+
+Definition shiftr_nonneg (x n : Z) (Hn : 0 <= n <= shiftl_count_limit) : Z :=
+  Z.shiftr x n.
+
+Lemma shiftl_nonneg_shiftl (x n : Z) (Hn : 0 <= n <= shiftl_count_limit) :
+  shiftl_nonneg x n Hn = Z.shiftl x n.
+Proof. reflexivity. Qed.
+
+Lemma shiftr_nonneg_shiftr (x n : Z) (Hn : 0 <= n <= shiftl_count_limit) :
+  shiftr_nonneg x n Hn = Z.shiftr x n.
+Proof. reflexivity. Qed.
+
+(** The obligation a caller discharges to shift the *other* way: a count that
+    fails [0 <= n] is a right shift by [- n]. *)
+Lemma not_nonneg_opp_nonneg (n : Z) : ~ (0 <= n) -> 0 <= - n.
+Proof. lia. Qed.
+
+(** As for [quot_non_zero]: [simpl] must not step past the obligation, since
+    [Hn] is the whole of what makes the extraction sound. Going through
+    [shift{l,r}_nonneg_shift{l,r}] keeps that step explicit and greppable. *)
+Arguments shiftl_nonneg : simpl never.
+Arguments shiftr_nonneg : simpl never.
