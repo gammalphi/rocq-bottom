@@ -5,115 +5,35 @@
    matching [*Theory.v] files of this directory.
 
    STATUS: backward add, sub (AddBackwardTheory), backward mul
-   (MulBackwardTheory). *)
+   (MulBackwardTheory), backward quot (QuotBackwardTheory), backward land /
+   lor / lxor (BitOpBackwardTheory, best), backward shiftl / shiftr
+   (ShiftBackwardTheory, best, no fuel). [LxorBackwardTheory]'s
+   [impl_backward_interval_lxor] is the older solve-then-meet route for
+   [Z.lxor] alone; it is sound and provably not best, and is superseded by
+   [impl_backward_interval_ixor].
+
+   The file is split for size: the low-level refinement interface every
+   backward operation shares is in [BackwardInterface.v], and the mul
+   transfer functions — the largest backward operation — in
+   [BackwardMulOps.v]. The sections below are add/sub, quot, rem, the
+   bitwise triple, and the two comparisons. *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import
   base                       (* the [`x] notation for [proj1_sig] *)
   AbstractionCombination
-  Primitives                 (* [fdiv_non_zero] / [cdiv_non_zero], for mul *)
+  Primitives                 (* [fdiv_non_zero] / [cdiv_non_zero], for rem *)
   Quadrivalent               (* the result operand of backward [eqb] / [leb] *)
   ZInterval.
 (* Qualified: [Backward.binary_result] and friends would otherwise shadow
    nothing in particular, but the qualifier is what says where to look. *)
 Require Backward.
+Require Import ZIntervalAPI.
 Require Import Transfer_function.ZInterval.ZIntervalOps.
+Require Import Transfer_function.ZInterval.BackwardInterface.
+Require Import Transfer_function.ZInterval.BitOpBackwardOps.
 
 Open Scope Z_scope.
-
-(** * The low-level refinement interface.
-
-    Every backward transfer function below has the same type: it takes its three
-    operands as [nb_interval] and returns a raw [interval].  Note that the
-    result can be empty, since a backward step that detects a contradiction must
-    be able to report a γ-empty interval.
-
-    Both operands are refined in one call, and the pair is then packaged by
-    [Backward.pair] ([Backward.v]): a γ-empty result on *either* side
-    means the whole constraint is unsatisfiable — the two refinements are the
-    two projections of one relation — so it is reported once, as [Bot], and
-    the refinements that survive are [nb_interval]. Each surviving side is
-    [None] ("nothing learned, keep the incoming interval") or [Some i']
-    ("refined to [i']").
-
-    There are two ways in. [operand_result] takes the interval the operand was
-    refined *to*; [refine_operand] takes the *solve set* it is to be met with,
-    and is the faster one, because the comparison that decides "was anything
-    learned?" also selects the meet and, when nothing was learned, makes the
-    emptiness test unnecessary. Every function that ends in a plain meet — add,
-    sub, lxor — goes through [refine_operand]; mul and quot cannot, theirs
-    being joins of meets against sign halves, and use [operand_result]. *)
-
-Definition itv_unary_result : Type := Backward.unary_result nb_interval.
-Definition itv_binary_result : Type := Backward.binary_result nb_interval nb_interval.
-
-(** One operand's answer, from the interval it was refined to. Two decisions at
-    once, and both are ZInterval's to make: γ-emptiness by
-    [ZIntervalAPI.to_non_empty] (which also supplies the [non_bottom] proof),
-    and "was anything learned?" by [ZInterval.is_included].
-
-    The progress test compares by *order*, not by structural equality. Same cost
-    either way: two bound comparisons.
-
-    The caller owes [r ⊑[itv] `i]. Every backward function below establishes it,
-    but not all of them by a meet: quot's two are a join of meets. *)
-Definition operand_result (i : nb_interval) (r : interval) : itv_unary_result :=
-  match ZIntervalAPI.to_non_empty r with
-  | Some b => WithBottom.NotBot (if ZInterval.is_included (`i) r then None else Some b)
-  | None => WithBottom.Bot
-  end.
-
-(** Both operands at once, [Bot] hoisted out of the pair. All the content is
-    in [Backward.pair] ([Backward.v]) and in [operand_result]; this only names
-    the composition, which the quot refinement below uses three times. *)
-Definition hoist_itv (i2 i1 : nb_interval) (r2 r1 : interval) : itv_binary_result :=
-  Backward.pair (operand_result i2 r2) (operand_result i1 r1).
-
-(** Composition when the two functions compute REFINEMENTS, not solve sets: each
-    returns an interval [r] with [r ⊑[itv] `i2] (resp. [`i1]). Nothing here
-    meets [r] with the operand or checks it — [operand_result] trusts the caller. *)
-Definition impl_backward_itv {I0 : Type}
-  (bleft bright : nb_interval -> nb_interval -> I0 -> interval)
-  (i2 i1 : nb_interval) (i0 : I0) : itv_binary_result :=
-  hoist_itv i2 i1 (bleft i2 i1 i0) (bright i2 i1 i0).
-
-(** [refine_operand] is like [operand_result], but takes the *solve set* to
-    meet with instead of the interval it was refined to, and fuses the three
-    steps of [operand_result] — the "was anything learned?" test, the meet
-    (bounds picked, not computed, via [meet_lb_E] / [meet_ub_E]), and the
-    γ-emptiness test ([to_non_empty]) — into one pass over the bounds.
-
-    The [solve] set may itself be γ-empty (backward mul's block for
-    [2 * c1 = 1] is [[1,0]]); no special case is needed, since [i] is
-    non-empty and [i ⊑ solve] would force [solve] non-empty, so an empty
-    [solve] fails the guard and is caught by [to_non_empty]. *)
-Definition refine_operand (i : nb_interval) (solve : interval) : itv_unary_result :=
-  let (il, ih) := `i in
-  let (sl, sh) := solve in
-  let kl := ZInterval.glbtop_is_includedb il sl in
-  let kh := ZInterval.lubtop_is_includedb ih sh in
-  if andb kl kh then WithBottom.NotBot None
-  else
-    match ZIntervalAPI.to_non_empty
-            (if kl then il else sl, if kh then ih else sh) with
-    | Some b => WithBottom.NotBot (Some b)
-    | None => WithBottom.Bot
-    end.
-
-(** The two functions compute SOLVE SETS, to be met with the operand — the form
-    for operations whose refinement is a single meet with a solve set. *)
-Definition impl_backward_itv_solve {I0 : Type}
-  (sleft sright : nb_interval -> nb_interval -> I0 -> interval)
-  (i2 i1 : nb_interval) (i0 : I0) : itv_binary_result :=
-  Backward.pair (refine_operand i2 (sleft i2 i1 i0))
-                (refine_operand i1 (sright i2 i1 i0)).
-
-(** Refine an operand by a *solve set* — the meet every backward transfer
-    function below ends with. Note that this solve set and result can be empty,
-    if there is an inconsistency. *)
-Definition refine_by (i : nb_interval) (solve : interval) : interval :=
-  ZInterval.meet (`i) solve.
-
 (** * Backward [Z.add] and [Z.sub]. See [AddBackwardTheory.v].
 
     Both [Z.add] and [Z.sub] are invertible in each argument, so in
@@ -156,90 +76,6 @@ Definition impl_backward_interval_add :=
 
 Definition impl_backward_interval_sub :=
   impl_backward_itv_solve solve_sub_left solve_sub_right.
-
-(** * Backward [Z.mul]. See [MulBackwardTheory.v].
-
-    [Z.mul] is not invertible, so — unlike backward add/sub — this is only a
-    sound over-approximation, neither exact nor best. The [c2 = 0] case is
-    handled exactly (it admits every [c1], so nothing is learned and the operand
-    is returned unchanged); the imprecision is all in the other case. It is not
-    exact because divisibility is not expressible: from [2 * c1 = 1] there is no
-    solution, but [[1,1] ÷ [2,2] = [0,0]] — the divisibility information that
-    would tell these apart is handled by backward congruence (the interval ×
-    congruence product). Some divisibility cases could be handled here (e.g. a
-    constant divisor divides exactly), but we defer all of it to congruence
-    rather than duplicate the machinery. Best is achievable (as a joint
-    [hull(γi1 ∩ T)] over the sign regions), but the [solve]-then-[meet] shape
-    here does not reach it: it loses both to divisibility and to a structural
-    meet-vs-non-convex gap. See [MulBackwardTheory.v] for the two
-    counterexamples. *)
-
-(** Decides whether the solve set is all of [Z], which it is exactly when
-    [0] can be both the operand and the result: [c2 = 0] then admits
-    every [c1]. This branch is *exact*, not merely sound — all of
-    backward mul's imprecision lives in the other one. *)
-Definition mul_solve_is_top (i2 i0 : interval) : bool :=
-  itv_gammab i2 0 && itv_gammab i0 0.
-
-(** Over-approximates [{c1 | ∃ c2 ∈ γ i2, c0 ∈ γ i0, c2 * c1 = c0}].
-    When the guard fails, [c2 ≠ 0] is forced, so [c1 = c0 ÷ c2] exactly
-    (the division leaves no remainder) and the verified
-    [interval_quot] applies. *)
-Definition interval_mul_solve (i2 : nb_interval) (i0 : interval) : interval :=
-  if mul_solve_is_top (`i2) i0 then itv_top
-  else interval_quot i0 i2.
-
-(** The backward mul transfer function comes in two forms. The
-    [_unopt] one below is the direct transcription of the
-    solve-then-meet calculation and is the one the soundness and
-    precision lemmas are proved on (in [MulBackwardTheory.v]). The
-    optimized one — [backward_interval_mul_right] below — exploits the
-    [mul_solve_is_top] guard: when it holds, the solve set is all of
-    [Z], so meeting the incoming operand with it changes nothing and
-    the operand can be returned unchanged (letting the [option] layer
-    report [None] for free). The two are provably equal
-    ([backward_interval_mul_right_eq]), so the lemmas on the [_unopt]
-    version carry over. *)
-Definition backward_interval_mul_right_unopt (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i1 (interval_mul_solve i2 (`i0)).
-
-(** [Z.mul] is commutative, so the left refinement is the right one with
-    the operands swapped. *)
-Definition backward_interval_mul_left_unopt (i2 i1 i0 : nb_interval) : interval :=
-  backward_interval_mul_right_unopt i1 i2 i0.
-
-(** The optimized right refinement: when the solve set is [⊤] the meet
-    is the identity, so skip it and return the incoming operand
-    unchanged. *)
-Definition backward_interval_mul_right (i2 i1 i0 : nb_interval) : interval :=
-  if mul_solve_is_top (`i2) (`i0) then `i1
-  else refine_by i1 (interval_quot (`i0) i2).
-
-Definition backward_interval_mul_left (i2 i1 i0 : nb_interval) : interval :=
-  backward_interval_mul_right i1 i2 i0.
-
-Definition impl_backward_interval_mul_unopt :=
-  impl_backward_itv backward_interval_mul_left_unopt backward_interval_mul_right_unopt.
-
-(** The fully optimized interface. Bypasses [refine_by] (and thus the
-    [meet]) entirely: each component returns [None] directly when its
-    [mul_solve_is_top] guard fires (the solve set is [⊤], so the meet is
-    the identity), and [refine_itv] of the meet with the quotient
-    otherwise. The two components carry independent guards, since
-    [Z.mul] is commutative and the left refinement is the right one on
-    the swapped operands. Provably equal to
-    [impl_backward_interval_mul_unopt]
-    ([impl_backward_interval_mul_eq] in [MulBackwardTheory.v]), so the
-    soundness and correctness lemmas carry over. *)
-Definition backward_mul_refine
-  (iR i0 iKeep : nb_interval) : option interval :=
-  if mul_solve_is_top (`iR) (`i0) then None
-  else refine_itv (`iKeep) (ZInterval.meet (`iKeep) (interval_quot (`i0) iR)).
-
-Definition impl_backward_interval_mul
-  (i2 i1 i0 : nb_interval) : option interval * option interval :=
-  (backward_mul_refine i1 i0 i2, backward_mul_refine i2 i0 i1).
-
 (** * Backward [Z.quot]. See [QuotBackwardTheory.v]. *)
 
 
@@ -495,8 +331,7 @@ Definition interval_quot_solve_divisor_neg (i2 i0 : interval) : interval :=
 (** The divisor refinement: solve within each sign half, meet with the
     incoming divisor *there*, and join. The meet has to happen before the
     join — meeting afterwards would let the hull's inner points back in, and
-    that alone loses on 99 007 of the 753 571 boxes over [[-6,6]] (see
-    [todo/quot_backward_divisor.md]).
+    that alone loses on 99 007 of the 753 571 boxes over [[-6,6]].
 
     No [classify] dispatch: a half that cannot occur comes out γ-empty and
     [join_possibly_bottom] drops it. That also subsumes the old
@@ -594,14 +429,14 @@ Definition backward_interval_quot_divisor (i2 i1 i0 : nb_interval) : interval :=
     the stronger of each bound, so it is [⊑ i2] by construction
     ([itv_meet_lower_bound_l]) and still γ-empty. That is what
     [backward_interval_quot_dividend_lower_bound] rests on, and through it the
-    [option] protocol's "a refinement never grows its operand".
+    interface's "a refinement never grows its operand".
 
-    Nothing downstream repairs a raw ⊥ for us: [join_possibly_bottom] hands
-    back an operand *verbatim* when the other is γ-empty, so it would escape to
-    [refine_itv], which reports it as-is. [refine_itv] could be taught to clamp
-    it, but then every backward function pays that test, and
-    [impl_backward_itv_correct]'s hypothesis — stated on the refinement
-    function itself — would have to weaken to "γ-empty or [⊑]".
+    A raw ⊥ escaping is no longer a correctness question — [hoist_itv] tests
+    every result for γ-emptiness anyway, and turns one into [Bot] — but the
+    meet still has to stay outside the guard, for the [⊑] obligation above:
+    that hypothesis is stated on the refinement function, before any
+    emptiness test, and weakening it to "γ-empty or [⊑]" would push the test
+    into every operation's proof rather than the one packaging lemma.
 
     The [classify] dispatch is the divisor's, for the same reason and with the
     same payoff: a half that cannot occur is γ-empty, so it may as well not be
@@ -642,7 +477,7 @@ Definition backward_interval_quot_dividend (i2 i1 i0 : nb_interval) : interval :
   interval_quot_dividend_refine (`i2) (`i1) (`i0).
 
 (** The composed interface: each refinement computed independently, which is
-    what the [option] protocol is stated on. *)
+    the shape the generic packaging lemma is stated on. *)
 Definition impl_backward_interval_quot_unopt :=
   impl_backward_itv backward_interval_quot_dividend backward_interval_quot_divisor.
 
@@ -656,24 +491,22 @@ Definition impl_backward_interval_quot_unopt :=
     Equal to [_unopt] on the nose ([impl_backward_interval_quot_eq]), because
     both components branch on the same [classify] and each branch is the same
     pair of expressions with the halves named. *)
-Definition impl_backward_interval_quot (i2 i1 i0 : nb_interval)
-  : option interval * option interval :=
+Definition impl_backward_interval_quot (i2 i1 i0 : nb_interval) : itv_binary_result :=
   match classify (`i1) with
   | Pos =>
       let Fp := ZInterval.meet (`i1) (interval_quot_solve_divisor_pos (`i2) (`i0)) in
-      (refine_itv (`i2) (interval_quot_dividend_from_divisor_half (`i2) Fp (`i0)),
-       refine_itv (`i1) Fp)
+      hoist_itv i2 i1 (interval_quot_dividend_from_divisor_half (`i2) Fp (`i0)) Fp
   | Neg =>
       let Fn := ZInterval.meet (`i1) (interval_quot_solve_divisor_neg (`i2) (`i0)) in
-      (refine_itv (`i2) (interval_quot_dividend_from_divisor_half (`i2) Fn (`i0)),
-       refine_itv (`i1) Fn)
+      hoist_itv i2 i1 (interval_quot_dividend_from_divisor_half (`i2) Fn (`i0)) Fn
   | Across =>
       let Fn := ZInterval.meet (`i1) (interval_quot_solve_divisor_neg (`i2) (`i0)) in
       let Fp := ZInterval.meet (`i1) (interval_quot_solve_divisor_pos (`i2) (`i0)) in
-      (refine_itv (`i2) (ZInterval.join_possibly_bottom
-                           (interval_quot_dividend_from_divisor_half (`i2) Fn (`i0))
-                           (interval_quot_dividend_from_divisor_half (`i2) Fp (`i0))),
-       refine_itv (`i1) (ZInterval.join_possibly_bottom Fn Fp))
+      hoist_itv i2 i1
+        (ZInterval.join_possibly_bottom
+           (interval_quot_dividend_from_divisor_half (`i2) Fn (`i0))
+           (interval_quot_dividend_from_divisor_half (`i2) Fp (`i0)))
+        (ZInterval.join_possibly_bottom Fn Fp)
   end.
 
 (** * Backward [Z.lxor]. See [LxorBackwardTheory.v].
@@ -695,13 +528,20 @@ Definition impl_backward_interval_quot (i2 i1 i0 : nb_interval)
     [Z.land] and [Z.lor] get nothing from this: neither is invertible, and
     their solve sets are not forward images of anything already defined. *)
 
-Definition backward_interval_lxor_left (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i2 (interval_lxor (`i0) (`i1)).
+Definition solve_lxor_left (i2 i1 i0 : nb_interval) : interval :=
+  interval_lxor (`i0) (`i1).
 
 (** [Z.lxor] is commutative, so the right refinement is the left one with
     the operands swapped. *)
+Definition solve_lxor_right (i2 i1 i0 : nb_interval) : interval :=
+  solve_lxor_left i1 i2 i0.
+
+Definition backward_interval_lxor_left (i2 i1 i0 : nb_interval) : interval :=
+  refine_by i2 (solve_lxor_left i2 i1 i0).
+
 Definition backward_interval_lxor_right (i2 i1 i0 : nb_interval) : interval :=
   backward_interval_lxor_left i1 i2 i0.
 
 Definition impl_backward_interval_lxor :=
-  impl_backward_itv backward_interval_lxor_left backward_interval_lxor_right.
+  impl_backward_itv_solve solve_lxor_left solve_lxor_right.
+

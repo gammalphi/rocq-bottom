@@ -29,7 +29,7 @@ Require Import ZIntervalTheory.
 Require Import ZIntervalAPI.
 (* [nbqv], the result operand of the two comparisons. *)
 Require Import QuadrivalentTheory.
-Require Import Transfer_function.ZInterval.ZIntervalBackwardOps.
+Require Import Transfer_function.ZInterval.BackwardInterface.
 Open Scope Z_scope.
 (* [Section Impl] below abstracts over the result operand's abstraction. *)
 Generalizable All Variables.
@@ -69,7 +69,7 @@ Qed.
     [ZIntervalAPI.to_non_empty] builds is not convertible to the one written
     at the call site. [view] drops the proof components — [None] for a
     detected contradiction, [Some (o2, o1)] otherwise. *)
-Definition view (r : itv_result) : option (option interval * option interval) :=
+Definition view (r : itv_binary_result) : option (option interval * option interval) :=
   match r with
   | WithBottom.Bot => None
   | WithBottom.NotBot (o2, o1) =>
