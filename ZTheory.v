@@ -206,6 +206,19 @@ Qed.
     exactly [collecting_binary_forward_partial_split_l] ([Abstraction.v]) with
     the covering condition discharged against Z's total order. *)
 
+(** A set of non-zero integers is the union of its two strict sign parts:
+    there is nothing on the seam. *)
+Lemma propset_sign_split (S : ℘ Z) :
+  (forall c, c ∈ S -> c <> 0) ->
+  S ⊆⊇ (S ∩ {[ c : Z | c < 0 ]}) ∪ (S ∩ {[ c : Z | 0 < c ]}).
+Proof.
+  move=> Hnz; split=> c Hc.
+  - have Hne := Hnz c Hc; unfold_set.
+    case: (Z.lt_ge_cases c 0) => Hs; [left | right]; split=> //; lia.
+  - unfold_set in Hc.
+    by case: Hc => [[? _]|[? _]].
+Qed.
+
 (** Split the left operand at [<= 0] / [0 <=]. *)
 Lemma collecting_binary_forward_partial_split_zero_l
   (P : Z -> Z -> Prop) (f : Z -> Z -> Z) (S2 S1 : propset Z) :
