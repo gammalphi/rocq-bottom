@@ -209,22 +209,6 @@ Definition interval_quot_solve_dividend_split (i1 i0 : interval) : interval :=
       [Z.div] is deliberately left unrealized, so a floor here would be an
       unrealized primitive the day this function is extracted. *)
 
-(** Successor of a bound, an infinity being its own successor. *)
-Definition bound_succ (b : WithTop.with_top Z) : WithTop.with_top Z :=
-  match b with
-  | WithTop.Top => WithTop.Top
-  | WithTop.NotTop z => WithTop.NotTop (z + 1)
-  end.
-
-(** Predecessor, the same way. The negative divisor half below turns every
-    [+1] of the positive one into this, since it bounds the divisor from the
-    other side. *)
-Definition bound_pred (b : WithTop.with_top Z) : WithTop.with_top Z :=
-  match b with
-  | WithTop.Top => WithTop.Top
-  | WithTop.NotTop z => WithTop.NotTop (z - 1)
-  end.
-
 (** [quot_bound] at a finite, non-zero divisor bound. Every division below
     divides by a *shifted* bound of the quotient interval — shifted precisely
     because the unshifted one may be [0] — so the sign test that chooses the

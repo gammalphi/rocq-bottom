@@ -113,6 +113,20 @@ Definition clamp_upper_bound (k : Z) (b : WithTop.with_top Z) : WithTop.with_top
   | WithTop.NotTop z => WithTop.NotTop (Z.min z k)
   end.
 
+(** Successor of a bound, an infinity being its own successor. *)
+Definition bound_succ (b : WithTop.with_top Z) : WithTop.with_top Z :=
+  match b with
+  | WithTop.Top => WithTop.Top
+  | WithTop.NotTop z => WithTop.NotTop (z + 1)
+  end.
+
+(** Predecessor, the same way. *)
+Definition bound_pred (b : WithTop.with_top Z) : WithTop.with_top Z :=
+  match b with
+  | WithTop.Top => WithTop.Top
+  | WithTop.NotTop z => WithTop.NotTop (z - 1)
+  end.
+
 (* TODO: There are more opportunitie to factor the code using these functions. *)
 (** The sign halves of an interval, clamped to ∓1.  These are the
     interval-level analogues of [strictly_negative_part] /
