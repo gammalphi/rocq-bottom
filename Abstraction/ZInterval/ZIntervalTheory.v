@@ -677,6 +677,53 @@ Proof.
   apply: Z.leb_spec0.
 Qed.
 
+(** [intersects] is literally the meet-then-test the backward feasibility
+    checks used to inline: this is what lets every [meet]/[non_bottomb] proof
+    switch to [intersects] by rewriting this first. *)
+Lemma intersects_meet_non_bottom (i1 i2 : interval) :
+  intersects i1 i2 = non_bottomb (ZInterval.meet i1 i2).
+Proof. by []. Qed.
+
+(** The reflection lemma for [intersects], dual to [non_bottombP]: the test
+    decides exactly "the two concretizations share a point". *)
+Lemma intersectsP (i1 i2 : interval) :
+  reflect (exists c, c ∈ γ[itv] i1 /\ c ∈ γ[itv] i2) (intersects i1 i2).
+Proof.
+  rewrite /intersects.
+  apply: (iffP (non_bottombP (ZInterval.meet i1 i2))).
+  - move=> /non_bottom_non_empty [c /itv_meetE [H1 H2]].
+    exists c; split=> //.
+  - move=> [c [H1 H2]].
+    apply/non_bottom_non_empty. exists c. apply/itv_meetE; split=> //.
+Qed.
+
+(** Symmetry: the meet is symmetric, and [non_bottomb] does not care which
+    side the pair came from. *)
+Lemma intersects_comm (i1 i2 : interval) : intersects i1 i2 = intersects i2 i1.
+Proof.
+  case: i1 i2 => [[|l1] [|h1]] [[|l2] [|h2]];
+    rewrite /intersects /meet /non_bottomb /=; try by [].
+  1: by rewrite (Z.min_comm h1 h2).
+  by rewrite (Z.max_comm l1 l2).
+  by rewrite (Z.min_comm h1 h2).
+  by rewrite (Z.max_comm l1 l2).
+  by rewrite (Z.max_comm l1 l2) (Z.min_comm h1 h2).
+Qed.
+
+(** A feasible intersection certifies each operand non-empty: a common point
+    is a point of [i1] (and of [i2]). *)
+Lemma intersects_non_bottom_l (i1 i2 : interval) :
+  intersects i1 i2 -> non_bottom i1.
+Proof.
+  move=> /intersectsP [c [Hc _]]; apply/non_bottom_non_empty; exists c; exact: Hc.
+Qed.
+
+Lemma intersects_non_bottom_r (i1 i2 : interval) :
+  intersects i1 i2 -> non_bottom i2.
+Proof.
+  move=> /intersectsP [c [_ Hc]]; apply/non_bottom_non_empty; exists c; exact: Hc.
+Qed.
+
 (** A bottom interval really does concretize to ∅. *)
 Lemma non_bottom_empty i : ~ non_bottom i -> γ[itv] i ⊆⊇ ∅.
 Proof.
