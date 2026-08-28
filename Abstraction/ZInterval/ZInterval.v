@@ -153,14 +153,6 @@ Proof. destruct b; simpl; lia. Qed.
 Lemma strictly_negative_part_high_neg (b : WithTop.with_top Z) : strictly_negative_part_high b < 0.
 Proof. destruct b; simpl; lia. Qed.
 
-(** The form the division bounds ask for, [Z.lt_neq] being oriented the
-    other way. *)
-Lemma strictly_positive_part_low_nz (b : WithTop.with_top Z) : strictly_positive_part_low b <> 0.
-Proof. destruct b; simpl; lia. Qed.
-
-Lemma strictly_negative_part_high_nz (b : WithTop.with_top Z) : strictly_negative_part_high b <> 0.
-Proof. destruct b; simpl; lia. Qed.
-
 (** Structural equality of intervals, exported through [ZIntervalAPI.equiv].
     It is not a γ-level test: two distinct γ-empty intervals compare unequal. *)
 Definition bound_equal (a b : WithTop.with_top Z) : bool :=
@@ -182,6 +174,15 @@ Definition non_bottomb (i : interval) : bool :=
   | (_, WithTop.Top) => true
   | (WithTop.NotTop l, WithTop.NotTop h) => Z.leb l h
   end.
+
+(** Boolean "the two intervals intersect", i.e. their meet is non-bottom.
+    This is the *semantic* test: by [intersectsP] ([ZIntervalTheory.v]) it
+    reflects the existence of a common concrete point, so it is the right
+    thing to feed the backward transfer functions. It is definitionally
+    [non_bottomb (meet i1 i2)] ([intersects_meet_non_bottom]), which is the
+    bridge the [meet]-based proofs rewrite through. *)
+Definition intersects (i1 i2 : interval) : bool :=
+  non_bottomb (meet i1 i2).
 
 (** Join that tolerates γ-empty operands, by letting them act as identities.
 
