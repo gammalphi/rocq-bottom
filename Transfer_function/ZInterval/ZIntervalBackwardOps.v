@@ -355,8 +355,9 @@ Definition interval_quot_solve_divisor_split_unopt (i2 i1 i0 : interval) : inter
     [interval_quot_solve_divisor_{pos,neg}] — and [meet_lb] is a [Z.max], so
     clamping [i1] as well contributes nothing
     ([itv_meet_strictly_positive_part_absorb], [ZIntervalTheory.v]). The two
-    are equal ([interval_quot_solve_divisor_split_eq]), so the lemmas above
-    keep their shape; [_unopt] is what they are proved on.
+    are equal at γ ([interval_quot_solve_divisor_split_gamma_eq],
+    [QuotBackwardTheory.v]), so the lemmas proved on [_unopt] carry over;
+    [_unopt] is what they are stated on.
 
     Keeping [_unopt] is not just bookkeeping. Those two meets are where a
     divisor half with a bound *better* than ∓1 belongs — the congruence

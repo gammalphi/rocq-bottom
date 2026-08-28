@@ -189,6 +189,16 @@ Section Interval_opp.
     non_bottom i -> non_bottom (interval_opp i).
   Proof. move: i => [[|l] [|h]] //=; lia. Qed.
 
+  (** γ of the negated interval at a single member: the pointwise form of
+      [interval_opp_exact], in the shape the sign-case transports rewrite
+      with.  Stated pointwise rather than as a [⊆⊇] because every use site
+      moves one [Z] across the negation. *)
+  Lemma gamma_interval_opp (i : interval) (c : Z) :
+    c ∈ γ[itv] (interval_opp i) <-> (- c) ∈ γ[itv] i.
+  Proof.
+    move: i => [[|l] [|h]]; split; unfold_set; simpl; lia.
+  Qed.
+
   (** ** Which operations are odd, and which are even, under negation.
 
       The sign-case transports in [MulTheory.v], [QuotTheory.v] and
@@ -212,6 +222,33 @@ Section Interval_opp.
       on the singleton [{0}], whose negation is itself, and on any γ-empty
       [(l, h)] with [h <= 0 <= l].  Excluding both — [non_bottom] and
       [0 ∉ γ i] — is exactly enough, and neither hypothesis can be dropped. *)
+
+  (** The two odd-operation laws the backward division proofs consume:
+      [interval_opp] is an order-reversing involution, so it commutes with
+      the meet and exchanges the ∓1 clamp's sign halves.  Each is one
+      [bound_opp] equation at the two bound combinators it reads. *)
+  Lemma interval_opp_meet (a b : interval) :
+    interval_opp (ZInterval.meet a b) = ZInterval.meet (interval_opp a) (interval_opp b).
+  Proof.
+    have Hl : forall x y,
+        bound_opp (ZInterval.meet_ub x y) = ZInterval.meet_lb (bound_opp x) (bound_opp y)
+      by move=> [|x] [|y] //=; f_equal; lia.
+    have Hu : forall x y,
+        bound_opp (ZInterval.meet_lb x y) = ZInterval.meet_ub (bound_opp x) (bound_opp y)
+      by move=> [|x] [|y] //=; f_equal; lia.
+    by move: a b => [la ha] [lb hb] /=; rewrite Hl Hu.
+  Qed.
+
+  Lemma interval_opp_strictly_positive_part (i : interval) :
+    interval_opp (ZInterval.itv_strictly_positive_part i) =
+    ZInterval.itv_strictly_negative_part (interval_opp i).
+  Proof.
+    have H : forall b,
+        bound_opp (ZInterval.clamp_lower_bound 1 b) = ZInterval.clamp_upper_bound (-1) (bound_opp b)
+      by move=> [|z] //=; f_equal; lia.
+    by move: i => [l h] /=; rewrite H.
+  Qed.
+
   Definition classification_opp (c : classification) : classification :=
     match c with Pos => Neg | Neg => Pos | Across => Across end.
 
