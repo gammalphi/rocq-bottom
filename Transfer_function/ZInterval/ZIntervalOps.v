@@ -70,6 +70,161 @@ Definition interval_mul (i2 i1: interval) : interval :=
   | Across, Across => ZInterval.join (m l1 h2, m l1 l2) (m h1 l2, m h1 h2)
   end.
 
+(** * Z.shiftl and Z.shiftr. See [ShiftTheory.v].
+
+    In [Z.shiftl x n], [x] is the *value* and [n] the *count*, the bit
+    positions moved; [i2] below is the value operand and [i1] the count.
+
+    [Z.shiftl] is total: [x * 2^n] for [0 <= n], [x / 2^(-n)] (floor) for
+    [n < 0]; [Z.shiftr x n = Z.shiftl x (- n)]. A client wanting a negative
+    count undefined meets the count with [(NotTop 0, Top)] first.
+
+    It grows with the value at every count, and with the count for [0 <= x],
+    shrinking for [x <= 0] ([ShiftTheory.shiftl_mono_count_{nonneg,nonpos}]).
+    So each bound of the image is one bound of [i2] shifted by one end of
+    [i1], the sign of that bound choosing the end.
+
+    An unbounded count answers with the shift's limit: shifting right far
+    enough is a fixpoint at the sign bit ([0] positive, [-1] negative), so
+    those two sides are finite (the [0]/[-1] literals below); the other two
+    are [Top].
+
+    Both test [Z.eqb x 0] first, not as an optimisation: [0] is not
+    *positive*, so without it zero takes the negative branch and answers [-1]
+    against an unbounded count, where [Z.shiftl 0 n = 0]. *)
+
+Definition bound_shiftl_hi (h2 l1 h1 : WithTop.with_top Z) : WithTop.with_top Z :=
+  match h2 with
+  | WithTop.Top => WithTop.Top
+  | WithTop.NotTop x =>
+      if Z.eqb x 0 then WithTop.NotTop 0
+      else if Z.ltb 0 x
+        then match h1 with
+             | WithTop.Top => WithTop.Top
+             | WithTop.NotTop n => WithTop.NotTop (Z.shiftl x n)
+             end
+        else match l1 with
+             | WithTop.Top => WithTop.NotTop (-1)
+             | WithTop.NotTop n => WithTop.NotTop (Z.shiftl x n)
+             end
+  end.
+
+Definition bound_shiftl_lo (l2 l1 h1 : WithTop.with_top Z) : WithTop.with_top Z :=
+  match l2 with
+  | WithTop.Top => WithTop.Top
+  | WithTop.NotTop x =>
+      if Z.eqb x 0 then WithTop.NotTop 0
+      else if Z.ltb 0 x
+        then match l1 with
+             | WithTop.Top => WithTop.NotTop 0
+             | WithTop.NotTop n => WithTop.NotTop (Z.shiftl x n)
+             end
+        else match h1 with
+             | WithTop.Top => WithTop.Top
+             | WithTop.NotTop n => WithTop.NotTop (Z.shiftl x n)
+             end
+  end.
+
+Definition interval_shiftl (i2 i1 : interval) : interval :=
+  let (l2, h2) := i2 in
+  let (l1, h1) := i1 in
+  (bound_shiftl_lo l2 l1 h1, bound_shiftl_hi h2 l1 h1).
+
+Definition interval_shiftr (i2 i1 : interval) : interval :=
+  interval_shiftl i2 (interval_opp i1).
+
+(** ** The extracted shifts: the same formula, with the count capped.
+
+    [interval_shiftl] is the mathematics; it is not runnable — it shifts a
+    count bound, and zarith raises on a large one. Each [Z.shiftl x n] below
+    becomes [shiftl_capped_bound x n fl fr]: the shift while the count is
+    within its direction's limit, a fallback outside it. The two functions
+    differ only there.
+
+    [fl], for a left shift, is the branch's [Top]-count arm, sound at every
+    count. [fr] is sharper: shifting further right only moves the result
+    towards the sign bit, so the branch at [z_to_int_limit] bounds every
+    larger count ([ShiftTheory.shiftr_at_limit_{hi,lo}]) —
+    [1 << [-2^70, -2^70]] gives [[0, 0]], the truth, not [[0, Top]].
+
+    [fr] is the sharpest the primitive can produce, and exact below [2 ^ 62]
+    bits. [fl] is not: the finite ones could be the branch at
+    [shiftl_alloc_limit], sound and affordable, but they fire only when the
+    whole count interval is past 65536, where the other end is [Top]
+    regardless. *)
+
+(** The right-shift fallback: the value shifted by the limit itself. *)
+Definition shiftr_at_limit (x : Z) : Z :=
+  shiftr_nonneg x z_to_int_limit z_to_int_limit_range.
+
+(** The sign of [n] picks the direction and so the limit: [0 <= n] a left
+    shift at [shiftl_alloc_limit], [n < 0] a right shift by [- n] at
+    [z_to_int_limit]. Out of range, that direction's fallback answers. *)
+Definition shiftl_capped_bound (x n : Z)
+  (fallback_left fallback_right : WithTop.with_top Z) : WithTop.with_top Z :=
+  match Z_le_dec 0 n with
+  | left Hnn =>
+      match Z_le_dec n shiftl_alloc_limit with
+      | left Hlim => WithTop.NotTop (shiftl_nonneg x n (conj Hnn Hlim))
+      | right _ => fallback_left
+      end
+  | right Hneg =>
+      match Z_le_dec (- n) z_to_int_limit with
+      | left Hlim =>
+          WithTop.NotTop
+            (shiftr_nonneg x (- n) (conj (not_nonneg_opp_nonneg n Hneg) Hlim))
+      | right _ => fallback_right
+      end
+  end.
+
+Definition bound_shiftl_hi_capped (h2 l1 h1 : WithTop.with_top Z)
+  : WithTop.with_top Z :=
+  match h2 with
+  | WithTop.Top => WithTop.Top
+  | WithTop.NotTop x =>
+      if Z.eqb x 0 then WithTop.NotTop 0
+      else if Z.ltb 0 x
+        then match h1 with
+             | WithTop.Top => WithTop.Top
+             | WithTop.NotTop n =>
+                 shiftl_capped_bound x n WithTop.Top (WithTop.NotTop (shiftr_at_limit x))
+             end
+        else match l1 with
+             | WithTop.Top => WithTop.NotTop (-1)
+             | WithTop.NotTop n =>
+                 shiftl_capped_bound x n (WithTop.NotTop (-1)) (WithTop.NotTop (-1))
+             end
+  end.
+
+Definition bound_shiftl_lo_capped (l2 l1 h1 : WithTop.with_top Z)
+  : WithTop.with_top Z :=
+  match l2 with
+  | WithTop.Top => WithTop.Top
+  | WithTop.NotTop x =>
+      if Z.eqb x 0 then WithTop.NotTop 0
+      else if Z.ltb 0 x
+        then match l1 with
+             | WithTop.Top => WithTop.NotTop 0
+             | WithTop.NotTop n =>
+                 shiftl_capped_bound x n (WithTop.NotTop 0) (WithTop.NotTop 0)
+             end
+        else match h1 with
+             | WithTop.Top => WithTop.Top
+             | WithTop.NotTop n =>
+                 shiftl_capped_bound x n WithTop.Top (WithTop.NotTop (shiftr_at_limit x))
+             end
+  end.
+
+Definition interval_shiftl_capped (i2 i1 : interval) : interval :=
+  let (l2, h2) := i2 in
+  let (l1, h1) := i1 in
+  (bound_shiftl_lo_capped l2 l1 h1, bound_shiftl_hi_capped h2 l1 h1).
+
+(** [interval_opp] negates the count bounds; the cap is symmetric, so an
+    out-of-range count stays out of range. *)
+Definition interval_shiftr_capped (i2 i1 : interval) : interval :=
+  interval_shiftl_capped i2 (interval_opp i1).
+
 (** * Z.quot. See [QuotTheory.v]. *)
 
 (** Division bound: a / b with Top handling.
