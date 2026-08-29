@@ -4,13 +4,18 @@
    [*Theory.v] files of this directory. The backward (refinement) transfer
    functions are in [ZIntervalBackwardOps.v].
 
+   The file is split for size: the bitwise triple (lnot, lor, land, lxor) is
+   in [BitwiseOps.v] and forward rem in [RemOps.v]. The sections below are
+   opp, add/sub, mul, shiftl/shiftr, quot, leb and eqb.
+
    STATUS: opp (OppTheory), add, sub (AddTheory), mul (MulTheory),
-   quot (QuotTheory), le (LeTheory), eqb (EqbTheory). *)
+   quot (QuotTheory), le (LeTheory), eqb (EqbTheory),
+   shiftl, shiftr (ShiftTheory). *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import
   Abstraction AbstractionCombination
-  Primitives
+  Primitives                 (* [quot_non_zero], for quot *)
   Quadrivalent
   ZInterval.
 
@@ -227,7 +232,7 @@ Definition interval_shiftr_capped (i2 i1 : interval) : interval :=
 
 (** * Z.quot. See [QuotTheory.v]. *)
 
-(** Division bound: a / b with Top handling.
+(** Division Z: a/b with Top handling.
   Top / b = Top (unbounded dividend -> unbounded quotient)
   a / Top = 0  (finite dividend / unbounded divisor -> 0) *)
 Program Definition quot_bound (a b : WithTop.with_top Z) (Hb : b <> WithTop.NotTop 0)
@@ -254,8 +259,8 @@ Ltac nz_obligation :=
   intros;
   repeat match goal with x := _ |- _ => unfold x in *; clear x end;
   repeat match goal with
-         | i : pos_interval    |- _ => destruct i as [[[|?] [|?]] [? ?]]
-         | i : neg_interval    |- _ => destruct i as [[[|?] [|?]] [? ?]]
+         | i : strictly_positive_interval    |- _ => destruct i as [[[|?] [|?]] [? ?]]
+         | i : strictly_negative_interval    |- _ => destruct i as [[[|?] [|?]] [? ?]]
          | i : across_interval |- _ => destruct i as [[[|?] [|?]] [? ?]]
          end;
   simpl in *;
