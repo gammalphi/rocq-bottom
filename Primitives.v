@@ -88,25 +88,41 @@ Arguments sqrt_positive_or_zero : simpl never.
       [1 lsl 40] gets as far as [Out_of_memory].
 
     To cleanly extract to OCaml without issue, we add as a precondition that the
-    shift is positive and not too large ([shiftl_count_limit], which should
-    suffice for the widest integers anyone models, like a 16384-bit RSA modulus,
-    or an 8192-bit Diffie-Hellman group, and costs at worst a few kb of allocation. *)
-Definition shiftl_count_limit : Z := 65536.
+    shift is positive and not too large. The two directions fail differently, so
+    there are two limits:
 
-Lemma shiftl_count_limit_pos : 0 < shiftl_count_limit.
+    - a left shift allocates, so its count is capped at [shiftl_alloc_limit],
+      which should suffice for the widest integers anyone models, like a
+      16384-bit RSA modulus, or an 8192-bit Diffie-Hellman group, and costs at
+      worst a few kb of allocation;
+    - a right shift never allocates, so its count only has to fit in an OCaml
+      [int] for [Z.to_int], i.e. [z_to_int_limit]. *)
+Definition shiftl_alloc_limit : Z := 65536.
+
+(** [2 ^ 62 - 1] is OCaml's [max_int] on a 64-bit host, which is what
+    [Z.to_int] accepts. *)
+Definition z_to_int_limit : Z := 2 ^ 62 - 1.
+
+Lemma shiftl_alloc_limit_pos : 0 < shiftl_alloc_limit.
 Proof. reflexivity. Qed.
 
-Definition shiftl_nonneg (x n : Z) (Hn : 0 <= n <= shiftl_count_limit) : Z :=
+Lemma z_to_int_limit_pos : 0 < z_to_int_limit.
+Proof. reflexivity. Qed.
+
+Lemma shiftl_alloc_limit_le_z_to_int : shiftl_alloc_limit <= z_to_int_limit.
+Proof. unfold shiftl_alloc_limit, z_to_int_limit. lia. Qed.
+
+Definition shiftl_nonneg (x n : Z) (_ : 0 <= n <= shiftl_alloc_limit) : Z :=
   Z.shiftl x n.
 
-Definition shiftr_nonneg (x n : Z) (Hn : 0 <= n <= shiftl_count_limit) : Z :=
+Definition shiftr_nonneg (x n : Z) (_ : 0 <= n <= z_to_int_limit) : Z :=
   Z.shiftr x n.
 
-Lemma shiftl_nonneg_shiftl (x n : Z) (Hn : 0 <= n <= shiftl_count_limit) :
+Lemma shiftl_nonneg_shiftl (x n : Z) (Hn : 0 <= n <= shiftl_alloc_limit) :
   shiftl_nonneg x n Hn = Z.shiftl x n.
 Proof. reflexivity. Qed.
 
-Lemma shiftr_nonneg_shiftr (x n : Z) (Hn : 0 <= n <= shiftl_count_limit) :
+Lemma shiftr_nonneg_shiftr (x n : Z) (Hn : 0 <= n <= z_to_int_limit) :
   shiftr_nonneg x n Hn = Z.shiftr x n.
 Proof. reflexivity. Qed.
 
@@ -115,8 +131,8 @@ Proof. reflexivity. Qed.
 Lemma not_nonneg_opp_nonneg (n : Z) : ~ (0 <= n) -> 0 <= - n.
 Proof. lia. Qed.
 
-(** As for [quot_non_zero]: [simpl] must not step past the obligation, since
-    [Hn] is the whole of what makes the extraction sound. Going through
+(** As for [quot_non_zero]: [simpl] must not step past the obligation, which
+    is the whole of what makes the extraction sound. Going through
     [shift{l,r}_nonneg_shift{l,r}] keeps that step explicit and greppable. *)
 Arguments shiftl_nonneg : simpl never.
 Arguments shiftr_nonneg : simpl never.
