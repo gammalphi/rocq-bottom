@@ -5,6 +5,15 @@ From Stdlib Require Import ZArith Lia.
 
 Open Scope Z_scope.
 
+(** [Z.testbit] at a bit index counted in [nat]. This is the form bit recursion
+    actually has. It is fast: [nat] extracts to [int], and zarith's [Z.of_int] is
+    [external "%identity"], so the [Z.of_nat] here is a no-op at run time. The
+    index is non-negative by construction, so no sign guard is needed either.
+
+    [Z.testbit] itself is deliberately *not* realized: an index that is a [Z]
+    would have to pay [Z.of_int], a sign test and [Z.to_int] per call. *)
+Definition testbit_nat (x : Z) (k : nat) : bool := Z.testbit x (Z.of_nat k).
+
 (** The two ways a sign becomes the [<> 0] the divisions below ask for.
     [Z.lt_neq] covers the negative case on the nose but yields [0 <> c] in the
     positive one, which is the wrong orientation, so both are named here.
