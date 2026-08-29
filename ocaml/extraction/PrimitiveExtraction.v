@@ -107,8 +107,8 @@ Extract Inlined Constant Z.add => "Z.add".
 Extract Inlined Constant Z.sub => "Z.sub".
 Extract Inlined Constant Z.mul => "Z.mul".
 Extract Inlined Constant Z.opp => "Z.neg".
-(* Extract Inlined Constant Z.succ => "Z.succ". *)
-(* Extract Inlined Constant Z.pred => "Z.pred". *)
+Extract Inlined Constant Z.succ => "Z.succ".
+Extract Inlined Constant Z.pred => "Z.pred".
 Extract Inlined Constant Z.abs => "Z.abs".
 (* Extract Inlined Constant Z.sgn => "(fun x -> Z.of_int (Z.sign x))". *)
 Extract Inlined Constant Z.min => "Z.min".
@@ -135,6 +135,7 @@ Extract Inlined Constant Z.eq_dec => "Z.equal".
     tests so each branch carries its constructor's order fact. *)
 Extract Inlined Constant Z_lt_dec => "Z.lt".
 Extract Inlined Constant Z_lt_le_dec => "Z.lt".
+Extract Inlined Constant Z_le_dec => "Z.leq".
 Extract Inlined Constant Z.leb => "Z.leq".
 Extract Inlined Constant Z.ltb => "Z.lt".
 Extract Inlined Constant Z.geb => "Z.geq".
@@ -173,22 +174,27 @@ Extract Inlined Constant cdiv_non_zero => "Z.cdiv".
     A bit index is a [Z] in Rocq and an [int] in zarith, and Rocq answers a
     negative index as if the bit were absent, so each guards the sign before
     [Z.to_int]. *)
-(* Extract Inlined Constant Z.land => "Z.logand". *)
-(* Extract Inlined Constant Z.lor => "Z.logor". *)
-(* Extract Inlined Constant Z.lxor => "Z.logxor". *)
-(* Extract Inlined Constant Z.lnot => "Z.lognot". *)
-(* Extract Inlined Constant Z.ldiff => "(fun a b -> Z.logand a (Z.lognot b))". *)
-(* Extract Inlined Constant Z.testbit => "(fun x n -> if Z.sign n < 0 then false else Z.testbit x (Z.to_int n))". *)
-(* Extract Inlined Constant Z.setbit => "(fun x n -> if Z.sign n < 0 then x else Z.logor x (Z.shift_left Z.one (Z.to_int n)))". *)
-(* Extract Inlined Constant Z.clearbit => "(fun x n -> if Z.sign n < 0 then x else Z.logand x (Z.lognot (Z.shift_left Z.one (Z.to_int n))))". *)
+Extract Inlined Constant Z.land => "Z.logand".
+Extract Inlined Constant Z.lor => "Z.logor".
+Extract Inlined Constant Z.lxor => "Z.logxor".
+Extract Inlined Constant Z.lnot => "Z.lognot".
+Extract Inlined Constant Z.ldiff => "(fun a b -> Z.logand a (Z.lognot b))".
+Extract Inlined Constant Z.ones => "(fun n -> Z.pred (Z.shift_left Z.one (Z.to_int n)))".
+(** [Z.testbit] is realized only at a [nat] index, through
+    [Primitives.testbit_nat]: this makes it efficient, and guarantees
+    that the right argument is positive, which ZArith requires. *)
+Extract Inlined Constant testbit_nat => "Z.testbit".
 (** This assertions generate literate values but keeps OCaml and Rocq in sync.  *)
-Remark shiftl_count_limit_pinned : shiftl_count_limit = 65536.
+Remark shiftl_alloc_limit_pinned : shiftl_alloc_limit = 65536.
 Proof. reflexivity. Qed.
-Extract Inlined Constant shiftl_count_limit => "(Z.of_int 65536)".
+Remark z_to_int_limit_pinned : z_to_int_limit = 2 ^ 62 - 1.
+Proof. reflexivity. Qed.
+Extract Inlined Constant shiftl_alloc_limit => "(Z.of_int 65536)".
+Extract Inlined Constant z_to_int_limit => "(Z.of_int max_int)".
 Extract Inlined Constant shiftl_nonneg => "(fun x n -> Z.shift_left x (Z.to_int n))".
 Extract Inlined Constant shiftr_nonneg => "(fun x n -> Z.shift_right x (Z.to_int n))".
 (** [Z.div2] is the arithmetic shift, i.e. floor: [div2 (-1) = -1]. *)
-(* Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)". *)
+Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)".
 (** Rocq's [log2] is 0 below 1; zarith's raises there. *)
 (* Extract Inlined Constant Z.log2 => "(fun x -> if Z.sign x <= 0 then Z.zero else Z.of_int (Z.log2 x))". *)
 (** On the closure of [setbit]/[clearbit], through their [2^n]. Rocq's
@@ -221,6 +227,7 @@ Extract Inlined Constant negb => "not".
 Extract Inlined Constant andb => "(&&)".
 Extract Inlined Constant orb => "(||)".
 Extract Inlined Constant xorb => "(<>)".
+Extract Inlined Constant Bool.eqb => "(=)".
 
 
 (** * Pairs and other data types *)
