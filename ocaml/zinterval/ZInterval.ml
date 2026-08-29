@@ -9,6 +9,11 @@ type nb_interval = interval
 let bottom =
   ((WithTop.NotTop Z.one), (WithTop.NotTop Z.zero))
 
+(** val itv_top : interval **)
+
+let itv_top =
+  (WithTop.Top, WithTop.Top)
+
 (** val is_included : interval -> interval -> bool **)
 
 let is_included a2 a1 =
@@ -128,6 +133,11 @@ let non_bottomb = function
      (match w0 with
       | WithTop.Top -> true
       | WithTop.NotTop h -> Z.leq l h))
+
+(** val intersects : interval -> interval -> bool **)
+
+let intersects i1 i2 =
+  non_bottomb (meet i1 i2)
 
 (** val join_possibly_bottom : interval -> interval -> interval **)
 

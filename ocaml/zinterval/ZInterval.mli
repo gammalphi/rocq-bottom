@@ -6,6 +6,8 @@ type nb_interval = interval
 
 val bottom : interval
 
+val itv_top : interval
+
 val is_included : interval -> interval -> bool
 
 val join : interval -> interval -> interval
@@ -23,6 +25,8 @@ val strictly_negative_part_high : Z.t WithTop.with_top -> Z.t
 val equiv : interval -> interval -> bool
 
 val non_bottomb : interval -> bool
+
+val intersects : interval -> interval -> bool
 
 val join_possibly_bottom : interval -> interval -> interval
 
