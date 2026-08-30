@@ -519,11 +519,12 @@ Definition mul_blk_start_blk (i0 B : interval) : Z :=
    extraction, which is fine on a function this small. *)
 #[local] Set Program Cases.
 #[local] Obligation Tactic :=
-  intros i0 m Hm H; symmetry in H; pose proof (mul_clamp_mag_nonneg i0 Hm H); lia.
+  intros i0 m Hm H; symmetry in H; pose proof (mul_clamp_mag_nonneg i0 Hm H);
+  unfold two; lia.
 Program Definition mul_snap_threshold (i0 : interval) : Z :=
   match mul_clamp_mag i0 with
   | None => 0
-  | Some m => sqrt_positive_or_zero (m * 2) _ + 1
+  | Some m => sqrt_positive_or_zero (m * two) _ + 1
   end.
 #[local] Obligation Tactic :=
   cbn beta; intros; first [ solve [eauto 6 with mul_pf] | lia ].
