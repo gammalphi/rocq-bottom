@@ -108,7 +108,7 @@ Qed.
 Lemma cdiv_le_iff_pos (a c2 c1 : Z) (H : c2 <> 0) :
   0 < c2 -> (cdiv_non_zero a c2 H <= c1 <-> a <= c1 * c2).
 Proof.
-  move=> Hp. rewrite cdiv_non_zero_div.
+  move=> Hp. rewrite /cdiv_non_zero.
   have Hz := zfdiv_le_iff (- a) c2 (- c1) Hp.
   replace (c2 * - c1) with (- (c1 * c2)) in Hz by ring.
   lia.
@@ -117,7 +117,7 @@ Qed.
 Lemma fdiv_ge_iff_pos (b c2 c1 : Z) (H : c2 <> 0) :
   0 < c2 -> (c1 <= fdiv_non_zero b c2 H <-> c1 * c2 <= b).
 Proof.
-  move=> Hp. rewrite fdiv_non_zero_div.
+  move=> Hp. rewrite /fdiv_non_zero.
   have Hz := zfdiv_le_iff b c2 c1 Hp.
   replace (c2 * c1) with (c1 * c2) in Hz by ring.
   lia.
@@ -126,7 +126,7 @@ Qed.
 Lemma cdiv_le_iff_neg (b c2 c1 : Z) (H : c2 <> 0) :
   c2 < 0 -> (cdiv_non_zero b c2 H <= c1 <-> c1 * c2 <= b).
 Proof.
-  move=> Hn. rewrite cdiv_non_zero_div.
+  move=> Hn. rewrite /cdiv_non_zero.
   have Hz := zfdiv_le_iff_neg (- b) c2 (- c1) Hn.
   replace (c2 * - c1) with (- (c1 * c2)) in Hz by ring.
   lia.
@@ -135,7 +135,7 @@ Qed.
 Lemma fdiv_ge_iff_neg (a c2 c1 : Z) (H : c2 <> 0) :
   c2 < 0 -> (c1 <= fdiv_non_zero a c2 H <-> a <= c1 * c2).
 Proof.
-  move=> Hn. rewrite fdiv_non_zero_div.
+  move=> Hn. rewrite /fdiv_non_zero.
   have Hz := zfdiv_le_iff_neg a c2 c1 Hn.
   replace (c2 * c1) with (c1 * c2) in Hz by ring.
   lia.
@@ -627,7 +627,7 @@ Definition mul_blk_start (i0 : interval) (c : Z) (Hc : c <> 0) : Z :=
 (** [⌈a/c⌉] negated is [⌊(-a)/c⌋] — [cdiv_non_zero]'s body, read backwards. *)
 Lemma cdiv_opp_fdiv (a c : Z) (Hc : c <> 0) :
   - cdiv_non_zero a c Hc = fdiv_non_zero (- a) c Hc.
-Proof. rewrite cdiv_non_zero_div fdiv_non_zero_div; lia. Qed.
+Proof. rewrite /cdiv_non_zero /fdiv_non_zero; lia. Qed.
 
 Lemma mul_blk_end_blk_eq (i0 : interval) (c lim : Z) (Hc : c <> 0) :
   0 < c -> mul_blk_end_blk i0 (mul_block i0 c Hc) lim = mul_blk_end i0 c lim Hc.
@@ -842,14 +842,14 @@ Proof.
   have Hc'p : 0 < c' by lia.
   have Hlo := zfdiv_spec_lo v c Hcp.
   have Hhi := zfdiv_spec_hi v c Hcp.
-  move: Hle; rewrite /mul_fdiv_end /mul_fdiv_end_q (fdiv_non_zero_div v c Hc).
+  move: Hle; rewrite /mul_fdiv_end /mul_fdiv_end_q /fdiv_non_zero.
   move: Hlo Hhi; set q := v / c => Hlo Hhi Hle.
   apply: (zfdiv_eq_of_bounds v c' q Hc'p).
   (* [q > 0]: the upper half is the division, the lower is free. *)
   - move: Hle; case Hq: (Z.ltb 0 q); last first.
     { move/Z.ltb_ge in Hq. case Hq2: (Z.ltb q (-1)) => _; nia. }
     move/Z.ltb_lt in Hq.
-    rewrite (fdiv_non_zero_div v (Z.max q 1)).
+    rewrite /fdiv_non_zero.
     have -> : Z.max q 1 = q by lia.
     move=> Hle.
     have := proj1 (zfdiv_le_iff v q c' (ltac:(lia) : 0 < q)) Hle. lia.
@@ -858,7 +858,7 @@ Proof.
     { move/Z.ltb_lt in Hq. move=> _. nia. }
     move/Z.ltb_ge in Hq. case Hq2: (Z.ltb q (-1)); last by move=> _; nia.
     move/Z.ltb_lt in Hq2.
-    rewrite (fdiv_non_zero_div (v + 1) (Z.min (q + 1) (-1))).
+    rewrite /fdiv_non_zero.
     have -> : Z.min (q + 1) (-1) = q + 1 by lia.
     move=> Hle.
     have := proj1 (zfdiv_le_iff_neg (v + 1) (q + 1) c' (ltac:(lia) : q + 1 < 0)) Hle.
@@ -871,14 +871,14 @@ Proof.
   move=> Hcp Hc'p Hle Hc'c.
   have Hlo := zfdiv_spec_lo v c Hcp.
   have Hhi := zfdiv_spec_hi v c Hcp.
-  move: Hle; rewrite /mul_fdiv_start /mul_fdiv_start_q (fdiv_non_zero_div v c Hc).
+  move: Hle; rewrite /mul_fdiv_start /mul_fdiv_start_q /fdiv_non_zero.
   move: Hlo Hhi; set q := v / c => Hlo Hhi Hle.
   apply: (zfdiv_eq_of_bounds v c' q Hc'p).
   (* [q < 0]: the upper half is the division, the lower is free. *)
   - move: Hle; case Hq: (Z.leb 0 q).
     { move/Z.leb_le in Hq. move=> _. nia. }
     move/Z.leb_gt in Hq.
-    rewrite (fdiv_non_zero_div (v + 1) (Z.min q (-1))).
+    rewrite /fdiv_non_zero.
     have -> : Z.min q (-1) = q by lia.
     move=> Hle.
     case: (Z_lt_dec v (c' * q)) => Hlt; last by lia.
@@ -888,7 +888,7 @@ Proof.
   - move: Hle; case Hq: (Z.leb 0 q); last first.
     { move/Z.leb_gt in Hq. move=> _. nia. }
     move/Z.leb_le in Hq.
-    rewrite (fdiv_non_zero_div v (Z.max (q + 1) 1)).
+    rewrite /fdiv_non_zero.
     have -> : Z.max (q + 1) 1 = q + 1 by lia.
     move=> Hle.
     case: (Z_lt_dec v (c' * (q + 1))) => [H|Hge]; first exact: H.
@@ -912,9 +912,9 @@ Proof.
   have Hle2 := Z.le_trans _ _ _ Hle (Z.le_min_r _ _).
   clear Hle. congr pair; cbn [fst snd].
   - move: Hle1; case: a0 => [|a] //= Hle1.
-    by rewrite !cdiv_non_zero_div (mul_fdiv_end_const (- a) c c' lim Hc Hcp Hcc' Hle1).
+    by rewrite /cdiv_non_zero (mul_fdiv_end_const (- a) c c' lim Hc Hcp Hcc' Hle1).
   - move: Hle2; case: b0 => [|b] //= Hle2.
-    by rewrite !fdiv_non_zero_div (mul_fdiv_end_const b c c' lim Hc Hcp Hcc' Hle2).
+    by rewrite /fdiv_non_zero (mul_fdiv_end_const b c c' lim Hc Hcp Hcc' Hle2).
 Qed.
 
 Lemma mul_blk_start_const (i0 : interval) (c c' : Z) (Hc : c <> 0) (Hc' : c' <> 0) :
@@ -928,9 +928,9 @@ Proof.
   have Hle2 := Z.le_trans _ _ _ (Z.le_max_r _ _) Hle.
   clear Hle. congr pair; cbn [fst snd].
   - move: Hle1; case: a0 => [|a] //= Hle1.
-    by rewrite !cdiv_non_zero_div (mul_fdiv_start_const (- a) c c' Hc Hcp Hc'p Hle1 Hc'c).
+    by rewrite /cdiv_non_zero (mul_fdiv_start_const (- a) c c' Hc Hcp Hc'p Hle1 Hc'c).
   - move: Hle2; case: b0 => [|b] //= Hle2.
-    by rewrite !fdiv_non_zero_div (mul_fdiv_start_const b c c' Hc Hcp Hc'p Hle2 Hc'c).
+    by rewrite /fdiv_non_zero (mul_fdiv_start_const b c c' Hc Hcp Hc'p Hle2 Hc'c).
 Qed.
 
 (** …and to the test, which is what the scans actually skip on. *)
