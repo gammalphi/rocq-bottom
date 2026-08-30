@@ -139,7 +139,7 @@ Extract Inlined Constant Z_le_dec => "Z.leq".
 Extract Inlined Constant Z.leb => "Z.leq".
 Extract Inlined Constant Z.ltb => "Z.lt".
 Extract Inlined Constant Z.geb => "Z.geq".
-(* Extract Inlined Constant Z.gtb => "Z.gt". *)
+Extract Inlined Constant Z.gtb => "Z.gt".
 (* Extract Inlined Constant Z.even => "(fun x -> Z.is_even x)". *)
 (* Extract Inlined Constant Z.odd => "(fun x -> Z.is_odd x)". *)
 (** ** Division
@@ -154,18 +154,6 @@ Extract Inlined Constant quot_non_zero => "Z.div".
     non-zeroness a hypothesis rather than a guard, exactly as above. *)
 Extract Inlined Constant fdiv_non_zero => "Z.fdiv".
 Extract Inlined Constant cdiv_non_zero => "Z.cdiv".
-(* Extract Inlined Constant Z.quot => "(fun x y -> if Z.equal y Z.zero then Z.zero else Z.div x y)". *)
-(* Extract Inlined Constant Z.rem => "(fun x y -> if Z.equal y Z.zero then x else Z.rem x y)". *)
-(* Extract Inlined Constant Z.quotrem => "(fun x y -> if Z.equal y Z.zero then (Z.zero, x) else Z.div_rem x y)". *)
-
-(** Floor: [Z.fdiv] rounds toward minus infinity like Rocq's [Z.div], and
-    the matching modulo takes the *divisor*'s sign, neither zarith's [Z.rem]
-    (dividend's) nor [Z.erem] (non-negative), hence the explicit
-    [x - y * fdiv x y]. For [ZIntervalCongruence]'s [snap_low_z], which
-    needs the result in [[0, m)] for positive [m]. *)
-(* Extract Inlined Constant Z.div => "(fun x y -> if Z.equal y Z.zero then Z.zero else Z.fdiv x y)". *)
-(* Extract Inlined Constant Z.modulo => "(fun x y -> if Z.equal y Z.zero then x else Z.sub x (Z.mul y (Z.fdiv x y)))". *)
-(* Extract Inlined Constant Z.div_eucl => "(fun x y -> if Z.equal y Z.zero then (Z.zero, x) else let q = Z.fdiv x y in (q, Z.sub x (Z.mul y q)))". *)
 
 (** ** Bits
 
@@ -179,10 +167,9 @@ Extract Inlined Constant Z.lor => "Z.logor".
 Extract Inlined Constant Z.lxor => "Z.logxor".
 Extract Inlined Constant Z.lnot => "Z.lognot".
 Extract Inlined Constant Z.ldiff => "(fun a b -> Z.logand a (Z.lognot b))".
-Extract Inlined Constant Z.ones => "(fun n -> Z.pred (Z.shift_left Z.one (Z.to_int n)))".
 (** [Z.testbit] is realized only at a [nat] index, through
-    [Primitives.testbit_nat]: this makes it efficient, and guarantees
-    that the right argument is positive, which ZArith requires. *)
+    [Primitives.testbit_nat]: this makes it efficient, and guarantees that the
+    right argument is positive, which ZArith requires. *)
 Extract Inlined Constant testbit_nat => "Z.testbit".
 (** This assertions generate literate values but keeps OCaml and Rocq in sync.  *)
 Remark two_pinned : two = 2.
@@ -198,14 +185,15 @@ Extract Inlined Constant shiftl_positive_or_zero => "(fun x n -> Z.shift_left x 
 Extract Inlined Constant shiftr_positive_or_zero => "(fun x n -> Z.shift_right x (Z.to_int n))".
 (** [Z.div2] is the arithmetic shift, i.e. floor: [div2 (-1) = -1]. *)
 Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)".
-(** Rocq's [log2] is 0 below 1; zarith's raises there. *)
-(* Extract Inlined Constant Z.log2 => "(fun x -> if Z.sign x <= 0 then Z.zero else Z.of_int (Z.log2 x))". *)
 Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
 Extract Inlined Constant log2_nat_positive => "Z.log2".
-(** On the closure of [setbit]/[clearbit], through their [2^n]. Rocq's
-    [pow] is 0 for a negative exponent. *)
-(* Extract Inlined Constant Z.pow => "(fun b e -> if Z.sign e < 0 then Z.zero else Z.pow b (Z.to_int e))". *)
-(* Extract Inlined Constant Z.pow_pos => "(fun b e -> Z.pow b (Z.to_int e))". *)
+Remark pow2_nat_shiftl (k : nat) : pow2_nat k = Z.shiftl 1 (Z.of_nat k).
+Proof.
+  unfold pow2_nat.
+  rewrite Z.shiftl_mul_pow2 by apply Nat2Z.is_nonneg.
+  symmetry. apply Z.mul_1_l.
+Qed.
+Extract Inlined Constant pow2_nat => "(fun k -> Z.shift_left Z.one k)".
 
 (** On the closure of [Z.compare]; same caveat about unqualified
     [Eq]/[Lt]/[Gt] as there. *)
