@@ -6,7 +6,7 @@
 
    The file is split for size: the bitwise triple (lnot, lor, land, lxor) is
    in [BitwiseOps.v] and forward rem in [RemOps.v]. The sections below are
-   opp, add/sub, mul, shiftl/shiftr, quot, leb and eqb.
+   opp, add_const, add/sub, mul, shiftl/shiftr, quot, leb and eqb.
 
    STATUS: opp (OppTheory), add, sub (AddTheory), mul (MulTheory),
    quot (QuotTheory), le (LeTheory), eqb (EqbTheory),
@@ -28,6 +28,28 @@ Definition bound_opp (b : WithTop.with_top Z) : WithTop.with_top Z :=
 
 Definition interval_opp (i : interval) : interval :=
   let (l, h) := i in (bound_opp h, bound_opp l).
+
+(** * Adding a constant to an interval. See [AddTheory.v].  *)
+
+Definition add_const_bound (K : Z) (b : WithTop.with_top Z) : WithTop.with_top Z :=
+  match b with
+  | WithTop.Top => WithTop.Top
+  | WithTop.NotTop z => WithTop.NotTop (z + K)
+  end.
+
+Definition itv_add_const (K : Z) (i : interval) : interval :=
+  (add_const_bound K (fst i), add_const_bound K (snd i)).
+
+(** Magnitude lower bound of a single-signed interval: [Some B] guarantees
+    [0 < B <= Z.abs c] for every [c] in the interval. *)
+Definition itv_abs_min (i : interval) : option Z :=
+  match i with
+  | (WithTop.NotTop l, WithTop.NotTop h) =>
+      if 0 <? l then Some l else if h <? 0 then Some (- h) else None
+  | (WithTop.NotTop l, WithTop.Top) => if 0 <? l then Some l else None
+  | (WithTop.Top, WithTop.NotTop h) => if h <? 0 then Some (- h) else None
+  | (WithTop.Top, WithTop.Top) => None
+  end.
 
 (** * Z.add and Z.sub. See [AddTheory.v]. *)
 
