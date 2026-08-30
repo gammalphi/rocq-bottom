@@ -160,7 +160,7 @@ Definition interval_shiftr (i2 i1 : interval) : interval :=
 
 (** The right-shift fallback: the value shifted by the limit itself. *)
 Definition shiftr_at_limit (x : Z) : Z :=
-  shiftr_nonneg x z_to_int_limit (ltac:(unfold z_to_int_limit; lia)).
+  shiftr_positive_or_zero x z_to_int_limit (ltac:(unfold z_to_int_limit; lia)).
 
 (** The sign of [n] picks the direction and so the limit: [0 <= n] a left
     shift at [shiftl_alloc_limit], [n < 0] a right shift by [- n] at
@@ -170,14 +170,14 @@ Definition shiftl_capped_bound (x n : Z)
   match Z_le_dec 0 n with
   | left Hnn =>
       match Z_le_dec n shiftl_alloc_limit with
-      | left Hlim => WithTop.NotTop (shiftl_nonneg x n (conj Hnn Hlim))
+      | left Hlim => WithTop.NotTop (shiftl_positive_or_zero x n (conj Hnn Hlim))
       | right _ => fallback_left
       end
   | right Hneg =>
       match Z_le_dec (- n) z_to_int_limit with
       | left Hlim =>
           WithTop.NotTop
-            (shiftr_nonneg x (- n) (conj (not_nonneg_opp_nonneg n Hneg) Hlim))
+            (shiftr_positive_or_zero x (- n) (conj (not_nonneg_opp_nonneg n Hneg) Hlim))
       | right _ => fallback_right
       end
   end.
