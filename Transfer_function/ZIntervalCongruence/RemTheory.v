@@ -43,6 +43,8 @@ Require Import
   ZInterval ZIntervalTheory ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory
   ZTheory
+  Transfer_function.ZInterval.ZIntervalOps
+  Transfer_function.ZInterval.AddTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
 
 Open Scope Z_scope.
@@ -231,121 +233,6 @@ Proof.
     exists c2, n.
     split; [exact: Hc2 | split; [by rewrite -Hd1n | split; [exact: Hn |]]].
     rewrite (Z_rem_quot_eq c2 n) (Hblock c2 Hc2). lia.
-Qed.
-
-Lemma Zleb_add_l (a b K : Z) : (a + K <=? b) = (a <=? b - K).
-Proof. apply/idP/idP => /Z.leb_le ?; apply/Z.leb_le; lia. Qed.
-
-Lemma Zleb_add_r (a b K : Z) : (b <=? a + K) = (b - K <=? a).
-Proof. apply/idP/idP => /Z.leb_le ?; apply/Z.leb_le; lia. Qed.
-
-Lemma itv_add_const_compose (a b : Z) (i : interval) :
-  itv_add_const a (itv_add_const b i) = itv_add_const (b + a) i.
-Proof.
-  by case: i => [[|l] [|h]]; rewrite /itv_add_const /add_const_bound /= ?Z.add_assoc.
-Qed.
-
-Lemma itv_add_const_0 (i : interval) : itv_add_const 0 i = i.
-Proof.
-  by case: i => [[|l] [|h]]; rewrite /itv_add_const /add_const_bound /= ?Z.add_0_r.
-Qed.
-
-Lemma itv_gammab_add_const (K : Z) (i : interval) (y : Z) :
-  itv_gammab (itv_add_const K i) y = itv_gammab i (y - K).
-Proof.
-  case: i => l h.
-  rewrite /itv_add_const /itv_gammab /add_const_bound /ZInterval.lub_gammab /ZInterval.glb_gammab /=.
-  case: l => [|l]; case: h => [|h] //=.
-  - by rewrite Zleb_add_r.
-  - by rewrite Zleb_add_l.
-  - by rewrite Zleb_add_l Zleb_add_r.
-Qed.
-
-Lemma itv_add_const_gamma (K : Z) (i : interval) (y : Z) :
-  y ∈ γ[itv] (itv_add_const K i) <-> (y - K) ∈ γ[itv] i.
-Proof.
-  split => H.
-  - apply/itv_gammaP. move/itv_gammaP: H => H.
-    by rewrite itv_gammab_add_const in H.
-  - apply/itv_gammaP. rewrite itv_gammab_add_const.
-    by move/itv_gammaP: H.
-Qed.
-
-(** *** Best abstraction of adding a constant.
-
-    Adding a fixed [K] to every element of [S] is mirrored on intervals by
-    [itv_add_const K]: if [i] is the best interval for [S], then
-    [itv_add_const K i] is the best interval for the collecting [Z.add] of
-    [S] with the singleton [{K}] (i.e. [S + {K}]). This is the abstract
-    counterpart of [c ↦ c + K], and the engine behind the constant-divisor
-    [rem] case below (with [K = -(n*q)]). Modelled on
-    [ZIntervalTheory.best_abstraction_opp]. *)
-(** [itv_add_const K] and [itv_add_const (- K)] are mutually inverse: the
-    abstract half of the bijection data. *)
-Lemma itv_add_const_inv (K : Z) (i : interval) :
-  itv_add_const (- K) (itv_add_const K i) = i.
-Proof.
-  rewrite itv_add_const_compose.
-  have -> : K + - K = 0 by lia.
-  exact: itv_add_const_0.
-Qed.
-
-Lemma itv_add_const_inv' (K : Z) (i : interval) :
-  itv_add_const K (itv_add_const (- K) i) = i.
-Proof.
-  rewrite itv_add_const_compose.
-  have -> : - K + K = 0 by lia.
-  exact: itv_add_const_0.
-Qed.
-
-Lemma itv_add_const_monotone (K : Z) (a b : interval) :
-  a ⊑[itv] b -> itv_add_const K a ⊑[itv] itv_add_const K b.
-Proof.
-  rewrite /itv_add_const /add_const_bound.
-  move: a b => [[|la] [|ha]] [[|lb] [|hb]] //=; try lia.
-  all: rewrite /BoundAbstraction.GLB.glb_is_included; lia.
-Qed.
-
-Lemma itv_add_const_sound (K : Z) :
-  unary_overapproximation itv itv (itv_add_const K)
-    (collecting_forward (fun z => z + K)).
-Proof.
-  move=> a z; unfold_set => -[c [Hc <-]].
-  apply/itv_add_const_gamma.
-  have -> : c + K - K = c by lia.
-  exact: Hc.
-Qed.
-
-(** The [(+K)]-image of a set and the [(-K)]-preimage are the same set;
-    the generic transport is stated on the preimage, the client on the
-    image. *)
-Lemma collecting_add_const_preimage (K : Z) (S : ℘ Z) :
-  {[ z | z - K ∈ S ]} ⊆⊇ collecting_binary_forward Z.add S {[ x | x = K ]}.
-Proof.
-  unfold_set_equiv => z; unfold_set; split.
-  - move=> Hz. exists (z - K), K. repeat split=> //. lia.
-  - move=> [c2 [c1 [Hc2 [Hc1 Heq]]]]; subst c1.
-    have -> : z - K = c2 by lia.
-    exact: Hc2.
-Qed.
-
-Lemma itv_add_const_best (K : Z) (i : interval) (S : ℘ Z) :
-  BestAbstraction (A:=itv) i S ->
-  BestAbstraction (A:=itv) (itv_add_const K i)
-    (collecting_binary_forward Z.add S {[ x | x = K ]}).
-Proof.
-  move=> Hbest.
-  have Hpre : BestAbstraction (A:=itv) (itv_add_const K i) {[ z | z - K ∈ S ]}.
-  { have Hf : forall x, x + K - K = x by move=> x; lia.
-    have Hf' : forall x, x - K + K = x by move=> x; lia.
-    exact: (best_abstraction_bijection itv
-              (fun z => z + K) (fun z => z - K)
-              (itv_add_const K) (itv_add_const (- K))
-              Hf Hf' (itv_add_const_inv K) (itv_add_const_inv' K)
-              (itv_add_const_monotone K) (itv_add_const_monotone (- K))
-              (itv_add_const_sound K) (itv_add_const_sound (- K))
-              i S Hbest). }
-  exact: (best_abstraction_equiv _ _ _ Hpre (collecting_add_const_preimage K S)).
 Qed.
 
 (** *** Constant-divisor, single-block case — best interval.
