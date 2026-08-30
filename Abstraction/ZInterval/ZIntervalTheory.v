@@ -1255,6 +1255,28 @@ Proof.
   by apply (proj2 (Hspec k)).
 Qed.
 
+(** γ of a singleton is the singleton set, and the singleton interval is its
+    best abstraction. *)
+Lemma itv_singleton_memE (k c : Z) :
+  c ∈ γ[itv] (ZInterval.singleton k) <-> c = k.
+Proof.
+  rewrite /ZInterval.singleton; split.
+  - move=> [H1 H2]; move: H1 H2;
+      rewrite /ZInterval.glb_gammab /ZInterval.lub_gammab; unfold_set; lia.
+  - move=> ->; exact: gamma_itv_singleton.
+Qed.
+
+Lemma itv_singleton_is_alpha (k : Z) :
+  IsAlpha (A:=itv) (ZInterval.singleton k) {[ c | c = k ]}.
+Proof.
+  apply: (is_alpha_set_equiv _ (γ[itv] (ZInterval.singleton k))).
+  - split=> z Hz.
+    + move: Hz => /itv_singleton_memE Hz. by unfold_set.
+    + unfold_set in Hz. by apply/itv_singleton_memE.
+  - apply: non_bottom_is_alpha_gamma. apply/non_bottom_non_empty.
+    exists k. exact: gamma_itv_singleton.
+Qed.
+
 Lemma is_singleton_None_two l h :
   non_bottom (l, h) -> ZInterval.is_singleton (l, h) = None ->
   exists z1 z2, z1 ∈ γ[itv] (l, h) /\ z2 ∈ γ[itv] (l, h) /\ z1 <> z2.

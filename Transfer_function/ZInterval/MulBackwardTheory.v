@@ -2688,26 +2688,6 @@ Proof.
     by exists c2, (c2 * c1); do 3 (split=> //).
 Qed.
 
-Lemma itv_singleton_memE (k c : Z) :
-  c ∈ γ[itv] (ZInterval.singleton k) <-> c = k.
-Proof.
-  rewrite /ZInterval.singleton; split.
-  - move=> [H1 H2]; move: H1 H2;
-      rewrite /ZInterval.glb_gammab /ZInterval.lub_gammab; unfold_set; lia.
-  - move=> ->; exact: gamma_itv_singleton.
-Qed.
-
-Lemma itv_singleton_is_alpha (k : Z) :
-  IsAlpha (A:=itv) (ZInterval.singleton k) {[ c | c = k ]}.
-Proof.
-  apply: (is_alpha_set_equiv _ (γ[itv] (ZInterval.singleton k))).
-  - split=> z Hz.
-    + move: Hz => /itv_singleton_memE Hz. by unfold_set.
-    + unfold_set in Hz. by apply/itv_singleton_memE.
-  - apply: non_bottom_is_alpha_gamma. apply/non_bottom_non_empty.
-    exists k. exact: gamma_itv_singleton.
-Qed.
-
 (** ** The four quadrants and the [c1 = 0] point, joined.
 
     The five pieces partition the backward set once the [mul_solve_is_top]
