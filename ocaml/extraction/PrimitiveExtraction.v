@@ -150,6 +150,7 @@ Extract Inlined Constant Z.gtb => "Z.gt".
     proof erases, so it needs no guard, with nothing left to get wrong in the
     string. We explicitly do not provide a translation for Z.quot/rem/quotrem *)
 Extract Inlined Constant quot_non_zero => "Z.div".
+Extract Inlined Constant rem_non_zero => "Z.rem".
 (** The floor and ceiling of the same division, with the divisor's
     non-zeroness a hypothesis rather than a guard, exactly as above. *)
 Extract Inlined Constant fdiv_non_zero => "Z.fdiv".

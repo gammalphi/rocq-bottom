@@ -55,10 +55,12 @@ Proof. lia. Qed.
 Lemma strictly_negative_non_zero (c : Z) : 0 < c -> - c <> 0.
 Proof. lia. Qed.
 
-(** Truncated (C99) division as the partial function it is in OCaml. *)
+(** Truncated (C99) division and remainder as the partial function it is in OCaml. *)
 Definition quot_non_zero (x y : Z) (Hy : y <> 0) : Z := Z.quot x y.
+Definition rem_non_zero (x y : Z) (Hy : y <> 0) : Z := Z.rem x y.
 
 Arguments quot_non_zero : simpl never.
+Arguments rem_non_zero : simpl never.
 
 (** Floor and ceiling division, on the same bargain: the divisor's
     non-zeroness is a hypothesis rather than a guard, so each maps to a single
