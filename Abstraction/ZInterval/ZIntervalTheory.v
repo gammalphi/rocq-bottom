@@ -301,6 +301,36 @@ Proof.
   exact: (Hng (Hk Hex)).
 Qed.
 
+(** ∅ has no best abstraction on raw [itv]: an [IsAlpha] for it would be a
+    ⊑-minimum, and no interval is below both [(0,0)] and its own lower bound
+    raised by one.  So an abstracted set is inhabited — in [~~] form, a
+    witness not being extractable from a bare [IsAlpha]. *)
+Lemma itv_is_alpha_nonempty_nn (i : interval) (S : ℘ Z) :
+  IsAlpha (A:=itv) i S -> ~ ~ (exists c, c ∈ S).
+Proof.
+  move=> Ha Hnex.
+  have Hle : forall a : interval, i ⊑[itv] a.
+  { move=> a. apply: (proj1 (Ha a)) => c Hc.
+    exfalso. apply: Hnex. by exists c. }
+  case: i Ha Hle => [[|l] [|h]] Ha Hle.
+  - by have := Hle (WithTop.NotTop 0, WithTop.NotTop 0); rewrite /sqsubseteq /=; case.
+  - by have := Hle (WithTop.NotTop 0, WithTop.NotTop h); rewrite /sqsubseteq /=; case.
+  - by have := Hle (WithTop.NotTop l, WithTop.NotTop 0); rewrite /sqsubseteq /=; case.
+  - have := Hle (WithTop.NotTop (l + 1), WithTop.NotTop h).
+    rewrite /sqsubseteq /= /GLB.glb_is_included. by move=> [? _]; lia.
+Qed.
+
+(** CPS wrapper: the witness reaches any [Stable] continuation, and
+    [is_alpha_itv_stable] makes every [IsAlpha (A:=itv) …] goal one. *)
+Lemma itv_is_alpha_nonempty_witness {G : Prop} `{Stable G}
+      (i : interval) (S : ℘ Z) :
+  IsAlpha (A:=itv) i S -> ((exists c, c ∈ S) -> G) -> G.
+Proof.
+  move=> Ha Hk. apply: stable => Hng.
+  apply: (itv_is_alpha_nonempty_nn i S Ha) => Hex.
+  exact: (Hng (Hk Hex)).
+Qed.
+
 
 Lemma z_is_unbounded : forall a : Z, exists a' : Z, a' <= a /\ ~ (a' = a).
 Proof.
