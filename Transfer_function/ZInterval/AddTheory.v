@@ -4,7 +4,9 @@
 
 (* STATUS: add (Z.add): sound + best (α-complete)
      (interval_add_alpha_complete, nb_interval_add_exact);
-   sub (Z.sub): sound + exact on non-bottom intervals (nb_interval_sub_exact).
+   sub (Z.sub): sound + exact on non-bottom intervals (nb_interval_sub_exact);
+   add-a-constant ([itv_add_const], defined in ZIntervalOps.v): sound + best,
+     as the singleton case of add (itv_add_const_best).
 
    The generic α-machinery these proofs rest on (attainment witnesses,
    split-at-zero, [Z_interval_lift2_alpha_complete]) stays in ZIntervalTheory.v,
@@ -143,6 +145,40 @@ Proof.
 Qed.
 
 End Interval_add.
+
+
+Section Interval_add_const.
+
+(** [itv_add_const K] is the abstract counterpart of [c ↦ c + K]
+    ([ZIntervalOps.v]).  It is [interval_add] against a singleton. *)
+Lemma itv_add_const_eq_add_singleton (K : Z) (i : interval) :
+  itv_add_const K i = interval_add i (ZInterval.singleton K).
+Proof. by case: i => [[|l] [|h]]. Qed.
+
+(**  γ transport, with no [non_bottom] hypothesis. *)
+Lemma itv_add_const_gamma (K : Z) (i : interval) (y : Z) :
+  y ∈ γ[itv] (itv_add_const K i) <-> (y - K) ∈ γ[itv] i.
+Proof.
+  case: i => [[|l] [|h]]; rewrite /itv_add_const /add_const_bound /=;
+    split=> H; unfold_set in H; unfold_set; simpl in *; by lia.
+Qed.
+
+(** Best abstraction transport through + k.   *)
+Lemma itv_add_const_best (K : Z) (i : interval) (S : ℘ Z) :
+  BestAbstraction (A:=itv) i S ->
+  BestAbstraction (A:=itv) (itv_add_const K i)
+    (collecting_binary_forward Z.add S {[ x | x = K ]}).
+Proof.
+  move/best_abstraction_is_is_alpha => Ha.
+  rewrite itv_add_const_eq_add_singleton.
+  apply: is_alpha_is_best_abstraction.
+  apply: (itv_is_alpha_nonempty_witness i S Ha) => Hne.
+  apply: (interval_add_alpha_complete i (ZInterval.singleton K) S _ Hne).
+  - by exists K; unfold_set.
+  - exact: itv_singleton_is_alpha K.
+Qed.
+
+End Interval_add_const.
 
 
 Section Interval_sub.
