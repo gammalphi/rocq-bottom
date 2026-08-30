@@ -361,7 +361,7 @@ Local Lemma quot_bound_qb (a b : WithTop.with_top Z) (Hb : b <> WithTop.NotTop 0
   quot_bound a b Hb = qb a b.
 Proof.
   by move: Hb; rewrite /quot_bound /qb; case: b; case: a => * //=;
-     rewrite Primitives.quot_non_zero_quot.
+     rewrite /Primitives.quot_non_zero.
 Qed.
 
 Local Lemma qb_neg_l (a b : WithTop.with_top Z) : qb (bound_opp a) b = bound_opp (qb a b).
@@ -579,14 +579,14 @@ Qed.
     This is the counterpart of [qb_norm] for goals whose bounds have already
     been split into constructors: there [simpl] reduces [quot_bound] on its own,
     stopping at [quot_non_zero] (which is [simpl never], so that the non-zero
-    obligation cannot be stepped past by accident), and
-    [Primitives.quot_non_zero_quot] takes the last step explicitly.  Where the
+    obligation cannot be stepped past by accident), and an explicit
+    [rewrite /Primitives.quot_non_zero] takes the last step.  Where the
     bounds are still variables [simpl] can do nothing and [quot_bound_qb] is the
     only way through. *)
 Local Ltac quot_join_compute :=
   rewrite /ZInterval.join /Conjunction.join
           /ZInterval.join_lb /ZInterval.join_ub /interval_opp /bound_opp /=;
-  rewrite ?Primitives.quot_non_zero_quot ?Z.quot_1_r //.
+  rewrite /Primitives.quot_non_zero ?Z.quot_1_r //.
 
 (** The sign counterpart of [Z.quot_pos], which the standard library does not
     provide: truncation towards zero is odd, so a non-positive dividend over a
@@ -1261,7 +1261,7 @@ Proof.
   set d := (WithTop.NotTop 4, WithTop.NotTop 4) : interval.
   set q := pos_itv 1 (WithTop.NotTop 2) ltac:(lia) ltac:(by simpl; lia).
   have Hq : interval_quot_pos d q = (WithTop.NotTop 2, WithTop.NotTop 4)
-    by rewrite /interval_quot_pos /d /q /= !Primitives.quot_non_zero_quot.
+    by rewrite /interval_quot_pos /d /q /= !/Primitives.quot_non_zero.
   have Hk : 3 ∈ γ[itv] (interval_quot_pos d q)
     by rewrite Hq; unfold_set; simpl; lia.
   move: (Hex d q 3 Hk) => [c2 [c1 [Hc2 [Hc1 [_ Heq]]]]].

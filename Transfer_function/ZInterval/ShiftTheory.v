@@ -58,7 +58,7 @@ Qed.
 Lemma shiftl_nonpos (x n : Z) : x <= 0 -> Z.shiftl x n <= 0.
 Proof. move=> Hx. have := shiftl_mono_val n x 0 Hx. by rewrite Z.shiftl_0_l. Qed.
 
-Lemma shiftl_nonneg (x n : Z) : 0 <= x -> 0 <= Z.shiftl x n.
+Lemma shiftl_positive_or_zero (x n : Z) : 0 <= x -> 0 <= Z.shiftl x n.
 Proof. move=> Hx. have := shiftl_mono_val n 0 x Hx. by rewrite Z.shiftl_0_l. Qed.
 
 (** Sharper than [shiftl_nonpos] at a strictly negative value, and the sharp
@@ -104,7 +104,7 @@ Proof.
   - rewrite (shiftl_split_right x m n Hmn ltac:(lia)).
     have Hq : 0 < 2 ^ (n - m) by apply: pow2_pos; lia.
     apply: Z.div_le_upper_bound => //.
-    have := shiftl_nonneg x n Hx. nia.
+    have := shiftl_positive_or_zero x n Hx. nia.
 Qed.
 
 Lemma shiftl_mono_count_nonpos (x m n : Z) :
@@ -139,7 +139,7 @@ Proof.
   { rewrite (Z.shiftl_div_pow2 x (- x) ltac:(lia)) Z.opp_involutive.
     apply: Z.div_small; lia. }
   have := shiftl_mono_count_nonneg x n (- x) Hx Hn.
-  have := shiftl_nonneg x n Hx. lia.
+  have := shiftl_positive_or_zero x n Hx. lia.
 Qed.
 
 Lemma shiftl_far_right_m1 (x n : Z) : x < 0 -> n <= x -> Z.shiftl x n = -1.
@@ -311,7 +311,7 @@ Section Interval_shiftl.
         * exists x, c1. repeat split=> //. by rewrite Hxz Z.shiftl_0_l.
         * move=> z [c2 [c1' [Hc2 [Hc1' <-]]]].
           have /gamma_itv_low Hge := HS2 _ Hc2.
-          apply: shiftl_nonneg. lia.
+          apply: shiftl_positive_or_zero. lia.
       + case: Z.ltb_spec => Hxs.
         * (* positive value: the smallest count is extremal, and an
              unbounded one lands exactly on [0]. *)
@@ -321,7 +321,7 @@ Section Interval_shiftl.
              ++ exists x, c1. repeat split=> //. apply: shiftl_far_right_zero; lia.
              ++ move=> z [c2 [c1' [Hc2 [Hc1' <-]]]].
                 have /gamma_itv_low Hge2 := HS2 _ Hc2.
-                apply: shiftl_nonneg. lia.
+                apply: shiftl_positive_or_zero. lia.
           -- apply: glbtop_of_min; first by exists x, n.
              move=> z [c2 [c1 [Hc2 [Hc1 <-]]]].
              have /gamma_itv_low Hge2 := HS2 _ Hc2.
@@ -519,7 +519,7 @@ End Interval_shiftr.
     capped bound is the exact shift or one of its two fallbacks
     ([shiftl_capped_bound_cases]), so soundness needs only that each fallback
     bounds its branch over the counts it answers. [Top] bounds anything; the
-    fixpoints [0] and [-1] bound theirs at *every* count ([shiftl_nonneg],
+    fixpoints [0] and [-1] bound theirs at *every* count ([shiftl_positive_or_zero],
     [shiftl_neg_le_m1]); the right-shift fallback bounds its own past the
     limit ([shiftr_at_limit_{hi,lo}], the only two proved here). Nothing
     re-does the two-corner argument; [interval_shiftl_sound] is used as it
@@ -527,7 +527,7 @@ End Interval_shiftr.
 
 Section Interval_shiftl_capped.
 
-  (** [shiftr_nonneg] is applied to [- n], and that is [Z.shiftl x n] again:
+  (** [shiftr_positive_or_zero] is applied to [- n], and that is [Z.shiftl x n] again:
       Rocq's [Z.shiftr a n] is [Z.shiftl a (- n)], so the negation cancels.
       This is the only place the two primitives have to be reconciled. *)
   Lemma shiftr_opp_shiftl (x n : Z) : Z.shiftr x (- n) = Z.shiftl x n.
@@ -543,9 +543,9 @@ Section Interval_shiftl_capped.
     rewrite /shiftl_capped_bound.
     case: (Z_le_dec 0 n) => Hnn.
     - case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by right; left.
-      left. by rewrite shiftl_nonneg_shiftl.
+      left. by rewrite /Primitives.shiftl_positive_or_zero.
     - case: (Z_le_dec (- n) z_to_int_limit) => Hlim; last by right; right.
-      left. by rewrite shiftr_nonneg_shiftr shiftr_opp_shiftl.
+      left. by rewrite /Primitives.shiftr_positive_or_zero shiftr_opp_shiftl.
   Qed.
 
   (** A count bound is *in range* when it is [Top] — an unbounded count was
@@ -579,9 +579,9 @@ Section Interval_shiftl_capped.
     move=> [Hl Hr]. rewrite /shiftl_capped_bound.
     case: (Z_le_dec 0 n) => Hnn.
     - case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by exfalso; apply: Hlim; apply: Hl; lia.
-      by rewrite shiftl_nonneg_shiftl.
+      by rewrite /Primitives.shiftl_positive_or_zero.
     - case: (Z_le_dec (- n) z_to_int_limit) => Hlim; last by exfalso; apply: Hlim; apply: Hr; lia.
-      by rewrite shiftr_nonneg_shiftr shiftr_opp_shiftl.
+      by rewrite /Primitives.shiftr_positive_or_zero shiftr_opp_shiftl.
   Qed.
 
   (** The right-shift fallback [x >> z_to_int_limit] is a sound bound of
@@ -599,7 +599,7 @@ Section Interval_shiftl_capped.
     Z.shiftl x n <= shiftr_at_limit x.
   Proof.
     move=> Hx Hn.
-    rewrite /shiftr_at_limit shiftr_nonneg_shiftr -Z.shiftl_opp_r.
+    rewrite /shiftr_at_limit /Primitives.shiftr_positive_or_zero -Z.shiftl_opp_r.
     exact: (shiftl_mono_count_nonneg x n (- z_to_int_limit) Hx Hn).
   Qed.
 
@@ -607,7 +607,7 @@ Section Interval_shiftl_capped.
     shiftr_at_limit x <= Z.shiftl x n.
   Proof.
     move=> Hx Hn.
-    rewrite /shiftr_at_limit shiftr_nonneg_shiftr -Z.shiftl_opp_r.
+    rewrite /shiftr_at_limit /Primitives.shiftr_positive_or_zero -Z.shiftl_opp_r.
     exact: (shiftl_mono_count_nonpos x n (- z_to_int_limit) Hx Hn).
   Qed.
 
@@ -616,7 +616,7 @@ Section Interval_shiftl_capped.
       The [Top] fallbacks are sound for nothing; the finite ones need the sign
       fact of the branch they sit in — the right-shift fallback [x >> z_to_int_limit]
       via the two monotonicity facts above, the sign fixpoints via
-      [shiftl_neg_le_m1] / [shiftl_nonneg]. *)
+      [shiftl_neg_le_m1] / [shiftl_positive_or_zero]. *)
   Lemma bound_shiftl_hi_capped_widens (h2 l1 h1 : WithTop.with_top Z) (z : Z) :
     z ∈ γ[lubtop] (bound_shiftl_hi h2 l1 h1) ->
     z ∈ γ[lubtop] (bound_shiftl_hi_capped h2 l1 h1).
@@ -629,9 +629,9 @@ Section Interval_shiftl_capped.
       rewrite /shiftl_capped_bound.
       case: (Z_le_dec 0 n) => Hnn.
       + case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by unfold_set.
-        by rewrite shiftl_nonneg_shiftl.
+        by rewrite /Primitives.shiftl_positive_or_zero.
       + case: (Z_le_dec (- n) z_to_int_limit) => Hlim.
-        * by rewrite shiftr_nonneg_shiftr shiftr_opp_shiftl.
+        * by rewrite /Primitives.shiftr_positive_or_zero shiftr_opp_shiftl.
         * have Hn : n <= - z_to_int_limit by lia.
           have := shiftr_at_limit_hi x n ltac:(lia) Hn.
           unfold_set. lia.
@@ -652,14 +652,14 @@ Section Interval_shiftl_capped.
     - case: l1 => [|n] //=.
       case: (shiftl_capped_bound_cases x n (WithTop.NotTop 0) (WithTop.NotTop 0))
         => [->|[->|->]] // Hz;
-        have := shiftl_nonneg x n ltac:(lia); unfold_set in Hz; unfold_set; lia.
+        have := shiftl_positive_or_zero x n ltac:(lia); unfold_set in Hz; unfold_set; lia.
     - case: h1 => [|n] //=.
       rewrite /shiftl_capped_bound.
       case: (Z_le_dec 0 n) => Hnn.
       + case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by unfold_set.
-        by rewrite shiftl_nonneg_shiftl.
+        by rewrite /Primitives.shiftl_positive_or_zero.
       + case: (Z_le_dec (- n) z_to_int_limit) => Hlim.
-        * by rewrite shiftr_nonneg_shiftr shiftr_opp_shiftl.
+        * by rewrite /Primitives.shiftr_positive_or_zero shiftr_opp_shiftl.
         * have Hn : n <= - z_to_int_limit by lia.
           have := shiftr_at_limit_lo x n ltac:(lia) Hn.
           unfold_set. lia.
