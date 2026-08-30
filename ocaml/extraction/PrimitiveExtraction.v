@@ -185,18 +185,23 @@ Extract Inlined Constant Z.ones => "(fun n -> Z.pred (Z.shift_left Z.one (Z.to_i
     that the right argument is positive, which ZArith requires. *)
 Extract Inlined Constant testbit_nat => "Z.testbit".
 (** This assertions generate literate values but keeps OCaml and Rocq in sync.  *)
+Remark two_pinned : two = 2.
+Proof. reflexivity. Qed.
+Extract Inlined Constant two => "(Z.of_int 2)".
 Remark shiftl_alloc_limit_pinned : shiftl_alloc_limit = 65536.
 Proof. reflexivity. Qed.
 Remark z_to_int_limit_pinned : z_to_int_limit = 2 ^ 62 - 1.
 Proof. reflexivity. Qed.
 Extract Inlined Constant shiftl_alloc_limit => "(Z.of_int 65536)".
 Extract Inlined Constant z_to_int_limit => "(Z.of_int max_int)".
-Extract Inlined Constant shiftl_nonneg => "(fun x n -> Z.shift_left x (Z.to_int n))".
-Extract Inlined Constant shiftr_nonneg => "(fun x n -> Z.shift_right x (Z.to_int n))".
+Extract Inlined Constant shiftl_positive_or_zero => "(fun x n -> Z.shift_left x (Z.to_int n))".
+Extract Inlined Constant shiftr_positive_or_zero => "(fun x n -> Z.shift_right x (Z.to_int n))".
 (** [Z.div2] is the arithmetic shift, i.e. floor: [div2 (-1) = -1]. *)
 Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)".
 (** Rocq's [log2] is 0 below 1; zarith's raises there. *)
 (* Extract Inlined Constant Z.log2 => "(fun x -> if Z.sign x <= 0 then Z.zero else Z.of_int (Z.log2 x))". *)
+Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
+Extract Inlined Constant log2_nat_positive => "Z.log2".
 (** On the closure of [setbit]/[clearbit], through their [2^n]. Rocq's
     [pow] is 0 for a negative exponent. *)
 (* Extract Inlined Constant Z.pow => "(fun b e -> if Z.sign e < 0 then Z.zero else Z.pow b (Z.to_int e))". *)
@@ -210,15 +215,9 @@ Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)".
 
 (** ** Conversions
 
-    No [Z.to_nat] guard is needed for [nat = int]: Rocq's [Z.to_nat] is 0 on
-    negatives, and [Z.to_int] raising above [max_int] is the honest answer
-    for a [nat] that could not be built. No silent truncation. *)
-(* Extract Inlined Constant Z.of_N => "(fun p -> p)". *)
-(* Extract Inlined Constant Z.to_N => "(fun p -> if Z.sign p < 0 then Z.zero else p)". *)
-(* Extract Inlined Constant Z.abs_N => "Z.abs". *)
-(* Extract Inlined Constant Z.of_nat => "Z.of_int". *)
-(* Extract Inlined Constant Z.to_nat => "(fun x -> if Z.sign x <= 0 then 0 else Z.to_int x)". *)
-(* Extract Inlined Constant Z.abs_nat => "(fun x -> Z.to_int (Z.abs x))". *)
+    We don't implement [Z.to_nat], to avoid any overflow.  Only the [nat]-to-[Z]
+    direction, which is total, is realized. *)
+Extract Inlined Constant Z.of_nat => "Z.of_int".
 
 (** * Booleans. Without these, [negb]/[andb]/[orb] stay Rocq definitions
     rather than OCaml's native ones. The laziness of [&&]/[||] is
