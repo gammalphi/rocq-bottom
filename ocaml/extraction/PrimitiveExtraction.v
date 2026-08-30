@@ -119,7 +119,7 @@ Extract Inlined Constant Z.max => "Z.max".
     the argument as a hypothesis. Used once per scan, in
     [mul_snap_threshold]. *)
 Extract Inlined Constant sqrt_positive_or_zero => "Z.sqrt".
-(* Extract Inlined Constant Z.double => "(fun x -> Z.shift_left x 1)". *)
+Extract Inlined Constant Z.double => "(fun x -> Z.shift_left x 1)".
 (* Extract Inlined Constant Z.succ_double => "(fun x -> Z.succ (Z.shift_left x 1))". *)
 (* Extract Inlined Constant Z.pred_double => "(fun x -> Z.pred (Z.shift_left x 1))". *)
 (** [pos_sub p q] is [Zpos p - Zpos q]. *)
