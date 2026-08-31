@@ -5,12 +5,81 @@
     over abstractions of [Z] (like splitting at zero). *)
 
 Require Import Abstraction.
+Require Import Primitives.
 Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import Stdlib.ZArith.ZArith.
 Require Import Stdlib.ZArith.Znumtheory. (* Gauss, rel_prime *)
 Open Scope Z_scope.
 Generalizable All Variables.
+
+(** * Powers of two, and the bit window they bound.
+
+    Three facts the bit-level transfer functions all need, each of which had
+    grown two or three separate copies across [Transfer_function/ZInterval] and
+    [Transfer_function/ZIntervalCongruence]. They are stated on a [Z] exponent,
+    with the [nat]-indexed forms the bit recursions actually use derived just
+    below: those recursions count their fuel in [nat], so [Z.of_nat] is what
+    stands between the two. *)
+
+Lemma pow2_succ (e : Z) : 0 <= e -> 2 ^ (e + 1) = 2 * 2 ^ e.
+Proof. move=> He. by rewrite Z.pow_add_r ?Z.pow_1_r //; lia. Qed.
+
+Lemma pow2_S (k : nat) : 2 ^ Z.of_nat (S k) = 2 * 2 ^ Z.of_nat k.
+Proof.
+  rewrite Nat2Z.inj_succ -Z.add_1_r.
+  by apply: pow2_succ; lia.
+Qed.
+
+(** Halving the place value is stepping the bit index down: what the scans
+    that thread [2^k] instead of recomputing it need at every step. *)
+Lemma pow2_of_nat_div2 (k : nat) : Z.div2 (2 ^ Z.of_nat (S k)) = 2 ^ Z.of_nat k.
+Proof. by rewrite pow2_S Z.div2_div Z.mul_comm Z.div_mul. Qed.
+
+(** The [nat]-exponent forms, on [Primitives.pow2_nat]. These are what the
+    bit recursions actually use once the exponent is a [nat]; they mirror the
+    [Z]-exponent lemmas above.
+
+    A caution that costs time to rediscover: [pow2_nat] is a definition, and
+    [lia] does not unfold, so it reads [pow2_nat k] and [2 ^ Z.of_nat k] as two
+    unrelated atoms. A proof whose context is stated in [pow2_nat] and which
+    applies one of the generic [2^n] lemmas therefore fails with "Cannot find
+    witness" even though the two are convertible. [unfold pow2_nat in *] at that
+    leaf puts goal and context back in one vocabulary; the truncation proofs in
+    [Transfer_function/ZInterval/BitwiseTheory.v] use it throughout. *)
+Lemma pow2_nat_S (k : nat) : pow2_nat (S k) = 2 * pow2_nat k.
+Proof. by rewrite /pow2_nat pow2_S. Qed.
+
+Lemma pow2_nat_div2 (k : nat) : Z.div2 (pow2_nat (S k)) = pow2_nat k.
+Proof. by rewrite /pow2_nat pow2_of_nat_div2. Qed.
+
+Lemma pow2_nat_pos (k : nat) : 0 < pow2_nat k.
+Proof. rewrite /pow2_nat. apply: Z.pow_pos_nonneg; lia. Qed.
+
+Lemma pow2_nat_succ (p : nat) : pow2_nat (p + 1) = 2 * pow2_nat p.
+Proof. rewrite /pow2_nat. rewrite Nat2Z.inj_add. rewrite pow2_succ; lia. Qed.
+
+Lemma pow2_nat_pred (W : nat) : (0 < W)%nat -> pow2_nat W = 2 * pow2_nat (W - 1).
+Proof.
+  move=> HW. case: W HW => [H0|W' _].
+  - by exfalso; exact: (Nat.lt_irrefl 0 H0).
+  - have -> : (S W' - 1)%nat = W' by lia.
+    rewrite /pow2_nat. rewrite (pow2_S W'). by rewrite /pow2_nat.
+Qed.
+
+(** A value that fits in a [2^n] window has no bit at or above [n]. *)
+Lemma bits_above_window (n x i : Z) :
+  0 <= n -> 0 <= x < 2^n -> n <= i -> Z.testbit x i = false.
+Proof.
+  move=> Hn Hx Hi.
+  case: (Z.eq_dec x 0) => [->|Hne]; first by rewrite Z.bits_0.
+  have Hlog : Z.log2 x < n by apply Z.log2_lt_pow2; lia.
+  apply Z.bits_above_log2; lia.
+Qed.
+
+Lemma bits_high (W : nat) (x n : Z) :
+  0 <= x < 2 ^ Z.of_nat W -> Z.of_nat W <= n -> Z.testbit x n = false.
+Proof. move=> Hx Hn; apply: (bits_above_window (Z.of_nat W)) => //; lia. Qed.
 
 (** * Divisibility and gcd. *)
 
