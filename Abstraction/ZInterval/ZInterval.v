@@ -161,11 +161,32 @@ Definition strictly_positive_part_low (b : WithTop.with_top Z) : Z :=
 Definition strictly_negative_part_high (b : WithTop.with_top Z) : Z :=
   match b with WithTop.Top => -1 | WithTop.NotTop z => Z.min z (-1) end.
 
+(** The sign each one always has, load-bearing *here*: backward [Z.mul]
+    passes them to its primitives ([BackwardMulOps.v]).  The halves cut at
+    [0] below get no such lemma — the only consumer, [Z.rem], asks for the
+    sign as a [Program] obligation and discharges it itself ([RemOps.v]). *)
 Lemma strictly_positive_part_low_pos (b : WithTop.with_top Z) : 0 < strictly_positive_part_low b.
 Proof. destruct b; simpl; lia. Qed.
 
 Lemma strictly_negative_part_high_neg (b : WithTop.with_top Z) : strictly_negative_part_high b < 0.
 Proof. destruct b; simpl; lia. Qed.
+
+(** The same for the halves cut at [0]. *)
+Definition positive_or_zero_part_low (b : WithTop.with_top Z) : Z :=
+  match b with WithTop.Top => 0 | WithTop.NotTop z => Z.max z 0 end.
+
+Definition negative_or_zero_part_high (b : WithTop.with_top Z) : Z :=
+  match b with WithTop.Top => 0 | WithTop.NotTop z => Z.min z 0 end.
+
+(** [non_bottomb] on a half whose low bound is already a [Z], decided. *)
+Definition half_non_bottom_dec (l : Z) (h : WithTop.with_top Z)
+  : {non_bottom (WithTop.NotTop l, h)} + {~ non_bottom (WithTop.NotTop l, h)} :=
+  match h as b
+    return {non_bottom (WithTop.NotTop l, b)} + {~ non_bottom (WithTop.NotTop l, b)}
+  with
+  | WithTop.Top => left I
+  | WithTop.NotTop z => Z_le_dec l z
+  end.
 
 (** Structural equality of intervals, exported through [ZIntervalAPI.equiv].
     It is not a γ-level test: two distinct γ-empty intervals compare unequal. *)
