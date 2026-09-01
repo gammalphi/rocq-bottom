@@ -85,17 +85,17 @@ Extract Inductive Z => "Z.t"
  "(fun f0 fp fn z -> let s = Z.sign z in
   if s = 0 then f0 () else if s > 0 then fp z else fn (Z.neg z))".
 
-(* Extract Inductive N => "Z.t"
- [ "Z.zero" "" ]
- "(fun f0 fp n -> if Z.sign n <= 0 then f0 () else fp n)". *)
+(* We use nat as fuel, so we can extract it as int. 
+   MAYBE: Introduce an alternative to nat; something like "fuel",
+   maybe with only decr, or at least an operation that proves that we are decreasing.
+   This ensures not overflow when extracting. *)
+Extract Inductive nat => "int" [ "0" "succ" ]
+ "(fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))".
 
-(** Unreached, like [N]: commented per rule 3. When KnownBits arrives [nat]
-    appears only as a bit index, which is how zarith types it too
-    ([Z.testbit : t -> int -> bool]), hence [int] and not [Z.t]. The cost is
-    that it is no longer unbounded, so it must stay out of any *value*
-    position: none of these operations detects overflow. *)
-(* Extract Inductive nat => "int" [ "0" "succ" ]
- "(fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))". *)
+Extract Inlined Constant Nat.eqb => "(=)".
+(** Spelled [Init.Nat.add] and not [Nat.add]: with [ZArith] imported (as the
+    transfer-function sources do), the [+] notation elaborates to [Init.Nat.add]. *)
+Extract Inlined Constant Init.Nat.add => "(+)".
 
 (** * [Z] operations
 

@@ -26,7 +26,7 @@ let dual_op op b2 b1 =
     (bool -> bool -> bool) -> int -> int -> bool -> bool -> bool **)
 
 let signed_table op nbits k =
-  if (=) (succ k) nbits then dual_op op else op
+  if (fun (x:int) (y:int) -> x = y) (succ k) nbits then dual_op op else op
 
 type coq_BitWin = { w_lo2 : Z.t; w_hi2 : Z.t; w_may2 : Z.t; w_mst2 : 
                     Z.t; w_lo1 : Z.t; w_hi1 : Z.t; w_may1 : Z.t;
