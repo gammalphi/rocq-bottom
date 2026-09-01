@@ -530,3 +530,83 @@ Definition backward_interval_lxor_right (i2 i1 i0 : nb_interval) : interval :=
 Definition impl_backward_interval_lxor :=
   impl_backward_itv_solve solve_lxor_left solve_lxor_right.
 
+(** * Backward [Z.eqb] and [Z.leb]. 
+    See [EqbBackwardTheory.v] and [LeBackwardTheory.v].
+
+    Note: a < b should be interpreted as !(a >= b) to have the best result.
+    TODO: Make < instance and prove them best to make this explicit.
+
+    The two predicates, whose third operand is a [nb_quadrivalent] rather
+    than an [nb_interval].looks at the result.
+
+    Both are plain meets, so both go through [refine_operand]. What each
+    quadrivalent says:
+
+    - [QTrue] on [c2 <= c1] bounds [c2] above by [h1] and [c1] below by [l2];
+    - [QFalse] is [c1 < c2], so it bounds [c2] below by [l1 + 1] and [c1]
+      above by [h2 - 1];
+    - [QTop] says nothing, and refines nothing.
+
+    Every [Z.leb] case is *exact*: the solve set is that interval on the nose,
+    and every point of it is realised — a [c2 <= h1] by [c1 = max(c2, l1)],
+    a [c2 >= l1 + 1] by [c1 = min(c2 - 1, h1)]. [Z.eqb] is the one that is
+    only *best*: [QFalse] removes a single point, and an interval cannot hold
+    a hole, so an [x] strictly inside the operand is lost
+    ([backward_interval_eqb_not_exact]).
+
+    [QBottom] cannot reach these through [nb_quadrivalent], but it is answered
+    with [ZInterval.bottom] rather than folded into the [QTop] default: an
+    unsatisfiable result *is* the empty refinement, and writing it that way
+    keeps the functions sound on a raw [quadrivalent] should anything ever
+    call them there.
+
+    [bound_succ] / [bound_pred] are [ZInterval]'s ([ZInterval.v]): an infinity
+    is its own successor, which is exactly "an absent bound stays absent". *)
+
+Definition solve_leb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  match `q0 with
+  | QTrue   => (WithTop.Top, snd (`i1))
+  | QFalse  => (bound_succ (fst (`i1)), WithTop.Top)
+  | QTop    => itv_top
+  | QBottom => ZInterval.bottom
+  end.
+
+Definition solve_leb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  match `q0 with
+  | QTrue   => (fst (`i2), WithTop.Top)
+  | QFalse  => (WithTop.Top, bound_pred (snd (`i2)))
+  | QTop    => itv_top
+  | QBottom => ZInterval.bottom
+  end.
+
+(** [Z.eqb] is symmetric, so the right refinement is the left one on the
+    swapped operands — including the [QFalse] case, where "the other operand
+    is the singleton [{x}]" swaps with it. *)
+Definition solve_eqb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  match `q0 with
+  | QTrue   => `i1
+  | QFalse  => match ZInterval.is_singleton (`i1) with
+               | Some x => ZInterval.itv_remove_point (`i2) x
+               | None   => itv_top
+               end
+  | QTop    => itv_top
+  | QBottom => ZInterval.bottom
+  end.
+
+Definition solve_eqb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  solve_eqb_left i1 i2 q0.
+
+Definition backward_interval_leb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
+  : interval := refine_by i2 (solve_leb_left i2 i1 q0).
+Definition backward_interval_leb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
+  : interval := refine_by i1 (solve_leb_right i2 i1 q0).
+
+Definition backward_interval_eqb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
+  : interval := refine_by i2 (solve_eqb_left i2 i1 q0).
+Definition backward_interval_eqb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
+  : interval := refine_by i1 (solve_eqb_right i2 i1 q0).
+
+Definition impl_backward_interval_leb :=
+  impl_backward_itv_solve solve_leb_left solve_leb_right.
+Definition impl_backward_interval_eqb :=
+  impl_backward_itv_solve solve_eqb_left solve_eqb_right.
