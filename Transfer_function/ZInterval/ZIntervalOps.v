@@ -162,11 +162,11 @@ Definition interval_shiftr (i2 i1 : interval) : interval :=
 
 (** ** The extracted shifts: the same formula, with the count capped.
 
-    [interval_shiftl] is the mathematics; it is not runnable — it shifts a
-    count bound, and zarith raises on a large one. Each [Z.shiftl x n] below
-    becomes [shiftl_capped_bound x n fl fr]: the shift while the count is
-    within its direction's limit, a fallback outside it. The two functions
-    differ only there.
+    [interval_shiftl] is the mathematics; it may not be runnable — it shifts a
+    value bound *by* a count bound, which can be large. Thus, each
+    [Z.shiftl x n] below becomes [shiftl_capped_bound x n fl fr]: the shift
+    while the count is within its direction's limit, a fallback outside it.
+    The two functions differ only there.
 
     [fl], for a left shift, is the branch's [Top]-count arm, sound at every
     count. [fr] is sharper: shifting further right only moves the result
