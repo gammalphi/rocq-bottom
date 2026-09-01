@@ -92,9 +92,12 @@ Extract Inductive Z => "Z.t"
 Extract Inductive nat => "int" [ "0" "succ" ]
  "(fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))".
 
-Extract Inlined Constant Nat.eqb => "(=)".
+(** Avoid polymorphic comparison *)
+Extract Inlined Constant Nat.eqb => "(fun (x:int) (y:int) -> x = y)".
+
 (** Spelled [Init.Nat.add] and not [Nat.add]: with [ZArith] imported (as the
-    transfer-function sources do), the [+] notation elaborates to [Init.Nat.add]. *)
+    transfer-function sources do), the [+] notation elaborates to [Init.Nat.add].
+    Note: to avoid introducing overflow on it, reserve it to the form x + constant. *)
 Extract Inlined Constant Init.Nat.add => "(+)".
 
 (** * [Z] operations
