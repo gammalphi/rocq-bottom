@@ -166,11 +166,10 @@ Program Fixpoint rem_min_scan (fuel : nat) (l2 h2 h1 c1 acc : Z) (Hc1 : 0 < c1)
     detect overflow — the [Z.log2] rule's value-position ban.  Exhaustion is
     sound at any value, so these only ever cost precision.
 
-    The two must stay equal: [rem_half_fuel_ok] checks only [rem_min_fuel],
-    and [RemTheory.interval_rem_pos_pos_residual_shipped_best] covers the max side
-    by unfolding both. *)
-Definition rem_max_fuel : nat := 65536.
+    The two must stay equal, and are held so by construction:
+    [rem_max_fuel] *is* [rem_min_fuel]. *)
 Definition rem_min_fuel : nat := 65536.
+Definition rem_max_fuel : nat := rem_min_fuel.
 
 (** O(1) maximum-remainder fast path for the residual region, valid when the
     divisor range reaches the *top* quotient-block of [h2] ([h2 < 2 * h1]):
