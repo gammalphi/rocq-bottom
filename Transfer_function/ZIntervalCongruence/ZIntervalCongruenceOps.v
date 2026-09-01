@@ -3,15 +3,22 @@
    extracted 1:1 to OCaml. Their proofs are in the matching [*Theory.v]
    files of this directory.
 
-   STATUS: add (AddTheory), rem (RemTheory). *)
+   STATUS: add (AddTheory), rem (RemTheory), quot (QuotTheory),
+   lor / land (BitwiseTheory).
+
+   [quot_cong_unopt] is named for the [interval_quot_unopt] convention:
+   an explicit dispatch written for provability, to be replaced later by
+   an optimised form proved equal to it. *)
 
 From Stdlib Require Import ZArith Bool.
 Require Import
+  Primitives
   Abstraction AbstractLattice
   AbstractionCombination
   ZInterval
   ZCongruence ZIntervalCongruence ZIntervalCongruenceTheory
   Transfer_function.ZInterval.ZIntervalOps
+  Transfer_function.ZInterval.BitwiseOps
   Transfer_function.ZCongruence.ZCongruenceOps.
 
 Open Scope Z_scope.
