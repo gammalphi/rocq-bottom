@@ -5,24 +5,23 @@
    matching [*Theory.v] files of this directory.
 
    STATUS: backward add, sub (AddBackwardTheory), backward mul
-   (MulBackwardTheory), backward quot (QuotBackwardTheory), backward land /
-   lor / lxor (BitOpBackwardTheory, best), backward shiftl / shiftr
-   (ShiftBackwardTheory, best, no fuel). [LxorBackwardTheory]'s
-   [impl_backward_interval_lxor] is the older solve-then-meet route for
-   [Z.lxor] alone; it is sound and provably not best, and is superseded by
-   [impl_backward_interval_ixor].
+   (MulBackwardTheory), backward quot (QuotBackwardTheory), backward rem
+   (RemBackwardTheory), backward land / lor / lxor (BitOpBackwardTheory,
+   best), backward shiftl / shiftr (ShiftBackwardTheory, best, no fuel),
+   backward leb (LeBackwardTheory, exact) and eqb (EqbBackwardTheory, best,
+   not exact).
 
    The file is split for size: the low-level refinement interface every
-   backward operation shares is in [BackwardInterface.v], and the mul
-   transfer functions — the largest backward operation — in
-   [BackwardMulOps.v]. The sections below are add/sub, quot, rem, the
-   bitwise triple, and the two comparisons. *)
+   backward operation shares is in [BackwardInterface.v], and the mul, rem
+   and shift transfer functions — the three largest backward operations — in
+   [BackwardMulOps.v], [BackwardRemOps.v] and [BackwardShiftOps.v]. The
+   sections below are add/sub, quot, the bitwise triple, and the two
+   comparisons. *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import
   base                       (* the [`x] notation for [proj1_sig] *)
   AbstractionCombination
-  Primitives                 (* [fdiv_non_zero] / [cdiv_non_zero], for rem *)
   Quadrivalent               (* the result operand of backward [eqb] / [leb] *)
   ZInterval.
 (* Qualified: [Backward.binary_result] and friends would otherwise shadow
@@ -494,41 +493,68 @@ Definition impl_backward_interval_quot (i2 i1 i0 : nb_interval) : itv_binary_res
         (ZInterval.join_possibly_bottom Fn Fp)
   end.
 
-(** * Backward [Z.lxor]. See [LxorBackwardTheory.v].
+(** * Backward [Z.land] / [Z.lor] / [Z.lxor]. See [BitOpBackwardTheory.v].
 
-    [Z.lxor] is its own inverse in each argument — [c2 ^ c1 = c0 <-> c0 ^ c1 =
-    c2] — so, as for [Z.add] and [Z.sub], the solve set *is* a forward image
-    and the transfer function is "meet with the forward image of the inverse".
-    The inverse being [Z.lxor] itself, the solve step needs no new arithmetic
-    whatever: [interval_lxor] is already the best abstraction of that image
-    ([interval_lxor_best]), so the solve step is best as it stands.
+    Solve-then-meet — approximate the solve set, then meet it with the
+    incoming operand — is best only when the solve set is exactly
+    representable. That is why add and sub are exact ([interval_add_exact] /
+    [interval_sub_exact] with [itv_meet_exact]) and why mul is not; for these
+    three it fails twice over, since none of them is invertible and none of
+    their solve sets is the forward image of anything already defined.
 
-    Unlike add and sub this is not exact, and the reason is not in the solve
-    step. The image of [Z.lxor] over two intervals has holes — [{1} ^ [0,2] =
-    {0,1,3}] — so the best interval is strictly wider than the solve set, and
-    the meet lets the hull-only points back in. That is the same structural
-    gap backward mul has, and it is the only one here: no [Z.lxor] analogue of
-    mul's divisibility loss exists. See [backward_interval_lxor_not_best].
+    These take the third route of [Abstraction.v] instead: rather than
+    approximating a solve set and meeting it, the digit-DP of
+    [BitOpBackwardOps.v] computes the hull of the *intersection* of the
+    incoming operand with the solve set directly, one bit at a time, which is
+    best ([impl_backward_interval_iand_most_precise] and its two twins).
 
-    [Z.land] and [Z.lor] get nothing from this: neither is invertible, and
-    their solve sets are not forward images of anything already defined. *)
+    The names follow [API.v]'s [iand] / [ior] / [ixor] rather than the
+    [Z]-level [land] / [lor] / [lxor].
 
-Definition solve_lxor_left (i2 i1 i0 : nb_interval) : interval :=
-  interval_lxor (`i0) (`i1).
+    Cost: the DP is linear in the operands' bit width (about seven bits more
+    than the widest finite bound), the per-bit work bounded by the 64 states
+    of [BitFlags], and it stops as soon as the table empties.
 
-(** [Z.lxor] is commutative, so the right refinement is the left one with
-    the operands swapped. *)
-Definition solve_lxor_right (i2 i1 i0 : nb_interval) : interval :=
-  solve_lxor_left i1 i2 i0.
+    [refine_by] gains no precision here — the DP's answer is already inside
+    [γ i2] ([itv_bitop_backward_left_below]); it is applied for the interface
+    shape alone ([BackwardInterface.v]). *)
 
-Definition backward_interval_lxor_left (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i2 (solve_lxor_left i2 i1 i0).
+Definition solve_iand_left (i2 i1 i0 : nb_interval) : interval :=
+  itv_bitop_backward_left land_op (`i2) (`i1) (`i0).
+Definition solve_iand_right (i2 i1 i0 : nb_interval) : interval :=
+  itv_bitop_backward_right land_op (`i2) (`i1) (`i0).
 
-Definition backward_interval_lxor_right (i2 i1 i0 : nb_interval) : interval :=
-  backward_interval_lxor_left i1 i2 i0.
+Definition solve_ior_left (i2 i1 i0 : nb_interval) : interval :=
+  itv_bitop_backward_left lor_op (`i2) (`i1) (`i0).
+Definition solve_ior_right (i2 i1 i0 : nb_interval) : interval :=
+  itv_bitop_backward_right lor_op (`i2) (`i1) (`i0).
 
-Definition impl_backward_interval_lxor :=
-  impl_backward_itv_solve solve_lxor_left solve_lxor_right.
+Definition solve_ixor_left (i2 i1 i0 : nb_interval) : interval :=
+  itv_bitop_backward_left lxor_op (`i2) (`i1) (`i0).
+Definition solve_ixor_right (i2 i1 i0 : nb_interval) : interval :=
+  itv_bitop_backward_right lxor_op (`i2) (`i1) (`i0).
+
+Definition backward_interval_iand_left (i2 i1 i0 : nb_interval) : interval :=
+  refine_by i2 (solve_iand_left i2 i1 i0).
+Definition backward_interval_iand_right (i2 i1 i0 : nb_interval) : interval :=
+  refine_by i1 (solve_iand_right i2 i1 i0).
+
+Definition backward_interval_ior_left (i2 i1 i0 : nb_interval) : interval :=
+  refine_by i2 (solve_ior_left i2 i1 i0).
+Definition backward_interval_ior_right (i2 i1 i0 : nb_interval) : interval :=
+  refine_by i1 (solve_ior_right i2 i1 i0).
+
+Definition backward_interval_ixor_left (i2 i1 i0 : nb_interval) : interval :=
+  refine_by i2 (solve_ixor_left i2 i1 i0).
+Definition backward_interval_ixor_right (i2 i1 i0 : nb_interval) : interval :=
+  refine_by i1 (solve_ixor_right i2 i1 i0).
+
+Definition impl_backward_interval_iand :=
+  impl_backward_itv_solve solve_iand_left solve_iand_right.
+Definition impl_backward_interval_ior :=
+  impl_backward_itv_solve solve_ior_left solve_ior_right.
+Definition impl_backward_interval_ixor :=
+  impl_backward_itv_solve solve_ixor_left solve_ixor_right.
 
 (** * Backward [Z.eqb] and [Z.leb]. 
     See [EqbBackwardTheory.v] and [LeBackwardTheory.v].
@@ -537,7 +563,7 @@ Definition impl_backward_interval_lxor :=
     TODO: Make < instance and prove them best to make this explicit.
 
     The two predicates, whose third operand is a [nb_quadrivalent] rather
-    than an [nb_interval].looks at the result.
+    than an [nb_interval]. 
 
     Both are plain meets, so both go through [refine_operand]. What each
     quadrivalent says:
