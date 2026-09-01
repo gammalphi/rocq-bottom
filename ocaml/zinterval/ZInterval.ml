@@ -86,6 +86,23 @@ let itv_strictly_positive_part = function
     | WithTop.Top -> WithTop.NotTop Z.one
     | WithTop.NotTop z -> WithTop.NotTop (Z.max z Z.one)), h)
 
+(** val itv_negative_or_zero_part : interval -> interval **)
+
+let itv_negative_or_zero_part = function
+| (l, h) ->
+  (l,
+    (match h with
+     | WithTop.Top -> WithTop.NotTop Z.zero
+     | WithTop.NotTop z -> WithTop.NotTop (Z.min z Z.zero)))
+
+(** val itv_positive_or_zero_part : interval -> interval **)
+
+let itv_positive_or_zero_part = function
+| (l, h) ->
+  ((match l with
+    | WithTop.Top -> WithTop.NotTop Z.zero
+    | WithTop.NotTop z -> WithTop.NotTop (Z.max z Z.zero)), h)
+
 (** val strictly_positive_part_low : Z.t WithTop.with_top -> Z.t **)
 
 let strictly_positive_part_low = function
@@ -97,6 +114,24 @@ let strictly_positive_part_low = function
 let strictly_negative_part_high = function
 | WithTop.Top -> Z.neg Z.one
 | WithTop.NotTop z -> Z.min z (Z.neg Z.one)
+
+(** val positive_or_zero_part_low : Z.t WithTop.with_top -> Z.t **)
+
+let positive_or_zero_part_low = function
+| WithTop.Top -> Z.zero
+| WithTop.NotTop z -> Z.max z Z.zero
+
+(** val negative_or_zero_part_high : Z.t WithTop.with_top -> Z.t **)
+
+let negative_or_zero_part_high = function
+| WithTop.Top -> Z.zero
+| WithTop.NotTop z -> Z.min z Z.zero
+
+(** val half_non_bottom_dec : Z.t -> Z.t WithTop.with_top -> bool **)
+
+let half_non_bottom_dec l = function
+| WithTop.Top -> true
+| WithTop.NotTop z -> Z.leq l z
 
 (** val equiv : interval -> interval -> bool **)
 

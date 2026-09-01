@@ -203,6 +203,7 @@ Definition equiv (i1 i2 : interval) : bool :=
   bound_equal l1 l2 && bound_equal h1 h2.
 
 (** Boolean form of [non_bottom], for decidability of γ-emptiness. *)
+(* TODO: This is emptiness testing, not bottomness testing. *)
 Definition non_bottomb (i : interval) : bool :=
   match i with
   | (WithTop.Top, _) => true

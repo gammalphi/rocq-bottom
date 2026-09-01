@@ -18,9 +18,19 @@ val itv_strictly_negative_part : interval -> interval
 
 val itv_strictly_positive_part : interval -> interval
 
+val itv_negative_or_zero_part : interval -> interval
+
+val itv_positive_or_zero_part : interval -> interval
+
 val strictly_positive_part_low : Z.t WithTop.with_top -> Z.t
 
 val strictly_negative_part_high : Z.t WithTop.with_top -> Z.t
+
+val positive_or_zero_part_low : Z.t WithTop.with_top -> Z.t
+
+val negative_or_zero_part_high : Z.t WithTop.with_top -> Z.t
+
+val half_non_bottom_dec : Z.t -> Z.t WithTop.with_top -> bool
 
 val equiv : interval -> interval -> bool
 
