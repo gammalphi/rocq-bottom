@@ -634,5 +634,38 @@ Definition backward_interval_eqb_right (i2 i1 : nb_interval) (q0 : nb_quadrivale
 
 Definition impl_backward_interval_leb :=
   impl_backward_itv_solve solve_leb_left solve_leb_right.
+
+(** * Backward [Z.ltb], as [Z.leb] under negation. See [LeBackwardTheory.v].
+
+    [Z.ltb c2 c1 = negb (Z.leb c1 c2)], so backward [<] is backward [<=] with
+    the operands swapped *and* the two sides exchanged — refining [c2] in
+    [c2 < c1] is refining the right operand of [c1 <= c2] — on the negated
+    result. The negation is on the constructor, so no arithmetic is repeated
+    and no new bound is computed.
+
+    Doing it this way is what makes [<] *exact* like [<=]: an encoding such as
+    [c2 <= c1 - 1] would be exact too, but it needs a bound arithmetic that
+    [Top] does not have, and [c2 <= c1 /\ c2 <> c1] would lose the [QFalse]
+    case to [Z.eqb]'s hole. *)
+
+(** The negation, on [nb_quadrivalent] rather than on [quadrivalent], so that
+    it is the identity on the two cases that carry no boolean and the subset
+    type needs no lifting. *)
+Definition qneg (q : nb_quadrivalent) : nb_quadrivalent :=
+  match `q with QTrue => nb_qfalse | QFalse => nb_qtrue | _ => q end.
+
+Definition solve_ltb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  solve_leb_right i1 i2 (qneg q0).
+
+Definition solve_ltb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  solve_leb_left i1 i2 (qneg q0).
+
+Definition backward_interval_ltb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
+  : interval := refine_by i2 (solve_ltb_left i2 i1 q0).
+Definition backward_interval_ltb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
+  : interval := refine_by i1 (solve_ltb_right i2 i1 q0).
+
+Definition impl_backward_interval_ltb :=
+  impl_backward_itv_solve solve_ltb_left solve_ltb_right.
 Definition impl_backward_interval_eqb :=
   impl_backward_itv_solve solve_eqb_left solve_eqb_right.
