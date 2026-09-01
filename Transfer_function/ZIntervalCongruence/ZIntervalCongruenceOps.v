@@ -29,21 +29,88 @@ Definition add_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
   let (i1, c1) := a1 in
   (interval_add i2 i1, cong_add c2 c1).
 
-(** * Z.rem. See [RemTheory.v]. *)
+(** * Z.lor and Z.land. See [BitwiseTheory.v].
 
-(** *** Adding a constant to an interval.
+    Component-wise is not an option here: a congruence has no bitwise transfer
+    function worth the name (an odd modulus constrains no individual bit), so
+    the congruence component would be [⊤] and the answer would collapse to
+    [interval_lor] on the hulls. Instead the two components are used *jointly*,
+    through the one place where a congruence does carry bit information: its
+    2-power part.
 
-    [itv_add_const K i] adds [K] to both bounds of [i] ([Top] bounds stay
-    [Top]). It is the abstract counterpart of [c ↦ c + K]. *)
+    If [2^k] divides both moduli then the low [k] bits of both operands are
+    fixed, and under [Z.lor] the two halves of a split are independent
+    ([lor_div_pow2] / [lor_mod_pow2], which hold for all signs):
 
-Definition add_const_bound (K : Z) (b : WithTop.with_top Z) : WithTop.with_top Z :=
-  match b with
-  | WithTop.Top => WithTop.Top
-  | WithTop.NotTop z => WithTop.NotTop (z + K)
+        x | y  =  2^k * ((x / 2^k) | (y / 2^k))  +  ((x mod 2^k) | (y mod 2^k))
+
+    with the second summand a constant. So: shift both intervals down by [k],
+    run [interval_lor], and shift the answer back. Since [z |-> 2^k z + c] is
+    strictly increasing it commutes with min and max, which is why this is
+    exactly best whenever the two high halves are again plain intervals — see
+    [BitwiseTheory.lor_raw_best_itv]. *)
+
+(** 2-adic valuation, by fuel. Only [2^(lor_shift m2 m1) | m2, m1] is needed
+    for soundness, so under-approximating the valuation is safe; maximality is
+    what buys precision. *)
+Fixpoint v2_fuel (n : nat) (m : Z) : Z :=
+  match n with
+  | O => 0
+  | S k => if Z.even m then 1 + v2_fuel k (m / 2) else 0
   end.
 
-Definition itv_add_const (K : Z) (i : interval) : interval :=
-  (add_const_bound K (fst i), add_const_bound K (snd i)).
+Definition lor_shift (m2 m1 : Z) : Z :=
+  let g := Z.gcd m2 m1 in
+  match Z_lt_le_dec 0 g with
+  | left H => v2_fuel (S (log2_nat_positive g H)) g
+  | right _ => v2_fuel 1 g
+  end.
+
+(** The test is the branch rather than a clamp inside the argument: [Z.gcd] is
+    [0] when both moduli are, and [Z.log2] must not see that, so the fuel is
+    [1] there — which is what [Z.to_nat (Z.log2 0 + 1)] was giving anyway.
+    [lor_shift_E] in [BitwiseTheory.v] states it that way. *)
+
+Definition bound_shiftr (t : Z) (b : WithTop.with_top Z) : WithTop.with_top Z :=
+  match b with
+  | WithTop.Top => WithTop.Top
+  | WithTop.NotTop z => WithTop.NotTop (z / t)
+  end.
+
+Definition bound_scale (t c : Z) (b : WithTop.with_top Z) : WithTop.with_top Z :=
+  match b with
+  | WithTop.Top => WithTop.Top
+  | WithTop.NotTop z => WithTop.NotTop (t * z + c)
+  end.
+
+Definition itv_shiftr (t : Z) (i : interval) : interval :=
+  (bound_shiftr t (fst i), bound_shiftr t (snd i)).
+
+Definition itv_scale (t c : Z) (i : interval) : interval :=
+  (bound_scale t c (fst i), bound_scale t c (snd i)).
+
+Definition lor_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
+  let (i2, c2) := a2 in
+  let (i1, c1) := a1 in
+  let (r2, m2) := c2 in
+  let (r1, m1) := c1 in
+  let t := 2 ^ lor_shift m2 m1 in
+  let c := Z.lor (r2 mod t) (r1 mod t) in
+  (itv_scale t c (interval_lor (itv_shiftr t i2) (itv_shiftr t i1)), (c, t)).
+
+(** [Z.lnot] is [-x-1], so it maps the class of [r] to the class of [lnot r]
+    with the modulus unchanged — exact, like [interval_lnot]. That makes the
+    De Morgan reduction of [Z.land] available on the product too. *)
+Definition cong_lnot (c : zcongruence) : zcongruence :=
+  let (r, m) := c in (Z.lnot r, m).
+
+Definition zic_lnot (a : zintervalcongruence) : zintervalcongruence :=
+  let (i, c) := a in (interval_lnot i, cong_lnot c).
+
+Definition land_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
+  zic_lnot (lor_raw (zic_lnot a2) (zic_lnot a1)).
+
+(** * Z.rem. See [RemTheory.v]. *)
 
 (** *** Constant-divisor / single-block detection.
 
@@ -51,7 +118,9 @@ Definition itv_add_const (K : Z) (i : interval) : interval :=
     constant [n] ([is_singleton]) and the dividend's interval [fst a2] lies
     within a single [Z.quot _ n] block (both endpoints have quotient [q]).
     In that case [Z.rem _ n] is the affine map [c2 ↦ c2 - n*q] over
-    [γ a2], whose best interval is [fst a2] shifted by [-(n*q)]. *)
+    [γ a2], whose best interval is [fst a2] shifted by [-(n*q)] — the
+    shift itself is [itv_add_const], shared with the plain-interval rem
+    via [ZIntervalOps.v]. *)
 Definition const_block (a2 a1 : zintervalcongruence) : option (Z * Z) :=
   match ZInterval.is_singleton (fst a1) with
   | Some n =>
@@ -61,19 +130,8 @@ Definition const_block (a2 a1 : zintervalcongruence) : option (Z * Z) :=
                if Z.quot l2 n =? Z.quot h2 n then Some (n, Z.quot l2 n) else None
            | _ => None
            end
-  | None => None
-  end.
-
-(** Magnitude lower bound of a single-signed interval: [Some B] guarantees
-    [0 < B <= Z.abs c] for every [c] in the interval. *)
-Definition itv_abs_min (i : interval) : option Z :=
-  match i with
-  | (WithTop.NotTop l, WithTop.NotTop h) =>
-      if 0 <? l then Some l else if h <? 0 then Some (- h) else None
-  | (WithTop.NotTop l, WithTop.Top) => if 0 <? l then Some l else None
-  | (WithTop.Top, WithTop.NotTop h) => if h <? 0 then Some (- h) else None
-  | (WithTop.Top, WithTop.Top) => None
-  end.
+   | None => None
+   end.
 
 Definition narrow_divb (a2 a1 : zintervalcongruence) : bool :=
   match fst a2, itv_abs_min (fst a1) with
@@ -82,13 +140,13 @@ Definition narrow_divb (a2 a1 : zintervalcongruence) : bool :=
   | _, _ => false
   end.
 
-Definition itv_nonnegb (i : interval) : bool :=
+Definition itv_positive_or_zerob (i : interval) : bool :=
   match fst i with
   | WithTop.NotTop l => 0 <=? l
   | WithTop.Top => false
   end.
 
-Definition itv_nonposb (i : interval) : bool :=
+Definition itv_negative_or_zerob (i : interval) : bool :=
   match snd i with
   | WithTop.NotTop h => h <=? 0
   | WithTop.Top => false
@@ -98,8 +156,8 @@ Definition const_residue (a2 a1 : zintervalcongruence) : option Z :=
   match ZInterval.is_singleton (fst a1) with
   | Some n =>
       if (n =? 0) || negb (snd (snd a2) mod Z.abs n =? 0) then None
-      else if itv_nonnegb (fst a2) then Some (fst (snd a2) mod Z.abs n)
-      else if itv_nonposb (fst a2) then Some (- ((- fst (snd a2)) mod Z.abs n))
+      else if itv_positive_or_zerob (fst a2) then Some (fst (snd a2) mod Z.abs n)
+      else if itv_negative_or_zerob (fst a2) then Some (- ((- fst (snd a2)) mod Z.abs n))
       else None
   | None => None
   end.
