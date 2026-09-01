@@ -216,3 +216,69 @@ Proof.
   - exact: backward_interval_leb_left_exact.
   - exact: backward_interval_leb_right_exact.
 Qed.
+
+
+(** * Backward [Z.ltb], as [Z.leb] under negation.
+
+    [Z.ltb c2 c1 = negb (Z.leb c1 c2)], and that is the whole proof:
+    [collecting_binary_backward_{left,right}_dual] ([Abstraction.v]) turns the
+    collecting semantics of [<] into the collecting semantics of [<=] with the
+    operands swapped and the result negated, and the [Z.leb] theorems above
+    discharge what is left. No case analysis on the quadrivalent survives
+    except [qneg_mem], which is the one piece of real content: the abstract
+    negation is exact.
+
+    So [<] is exact for the same reason [<=] is, not by a separate argument --
+    which is also why a client must route [<] through here rather than encode
+    it, [c2 <= c1 - 1] having no bound arithmetic at [Top]. *)
+
+Lemma ltb_neg (a b : Z) : Z.ltb a b = negb (Z.leb b a).
+Proof. by rewrite Z.ltb_antisym. Qed.
+
+Lemma qneg_mem (q : nb_quadrivalent) (b : bool) :
+  b ∈ γ[nbqv] (qneg q) <-> negb b ∈ γ[nbqv] q.
+Proof. case: q => [[|||] Hq] //=; unfold_set; by case: b. Qed.
+
+Theorem backward_interval_ltb_left_exact :
+  ternary_exact nbitv nbitv nbqv itv backward_interval_ltb_left
+    (collecting_binary_backward_left Z.ltb).
+Proof.
+  move=> i2 i1 q0.
+  apply: (exactly_represents_set_equiv _
+            (collecting_binary_backward_right Z.leb
+               (γ[nbitv] i1) (γ[nbitv] i2) (γ[nbqv] (qneg q0)))).
+  - symmetry.
+    exact: (collecting_binary_backward_left_dual Z.ltb Z.leb negb ltb_neg
+              _ _ _ _ (qneg_mem q0)).
+  - exact: (backward_interval_leb_right_exact i1 i2 (qneg q0)).
+Qed.
+
+Theorem backward_interval_ltb_right_exact :
+  ternary_exact nbitv nbitv nbqv itv backward_interval_ltb_right
+    (collecting_binary_backward_right Z.ltb).
+Proof.
+  move=> i2 i1 q0.
+  apply: (exactly_represents_set_equiv _
+            (collecting_binary_backward_left Z.leb
+               (γ[nbitv] i1) (γ[nbitv] i2) (γ[nbqv] (qneg q0)))).
+  - symmetry.
+    exact: (collecting_binary_backward_right_dual Z.ltb Z.leb negb ltb_neg
+              _ _ _ _ (qneg_mem q0)).
+  - exact: (backward_interval_leb_left_exact i1 i2 (qneg q0)).
+Qed.
+
+Lemma impl_backward_interval_ltb_exact :
+  backward_itv_qv_exact
+    (collecting_binary_backward_left Z.ltb) (collecting_binary_backward_right Z.ltb)
+    impl_backward_interval_ltb.
+Proof.
+  move=> i2 i1 q0.
+  rewrite /impl_backward_interval_ltb impl_backward_itv_solve_eq. move: i2 i1 q0.
+  apply: (impl_backward_itv_exact nbqv
+            (fun i2 i1 q0 => refine_by i2 (solve_ltb_left i2 i1 q0))
+            (fun i2 i1 q0 => refine_by i1 (solve_ltb_right i2 i1 q0)) _ _
+            (@collecting_binary_backward_empty_iff _ _ _ Z.ltb));
+    try (move=> i2 i1 q0; exact: itv_meet_lower_bound_l).
+  - exact: backward_interval_ltb_left_exact.
+  - exact: backward_interval_ltb_right_exact.
+Qed.
