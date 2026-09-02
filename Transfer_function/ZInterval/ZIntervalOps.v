@@ -6,10 +6,10 @@
 
    The file is split for size: the bitwise triple (lnot, lor, land, lxor) is
    in [BitwiseOps.v] and forward rem in [RemOps.v]. The sections below are
-   opp, add_const, add/sub, mul, shiftl/shiftr, quot, leb and eqb.
+   opp, add_const, add/sub, mul, shiftl/shiftr, quot, leb/ltb and eqb.
 
    STATUS: opp (OppTheory), add, sub (AddTheory), mul (MulTheory),
-   quot (QuotTheory), le (LeTheory), eqb (EqbTheory),
+   quot (QuotTheory), le, lt (LeTheory), eqb (EqbTheory),
    shiftl, shiftr (ShiftTheory). *)
 
 From Stdlib Require Import ZArith Lia.
@@ -18,6 +18,7 @@ Require Import
   Primitives                 (* [quot_non_zero], for quot *)
   Quadrivalent
   ZInterval.
+Require Import Transfer_function.Quadrivalent.QuadrivalentOps. (* [abs_negb], for ltb *)
 
 Open Scope Z_scope.
 
@@ -357,6 +358,18 @@ Definition interval_leb (i2 i1 : interval) : quadrivalent :=
   let (l2, h2) := i2 in
   let (l1, h1) := i1 in
   to_quadrivalent (may_be_true_leb l2 h1) (may_be_false_leb h2 l1).
+
+
+(** * Z.ltb, as Z.leb swapped and negated. See [LeTheory.v].
+
+    [Z.ltb c2 c1 = negb (Z.leb c1 c2)], so no bound is computed twice and no
+    new [may_be_*] test is needed. The same definition as backward [<]
+    ([solve_ltb_left], [ZIntervalBackwardOps.v]), and exact for the same
+    reason: an encoding such as [c2 <= c1 - 1] needs a bound arithmetic that
+    [Top] does not have, and [c2 <= c1 /\ c2 <> c1] loses the [QFalse] case to
+    [interval_eqb]'s singleton hole. *)
+Definition interval_ltb (i2 i1 : interval) : quadrivalent :=
+  abs_negb (interval_leb i1 i2).
 
 
 (** * Z.eqb. See [EqbTheory.v]. *)
