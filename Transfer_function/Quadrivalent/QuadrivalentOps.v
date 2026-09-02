@@ -25,6 +25,16 @@ Definition abs_negb (x:quadrivalent) : quadrivalent :=
   | QTop => QTop
   end.
 
+(** [abs_negb] on [nb_quadrivalent]: negation cannot reach [QBottom] from a
+    non-bottom operand.  A pure retyping -- the [sig] is a [Prop], so this
+    *is* [abs_negb] once extracted, and the extraction driver inlines it so
+    that the emitted call is to [abs_negb] itself. *)
+Lemma abs_negb_non_bottom (q : quadrivalent) : q <> QBottom -> abs_negb q <> QBottom.
+Proof. destruct q; try discriminate; auto. Qed.
+
+Definition nb_abs_negb (q : nb_quadrivalent) : nb_quadrivalent :=
+  exist _ (abs_negb (` q)) (abs_negb_non_bottom _ (proj2_sig q)).
+
 Definition backward_abs_negb (a1:quadrivalent) (a0:quadrivalent) : quadrivalent :=
   match a1,a0 with
   | _, QBottom => QBottom
