@@ -9,7 +9,7 @@
 
     Not [ExtrOcamlZBigInt]: it targets [Big_int_Z.big_int], zarith's legacy
     shim, and realizes only floor division, leaving [Z.quot] as the Rocq
-    binary algorithm. On [API.div], 200k divisions over 39-digit bounds:
+    binary algorithm. On [API.Forward.quot], 200k divisions over 39-digit bounds:
     29.5s, against 0.019s once [Z.quot] is realized.
 
     Four rules.
