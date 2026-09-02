@@ -2,7 +2,8 @@
    abstraction: [interval_leb] takes two intervals and returns a
    [quadrivalent]. Split out of Z_interval.v. *)
 
-(* STATUS: leb (Z.leb): exact (nb_interval_leb_exact). *)
+(* STATUS: leb (Z.leb): exact (nb_interval_leb_exact);
+           ltb (Z.ltb): exact (nb_interval_ltb_exact). *)
 
 Require Import Abstraction AbstractLattice.
 Require Import ssreflect ssrbool ssrfun.
@@ -17,6 +18,7 @@ Require Import Stdlib.ZArith.ZArith.
 Require Import ZInterval.
 Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.ZIntervalOps.
+Require Transfer_function.Quadrivalent.OpsTheory. (* [abs_negb_exact] *)
 Open Scope Z_scope.
 Generalizable All Variables.
 
@@ -86,4 +88,61 @@ Proof.
            all: apply negb_true_iff; apply Z.leb_gt; lia.
 Qed.
 
+Lemma interval_leb_sound:
+  binary_overapproximation itv itv qv interval_leb
+    (collecting_binary_forward Z.leb).
+Proof.
+  move=> a2 a1 c0 [c2 [c1 [Hc2 [Hc1 Heq]]]].
+  have H2 : non_bottom a2 by apply/non_bottom_non_empty; exact: (ex_intro _ c2 Hc2).
+  have H1 : non_bottom a1 by apply/non_bottom_non_empty; exact: (ex_intro _ c1 Hc1).
+  have Hexact := nb_interval_leb_exact (exist _ a2 H2) (exist _ a1 H1).
+  have [_ Hsnd] := Hexact.
+  apply: Hsnd. exists c2, c1.
+  by split; [apply/gamma_nbitv_gamma_itv | split; [apply/gamma_nbitv_gamma_itv | exact: Heq]].
+Qed.
+
 End Interval_leb.
+
+(** * Interval strict comparison: abstract Z.ltb
+
+    Nothing here is about intervals. [interval_ltb] is [interval_leb] swapped
+    and negated ([ZIntervalOps.v]), so its exactness is the exactness of
+    [interval_leb] composed with the exactness of the abstract negation
+    ([abs_negb_exact]) -- the two joined by
+    [OpsTheory.collecting_binary_forward_negb_dual], which says the same thing
+    about the collecting semantics. No case analysis on a bound survives. *)
+
+Section Interval_ltb.
+
+Lemma ltb_neg (a b : Z) : Z.ltb a b = negb (Z.leb b a).
+Proof. by rewrite Z.ltb_antisym. Qed.
+
+Lemma nb_interval_ltb_exact:
+  binary_exact nbitv nbitv qv (fun a b => interval_ltb (`a) (`b))
+    (collecting_binary_forward Z.ltb).
+Proof.
+  move=> i2 i1.
+  apply: (exactly_represents_set_equiv _
+            (collecting_forward negb
+               (collecting_binary_forward Z.leb (γ[nbitv] i1) (γ[nbitv] i2)))).
+  - symmetry. exact: (OpsTheory.collecting_binary_forward_negb_dual Z.ltb Z.leb ltb_neg _ _).
+  - rewrite /interval_ltb.
+    apply: (exactly_represents_set_equiv _
+              (collecting_forward negb (γ[qv] (interval_leb (`i1) (`i2))))).
+    + apply: collecting_forward_proper. exact: (nb_interval_leb_exact i1 i2).
+    + exact: OpsTheory.abs_negb_exact.
+Qed.
+
+Lemma interval_ltb_sound:
+  binary_overapproximation itv itv qv interval_ltb
+    (collecting_binary_forward Z.ltb).
+Proof.
+  move=> a2 a1 c0 [c2 [c1 [Hc2 [Hc1 Heq]]]].
+  have H2 : non_bottom a2 by apply/non_bottom_non_empty; exact: (ex_intro _ c2 Hc2).
+  have H1 : non_bottom a1 by apply/non_bottom_non_empty; exact: (ex_intro _ c1 Hc1).
+  have [_ Hsnd] := nb_interval_ltb_exact (exist _ a2 H2) (exist _ a1 H1).
+  apply: Hsnd. exists c2, c1.
+  by split; [apply/gamma_nbitv_gamma_itv | split; [apply/gamma_nbitv_gamma_itv | exact: Heq]].
+Qed.
+
+End Interval_ltb.
