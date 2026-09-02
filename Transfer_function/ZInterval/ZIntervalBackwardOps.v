@@ -28,6 +28,7 @@ Require Import
    nothing in particular, but the qualifier is what says where to look. *)
 Require Backward.
 Require Import ZIntervalAPI.
+Require Import Transfer_function.Quadrivalent.QuadrivalentOps. (* [nb_abs_negb], for ltb *)
 Require Import Transfer_function.ZInterval.ZIntervalOps.
 Require Import Transfer_function.ZInterval.BackwardInterface.
 Require Import Transfer_function.ZInterval.BitOpBackwardOps.
@@ -646,19 +647,17 @@ Definition impl_backward_interval_leb :=
     Doing it this way is what makes [<] *exact* like [<=]: an encoding such as
     [c2 <= c1 - 1] would be exact too, but it needs a bound arithmetic that
     [Top] does not have, and [c2 <= c1 /\ c2 <> c1] would lose the [QFalse]
-    case to [Z.eqb]'s hole. *)
+    case to [Z.eqb]'s hole.
 
-(** The negation, on [nb_quadrivalent] rather than on [quadrivalent], so that
-    it is the identity on the two cases that carry no boolean and the subset
-    type needs no lifting. *)
-Definition qneg (q : nb_quadrivalent) : nb_quadrivalent :=
-  match `q with QTrue => nb_qfalse | QFalse => nb_qtrue | _ => q end.
+    The negation is [QuadrivalentOps.nb_abs_negb], the domain's own
+    [abs_negb] retyped to [nb_quadrivalent]; there is no second negation
+    here. *)
 
 Definition solve_ltb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
-  solve_leb_right i1 i2 (qneg q0).
+  solve_leb_right i1 i2 (nb_abs_negb q0).
 
 Definition solve_ltb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
-  solve_leb_left i1 i2 (qneg q0).
+  solve_leb_left i1 i2 (nb_abs_negb q0).
 
 Definition backward_interval_ltb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
   : interval := refine_by i2 (solve_ltb_left i2 i1 q0).
