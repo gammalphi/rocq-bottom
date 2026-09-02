@@ -117,6 +117,94 @@ Proof.
   solve_with_autoreflect.
 Qed.
 
+(** ** [negb] as a duality on the collecting semantics
+
+    A comparison and its converse are the same operation swapped and negated:
+    [Z.ltb c2 c1 = negb (Z.leb c1 c2)]. The three lemmas below say what that
+    does to the collecting semantics, so that a transfer function for one
+    comparison is a transfer function for the other with no second argument
+    about bounds -- see [ZIntervalOps.interval_ltb] and its theory
+    ([LeTheory.v], [LeBackwardTheory.v]), which is the whole of [<] on
+    intervals, forward and backward.
+
+    Put here rather than in [Abstraction.v]: they are about a concrete
+    domain, [bool], and their whole use is against [abs_negb_exact] above --
+    the fact that this domain's abstraction has an exact negation. Stated at
+    [negb] rather than at a general [h] because [negb] is the only instance
+    there is.
+
+    Refining the left operand of [f] is refining the right operand of [g],
+    against the set of results [negb] sends into [S0]. [T0] is passed as a
+    parameter rather than written as a comprehension so that a caller can hand
+    over an abstraction's γ directly and never rewrite under the collecting
+    semantics. No injectivity is needed: each direction produces its own
+    witness. *)
+
+Lemma collecting_binary_backward_left_negb_dual
+  {C2 C1 : Type} (f : C2 -> C1 -> bool) (g : C1 -> C2 -> bool)
+  (Hf : forall a b, f a b = negb (g b a))
+  (S2 : ℘ C2) (S1 : ℘ C1) (S0 T0 : ℘ bool)
+  (HT : forall d0, d0 ∈ T0 <-> negb d0 ∈ S0) :
+  collecting_binary_backward_left f S2 S1 S0 ⊆⊇
+  collecting_binary_backward_right g S1 S2 T0.
+Proof.
+  unfold_set_equiv => c2; unfold_set; split.
+  - move=> [c1 [c0 [H2 [H1 [H0 Heq]]]]]. exists c1, (g c1 c2).
+    split=> //. split=> //. split; last by [].
+    apply/HT. rewrite -Hf Heq. exact: H0.
+  - move=> [c1 [d0 [H1 [H2 [H0 Heq]]]]]. exists c1, (negb d0).
+    split=> //. split=> //. split; first by apply/HT.
+    by rewrite Hf Heq.
+Qed.
+
+Lemma collecting_binary_backward_right_negb_dual
+  {C2 C1 : Type} (f : C2 -> C1 -> bool) (g : C1 -> C2 -> bool)
+  (Hf : forall a b, f a b = negb (g b a))
+  (S2 : ℘ C2) (S1 : ℘ C1) (S0 T0 : ℘ bool)
+  (HT : forall d0, d0 ∈ T0 <-> negb d0 ∈ S0) :
+  collecting_binary_backward_right f S2 S1 S0 ⊆⊇
+  collecting_binary_backward_left g S1 S2 T0.
+Proof.
+  unfold_set_equiv => c1; unfold_set; split.
+  - move=> [c2 [c0 [H2 [H1 [H0 Heq]]]]]. exists c2, (g c1 c2).
+    split=> //. split=> //. split; last by [].
+    apply/HT. rewrite -Hf Heq. exact: H0.
+  - move=> [c2 [d0 [H1 [H2 [H0 Heq]]]]]. exists c2, (negb d0).
+    split=> //. split=> //. split; first by apply/HT.
+    by rewrite Hf Heq.
+Qed.
+
+(** The forward twin: the image of [f] is the [negb]-image of the image of
+    [g]. No [T0] here -- a forward step has no incoming result set to hand
+    over, so the negation is written out. *)
+Lemma collecting_binary_forward_negb_dual
+  {C2 C1 : Type} (f : C2 -> C1 -> bool) (g : C1 -> C2 -> bool)
+  (Hf : forall a b, f a b = negb (g b a))
+  (S2 : ℘ C2) (S1 : ℘ C1) :
+  collecting_binary_forward f S2 S1 ⊆⊇
+  collecting_forward negb (collecting_binary_forward g S1 S2).
+Proof.
+  unfold_set_equiv => c0; unfold_set; split.
+  - move=> [c2 [c1 [H2 [H1 Heq]]]]. exists (g c1 c2).
+    split; last by rewrite -Hf. by exists c1, c2.
+  - move=> [d0 [[c1 [c2 [H1 [H2 Heq]]]] Hh]]. exists c2, c1.
+    split=> //. split=> //. by rewrite Hf Heq.
+Qed.
+
+(** [nb_abs_negb] through γ, which is what a backward comparison hands to the
+    [T0] of the two lemmas above. Derived from [abs_negb_exact] rather than
+    re-tabulated: [γ[nbqv]] is [Subset.gamma] over [γ[qv]], so the [sig]
+    disappears and the exactness of the abstract negation is the whole
+    content. *)
+Lemma nb_abs_negb_mem (q : nb_quadrivalent) (b : bool) :
+  b ∈ γ[nbqv] (nb_abs_negb q) <-> negb b ∈ γ[nbqv] q.
+Proof.
+  case: q => q Hq. rewrite /nb_abs_negb /=.
+  have [Hsub Hsup] := abs_negb_exact q. split.
+  - move=> /Hsub. unfold_set. by move=> [c [Hc <-]]; case: c Hc.
+  - move=> Hb. apply/Hsup. unfold_set. exists (negb b). split=> //. by case: b Hb.
+Qed.
+
 
 (** * The low-level refinement interface.
 

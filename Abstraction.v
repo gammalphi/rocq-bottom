@@ -1298,6 +1298,16 @@ Proof.
     exists c2, c1; repeat split=> //; [exact: HS2' _ Hc2 | exact: HS1' _ Hc1].
 Qed.
 
+(** The unary congruence, for composing a forward image with a unary one. *)
+Global Instance collecting_forward_proper {C1 C0: Type} (f: C1 -> C0) :
+  Proper ((⊆⊇) ==> (⊆⊇)) (collecting_forward f).
+Proof.
+  move=> S S' [HS HS']. unfold_set_equiv => z; unfold_set; split.
+  - move=> [c [Hc Heq]]. exists c. split=> //. exact: HS _ Hc.
+  - move=> [c [Hc Heq]]. exists c. split=> //. exact: HS' _ Hc.
+Qed.
+
+
 (** [collecting_binary_forward] distributes over [∪] in either argument.
     Used to discharge the [fC] distributivity hypothesis of
     [binary_alpha_complete_split_{l,r}] at split call sites. *)
@@ -1469,48 +1479,6 @@ Proof.
   unfold_set_equiv => c; unfold_set; split;
     move=> [ca [c0 [H2 [H1 [H0 Heq]]]]]; exists ca, c0;
     (do 3 (split=> //)); by rewrite Hcomm.
-Qed.
-
-(** The same transport across a *dual*: when [f] is [g] with its arguments
-    swapped and its result run through [h] -- [Z.ltb] against [Z.leb] under
-    [negb] being the case at hand -- refining the left operand of [f] is
-    refining the right operand of [g], against the set of results [h] sends
-    into [S0]. [T0] is passed as a parameter rather than written as a
-    comprehension so that a caller can hand over an abstraction's γ directly
-    and never rewrite under the collecting semantics. No injectivity of [h] is
-    needed: each direction produces its own witness. *)
-Lemma collecting_binary_backward_left_dual
-  {C2 C1 C0 D0 : Type} (f : C2 -> C1 -> C0) (g : C1 -> C2 -> D0)
-  (h : D0 -> C0) (Hf : forall a b, f a b = h (g b a))
-  (S2 : ℘ C2) (S1 : ℘ C1) (S0 : ℘ C0) (T0 : ℘ D0)
-  (HT : forall d0, d0 ∈ T0 <-> h d0 ∈ S0) :
-  collecting_binary_backward_left f S2 S1 S0 ⊆⊇
-  collecting_binary_backward_right g S1 S2 T0.
-Proof.
-  unfold_set_equiv => c2; unfold_set; split.
-  - move=> [c1 [c0 [H2 [H1 [H0 Heq]]]]]. exists c1, (g c1 c2).
-    split=> //. split=> //. split; last by [].
-    apply/HT. rewrite -Hf Heq. exact: H0.
-  - move=> [c1 [d0 [H1 [H2 [H0 Heq]]]]]. exists c1, (h d0).
-    split=> //. split=> //. split; first by apply/HT.
-    by rewrite Hf Heq.
-Qed.
-
-Lemma collecting_binary_backward_right_dual
-  {C2 C1 C0 D0 : Type} (f : C2 -> C1 -> C0) (g : C1 -> C2 -> D0)
-  (h : D0 -> C0) (Hf : forall a b, f a b = h (g b a))
-  (S2 : ℘ C2) (S1 : ℘ C1) (S0 : ℘ C0) (T0 : ℘ D0)
-  (HT : forall d0, d0 ∈ T0 <-> h d0 ∈ S0) :
-  collecting_binary_backward_right f S2 S1 S0 ⊆⊇
-  collecting_binary_backward_left g S1 S2 T0.
-Proof.
-  unfold_set_equiv => c1; unfold_set; split.
-  - move=> [c2 [c0 [H2 [H1 [H0 Heq]]]]]. exists c2, (g c1 c2).
-    split=> //. split=> //. split; last by [].
-    apply/HT. rewrite -Hf Heq. exact: H0.
-  - move=> [c2 [d0 [H1 [H2 [H0 Heq]]]]]. exists c2, (h d0).
-    split=> //. split=> //. split; first by apply/HT.
-    by rewrite Hf Heq.
 Qed.
 
 (** *** The invertible case: the solve set is a forward image. *)
