@@ -152,22 +152,22 @@ let impl_backward_interval_quot i2 i1 i0 =
     nb_interval -> nb_interval -> nb_interval -> itv_binary_result **)
 
 let impl_backward_interval_iand i2 i1 i0 =
-  pair (refine_operand i2 (itv_bitop_backward_left land_op i2 i1 i0))
-    (refine_operand i1 (itv_bitop_backward_right land_op i2 i1 i0))
+  let (s2, s1) = itv_bitop_backward_pair land_op i2 i1 i0 in
+  pair (refine_operand i2 s2) (refine_operand i1 s1)
 
 (** val impl_backward_interval_ior :
     nb_interval -> nb_interval -> nb_interval -> itv_binary_result **)
 
 let impl_backward_interval_ior i2 i1 i0 =
-  pair (refine_operand i2 (itv_bitop_backward_left lor_op i2 i1 i0))
-    (refine_operand i1 (itv_bitop_backward_right lor_op i2 i1 i0))
+  let (s2, s1) = itv_bitop_backward_pair lor_op i2 i1 i0 in
+  pair (refine_operand i2 s2) (refine_operand i1 s1)
 
 (** val impl_backward_interval_ixor :
     nb_interval -> nb_interval -> nb_interval -> itv_binary_result **)
 
 let impl_backward_interval_ixor i2 i1 i0 =
-  pair (refine_operand i2 (itv_bitop_backward_left lxor_op i2 i1 i0))
-    (refine_operand i1 (itv_bitop_backward_right lxor_op i2 i1 i0))
+  let (s2, s1) = itv_bitop_backward_pair lxor_op i2 i1 i0 in
+  pair (refine_operand i2 s2) (refine_operand i1 s1)
 
 (** val impl_backward_interval_leb :
     nb_interval -> nb_interval -> nb_quadrivalent -> itv_binary_result **)

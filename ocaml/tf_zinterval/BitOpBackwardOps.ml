@@ -109,15 +109,19 @@ let three_step op s d b2 b1 =
            | None -> None)
         | None -> None)
 
-type coq_Reach = { r_lo : Z.t; r_hi : Z.t; r_or : Z.t; r_and : Z.t }
+type coq_Reach = { r2_lo : Z.t; r2_hi : Z.t; r2_or : Z.t; r2_and : Z.t;
+                   r1_lo : Z.t; r1_hi : Z.t; r1_or : Z.t; r1_and : Z.t }
 
 type coq_Table = (coq_BitFlags * coq_Reach) list
 
 (** val reach_join : coq_Reach -> coq_Reach -> coq_Reach **)
 
 let reach_join r0 r =
-  { r_lo = (Z.min r0.r_lo r.r_lo); r_hi = (Z.max r0.r_hi r.r_hi); r_or =
-    (Z.logor r0.r_or r.r_or); r_and = (Z.logand r0.r_and r.r_and) }
+  { r2_lo = (Z.min r0.r2_lo r.r2_lo); r2_hi = (Z.max r0.r2_hi r.r2_hi);
+    r2_or = (Z.logor r0.r2_or r.r2_or); r2_and =
+    (Z.logand r0.r2_and r.r2_and); r1_lo = (Z.min r0.r1_lo r.r1_lo); r1_hi =
+    (Z.max r0.r1_hi r.r1_hi); r1_or = (Z.logor r0.r1_or r.r1_or); r1_and =
+    (Z.logand r0.r1_and r.r1_and) }
 
 (** val table_add : coq_BitFlags -> coq_Reach -> coq_Table -> coq_Table **)
 
@@ -129,13 +133,17 @@ let rec table_add s r = function
   then (s', (reach_join r0 r)) :: tl
   else (s', r0) :: (table_add s r tl)
 
-(** val ext_of : Z.t -> bool -> coq_Reach -> coq_Reach **)
+(** val ext_of : Z.t -> bool -> bool -> coq_Reach -> coq_Reach **)
 
-let ext_of pv b2 r =
-  { r_lo = (Z.add r.r_lo (if b2 then pv else Z.zero)); r_hi =
-    (Z.add r.r_hi (if b2 then pv else Z.zero)); r_or =
-    (Z.logor r.r_or (if b2 then pv else Z.zero)); r_and =
-    (Z.logor r.r_and (if b2 then pv else Z.zero)) }
+let ext_of pv b2 b1 r =
+  { r2_lo = (Z.add r.r2_lo (if b2 then pv else Z.zero)); r2_hi =
+    (Z.add r.r2_hi (if b2 then pv else Z.zero)); r2_or =
+    (Z.logor r.r2_or (if b2 then pv else Z.zero)); r2_and =
+    (Z.logor r.r2_and (if b2 then pv else Z.zero)); r1_lo =
+    (Z.add r.r1_lo (if b1 then pv else Z.zero)); r1_hi =
+    (Z.add r.r1_hi (if b1 then pv else Z.zero)); r1_or =
+    (Z.logor r.r1_or (if b1 then pv else Z.zero)); r1_and =
+    (Z.logor r.r1_and (if b1 then pv else Z.zero)) }
 
 (** val trans_pair :
     (bool -> bool -> bool) -> coq_BitDigits -> coq_BitFlags -> coq_Reach ->
@@ -143,7 +151,7 @@ let ext_of pv b2 r =
 
 let trans_pair op d s r pv b2 b1 acc =
   match three_step op s d b2 b1 with
-  | Some s' -> table_add s' (ext_of pv b2 r) acc
+  | Some s' -> table_add s' (ext_of pv b2 b1 r) acc
   | None -> acc
 
 (** val trans_digits :
@@ -185,19 +193,26 @@ let rec dp_scan op nbits win pv t =
 let dp_fold op nbits win t =
   dp_scan op nbits win ((fun k -> Z.shift_left Z.one k) nbits) t
 
-type coq_Result = { res_lo : Z.t; res_hi : Z.t; res_or : Z.t; res_and : Z.t }
+type coq_Result = { res2_lo : Z.t; res2_hi : Z.t; res2_or : Z.t;
+                    res2_and : Z.t; res1_lo : Z.t; res1_hi : Z.t;
+                    res1_or : Z.t; res1_and : Z.t }
 
 (** val result_join : coq_Result -> coq_Result -> coq_Result **)
 
 let result_join p q =
-  { res_lo = (Z.min p.res_lo q.res_lo); res_hi = (Z.max p.res_hi q.res_hi);
-    res_or = (Z.logor p.res_or q.res_or); res_and =
-    (Z.logand p.res_and q.res_and) }
+  { res2_lo = (Z.min p.res2_lo q.res2_lo); res2_hi =
+    (Z.max p.res2_hi q.res2_hi); res2_or = (Z.logor p.res2_or q.res2_or);
+    res2_and = (Z.logand p.res2_and q.res2_and); res1_lo =
+    (Z.min p.res1_lo q.res1_lo); res1_hi = (Z.max p.res1_hi q.res1_hi);
+    res1_or = (Z.logor p.res1_or q.res1_or); res1_and =
+    (Z.logand p.res1_and q.res1_and) }
 
 (** val coq_Result_of : coq_Reach -> coq_Result **)
 
 let coq_Result_of r =
-  { res_lo = r.r_lo; res_hi = r.r_hi; res_or = r.r_or; res_and = r.r_and }
+  { res2_lo = r.r2_lo; res2_hi = r.r2_hi; res2_or = r.r2_or; res2_and =
+    r.r2_and; res1_lo = r.r1_lo; res1_hi = r.r1_hi; res1_or = r.r1_or;
+    res1_and = r.r1_and }
 
 (** val reach_extremes : coq_Table -> coq_Result option **)
 
@@ -230,14 +245,30 @@ let signed_win m a2 b2 a1 b1 a0 b0 =
   mkwin (bias m a2) (bias m b2) (Z.neg Z.one) Z.zero (bias m a1) (bias m b1)
     (Z.neg Z.one) Z.zero (bias m a0) (bias m b0) (Z.neg Z.one) Z.zero
 
-(** val bitop_backward_left :
-    (int -> bool -> bool -> bool) -> int -> coq_BitWin -> (Z.t * Z.t) option **)
+(** val reach_zero : coq_Reach **)
 
-let bitop_backward_left op nbits win =
-  match reach_extremes
-          (dp_fold op nbits win ((bitflags_init, { r_lo = Z.zero; r_hi =
-            Z.zero; r_or = Z.zero; r_and = Z.zero }) :: [])) with
-  | Some q -> Some (q.res_lo, q.res_hi)
+let reach_zero =
+  { r2_lo = Z.zero; r2_hi = Z.zero; r2_or = Z.zero; r2_and = Z.zero; r1_lo =
+    Z.zero; r1_hi = Z.zero; r1_or = Z.zero; r1_and = Z.zero }
+
+(** val dp_init : coq_Table **)
+
+let dp_init =
+  (bitflags_init, reach_zero) :: []
+
+(** val bitop_backward_full :
+    (int -> bool -> bool -> bool) -> int -> coq_BitWin -> coq_Result option **)
+
+let bitop_backward_full op nbits win =
+  reach_extremes (dp_fold op nbits win dp_init)
+
+(** val bitop_backward_pair :
+    (int -> bool -> bool -> bool) -> int -> coq_BitWin ->
+    ((Z.t * Z.t) * (Z.t * Z.t)) option **)
+
+let bitop_backward_pair op nbits win =
+  match bitop_backward_full op nbits win with
+  | Some q -> Some ((q.res2_lo, q.res2_hi), (q.res1_lo, q.res1_hi))
   | None -> None
 
 (** val itv_absmax : interval -> Z.t **)
@@ -267,16 +298,18 @@ let trunc_hi_pow p = function
 
 (** val bitop_pack :
     (bool -> bool -> bool) -> int -> interval -> interval -> interval ->
-    (Z.t * Z.t) option **)
+    ((Z.t * Z.t) * (Z.t * Z.t)) option **)
 
 let bitop_pack op n i2 i1 i0 =
-  bitop_backward_left
+  bitop_backward_pair
     (signed_table op (succ
       ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))
     (succ ((+) n (succ (succ (succ (succ (succ (succ 0))))))))
     (signed_win ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
-      (trunc_lo_pow ((+) n (succ (succ (succ 0)))) (fst i2))
-      (trunc_hi_pow ((+) n (succ (succ (succ 0)))) (snd i2))
+      (trunc_lo_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
+        (fst i2))
+      (trunc_hi_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
+        (snd i2))
       (trunc_lo_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
         (fst i1))
       (trunc_hi_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
@@ -286,11 +319,10 @@ let bitop_pack op n i2 i1 i0 =
       (trunc_hi_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
         (snd i0)))
 
-(** val bitop_unpack : int -> (Z.t * Z.t) option -> interval **)
+(** val bitop_unpack : int -> (Z.t * Z.t) -> interval **)
 
 let bitop_unpack n = function
-| Some p ->
-  let (lo, hi) = p in
+| (lo, hi) ->
   ((if Z.lt
          (Z.sub lo
            ((fun k -> Z.shift_left Z.one k)
@@ -301,25 +333,22 @@ let bitop_unpack n = function
            (Z.sub lo
              ((fun k -> Z.shift_left Z.one k)
                ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))),
-  (if Z.leq ((fun k -> Z.shift_left Z.one k) n)
-        (Z.sub hi
-          ((fun k -> Z.shift_left Z.one k)
-            ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))
-   then WithTop.Top
-   else WithTop.NotTop
+    (if Z.leq ((fun k -> Z.shift_left Z.one k) n)
           (Z.sub hi
             ((fun k -> Z.shift_left Z.one k)
-              ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))))
-| None -> bottom
+              ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))
+     then WithTop.Top
+     else WithTop.NotTop
+            (Z.sub hi
+              ((fun k -> Z.shift_left Z.one k)
+                ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))))
 
-(** val itv_bitop_backward_left :
-    (bool -> bool -> bool) -> interval -> interval -> interval -> interval **)
+(** val itv_bitop_backward_pair :
+    (bool -> bool -> bool) -> interval -> interval -> interval ->
+    interval * interval **)
 
-let itv_bitop_backward_left op i2 i1 i0 =
-  let n = bitop_width i2 i1 i0 in bitop_unpack n (bitop_pack op n i2 i1 i0)
-
-(** val itv_bitop_backward_right :
-    (bool -> bool -> bool) -> interval -> interval -> interval -> interval **)
-
-let itv_bitop_backward_right op i2 i1 i0 =
-  itv_bitop_backward_left op i1 i2 i0
+let itv_bitop_backward_pair op i2 i1 i0 =
+  let n = bitop_width i2 i1 i0 in
+  (match bitop_pack op n i2 i1 i0 with
+   | Some p -> let (p2, p1) = p in ((bitop_unpack n p2), (bitop_unpack n p1))
+   | None -> (bottom, bottom))

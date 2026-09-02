@@ -23,14 +23,14 @@
 >>
    The algorithm is a forward digit-DP. It processes the [W] bits high-to-low,
    keeping a table from tight-prefix flag states to an interval of reachable
-   *left-prefix* values. A digit is accepted exactly when it keeps every
+   prefix values, one per input operand. A digit is accepted exactly when it keeps every
    number inside [[lo,hi]] given the prefix ([one_step]); the interval under
    each state is widened by merging ([table_add]). The reachable set under a
    state may have holes, but every recorded interval endpoint is a *real*
    reachable prefix (each merge's min/max of two reached values is itself
    reached), so the global min/max over the terminal states, which is what
-   [reach_extremes] returns, is exactly the least and greatest feasible left
-   operand. Because it is the hull of the *intersection* — not of a solve set —
+   [reach_extremes] returns, is exactly the least and greatest feasible value
+   of that operand. Because it is the hull of the *intersection* — not of a solve set —
    the answer is exact at γ and the transfer function is [ternary_best]
    (proved in [BitOpBackwardTheory.v]).
 
@@ -48,14 +48,15 @@
    and makes the DP several times cheaper.
 
    Complexity is O([W] · #states): four merges per (bit, state), one scan of
-   the table each. #states is bounded by the 64 tight flags, and the reachable
+   the table each, for both operands at once. #states is bounded by the 64 tight flags, and the reachable
    count is small in practice — max 18 observed up to [W = 64] — so the loop
    is linear in the width.
   
-   Only the *left* operand is produced: the three operations are commutative,
-   so the right refinement is the left on the swapped operands
-   ([bitop_backward_right]), using [collecting_binary_backward_left_comm] in
-   the theory. *)
+   Both operands come out of the *same* scan. Each transition already has the
+   digits of both in hand, so a second aggregate quadruple in [Reach] costs
+   eight accumulator updates per transition instead of four, against a whole
+   second traversal of the table — measured at 1.5x ([status/zinterval.md],
+   [todo/bitop_backward_fuse_passes.md]). *)
 
 From Stdlib Require Import Bool ZArith Lia List.
 (* [WithTop.with_top], for the [Top] layer at the end of the file. [ZInterval]
@@ -188,27 +189,37 @@ Definition three_step (op : bool -> bool -> bool) (s : BitFlags)
     end
   end.
 
-(** A reach interval: the least and greatest reachable left-prefix value at a
+(** A reach interval: the least and greatest reachable prefix value at a
    state, together with the [OR] and the [AND] of the reachable values. The
    interior may have holes, but the two endpoints are always real reachable
    values, and — since the reachable set of a state is closed under
    min/max of its own elements but [OR]/[AND] need no such closure — every
-   component is exact. *)
-Record Reach := { r_lo : Z; r_hi : Z; r_or : Z; r_and : Z }.
+   component is exact.
+
+   Four aggregates per *input operand*, numbered as everywhere else: [r2_*] for
+   the left, [r1_*] for the right. One transition has both digits in hand, so
+   carrying both costs eight accumulator updates instead of four and saves the
+   entire second traversal of the table. *)
+Record Reach := { r2_lo : Z; r2_hi : Z; r2_or : Z; r2_and : Z;
+                  r1_lo : Z; r1_hi : Z; r1_or : Z; r1_and : Z }.
 
 (** The DP table: an association from [BitFlags] to [Reach]. *)
 Definition Table := list (BitFlags * Reach).
 
-(** The join of two reaches at the same state: the union's extremes.
+(** The join of two reaches at the same state: the union's extremes, on each
+    operand's four aggregates.
 
-    Named rather than inlined so that adding further per-state aggregates — an
-    [OR] and an [AND] of the reachable values, which is what would make the
-    answer best on the ZInterval x KnownBits *product* rather than on its
-    interval component — changes this function and nothing else that builds a
-    [Reach]. *)
+    Named rather than inlined so that adding further per-state aggregates
+    changes this function and nothing else that builds a [Reach]. Both
+    extensions anticipated by the original four-field version have since been
+    made here: the [OR]/[AND] pair, which is what makes the answer best on the
+    ZInterval x KnownBits *product* rather than on its interval component, and
+    the right operand's copy of all four. *)
 Definition reach_join (r0 r : Reach) : Reach :=
-  {| r_lo := Z.min (r_lo r0) (r_lo r); r_hi := Z.max (r_hi r0) (r_hi r);
-     r_or := Z.lor (r_or r0) (r_or r); r_and := Z.land (r_and r0) (r_and r) |}.
+  {| r2_lo := Z.min (r2_lo r0) (r2_lo r); r2_hi := Z.max (r2_hi r0) (r2_hi r);
+     r2_or := Z.lor (r2_or r0) (r2_or r); r2_and := Z.land (r2_and r0) (r2_and r);
+     r1_lo := Z.min (r1_lo r0) (r1_lo r); r1_hi := Z.max (r1_hi r0) (r1_hi r);
+     r1_or := Z.lor (r1_or r0) (r1_or r); r1_and := Z.land (r1_and r0) (r1_and r) |}.
 
 (** Merge the reach [r] into the interval stored under [s]. *)
 Fixpoint table_add (s : BitFlags) (r : Reach) (t : Table) : Table :=
@@ -221,19 +232,24 @@ Fixpoint table_add (s : BitFlags) (r : Reach) (t : Table) : Table :=
   end.
 
 (** The digit-extension of a reach interval: adding the digit [b2] to the
-    left-prefix shifts both endpoints by [pv = 2^k] when the digit is set, and
-    by nothing when it is clear. Both aggregates gain the digit's bit: the
-    [OR] because the extension ORs it into every value, the [AND] because
-    *every* extended value has the digit as its bit [k], while [r_and]'s own
-    bit [k] is [0] — all prefixes have their low bits zero
-    ([Reaches_low_bits_zero]). The [if]/[0] sits *inside* the fields so that
-    the projections reduce with [b2] unknown — [Reaches_ext_of] unifies its
-    goal's [(if b2 then pv else 0)] shape with [Reaches_digit]'s conclusion. *)
-Definition ext_of (pv : Z) (b2 : bool) (r : Reach) : Reach :=
-  {| r_lo := r_lo r + (if b2 then pv else 0);
-     r_hi := r_hi r + (if b2 then pv else 0);
-     r_or := Z.lor (r_or r) (if b2 then pv else 0);
-     r_and := Z.lor (r_and r) (if b2 then pv else 0) |}.
+    left-prefix shifts both of its endpoints by [pv = 2^k] when the digit is
+    set, and by nothing when it is clear; [b1] does the same to the right
+    prefix. Both aggregates gain the digit's bit: the [OR] because the
+    extension ORs it into every value, the [AND] because *every* extended value
+    has the digit as its bit [k], while [r?_and]'s own bit [k] is [0] — all
+    prefixes have their low bits zero ([Reaches_low_bits_zero]). The [if]/[0]
+    sits *inside* the fields so that the projections reduce with the digits
+    unknown — [Reaches_ext_of] unifies its goal's [(if b2 then pv else 0)]
+    shape with [Reaches_digit]'s conclusion. *)
+Definition ext_of (pv : Z) (b2 b1 : bool) (r : Reach) : Reach :=
+  {| r2_lo := r2_lo r + (if b2 then pv else 0);
+     r2_hi := r2_hi r + (if b2 then pv else 0);
+     r2_or := Z.lor (r2_or r) (if b2 then pv else 0);
+     r2_and := Z.lor (r2_and r) (if b2 then pv else 0);
+     r1_lo := r1_lo r + (if b1 then pv else 0);
+     r1_hi := r1_hi r + (if b1 then pv else 0);
+     r1_or := Z.lor (r1_or r) (if b1 then pv else 0);
+     r1_and := Z.lor (r1_and r) (if b1 then pv else 0) |}.
 
 (** One digit pair [(b2,b1)] from one source entry: if the pair keeps all three
    numbers inside their bounds ([three_step] returns the successor state), merge
@@ -242,7 +258,7 @@ Definition trans_pair (op : bool -> bool -> bool) (d : BitDigits)
   (s : BitFlags) (r : Reach) (pv : Z) (b2 b1 : bool) (acc : Table) : Table :=
   match three_step op s d b2 b1 with
   | None => acc
-  | Some s' => table_add s' (ext_of pv b2 r) acc
+  | Some s' => table_add s' (ext_of pv b2 b1 r) acc
   end.
 
 (** Process the four digit pairs [b2,b1] from one entry, extending the state's
@@ -310,25 +326,31 @@ Definition dp_fold (op : nat -> bool -> bool -> bool) (nbits : nat)
   (win : BitWin) (t : Table) : Table :=
   dp_scan op nbits win (pow2_nat nbits) t.
 
-(** The four aggregates the DP returns for the left operand: the exact
-    least/greatest value and the OR/AND of the whole reachable set. A record,
-    not a nested tuple, so the theory destructures it by field name — no
-    injection ladders on [(lo, hi, o, a)]. *)
-Record Result := { res_lo : Z; res_hi : Z; res_or : Z; res_and : Z }.
+(** The aggregates the DP returns: per input operand, the exact least/greatest
+    value and the OR/AND of the whole reachable set. A record, not a nested
+    tuple, so the theory destructures it by field name — no injection ladders
+    on [(lo, hi, o, a)]. *)
+Record Result := { res2_lo : Z; res2_hi : Z; res2_or : Z; res2_and : Z;
+                   res1_lo : Z; res1_hi : Z; res1_or : Z; res1_and : Z }.
 
 (** The component-wise merge of two results. *)
 Definition result_join (p q : Result) : Result :=
-  {| res_lo := Z.min (res_lo p) (res_lo q);
-     res_hi := Z.max (res_hi p) (res_hi q);
-     res_or := Z.lor (res_or p) (res_or q);
-     res_and := Z.land (res_and p) (res_and q) |}.
+  {| res2_lo := Z.min (res2_lo p) (res2_lo q);
+     res2_hi := Z.max (res2_hi p) (res2_hi q);
+     res2_or := Z.lor (res2_or p) (res2_or q);
+     res2_and := Z.land (res2_and p) (res2_and q);
+     res1_lo := Z.min (res1_lo p) (res1_lo q);
+     res1_hi := Z.max (res1_hi p) (res1_hi q);
+     res1_or := Z.lor (res1_or p) (res1_or q);
+     res1_and := Z.land (res1_and p) (res1_and q) |}.
 
-(** The aggregates of a single entry's reach: all four components are the
+(** The aggregates of a single entry's reach: all eight components are the
     entry's own fields. *)
 Definition Result_of (r : Reach) : Result :=
-  {| res_lo := r_lo r; res_hi := r_hi r; res_or := r_or r; res_and := r_and r |}.
+  {| res2_lo := r2_lo r; res2_hi := r2_hi r; res2_or := r2_or r; res2_and := r2_and r;
+     res1_lo := r1_lo r; res1_hi := r1_hi r; res1_or := r1_or r; res1_and := r1_and r |}.
 
-(** Collect the global min and max, and the OR and AND, of the left operand
+(** Collect the global min and max, and the OR and AND, of each input operand
     over the reachable terminal states. *)
 Fixpoint reach_extremes (t : Table) : option Result :=
   match t with
@@ -367,40 +389,37 @@ Definition signed_win (m : nat) (a2 b2 a1 b1 a0 b0 : Z) : BitWin :=
         (bias m a1) (bias m b1) (-1) 0
         (bias m a0) (bias m b0) (-1) 0.
 
-(** The full backward left result: [Some r] where [res_lo r] / [res_hi r] bound
-    the possible [c2] and [res_or r] / [res_and r] OR / AND it, or [None] when
-    no triple satisfies. The outward shape stays a bounds pair: the interface
-    below ([bitop_pack]) projects the two interval fields. *)
-Definition bitop_backward_left (op : nat -> bool -> bool -> bool)
-  (nbits : nat) (win : BitWin) : option (Z * Z) :=
-  match reach_extremes
-          (dp_fold op nbits win
-             ((bitflags_init,
-               {| r_lo := 0; r_hi := 0; r_or := 0; r_and := 0 |}) :: nil)) with
-  | Some q => Some (res_lo q, res_hi q)
+(** The empty prefix, and the initial table that records it at the initial
+    state. *)
+Definition reach_zero : Reach :=
+  {| r2_lo := 0; r2_hi := 0; r2_or := 0; r2_and := 0;
+     r1_lo := 0; r1_hi := 0; r1_or := 0; r1_and := 0 |}.
+
+Definition dp_init : Table := (bitflags_init, reach_zero) :: nil.
+
+(** The eight aggregates of the two refinements: the bounds pairs the interface
+    consumes, plus the OR/AND of each solution set — the product-answer half
+    ([todo/bitop_backward_product.md]). *)
+Definition bitop_backward_full (op : nat -> bool -> bool -> bool)
+  (nbits : nat) (win : BitWin) : option Result :=
+  reach_extremes (dp_fold op nbits win dp_init).
+
+(** The backward result for both input operands, from one scan: [Some (p2, p1)]
+    where [p2] bounds the possible [c2] and [p1] the possible [c1], or [None]
+    when no triple satisfies.
+
+    This is the whole point of carrying eight aggregates. The two operands are
+    the two projections of one solution set, and every transition of the
+    automaton already has both digits in hand, so the second traversal the
+    earlier "run the left one on the swapped window" formulation needed bought
+    nothing but a second pass over the table. Measured at 1.5x
+    ([status/zinterval.md]). *)
+Definition bitop_backward_pair (op : nat -> bool -> bool -> bool)
+  (nbits : nat) (win : BitWin) : option ((Z * Z) * (Z * Z)) :=
+  match bitop_backward_full op nbits win with
+  | Some q => Some ((res2_lo q, res2_hi q), (res1_lo q, res1_hi q))
   | None => None
   end.
-
-(** The four aggregates of the left refinement: the bounds pair the interface
-    consumes, plus the OR/AND of the solution set — the product-answer half
-    ([todo/bitop_backward_product.md]). *)
-Definition bitop_backward_left_full (op : nat -> bool -> bool -> bool)
-  (nbits : nat) (win : BitWin) : option Result :=
-  reach_extremes (dp_fold op nbits win
-    ((bitflags_init, {| r_lo := 0; r_hi := 0; r_or := 0; r_and := 0 |}) :: nil)).
-
-(** Swap the two input operands, keeping the result operand. *)
-Definition win_swap (w : BitWin) : BitWin :=
-  {| w_lo2 := w_lo1 w; w_hi2 := w_hi1 w; w_may2 := w_may1 w; w_mst2 := w_mst1 w;
-     w_lo1 := w_lo2 w; w_hi1 := w_hi2 w; w_may1 := w_may2 w; w_mst1 := w_mst2 w;
-     w_lo0 := w_lo0 w; w_hi0 := w_hi0 w; w_may0 := w_may0 w; w_mst0 := w_mst0 w |}.
-
-(** The backward right result: the left one on the swapped window. Its
-    four-field reading needs no separate function either — it is
-    [bitop_backward_left_full] on [win_swap win]. *)
-Definition bitop_backward_right (op : nat -> bool -> bool -> bool)
-  (nbits : nat) (win : BitWin) : option (Z * Z) :=
-  bitop_backward_left op nbits (win_swap win).
 
 (** * From [ZInterval] to a window: the [Top] layer.
 
@@ -461,41 +480,52 @@ Definition trunc_lo_pow (p : nat) (b : WithTop.with_top Z) : Z :=
 Definition trunc_hi_pow (p : nat) (b : WithTop.with_top Z) : Z :=
   match b with WithTop.Top => pow2_nat p - 1 | WithTop.NotTop z => z end.
 
-(** The refinement of the *left* operand of [op] against the three intervals,
-   with [Top] handled.
+(** The refinement of *both* input operands of [op] against the three
+   intervals, with [Top] handled.
 
    Split in two so that the theory can case on the DP's answer without first
    unfolding three [let]s: [bitop_pack] builds the window and runs the DP,
-   [bitop_unpack] reads the answer back as an interval. The [Top] test is the
+   [bitop_unpack] reads one answer back as an interval. The [Top] test is the
    whole [Top] layer: a bound escapes to [Top] exactly when the window's
    extreme leaves [±2^n], which by the closure argument in
    [BitOpBackwardTheory.v] happens exactly when the solution set is unbounded
    on that side. [None] from the DP means the constraint is unsatisfiable,
-   which is [ZInterval.bottom]. *)
+   which is [ZInterval.bottom].
+
+   All three operands are truncated at the *same* width [n + 6], the window's
+   own half-width, so a [Top] bound is simply the edge of the window. The
+   earlier one-operand-at-a-time version truncated the operand it was refining
+   three bits tighter, at [n + 3], and gave the other two the extra room the
+   contraction of a witness needs ([solution_contract]). That asymmetry cannot
+   survive fusion — each operand is a witness for the other, so both would have
+   to be the wider one — and it is not needed: [n + 3] survives in the proof as
+   the range in which a solution is its own witness, and the endpoint the
+   tighter truncation used to supply is supplied instead by the contracted
+   representative, which lands inside [±2^(n+3)] anyway. *)
 Definition bitop_pack (op : bool -> bool -> bool) (n : nat)
-  (i2 i1 i0 : interval) : option (Z * Z) :=
-  bitop_backward_left (signed_table op (S (n + 6))) (S (n + 6))
+  (i2 i1 i0 : interval) : option ((Z * Z) * (Z * Z)) :=
+  bitop_backward_pair (signed_table op (S (n + 6))) (S (n + 6))
     (signed_win (n + 6)
-       (trunc_lo_pow (n + 3) (fst i2)) (trunc_hi_pow (n + 3) (snd i2))
+       (trunc_lo_pow (n + 6) (fst i2)) (trunc_hi_pow (n + 6) (snd i2))
        (trunc_lo_pow (n + 6) (fst i1)) (trunc_hi_pow (n + 6) (snd i1))
        (trunc_lo_pow (n + 6) (fst i0)) (trunc_hi_pow (n + 6) (snd i0))).
 
-Definition bitop_unpack (n : nat) (r : option (Z * Z)) : interval :=
+Definition bitop_unpack (n : nat) (r : Z * Z) : interval :=
   match r with
-  | None => ZInterval.bottom
-  | Some (lo, hi) =>
+  | (lo, hi) =>
       (if lo - pow2_nat (n + 6) <? - pow2_nat n
        then WithTop.Top else WithTop.NotTop (lo - pow2_nat (n + 6)),
        if pow2_nat n <=? hi - pow2_nat (n + 6)
        then WithTop.Top else WithTop.NotTop (hi - pow2_nat (n + 6)))
   end.
 
-Definition itv_bitop_backward_left (op : bool -> bool -> bool)
-  (i2 i1 i0 : interval) : interval :=
-  let n := bitop_width i2 i1 i0 in bitop_unpack n (bitop_pack op n i2 i1 i0).
-
-(** The right twin: all three operations are commutative, so refining the
-   right operand is refining the left one on the swapped operands. *)
-Definition itv_bitop_backward_right (op : bool -> bool -> bool)
-  (i2 i1 i0 : interval) : interval :=
-  itv_bitop_backward_left op i1 i2 i0.
+(** Both refinements, from one scan. The pair is what the interface consumes:
+   a backward step refines the two operands together, and a γ-empty answer on
+   either side is the same unsatisfiability. *)
+Definition itv_bitop_backward_pair (op : bool -> bool -> bool)
+  (i2 i1 i0 : interval) : interval * interval :=
+  let n := bitop_width i2 i1 i0 in
+  match bitop_pack op n i2 i1 i0 with
+  | None => (ZInterval.bottom, ZInterval.bottom)
+  | Some (p2, p1) => (bitop_unpack n p2, bitop_unpack n p1)
+  end.

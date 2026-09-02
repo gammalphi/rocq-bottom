@@ -40,7 +40,8 @@ val three_step :
   (bool -> bool -> bool) -> coq_BitFlags -> coq_BitDigits -> bool -> bool ->
   coq_BitFlags option
 
-type coq_Reach = { r_lo : Z.t; r_hi : Z.t; r_or : Z.t; r_and : Z.t }
+type coq_Reach = { r2_lo : Z.t; r2_hi : Z.t; r2_or : Z.t; r2_and : Z.t;
+                   r1_lo : Z.t; r1_hi : Z.t; r1_or : Z.t; r1_and : Z.t }
 
 type coq_Table = (coq_BitFlags * coq_Reach) list
 
@@ -48,7 +49,7 @@ val reach_join : coq_Reach -> coq_Reach -> coq_Reach
 
 val table_add : coq_BitFlags -> coq_Reach -> coq_Table -> coq_Table
 
-val ext_of : Z.t -> bool -> coq_Reach -> coq_Reach
+val ext_of : Z.t -> bool -> bool -> coq_Reach -> coq_Reach
 
 val trans_pair :
   (bool -> bool -> bool) -> coq_BitDigits -> coq_BitFlags -> coq_Reach -> Z.t
@@ -68,7 +69,9 @@ val dp_scan :
 val dp_fold :
   (int -> bool -> bool -> bool) -> int -> coq_BitWin -> coq_Table -> coq_Table
 
-type coq_Result = { res_lo : Z.t; res_hi : Z.t; res_or : Z.t; res_and : Z.t }
+type coq_Result = { res2_lo : Z.t; res2_hi : Z.t; res2_or : Z.t;
+                    res2_and : Z.t; res1_lo : Z.t; res1_hi : Z.t;
+                    res1_or : Z.t; res1_and : Z.t }
 
 val result_join : coq_Result -> coq_Result -> coq_Result
 
@@ -84,8 +87,16 @@ val bias : int -> Z.t -> Z.t
 
 val signed_win : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> coq_BitWin
 
-val bitop_backward_left :
-  (int -> bool -> bool -> bool) -> int -> coq_BitWin -> (Z.t * Z.t) option
+val reach_zero : coq_Reach
+
+val dp_init : coq_Table
+
+val bitop_backward_full :
+  (int -> bool -> bool -> bool) -> int -> coq_BitWin -> coq_Result option
+
+val bitop_backward_pair :
+  (int -> bool -> bool -> bool) -> int -> coq_BitWin ->
+  ((Z.t * Z.t) * (Z.t * Z.t)) option
 
 val itv_absmax : interval -> Z.t
 
@@ -97,12 +108,10 @@ val trunc_hi_pow : int -> Z.t WithTop.with_top -> Z.t
 
 val bitop_pack :
   (bool -> bool -> bool) -> int -> interval -> interval -> interval ->
-  (Z.t * Z.t) option
+  ((Z.t * Z.t) * (Z.t * Z.t)) option
 
-val bitop_unpack : int -> (Z.t * Z.t) option -> interval
+val bitop_unpack : int -> (Z.t * Z.t) -> interval
 
-val itv_bitop_backward_left :
-  (bool -> bool -> bool) -> interval -> interval -> interval -> interval
-
-val itv_bitop_backward_right :
-  (bool -> bool -> bool) -> interval -> interval -> interval -> interval
+val itv_bitop_backward_pair :
+  (bool -> bool -> bool) -> interval -> interval -> interval ->
+  interval * interval

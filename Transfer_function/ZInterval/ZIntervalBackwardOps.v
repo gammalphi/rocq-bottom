@@ -517,45 +517,25 @@ Definition impl_backward_interval_quot (i2 i1 i0 : nb_interval) : itv_binary_res
     of [BitFlags], and it stops as soon as the table empties.
 
     [refine_by] gains no precision here — the DP's answer is already inside
-    [γ i2] ([itv_bitop_backward_left_below]); it is applied for the interface
-    shape alone ([BackwardInterface.v]). *)
+    the operand it refines ([itv_bitop_backward_below]); it is applied for the
+    interface shape alone ([BackwardInterface.v]).
 
-Definition solve_iand_left (i2 i1 i0 : nb_interval) : interval :=
-  itv_bitop_backward_left land_op (`i2) (`i1) (`i0).
-Definition solve_iand_right (i2 i1 i0 : nb_interval) : interval :=
-  itv_bitop_backward_right land_op (`i2) (`i1) (`i0).
+    One [solve] per operation, not two: both refinements come out of the same
+    scan, so these go through [impl_backward_itv_pair] rather than
+    [impl_backward_itv_solve]. *)
 
-Definition solve_ior_left (i2 i1 i0 : nb_interval) : interval :=
-  itv_bitop_backward_left lor_op (`i2) (`i1) (`i0).
-Definition solve_ior_right (i2 i1 i0 : nb_interval) : interval :=
-  itv_bitop_backward_right lor_op (`i2) (`i1) (`i0).
+Definition solve_iand (i2 i1 i0 : nb_interval) : interval * interval :=
+  itv_bitop_backward_pair land_op (`i2) (`i1) (`i0).
 
-Definition solve_ixor_left (i2 i1 i0 : nb_interval) : interval :=
-  itv_bitop_backward_left lxor_op (`i2) (`i1) (`i0).
-Definition solve_ixor_right (i2 i1 i0 : nb_interval) : interval :=
-  itv_bitop_backward_right lxor_op (`i2) (`i1) (`i0).
+Definition solve_ior (i2 i1 i0 : nb_interval) : interval * interval :=
+  itv_bitop_backward_pair lor_op (`i2) (`i1) (`i0).
 
-Definition backward_interval_iand_left (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i2 (solve_iand_left i2 i1 i0).
-Definition backward_interval_iand_right (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i1 (solve_iand_right i2 i1 i0).
+Definition solve_ixor (i2 i1 i0 : nb_interval) : interval * interval :=
+  itv_bitop_backward_pair lxor_op (`i2) (`i1) (`i0).
 
-Definition backward_interval_ior_left (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i2 (solve_ior_left i2 i1 i0).
-Definition backward_interval_ior_right (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i1 (solve_ior_right i2 i1 i0).
-
-Definition backward_interval_ixor_left (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i2 (solve_ixor_left i2 i1 i0).
-Definition backward_interval_ixor_right (i2 i1 i0 : nb_interval) : interval :=
-  refine_by i1 (solve_ixor_right i2 i1 i0).
-
-Definition impl_backward_interval_iand :=
-  impl_backward_itv_solve solve_iand_left solve_iand_right.
-Definition impl_backward_interval_ior :=
-  impl_backward_itv_solve solve_ior_left solve_ior_right.
-Definition impl_backward_interval_ixor :=
-  impl_backward_itv_solve solve_ixor_left solve_ixor_right.
+Definition impl_backward_interval_iand := impl_backward_itv_pair solve_iand.
+Definition impl_backward_interval_ior := impl_backward_itv_pair solve_ior.
+Definition impl_backward_interval_ixor := impl_backward_itv_pair solve_ixor.
 
 (** * Backward [Z.eqb] and [Z.leb]. 
     See [EqbBackwardTheory.v] and [LeBackwardTheory.v].
