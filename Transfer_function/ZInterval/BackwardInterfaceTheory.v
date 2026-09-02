@@ -122,6 +122,21 @@ Proof.
              !refine_operandE.
 Qed.
 
+(** The same for the fused form, where one call returns both solve sets: the
+   pair is destructured and each half goes through [refine_operandE] exactly as
+   above. Only the arity differs — the packaging, and everything proved of it
+   below, is [impl_backward_itv]'s. *)
+Lemma impl_backward_itv_pair_eq {I0 : Type}
+  (solve : nb_interval -> nb_interval -> I0 -> interval * interval)
+  (i2 i1 : nb_interval) (i0 : I0) :
+  impl_backward_itv_pair solve i2 i1 i0
+  = impl_backward_itv (fun a b c => refine_by a (fst (solve a b c)))
+                      (fun a b c => refine_by b (snd (solve a b c))) i2 i1 i0.
+Proof.
+  rewrite /impl_backward_itv_pair /impl_backward_itv /hoist_itv /refine_by.
+  by case: (solve i2 i1 i0) => [s2 s1] /=; rewrite !refine_operandE.
+Qed.
+
 (** The meet against an operand that already contains the answer is a
    γ-identity. *)
 Lemma refine_by_gamma_eq (i : nb_interval) (r : interval) :

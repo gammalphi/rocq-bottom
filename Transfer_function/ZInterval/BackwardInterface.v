@@ -103,6 +103,17 @@ Definition impl_backward_itv_solve {I0 : Type}
   Backward.pair (refine_operand i2 (sleft i2 i1 i0))
                 (refine_operand i1 (sright i2 i1 i0)).
 
+(** One function computing BOTH solve sets, for an operation whose two
+    refinements come out of the same computation. The bitwise triple is the
+    case: its digit-DP produces the two operands' bounds from a single scan,
+    and splitting that into two functions would run the scan twice
+    ([todo/bitop_backward_fuse_passes.md]). *)
+Definition impl_backward_itv_pair {I0 : Type}
+  (solve : nb_interval -> nb_interval -> I0 -> interval * interval)
+  (i2 i1 : nb_interval) (i0 : I0) : itv_binary_result :=
+  let (s2, s1) := solve i2 i1 i0 in
+  Backward.pair (refine_operand i2 s2) (refine_operand i1 s1).
+
 (** Refine an operand by a *solve set* — the meet every backward transfer
     function below ends with. Note that this solve set and result can be empty,
     if there is an inconsistency. *)
