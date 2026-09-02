@@ -3,6 +3,7 @@ open Backward
 open BackwardInterface
 open BitOpBackwardOps
 open Quadrivalent
+open QuadrivalentOps
 open ZInterval
 open ZIntervalOps
 
@@ -52,6 +53,9 @@ val impl_backward_interval_ixor :
   nb_interval -> nb_interval -> nb_interval -> itv_binary_result
 
 val impl_backward_interval_leb :
+  nb_interval -> nb_interval -> nb_quadrivalent -> itv_binary_result
+
+val impl_backward_interval_ltb :
   nb_interval -> nb_interval -> nb_quadrivalent -> itv_binary_result
 
 val impl_backward_interval_eqb :

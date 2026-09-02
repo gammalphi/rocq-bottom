@@ -3,6 +3,7 @@ open Backward
 open BackwardInterface
 open BitOpBackwardOps
 open Quadrivalent
+open QuadrivalentOps
 open ZInterval
 open ZIntervalOps
 
@@ -191,6 +192,31 @@ let impl_backward_interval_leb i2 i1 i0 =
            (match snd i2 with
             | WithTop.Top -> WithTop.Top
             | WithTop.NotTop z -> WithTop.NotTop (Z.sub z Z.one)))
+       | QTop -> itv_top))
+
+(** val impl_backward_interval_ltb :
+    nb_interval -> nb_interval -> nb_quadrivalent -> itv_binary_result **)
+
+let impl_backward_interval_ltb i2 i1 i0 =
+  pair
+    (refine_operand i2
+      (match abs_negb i0 with
+       | QBottom -> bottom
+       | QTrue -> ((fst i1), WithTop.Top)
+       | QFalse ->
+         (WithTop.Top,
+           (match snd i1 with
+            | WithTop.Top -> WithTop.Top
+            | WithTop.NotTop z -> WithTop.NotTop (Z.sub z Z.one)))
+       | QTop -> itv_top))
+    (refine_operand i1
+      (match abs_negb i0 with
+       | QBottom -> bottom
+       | QTrue -> (WithTop.Top, (snd i2))
+       | QFalse ->
+         ((match fst i2 with
+           | WithTop.Top -> WithTop.Top
+           | WithTop.NotTop z -> WithTop.NotTop (Z.add z Z.one)), WithTop.Top)
        | QTop -> itv_top))
 
 (** val impl_backward_interval_eqb :

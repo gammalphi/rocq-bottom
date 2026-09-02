@@ -1,5 +1,6 @@
 open AbstractionCombination
 open Quadrivalent
+open QuadrivalentOps
 open ZInterval
 
 (** val bound_opp : Z.t WithTop.with_top -> Z.t WithTop.with_top **)
@@ -211,6 +212,11 @@ let interval_leb i2 i1 =
   let (l2, h2) = i2 in
   let (l1, h1) = i1 in
   to_quadrivalent (may_be_true_leb l2 h1) (may_be_false_leb h2 l1)
+
+(** val interval_ltb : interval -> interval -> quadrivalent **)
+
+let interval_ltb i2 i1 =
+  abs_negb (interval_leb i1 i2)
 
 (** val may_be_true_eqb :
     Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t WithTop.with_top ->

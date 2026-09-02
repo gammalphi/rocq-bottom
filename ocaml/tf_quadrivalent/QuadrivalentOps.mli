@@ -6,6 +6,8 @@ type qv_result1 = nb_quadrivalent unary_result
 
 type qv_result2 = (nb_quadrivalent, nb_quadrivalent) binary_result
 
+val abs_negb : quadrivalent -> quadrivalent
+
 module Boolean_Forward :
  sig
   val andb : quadrivalent -> quadrivalent -> quadrivalent

@@ -11,16 +11,23 @@
 
 (library
  (name rocqbottom_tf_zinterval)
- (libraries zarith rocqbottom_abstractioncombination
-            rocqbottom_quadrivalent rocqbottom_zinterval)
- (modules ZIntervalOps ZIntervalBackwardOps API)
+ ; tf_quadrivalent for [abs_negb]: the interval comparisons' [<] is [<=]
+ ; swapped and negated, and the negation is the quadrivalent domain's own.
+ (libraries zarith rocqbottom_abstractioncombination rocqbottom_backward
+            rocqbottom_quadrivalent rocqbottom_tf_quadrivalent
+            rocqbottom_zinterval)
+ (modules ZIntervalOps RemOps BackwardInterface BackwardMulOps
+          BackwardRemOps BackwardShiftOps ZIntervalBackwardOps
+          BitOpBackwardOps BitwiseOps API)
  (flags (:standard -w -a
          -open Rocqbottom_abstractioncombination
+         -open Rocqbottom_backward
          -open Rocqbottom_quadrivalent
+         -open Rocqbottom_tf_quadrivalent
          -open Rocqbottom_zinterval)))
 
 ; Extraction writes into _build; this copies our modules into the source
 ; tree on every build. (mode promote) means `dune build` overwrites them,
 ; so a hand-edit does not survive and a proof change shows up as a plain
 ; `git diff` — git is the record of what the OCaml is supposed to be.
-(copy_files (mode promote) (files ../extraction/driver/{API,ZIntervalOps,ZIntervalBackwardOps}.ml*))
+(copy_files (mode promote) (files ../extraction/driver/{API,ZIntervalOps,RemOps,BackwardInterface,BackwardMulOps,BackwardRemOps,BackwardShiftOps,ZIntervalBackwardOps,BitOpBackwardOps,BitwiseOps}.ml*))

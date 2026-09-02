@@ -1,5 +1,6 @@
 open AbstractionCombination
 open Quadrivalent
+open QuadrivalentOps
 open ZInterval
 
 val bound_opp : Z.t WithTop.with_top -> Z.t WithTop.with_top
@@ -43,6 +44,8 @@ val may_be_true_leb : Z.t WithTop.with_top -> Z.t WithTop.with_top -> bool
 val may_be_false_leb : Z.t WithTop.with_top -> Z.t WithTop.with_top -> bool
 
 val interval_leb : interval -> interval -> quadrivalent
+
+val interval_ltb : interval -> interval -> quadrivalent
 
 val may_be_true_eqb :
   Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t

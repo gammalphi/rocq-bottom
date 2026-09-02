@@ -6,6 +6,13 @@ type qv_result1 = nb_quadrivalent unary_result
 
 type qv_result2 = (nb_quadrivalent, nb_quadrivalent) binary_result
 
+(** val abs_negb : quadrivalent -> quadrivalent **)
+
+let abs_negb = function
+| QTrue -> QFalse
+| QFalse -> QTrue
+| x0 -> x0
+
 module Boolean_Forward =
  struct
   (** val andb : quadrivalent -> quadrivalent -> quadrivalent **)
@@ -42,10 +49,8 @@ module Boolean_Forward =
 
   (** val negb : quadrivalent -> quadrivalent **)
 
-  let negb = function
-  | QTrue -> QFalse
-  | QFalse -> QTrue
-  | x0 -> x0
+  let negb =
+    abs_negb
 
   (** val xorb : quadrivalent -> quadrivalent -> quadrivalent **)
 
@@ -56,21 +61,14 @@ module Boolean_Forward =
       (match y with
        | QBottom -> QBottom
        | QFalse -> x
-       | _ -> (match y with
-               | QTrue -> QFalse
-               | QFalse -> QTrue
-               | x0 -> x0))
+       | _ -> abs_negb y)
     | QFalse -> (match y with
                  | QBottom -> QBottom
                  | _ -> y)
-    | QTop ->
-      (match y with
-       | QTrue -> (match x with
-                   | QTrue -> QFalse
-                   | QFalse -> QTrue
-                   | x0 -> x0)
-       | QFalse -> x
-       | x0 -> x0)
+    | QTop -> (match y with
+               | QTrue -> abs_negb x
+               | QFalse -> x
+               | x0 -> x0)
  end
 
 module Boolean_Backward =
