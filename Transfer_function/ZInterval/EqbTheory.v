@@ -141,4 +141,18 @@ Proof.
     done.
 Qed.
 
+Lemma interval_eqb_sound:
+  binary_overapproximation itv itv qv interval_eqb
+    (collecting_binary_forward Z.eqb).
+Proof.
+  move=> a2 a1 c0 [c2 [c1 [Hc2 [Hc1 Heq]]]].
+  have H2 : non_bottom a2 by apply/non_bottom_non_empty; exact: (ex_intro _ c2 Hc2).
+  have H1 : non_bottom a1 by apply/non_bottom_non_empty; exact: (ex_intro _ c1 Hc1).
+  have Hexact := nb_interval_eqb_unopt_exact (exist _ a2 H2) (exist _ a1 H1).
+  rewrite -interval_eqb_unopt_eq in Hexact.
+  have [_ Hsnd] := Hexact.
+  apply: Hsnd. exists c2, c1.
+  by split; [apply/gamma_nbitv_gamma_itv | split; [apply/gamma_nbitv_gamma_itv | exact: Heq]].
+Qed.
+
 End Interval_eqb.
