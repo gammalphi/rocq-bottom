@@ -30,6 +30,13 @@ From RocqBottom Require Import Quadrivalent.
 From RocqBottom Require Import ZInterval ZIntervalTheory ZIntervalAPI.
 From RocqBottom Require Import Transfer_function.Quadrivalent.QuadrivalentOps.
 From RocqBottom Require Import Transfer_function.ZInterval.ZIntervalOps.
+From RocqBottom Require Import Transfer_function.ZInterval.BitwiseOps.
+From RocqBottom Require Import Transfer_function.ZInterval.RemOps.
+From RocqBottom Require Import Transfer_function.ZInterval.BackwardInterface.
+From RocqBottom Require Import Transfer_function.ZInterval.BackwardMulOps.
+From RocqBottom Require Import Transfer_function.ZInterval.BackwardRemOps.
+From RocqBottom Require Import Transfer_function.ZInterval.BackwardShiftOps.
+From RocqBottom Require Import Transfer_function.ZInterval.ZIntervalBackwardOps.
 From RocqBottom Require Import Transfer_function.ZInterval.API.
 
 
@@ -47,21 +54,18 @@ Extraction Inline Quadrivalent.dec.
 
 (** * QuadrivalentOps
 
-    [Boolean_Forward]/[Boolean_Backward] are aliases for the raw
-    definitions, so naming the modules as roots pulls both into the output
-    and the [.mli] exposes [abs_andb], [impl_backward_abs_andb],
-    [refine_true] and the rest alongside the interface. Inlining the
-    aliased definitions moves each body into the module member that names
-    it, leaving the two modules as the whole signature. [refine_*] go too
-    — one-line [option] wrappers, used only from the backward bodies being
-    inlined. *)
+    [Boolean_Forward]/[Boolean_Backward] are aliases for the raw definitions, so
+    naming the modules as roots pulls both into the output and the [.mli]
+    exposes [abs_andb], [impl_backward_abs_andb] and the rest alongside the
+    interface. Inlining the aliased definitions moves each body into the module
+    member that names it, leaving the two modules as the whole
+    signature. [abs_negb] is the exception, because it is called internally.  *)
 Extraction Inline
-  QuadrivalentOps.abs_negb QuadrivalentOps.abs_andb
+  QuadrivalentOps.abs_andb
   QuadrivalentOps.abs_orb  QuadrivalentOps.abs_xorb
   QuadrivalentOps.impl_backward_abs_negb QuadrivalentOps.impl_backward_abs_andb
   QuadrivalentOps.impl_backward_abs_orb  QuadrivalentOps.impl_backward_abs_xorb
-  QuadrivalentOps.refine_bottom QuadrivalentOps.refine_true
-  QuadrivalentOps.refine_false.
+  QuadrivalentOps.nb_abs_negb.
 
 (** * ZInterval
 
@@ -72,8 +76,47 @@ Extraction Inline
   ZInterval.glbtop_is_includedb ZInterval.lubtop_is_includedb
   ZInterval.join_lb  ZInterval.join_ub
   ZInterval.meet_lb  ZInterval.meet_ub
+  ZInterval.clamp_lower_bound  ZInterval.clamp_upper_bound
+  ZInterval.bound_succ ZInterval.bound_pred
   ZInterval.bound_equal
   ZInterval.glb_gammab ZInterval.lub_gammab.
+
+(** The solve-set interface of the backward transfer functions. Inlining
+    [impl_backward_itv_solve] and the [solve_*] it is applied to turns each
+    [impl_backward_interval_*] from a partial application carrying two closures
+    into a direct three-argument function — two fewer indirect calls per
+    backward step. It also simplifies the [.mli]. *)
+Extraction Inline
+  BackwardInterface.impl_backward_itv_solve
+  ZIntervalBackwardOps.solve_add_left  ZIntervalBackwardOps.solve_add_right
+  ZIntervalBackwardOps.solve_sub_left  ZIntervalBackwardOps.solve_sub_right
+  BackwardInterface.impl_backward_itv_pair
+  ZIntervalBackwardOps.solve_iand
+  ZIntervalBackwardOps.solve_ior
+  ZIntervalBackwardOps.solve_ixor
+  ZIntervalBackwardOps.solve_eqb_left  ZIntervalBackwardOps.solve_eqb_right
+  ZIntervalBackwardOps.solve_leb_left  ZIntervalBackwardOps.solve_leb_right
+  ZIntervalBackwardOps.solve_ltb_left  ZIntervalBackwardOps.solve_ltb_right.
+
+(** [Primitives.ones_nat] is an ordinary Rocq definition, not a realized
+    primitive — it is [Z.pred (pow2_nat k)]. *)
+Extraction Inline Primitives.ones_nat.
+
+(** Better extraction of constants: this avoids huge chains of + 1. *)
+Extract Inlined Constant BackwardMulOps.mul_snap_fuel => "8192".
+Remark mul_snap_fuel_pinned : BackwardMulOps.mul_snap_fuel = 8192.
+Proof. reflexivity. Qed.
+
+Extract Inlined Constant RemOps.rem_min_fuel => "65536".
+Remark rem_min_fuel_pinned : RemOps.rem_min_fuel = 65536.
+Proof. reflexivity. Qed.
+
+Extract Inlined Constant RemOps.rem_max_fuel => "65536".
+Remark rem_max_fuel_pinned : RemOps.rem_max_fuel = 65536.
+Proof. reflexivity. Qed.
+
+
+
 
 (* Two rules govern the root list below.
 
@@ -110,12 +153,22 @@ Separate Extraction
   ZIntervalOps.interval_leb ZIntervalOps.interval_opp
   ZIntervalOps.interval_add ZIntervalOps.interval_sub
   ZIntervalOps.interval_mul ZIntervalOps.interval_eqb
-  ZIntervalOps.interval_quot.
+  ZIntervalOps.interval_ltb ZIntervalOps.interval_quot
 
-  
-  (* Transfer-functions with proper interface, on the nb_interval
-     carrier. Rooting the whole module is enough: it emits a flat top-level
-     API.ml, and every definition in API.v belongs to the exported interface. *)
-  (* API *)
-
+  (* Transfer-functions with proper interface, on the nb_interval carrier. *)
+  API.Forward
+  API.Backward
+  ZIntervalBackwardOps.impl_backward_interval_add
+  ZIntervalBackwardOps.impl_backward_interval_sub
+  BackwardMulOps.impl_backward_interval_mul
+  ZIntervalBackwardOps.impl_backward_interval_quot
+  BackwardRemOps.impl_backward_interval_rem
+  ZIntervalBackwardOps.impl_backward_interval_iand
+  ZIntervalBackwardOps.impl_backward_interval_ior
+  ZIntervalBackwardOps.impl_backward_interval_ixor
+  BackwardShiftOps.impl_backward_interval_shiftl_capped
+  BackwardShiftOps.impl_backward_interval_shiftr_capped
+  ZIntervalBackwardOps.impl_backward_interval_eqb
+  ZIntervalBackwardOps.impl_backward_interval_leb
+  ZIntervalBackwardOps.impl_backward_interval_ltb.
 
