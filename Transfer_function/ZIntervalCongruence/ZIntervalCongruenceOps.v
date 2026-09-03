@@ -210,3 +210,120 @@ Definition rem_final (x y : non_bottom_zic) : zic :=
   then bottom_final
   else reduce_final (rem_raw (rd_car x) (rd_car y)).
 
+(** * Z.quot (truncating division). See [QuotTheory.v]. *)
+
+(** Total form of [interval_quot]: a γ-empty divisor gives the bottom
+    interval, which is what the empty collecting semantics asks for. The
+    subset type is what [interval_quot] needs to rule out division by
+    zero; here the boolean test provides it. *)
+Lemma non_bottomb_non_bottom (i : interval) : non_bottomb i = true -> non_bottom i.
+Proof.
+  destruct i as [[|l] [|h]]; simpl; try (intros; exact I). apply Z.leb_le.
+Qed.
+
+Definition interval_quot_tot (i2 i1 : interval) : interval :=
+  match Sumbool.sumbool_of_bool (non_bottomb i1) with
+  | left H => interval_quot i2 (exist _ i1 (non_bottomb_non_bottom i1 H))
+  | right _ => ZInterval.bottom
+  end.
+
+(** ** The two sign halves of the divisor.
+
+    [reduce] makes each half the *best* abstraction of that half of the
+    divisor's concretization, so its bounds are the extremal divisors of
+    that sign — the one nearest zero included. That is exactly what the
+    interval quadrant transfers need, and exactly what a plain interval
+    cannot supply: it can only ever claim ∓1, whereas the congruence
+    names the divisors that are really there. A half is [is_bottomb]
+    when the divisor has no value of that sign. *)
+Definition divisor_strictly_negative_half (a1 : zintervalcongruence) : zintervalcongruence :=
+  reduce (ZInterval.meet (fst a1) (WithTop.Top, WithTop.NotTop (-1)), snd a1).
+
+Definition divisor_strictly_positive_half (a1 : zintervalcongruence) : zintervalcongruence :=
+  reduce (ZInterval.meet (fst a1) (WithTop.NotTop 1, WithTop.Top), snd a1).
+
+(** Result interval: divide by each sign half separately — each is a
+    sign-definite divisor, where the quotient is monotone and the
+    quadrant transfers are α-complete — and join. A divisor of exactly
+    [{0}] has both halves empty and yields the bottom interval.
+
+    Only one [non_bottomb] test is written, and it is on the *quotients*
+    rather than on the halves. [interval_quot_tot]'s own guard already sends
+    an absent sign half to [ZInterval.bottom], and [join_possibly_bottom]
+    lets a γ-empty operand act as the identity of the join — where plain
+    [ZInterval.join], taking the componentwise min and max, would let its
+    stray bounds through. Testing the operands rather than the halves is
+    what makes this exactly the join of the collapsed-bottom interval
+    domain ([itv_canon_join_eq], [ZIntervalTheory.v]), hence a genuine least
+    upper bound; that is what [quot_itv_envelope_alpha] runs on, and it is
+    why no case analysis on the two halves survives there.
+
+    [interval_quot_tot] is used rather than threading the
+    [exist _ _ (non_bottomb_non_bottom _ H)] construction through each
+    branch: it is a single call that [reduce]'s proofs below dispatch on. *)
+Definition quot_itv_envelope (a2 a1 : zintervalcongruence) : interval :=
+  ZInterval.join_possibly_bottom
+    (interval_quot_tot (fst a2) (fst (divisor_strictly_negative_half a1)))
+    (interval_quot_tot (fst a2) (fst (divisor_strictly_positive_half a1))).
+
+(** Result congruence: [cong_quot], with its [Bot] (divisor [{0}])
+    mapped to an arbitrary congruence — that case is already bottom on
+    the interval side, so [reduce] collapses the pair. *)
+Definition quot_cong (g2 g1 : zcongruence) : zcongruence :=
+  match cong_quot g2 g1 with
+  | WithBottom.NotBot g => g
+  | WithBottom.Bot => ZCongruence.singleton 0
+  end.
+
+(** ** Witness of the dividend set, on a sign-definite interval.
+
+    [cong_quot_const_sign_alpha_complete] reads the result's residue at a
+    *member* of the dividend set. The stored representative will not do:
+    residues are not normalised, so γ(-3,4) and γ(1,4) are the same set
+    while [Z.quot (-3) 2] is odd and [Z.quot 1 2] is even. Snapping the
+    interval's near-zero bound onto the congruence ([reduce]'s own
+    [snap_low_z] / [snap_high_z]) produces a member, and does so from
+    non-emptiness alone — no appeal to the operand being reduced.
+
+    [None] when the dividend crosses zero (the rule is then false: see
+    [cong_quot_best]) or when its congruence is constant (which
+    [cong_quot] already handles exactly). *)
+Definition dividend_witness (a2 : zintervalcongruence) : option Z :=
+  let '(i, (r, m)) := a2 in
+  if m =? 0 then None
+  else if itv_positive_or_zerob i then
+    match fst i with
+    | WithTop.NotTop lz => Some (snap_low_z lz r (Z.abs m))
+    | WithTop.Top => None
+    end
+  else if itv_negative_or_zerob i then
+    match snd i with
+    | WithTop.NotTop hz => Some (snap_high_z hz r (Z.abs m))
+    | WithTop.Top => None
+    end
+  else None.
+
+(** Result congruence on the product, unoptimized: an explicit dispatch,
+    written for provability. When the divisor is a nonzero constant [d]
+    dividing the dividend's modulus and the dividend has a definite sign,
+    the quotient set is again a progression and its best congruence is
+    computed exactly; otherwise fall back to [cong_quot], which sees no
+    interval and must answer ⊤ in that regime. *)
+Definition quot_cong_unopt (a2 a1 : zintervalcongruence) : zcongruence :=
+  match ZInterval.is_singleton (fst a1), dividend_witness a2 with
+  | Some d, Some b =>
+      if (d =? 0) || negb (snd (snd a2) mod d =? 0)
+      then quot_cong (snd a2) (snd a1)
+      else (Z.quot b d, Z.quot (snd (snd a2)) d)
+  | _, _ => quot_cong (snd a2) (snd a1)
+  end.
+
+Definition quot_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
+  (quot_itv_envelope a2 a1, quot_cong_unopt a2 a1).
+
+(** No divisor-trivial guard is needed: on a divisor of [{0}] the
+    envelope is already the bottom interval, and [reduce_final] turns
+    the pair into [bottom_final]. *)
+Definition quot_final (x y : non_bottom_zic) : zic :=
+  reduce_final (quot_raw (rd_car x) (rd_car y)).
+
