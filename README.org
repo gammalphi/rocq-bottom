@@ -1,87 +1,167 @@
 #+LATEX_HEADER: \usepackage{tabularx}
 #+LATEX_HEADER: \usepackage[margin=2cm]{geometry}
 
-* Rocq bottom
+Rocq bottom is a formally verified abstract interpretation library in Rocq (Coq), providing composable abstract domains, lattice structures, and efficient algorithms verified for both soundness and precision, with extraction to OCaml. It includes in particular maximally-precise operations for all the interval operations for all the operators available in C (addition,subtraction,multiplication,truncated division and remainder, shift, bitwise and/or/xor, comparison), in the forward and backward directions.
 
-Rocq bottom is a formally verified abstract interpretation library in Rocq
-(Coq), providing composable abstract domains, lattice structures, and verified
-operations with extraction to OCaml. 
+** In short
 
-This artifact corresponds to the status of the library as of the submission of
-the SAS'26 paper: Rocq Bottom: Beyond Soundness with Precise Reasoning about
-Analysis Precision, also submitted as an evaluated artifact; some changes
-corresponding to the camera-ready version of the paper, and taking into account
-the artifact evaluator's remarks, are documented in [[*Changes since Artifact Evaluation][Changes since Artifact
-Evaluation]] below.
+Rocq bottom provides functions that precisely over-approximate a computation over a set of values. For instance, given two intervals =[2,3]= and =[4,5]= representing two sets of integer values, it can compute an interval representing their multiplication:
 
-This artifact is distributed under the GNU Lesser General Public License,
-version 2.1 (see the =LICENSE= file).
+: Forward.mul [2,3] [4,5] = [8,15]
 
-* Development status
+where =[8,15]= is the tightest interval representing the set ={ x * y | 2 ≤ x ≤ 3, 4 ≤ y ≤ 5 }=.
 
-The proofs are complete: there are no =Admitted= lemmas, and the development relies
-on no axioms.
+Rocq bottom extends this idea in several directions:
+- It handles different /abstractions/ (e.g., the interval =[8,14]= consisting only of even numbers);
+- The abstractions can represent different /concrete datatypes/ (mainly integers and booleans for now);
+- It handles a variety of operations — both forward operations like the multiplication above, and backward operations:
 
-A handful of =TODO= comments remain in the sources: they record possible
-refactorings, possible generalisations, alternative proof routes, and results that
-are conjectured but not yet verified. None of them indicates an unproven result or
-a soundness gap: they describe work that /could/ be done, not work that is missing.
+: Backward.mul [3,10] [1,10] [10,10] = NotBot (Some [5,10], Some [1,2])
 
-This can be checked mechanically:
+i.e., given the equation =x * y = z= with =3 ≤ x ≤ 10=, =1 ≤ y ≤ 10=, =z = 10=, it deduces that there are solutions to this system, that bounds can be tightened, and the best tightening of the bounds for =x= and =y= to =5 ≤ x ≤ 10= and =1 ≤ y ≤ 2=. Indeed, the only pairs in =[3,10] × [1,10]= whose product is =10= are =(5,2)= and =(10,1)=, so these bounds are the best.
 
-#+BEGIN_SRC sh
-make validate
-#+END_SRC
+** Formally, some definitions
 
-which builds the library and runs the kernel proof-checker (=rocqchk=) over every
-compiled =.vo=, asserting that the whole closure depends on *no axioms* (it prints
-=* Axioms: <none>= and =OK: library is axiom-independent.= on success). It thereby
-also confirms the absence of any =Admitted= / =Assumed= results.
+Rocq bottom is not just a collection of algorithms: it is a Rocq formalization of abstract interpretation which allows proving that the results are best. The foundations are detailed in the article [[https://raw.githubusercontent.com/codex-semantics-library/codex-semantics-library.github.io/refs/heads/main/assets/publications/pdfs/2026-sas-rocq-bottom.pdf][Rocq Bottom: Beyond Soundness with Precise Reasoning about Analysis Precision]].
 
-* Changes since Artifact Evaluation
+Our abstractions (like intervals) are equipped with a /concretization/ function =γ= mapping each interval to the set it represents (e.g., =γ [8,15] ≜ { x | 8 ≤ x ≤ 15}=). We then define several notions of precision:
 
-The artifact evaluated for SAS 2026 has since been extended. The following
-results were added *after* Artifact Evaluation, and are the ones the
-camera-ready paper cites:
+- =Overapproximates a S ≜ S ⊆ γ a= (soundness). For instance, ={2,3} * {4,5} = {8,10,12,15} ⊆ γ[8,15]=: our multiplication algorithm did not forget any value.
+- =ExactlyRepresents a S ≜ γ a ⊆⊇ S= (where =⊆⊇= means that both sets have the same elements). For instance, our forward multiplication algorithm is not exact: ={2,3} * {4,5} ⊆⊇ {8,10,12,15}= contains holes that cannot be represented in an interval. However, our forward addition algorithm is exact: ={2,3} + {4,5} ⊆⊇ {6,7,8} ⊆⊇ γ [6,8]=.
+- =MostPrecise a S ≜= a is the abstraction containing =S= with the smallest concretization. For instance, =[8,15]= is the most precise interval representing the multiplication of =[2,3]= and =[4,5]=.
 
-- *Bitwise addition and subtraction* (=KnownBitsTheory.v=,
-  =Transfer_function/KnownBits/AddSubTheory.v=) — the abstract adder =kb_add= and
-  subtracter =kb_sub=, defined through their carry and borrow sequences, each
-  proved to be the /best/ abstraction of the corresponding concrete operation on
-  non-bottom known bits (=kb_add_best=, =kb_sub_best=, from which
-  =kb_add_sound= and =kb_sub_sound= follow); together with the negative results
-  =kb_add_not_exact= (addition is not γ-exact on known bits) and
-  =kb_add_not_alpha_complete=.
-- *α-completeness* (=Abstraction.v=, =AbstractLattice.v=, =BoundAbstraction.v=,
-  =ZIntervalTheory.v=) — the =IsAlpha= relation and its bridges to best abstraction, and
-  α-completeness of interval addition and multiplication.
-- *Interval×congruence reduced product* (=ZIntervalCongruenceTheory.v=,
-  =Transfer_function/ZIntervalCongruence/=) — the layered =zic= domain and its
-  =reduce=; addition, proved sound and best (=add_raw_alpha_complete_prod=) but
-  /not/ γ-exact, with ={0,3,8,11}= as the witness (=add_reduced_not_gamma_exact=);
-  and a partial remainder (sound everywhere, best on the constant-divisor cases).
+(We write =⊆⊇= for set equivalence — both sets have the same elements, e.g. ={1,2} ⊆⊇ {2,1}= — rather than = because = would require an extensionality axiom that Rocq bottom deliberately avoids; you can read =⊆⊇= as = if you are used to classical logic.)
 
-Beyond adding lemmas, three things changed in the artifact itself:
+The paper explains why =MostPrecise= is not the most interesting theoretical notion, and why it is better to compare abstractions with the abstract order =⊑= rather than the concrete order. For intervals, the abstract order is simple: =[a,b] ⊑ [c,d]= if =c ≤ a= and =d ≤ b= (so =[3,4]= is more precise than =[2,5]=). We then define a notion of =BestAbstraction a S=: =a= is the best abstraction when =Overapproximates a S= and =a= is the smallest interval according to =⊑=. In Rocq bottom, we try to make =MostPrecise= and =BestAbstraction= coincide (i.e., to work on Galois insertions): =[8,15]= is both the best result for multiplication and the most precise. In particular, most of our algorithms concentrate on non-empty abstractions (unlike the =[4,3]= interval that represents the empty set), which behave better in this regard.
 
-- the *build* moved from =coq_makefile= to *dune*. The =make= targets are unchanged
-  (=make=, =make clean=, =make doc=, =make validate=), and the move also fixes the
-  =make clean= followed by =make= failure reported during evaluation;
-- the *new* transfer functions above live in a new =Transfer_function/= directory
-  (the existing ones — interval, congruence, known-bits and boolean operations —
-  remain in their domain files, unmoved); the dead files =set.v=, =autoreflectset.v=
-  and =integer_known_bits.v= were removed, and =quadrivalentextract.v= moved to
-  =ocaml/=;
-- some lemmas were *renamed*: the α-relation and its lemmas, previously called
-  =IsAdjoint= / =is_adjoint_*=, are now =IsAlpha= / =is_alpha_*=, matching the name
-  used in the paper; and the =cong_div_*_case_*= lemmas of =ZCongruenceTheory.v= were given
-  descriptive names (=cong_div_exact_divisor_zero_total= and friends).
+Then, we say that our computations are sound/exact/best when they return a sound/exact/best approximation of the resulting set. In our settings, there is a precision hierarchy, /sound/ < /best/ < /exact/. Rocq bottom can then be used to find the most precise algorithm for common computations, and prove the strongest theorem about it.
 
-* Building
+There is a last precision notion, /α-complete/, which means that the result of the computation cannot be improved even if we know more about the set. For instance, interval multiplication is α-complete: if we know that =0 ≤ a ≤ x ≤ b= and =0 ≤ c ≤ y ≤ d=, the best interval representing the product =x*y= is =[a*c,b*d]=. If we learn more about =x= and =y= (e.g., that they are odd numbers), and this new knowledge does not improve the input bounds =[a,b]= and =[c,d]=, then α-completeness guarantees that =[a*c,b*d]= is still the best bound.
 
-This project targets *Rocq 9.0*. The build is driven by *dune*; the =Makefile= is
-a thin convenience wrapper that forwards to it.
+Division is not α-complete. The reason is that a quotient's extremes values depend on the divisor values /nearest zero/, i.e. interior points of the divisor set, and which an interval cannot certify the presence of. So two sets with the same bounds but different interiors can give different best answers: =[8,8] ÷ [-4,4] = [-8,8]=, but if the set represented by =[-4,4]= contains only ={-4,4}= — same bounds, less content — the result improves to =[-2,2]=. When a computation is α-complete, it is also best; however, α-completeness and exactness are independent properties.
 
-** Normal build
+** Status: what algorithms do we implement so far.
+
+Equipped with these definitions, we can explain all the properties of the algorithms that we have developped. Basically, we have implemented the best abstraction for all forward and backward transfer functions for intervals and quadrivalent; the others are partially implemented, with results mostly used to set up the core definitions in the framework.
+
+Note that the results extend beyond the algorithms, as Rocq bottom also contains definitions, tactics etc. necessary to implement and verify these algorithms (as most modularly as possible); these are detailed in the paper.
+
+*** DONE Intervals
+
+We have the best operators for interval abstraction of unbounded integers, for all the common C-like operators, both forward and backward. Most algorithms have an O(1) complexity (where the complexity is measured in number of bignum operations), but some require a scan (that we bound to limit the time spent in one transfer function); in every case we tried to make the algorithm efficient (e.g., early exit for scans, and O(1) tests to avoid the scan, whenever possible). The complexity and best result we could prove is in details:
+
+
+| Operation       | Forward                | Backward                  |
+|-----------------+------------------------+---------------------------|
+| =const=           | O(1), exact            | —                         |
+| =add=             | O(1), exact,α-complete | O(1), exact               |
+| =sub=             | O(1), exact,α-complete | O(1), exact               |
+| =mul(unfueled)=   | O(1), α-complete       | O(√(magnitude)) best      |
+| =quot=            | O(1), best             | O(1), best                |
+| =rem(unfueled)=   | O(cardinal dividend)   | O(cardinal dividend),best |
+| =land=, =lor=, =lxor= | O(W), best             | O(W), best                |
+| =shiftl=, =shiftr=  | O(1), best (if fits)   | O(1), best (if fits)      |
+| =eqb=             | O(1), exact            | O(1), best                |
+| =leb=, =ltb=        | O(1), exact            | O(1), exact               |
+
+- For operation that are not O(1) or O(W), the given complexity is the worst-case complexity to obtain the best result. If we give insufficient fuel, then the result is sound, but may not be best. Scanning is unescapable as some of these algorithms can be used to factorize integers.
+   Note that the scan is a worst case: there are O(1) detectors that return early if we are not in a complicated case, plus early exit during the scan that often activates.  Thus in general, the algorithm should not be too costly.
+- The W in O(W) for the bitwise operations refers to the bitwidth: e.g. for a 64 bit number, there is a scan requiring 64 steps.
+- The shiftl and shiftr have an "if fits" note: indeed left shifting can build huge numbers, so we cap the number it can build to avoid an out-of-memory error. If the limit is reached, the algorithm is sound and not best.
+
+The extracted interface is clean in =Transfer_function/ZInterval/API.v= (=ocaml/tf_zinterval/API.mli= for the OCaml extraction), and is ready to be used.
+
+*** Congruences
+
+We have defined Granger's congruence domain that pairs =(r, m)= with the class ={ z | z ≡ r [mod m] }= = =m*ℤ+r=. Note that a class cannot represent an empty set. All the implemented operations are O(1): no scan, no fuel. Backward transfer functions are not yet implemented.domains only.
+
+| Operation     | Forward                                  |
+|---------------+------------------------------------------|
+| =add=, =opp=, =sub= | O(1), exact and α-complete               |
+| =mul=           | O(1), α-complete (hence best); not exact |
+| =div=, =quot=     | O(1), best                               |
+| =le=, =eqb=       | O(1), exact                              |
+
+Note that we have verified two different divisions: quot (truncated division), and div (untruncated). 
+
+*** Interval × congruence
+
+We have defined a reduced product of the interval × congruence domain, where a pair of interval and congruence represents their intersection (e.g., "even numbers betwen 6 and 10"). We maintain the invariant the elements of this domain are maximally reduced: we always maximally improve the interval based on congruence information, and vice-versa. This is required to make sure that  /most precise/ and /best/ still correspond. The results here are partial for now, and completing them is high in our TODO list.
+
+| Operation | Forward                                                       |
+|-----------+---------------------------------------------------------------|
+| =add=       | O(1), best (α-complete); not γ-exact                          |
+| =quot=      | O(1), sound; interval component best on every nonzero divisor |
+| =rem=       | O(1), sound; interval component best on three detected cases  |
+| =lor=, =land= | O(W), sound; interval component best on aligned moduli        |
+
+*** Known bits
+
+We define it as a pair =(must0, must1)=, where at each bit index w =must0[w] = 0= if  all bits in the set that it represents is unset, and =must1[w] = 1= if  all bits in the set that it represents is set. This representation has nice theoretical and practical properties (each of =must0=, =must1= is meaningful on its own; =must1= is the smallest element of the set and =must0= is the largest; and the unknown bits are obtained by =must0 lxor must1=). Other representation are isomorphic to this one.
+
+We have implemented forward bitwise operations and shown them exact and α-complete, as well as Vishwanathan et al. (CGO 2022) addition and subtraction, which are best.
+
+*** DONE Quadrivalent
+
+The four-valued booleans =QBottom=, =QFalse=, =QTrue=, =QTop=, exactly representing all the possible sets of booleans (e.g. =γ QTop ≜ { true, false }=. There is no abstraction so all the operations (boolean not,and,or,xor) are exact, and implemented as a static lookup table, verified computationally by exhaustive case analysis.
+
+| Operation       | Forward     | Backward    |
+|-----------------+-------------+-------------|
+| =negb=            | O(1), exact | O(1), exact |
+| =andb=, =orb=, =xorb= | O(1), exact | O(1), exact |
+
+*** Negative results
+
+We sometimes prove that the theorem we have cannot be strengthened, i.e. that there exists *no stronger algorithm at all*.  Not exhaustively:
+
+| Statement                                         | Theorem                                                                           |
+|---------------------------------------------------+-----------------------------------------------------------------------------------|
+| interval =quot= cannot be α-complete                | =quot_across_no_alpha_complete=                                                     |
+| interval =lor= / =lxor= cannot be α-complete          | =interval_lor_no_alpha_complete_transfer=, =interval_lxor_no_alpha_complete_transfer= |
+| interval =lor= / =lxor= cannot be exact               | =lor_image_not_representable=, =lxor_image_not_representable=                         |
+| known-bits =add= is neither exact nor α-complete    | =kb_add_not_exact=, =kb_add_not_alpha_complete=                                       |
+| no backward refinement on intervals is α-complete | =backward_add_not_alpha_complete=, =backward_quot_divisor_not_alpha_complete=         |
+| interval×congruence =add= cannot be exact           | =add_reduced_not_gamma_exact=                                                       |
+| backward =eqb= is not exact                         | =backward_interval_eqb_not_exact=                                                   |
+
+** Organization
+
+The repository mirrors the layering of the library:
+
+- *The framework* :: is at the root:
+  - =base.v= (sets, notations), =Primitives.v= (Rocq operations mapped to native OCaml ones), =ZTheory.v= (Z-facts tied to no abstraction). 
+  - =Abstraction.v= (concretizations, the precision notions, the spec helpers =unary_spec= / =binary_spec= / =ternary_spec= against the /collecting semantics/) and =AbstractLattice.v= (notion of lattice and semi-lattices)
+  - =AbstractionCombination.v= defines domain combinators (=WithBottom= / =Subset= / =NonEmpty= / =Conjunction=); =BoundAbstraction.v= general machineray about bound reasoning.
+  - =Backward.v= / =BackwardTheory.v= define the packaged backward interface, shared by every domain.
+- Abstraction/<D>/ :: one directory per domain:
+  - the computational core =<D>.v=
+  - the theory =<D>Theory.v= (γ, order, lattice laws);
+  - =<D>API.v=, =APICheck.v=, where =APICheck= asserts conformance to a module type by subtyping, making interface drift a build error.
+- Transfer_function/<D>/ :: one directory per domain, and the same three kinds of files:
+  - =<D>Ops.v= contains the computational core to be extracted to OCaml, split by operation when it grows;
+  - =<Op>Theory.v= the proofs, which never reach the OCaml (grouped by operations that share machinery, like bitwise or add/sub);
+  - =API.v= the export layer that extraction emits.
+- ocaml/ ::the extraction: =extraction/driver/extract.v= holds the single =Separate Extraction=: one call rewrites every reachable module; =extraction/PrimitiveExtraction.v= maps Rocq's number types onto OCaml's Zarith. The output is promoted by dune into one OCaml library per node of the Rocq module graph, whose =.ml= / =.mli= are checked in and build without Rocq: =dune build= refreshes them in place.
+
+** Contributing
+
+Contributions are welcome. Our effort concentrates on the algorithms and on the statements of their precision (the code and the spec). Proofs we try to keep short and to fold into shared lemmas where we can, but this is a large development and we have certainly missed things. If you see a proof that could be shorter, a statement that could be stronger, an algorithm that could be simpler, or new abstraction and transfer functions, do not hesitate to propose it. We have some =TODO= comments remain in the sources: they record possible refactorings, possible generalisations, alternative proof routes, and results that are conjectured but not yet verified. None of them indicates an unproven result or a soundness gap: they describe work that /could/ be done, not work that is missing.
+
+The development is dependency and axiom free, so that it can easily be reused. =make validate= checks that everything has been proved, and no axiom is required; it should return =OK: library is axiom-independent= on success.
+
+** LLM assistance
+
+Part of this development was carried out with LLM assistance, for proof and transfer-function synthesis (discussed in the paper, §5.6 and §5.7).
+
+This has no consequence on the trustworthiness of the results: the main framework definitions were written by hand, the concrete semantics is that of the Rocq's stdlib, every proof is checked by the Rocq kernel, and =make validate= (above) confirms that the whole development is free of =Admitted= results and depends on no axioms.
+
+
+
+** Building
+
+This project can be built with *Rocq 9.0* and *Rocq 9.1*. The build is driven by *dune*; the =Makefile= is a convenience wrapper that forwards to it.
+
+*** Normal build
 
 #+BEGIN_SRC sh
 make          # Build all .v files (dune build) and run OCaml extraction
@@ -90,332 +170,25 @@ make doc      # Generate the HTML documentation into doc/
 make validate # Check that the proofs rely on no axioms (see above)
 #+END_SRC
 
-dune discovers =.v= files automatically (via =(include_subdirs qualified)=), so new
-files need no registration — just create them.
+dune discovers =.v= files automatically (via =(include_subdirs qualified)=), so new files need no registration — just create them.
 
-*Requirements.* Besides =rocq= itself, this build needs the Rocq 9 /compatibility
-binaries/ =coqc= and =coqdep= to be on the =PATH= (and =coqdoc= for =make doc=), because
-dune invokes them under those names. Most opam switches install them next to
-=rocq=; a bare Rocq 9 installation, however, provides only the =rocq= driver, in
-which case the Docker build below is the simplest route — it supplies the three
-names as one-line shims onto the driver.
+*Requirements.* Besides =rocq= itself, this build needs the Rocq 9 /compatibility binaries/ =coqc= and =coqdep= to be on the =PATH= (and =coqdoc= for =make doc=), because dune invokes them under those names. Most opam switches install them next to =rocq=; a bare Rocq 9 installation, however, provides only the =rocq= driver, in which case the Docker build below is the simplest route — it supplies the three names as one-line shims onto the driver.
 
-The documentation is generated by calling =rocq doc= directly (rather than through
-dune's documentation alias), so that =make doc= also works where only the driver
-is available.
+The documentation is generated by calling =rocq doc= directly (rather than through dune's documentation alias), so that =make doc= also works where only the driver is available.
 
-Note that the build produces some warnings related to extraction, which is
-work-in-progress. They have no incidence on the proofs.
+Note that the build produces some warnings related to extraction, which is work-in-progress. They have no incidence on the proofs.
 
-** Build using Docker
+*** Build using Docker
 
-Alternatively, the artefact may be built using Docker:
+Alternatively, the repository can be built using Docker:
 
 #+BEGIN_SRC sh
-docker build -t rocq-bottom .
-docker run --rm -it --network none rocq-bottom bash
+  docker build -t rocq-bottom .  docker run --rm -it --network none rocq-bottom
+  bash
 #+END_SRC
 
-Inside the container, =make=, =make clean=, =make doc= and =make validate= all behave as
-described above.
+Inside the container, =make=, =make clean=, =make doc= and =make validate= all behave as described above.
 
-Deactivating the network is deliberate: on some Docker configurations, commands
-executed inside the container become extremely slow (they appear to hang).
-Removing network access fixes the problem.
+Deactivating the network is deliberate: on some Docker configurations, commands executed inside the container become extremely slow (they appear to hang).  Removing network access fixes the problem.
 
-The Dockerfile pins the =rocq/rocq-prover:9.0= base image *by digest*, so that the
-recipe keeps building the artifact exactly as archived. That image ships the Rocq
-9 driver (=rocq=, =rocqchk=) but none of the compatibility binaries named above, so
-the Dockerfile supplies =coqc=, =coqdep= and =coqdoc= as one-line shims onto the
-driver, using the same mapping (=rocq c=, =rocq dep=, =rocq doc=) that Rocq's own
-generated =Makefile.coq= uses.
-
-* LLM assistance
-
-Part of this development was carried out with LLM assistance, for proof and
-transfer-function synthesis (discussed in the paper, §5.6 and §5.7). The models
-used were various versions of *Claude Opus* (4.5 to 4.7) and *deepseek-v4-pro*,
-driven from the command line, and given the project's conventions and proof
-mechanics (ssreflect bookkeeping, the project-specific tactics, the naming
-conventions) as written instructions.
-
-This has no consequence on the trustworthiness of the results: the main
-framework definitions were written by hand, the concrete semantics is that of
-the Rocq's stdlib, every proof is checked by the Rocq kernel, and =make validate=
-(above) confirms that the whole development is free of =Admitted= results and
-depends on no axioms.
-
-* Files
-
-#+ATTR_LATEX: :environment tabularx :width \textwidth :align lX :font \small
-| File                                                          | Description                                                                                           |
-|---------------------------------------------------------------+-------------------------------------------------------------------------------------------------------|
-| =base.v=                                                      | Foundational type classes and notations: =Equiv=, =SqSubsetEq=  =propset= , set membership            |
-| =Abstraction.v=                                               | Core abstraction hierarchy: =Concretization=, =abstract_domain= (adds order).                         |
-| =AbstractLattice.v=                                           | Extends abstract domains with lattice operations: join, meet, and lattice laws                        |
-| =autoreflect.v=                                               | =AutoReflect= type class for computational reflection — reflects =Prop= goals to =bool= computations  |
-| =Abstraction/Quadrivalent/Quadrivalent.v=                     | Four-valued boolean carrier (=QBottom=, =QTrue=, =QFalse=, =QTop=), lattice and equality ops          |
-| =Abstraction/Quadrivalent/QuadrivalentTheory.v=               | Quadrivalent concretization, order and lattice laws, verified by =AutoReflect=                        |
-| =QuadrivalentAPI.v=                                           | Export layer: ABSTRACT_DOMAIN / ABSTRACT_LATTICE conformance for quadrivalent                         |
-| =Transfer_function/Quadrivalent/OpsComp.v=                    | Executable boolean transfer functions: forward and backward =negb=, =andb=, =orb=, =xorb=             |
-| =Transfer_function/Quadrivalent/OpsTheory.v=                  | Boolean transfer functions on quadrivalent: exactness, and backward-refinement correctness            |
-| =ocaml/quadrivalentextract.v=                                 | OCaml extraction directives for the quadrivalent domain (drives the extraction into =ocaml/=)         |
-| =Tactics.v=                                                   | Proof tactics: =gamma_db= hint database, =decompose_hypothesis=                                       |
-| =AbstractionCombination.v=                                    | Domain composition: =WithTop=, =Subset= (restricts elements), =Conjunction= (product domain)          |
-| =BoundAbstraction.v=                                          | GLB abstraction: an element represents all larger elements, forming a Galois connection               |
-| =BoundLattice.v=                                              | =ConcreteLattice= record and construction of =abstract_join_semilattice_laws= from bound abstractions |
-| =Abstraction/ZInterval/ZInterval.v=                           | Interval computational core: the interval carrier, subset type, join/meet, sign classifiers           |
-| =Abstraction/ZInterval/ZIntervalTheory.v=                     | Interval domain: concretization, order, lattice structure and the α-machinery                         |
-| =Transfer_function/ZInterval/OpsComp.v=                       | Executable interval transfer functions: =interval_add=, =interval_mul_opt=, =interval_quot_full=      |
-| =Transfer_function/ZInterval/OppTheory.v=                     | Interval negation =interval_opp=: exact; shared by the add, mul and quot proofs                       |
-| =Transfer_function/ZInterval/AddTheory.v=                     | Interval addition and subtraction: =interval_add_alpha_complete=, =nb_interval_sub_exact=             |
-| =Transfer_function/ZInterval/MulTheory.v=                     | Interval multiplication: =interval_mul_opt_best= and its α-completeness                               |
-| =Transfer_function/ZInterval/QuotTheory.v=                    | Interval truncating division: best in all nine sign cases (=interval_quot_full_best=)                 |
-| =Transfer_function/ZInterval/LeTheory.v=                      | Interval =Z.leb= into quadrivalent: =nbinterval_leb_exact=                                            |
-| =Transfer_function/ZInterval/EqbTheory.v=                     | Interval =Z.eqb= into quadrivalent: naive and optimized variants, both exact                          |
-| =Abstraction/KnownBits/KnownBits.v=                           | Known-bits computational core: the (must0, must1) carrier, subset type, testbit toolkit               |
-| =Abstraction/KnownBits/KnownBitsTheory.v=                     | Known-bits abstraction for Z: concretization, order, lattice laws and per-bit facts                   |
-| =Transfer_function/KnownBits/OpsComp.v=                       | Executable known-bits transfer functions: =kb_lor=, =kb_land=, =kb_lxor=, =kb_add=, =kb_sub=          |
-| =Transfer_function/KnownBits/BitwiseTheory.v=                 | Bitwise =kb_lor= / =kb_land= / =kb_lxor=: sound and exact, by one shared per-bit argument             |
-| =Transfer_function/KnownBits/AddSubTheory.v=                  | =kb_add= / =kb_sub= via the shared carry chain; both best, add neither exact nor α-complete           |
-| =Abstraction/ZCongruence/ZCongruence.v=                       | Congruence computational core: the =zcongruence= carrier (r, m) and the join                          |
-| =Abstraction/ZCongruence/ZCongruenceTheory.v=                 | Congruence domain over Z: concretization, order, and join laws for r + mZ                             |
-| =Transfer_function/ZCongruence/OpsComp.v=                     | Executable congruence transfer functions =cong_add= .. =cong_eqb=; theory files are proofs only       |
-| =Transfer_function/ZCongruence/AddTheory.v=                   | Congruence add/opp/sub: soundness, exactness and α-completeness of =cong_add=                         |
-| =Transfer_function/ZCongruence/MulTheory.v=                   | Congruence multiplication: =cong_mul= is best but not γ-exact                                         |
-| =Transfer_function/ZCongruence/DivTheory.v=                   | Congruence floor division =cong_div=: best, and γ-exact in cases A/B/D1                               |
-| =Transfer_function/ZCongruence/QuotTheory.v=                  | Congruence truncating division =cong_quot=: best, via the gcd-of-quotients walk                       |
-| =Transfer_function/ZCongruence/LeTheory.v=                    | Congruence =Z.leb= into quadrivalent: =cong_le= is exact (hence best)                                 |
-| =Transfer_function/ZCongruence/EqbTheory.v=                   | Congruence =Z.eqb= into quadrivalent: =cong_eqb= is exact (hence best)                                |
-| =Abstraction/ZIntervalCongruence/ZIntervalCongruence.v=       | Interval×congruence computational core: the =zintervalcongruence= carrier, snap helpers, =reduce=     |
-| =Abstraction/ZIntervalCongruence/ZIntervalCongruenceTheory.v= | Reduced product of integer intervals and congruences with cross-component reduction                   |
-| =Transfer_function/ZIntervalCongruence/OpsComp.v=             | Executable transfer functions on the interval×congruence product (=add_raw=, =rem=)                   |
-| =Transfer_function/ZIntervalCongruence/AddTheory.v=           | Addition on the product: α-completeness, and the non-γ-exactness counterexample ={0,3,8,11}=          |
-| =Transfer_function/ZIntervalCongruence/RemTheory.v=           | Remainder on the product: soundness, the =gcd= congruence rule, and the constant-divisor best cases   |
-|---------------------------------------------------------------+-------------------------------------------------------------------------------------------------------|
-
-* Extending the library
-
-Abstract domains are built bottom-up: carrier → =abstraction= → =abstract_domain=
-→ join-semilattice → lattice → (optional) module-type check. The notions
-below are developed in the accompanying paper (=Abstraction.v= and
-=AbstractLattice.v= for the definitions).
-
-Different files illustrate different parts of the story, so pick the closest
-example for what you are doing:
-- =QuadrivalentTheory.v= / =Transfer_function/Quadrivalent/OpsTheory.v= — a /finite/ domain that is exact by
-  computation: every operation =ExactlyRepresents= its concrete counterpart and
-  every proof is discharged by =solve_with_autoreflect=. Good model for small
-  enumerable domains, less representative of the general case.
-- =BoundAbstraction.v= — GLB/LUB abstractions and the α-relation machinery
-  (=is_lub= as a strong α-relation, =⊤= for unbounded sets). The reference for
-  setting up =IsAlpha= / =BestAbstraction=.
-- =ZIntervalTheory.v= — an /infinite/ domain assembled entirely from combinators,
-  with a join-semilattice and =ExactOrder= recovered on the non-empty part.
-- =ZCongruenceTheory.v= — an infinite domain with =ExactOrder= and non-trivial
-  abstract equivalence (=(r,m)= up to representative).
-- =ZIntervalCongruenceTheory.v= — a reduced product where =ExactOrder= does /not/ hold
-  out of the box: the reference for reductions and maximal reduction.
-
-** Precision notions and the proof recipe
-
-An abstract element =a= can be related to a concrete set =S : ℘ C= by several
-relations of increasing strength. We use the interval =[4,7]= as a running
-example. Four relations need only an =abstraction= (no abstract order):
-
-- =Overapproximates a S= — =S ⊆ γ a= (soundness). =[4,7]= overapproximates
-  ={4,6,7}=.
-- =Underapproximates a S= — =γ a ⊆ S=.
-- =ExactlyRepresents a S= — =γ a ≡ S= (over- /and/ under-approximates; also
-  called γ-completeness or exactness). =[4,7]= exactly represents ={4,5,6,7}=,
-  but /no/ interval exactly represents ={4,6,7}=.
-- =MostPrecise a S= — overapproximates =S= with the smallest concretization
-  among all overapproximations.
-
-Two more need an =abstract_domain= (an abstract order =⊑=):
-
-- =BestAbstraction a S= — overapproximates =S= and is =⊑=-below every other
-  overapproximation. =[4,7]= is the best abstraction of ={4,6,7}=.
-- =IsAlpha a S= (the α-relation, named as in the paper) — equivalent to
-  =BestAbstraction= since =γ= is monotone.
-
-Implications: =ExactlyRepresents= ⇒ =MostPrecise= ⇒ =Overapproximates=,
-=ExactlyRepresents= ⇒ =Underapproximates=, =BestAbstraction= ⇔ =IsAlpha= ⇒
-=MostPrecise=. The converse =MostPrecise= ⇒ =BestAbstraction= holds *only*
-under =ExactOrder= (the abstract and concrete orders coincide). The notions
-genuinely come apart without it: in the interval/congruence product,
-=[1,9] ∩ 2ℤ= /exactly represents/ (hence most-precisely represents) ={2,4,6,8}=,
-yet =[2,8] ∩ 2ℤ= is the /best/ abstraction.
-
-*The recipe*, for both transfer functions and the order proofs of a domain:
-first try to establish =ExactOrder= (corresponding to the notion of Galois
-insertion); then prove =ExactlyRepresents= when feasible, and =BestAbstraction=
-otherwise. =ExactOrder= is worth engineering for — it makes =ExactlyRepresents=
-the single strongest property and collapses =MostPrecise= and =BestAbstraction=
-into one. The combinators in =AbstractionCombination.v= exist largely to
-re-establish =ExactOrder= (e.g. by special-casing the multiple representations
-of the empty set).
-
-** Adding a transfer function
-
-A transfer function is an abstract operation =fA= paired with a proof that it
-correctly tracks a /concrete/ operation =f=. You never reason about =f=
-directly — you lift it to a *collecting semantics* and prove =fA= relates to
-that.
-
-*** Defining the transfer function
-
-The abstract function is a plain Rocq function on the *carrier* type(s) —
-=quadrivalent=, =itv=, … — not on the =abstraction= / =abstract_domain= via its
-coercion: extraction needs functions over the bare carrier.
-
-Then pick the collecting semantics of the concrete function (defined in
-=Abstraction.v= — you just name the right one). Forward lifts model expression
-evaluation; backward lifts model how a conditional refines the possible values
-of its sub-expressions.
-
-| concrete =f=      | forward                               | backward                                        |
-|-----------------+---------------------------------------+-------------------------------------------------|
-| unary =C1→C0=     | =collecting_forward f=                  | =collecting_backward f=                           |
-| binary =C2→C1→C0= | =collecting_binary_forward f=           | =collecting_binary_backward_left f= / =..._right f= |
-| partial binary  | =collecting_binary_forward_partial P f= | —                                               |
-
-Examples:
-- /unary forward/ — =interval_opp= against =collecting_forward Z.opp=;
-  =abs_negb= against =collecting_forward negb=.
-- /binary forward/ — =interval_add= against =collecting_binary_forward Z.add=;
-  =abs_andb= against =collecting_binary_forward andb=.
-- /backward/ — =backward_abs_negb= against =collecting_backward negb=;
-  =backward_abs_andb_left= / =_right= against =collecting_binary_backward_left= /
-  =_right=.
-- /partial/ — quotient: the guard rules out division by zero. =ZIntervalTheory.v=
-  uses a hand-written =collecting_quot S2 S1 = {c0 | ∃ c2 c1, c2 ∈ S2 ∧ c1 ∈ S1
-  ∧ c1 ≠ 0 ∧ Z.quot c2 c1 = c0}=, the concrete instance of the generic
-  =collecting_binary_forward_partial P f=. Without the guard the collecting
-  semantics would include divide-by-zero results and lose precision.
-
-Functions may be multi-sorted: e.g. =collecting_binary_forward Z.leb= takes
-integer abstractions and returns a boolean abstraction.
-
-*** What to prove
-
-State the spec with the strongest precision predicate you can establish,
-following the recipe above. =spec_n R= asserts the precision relation =R= holds
-between the abstract output and the collecting output, for all inputs.
-
-1. *Exact* — =unary_exact= / =binary_exact= / =ternary_exact=, i.e.
-   =γ(fA a…) ≡ f(γ a…)=. The goal whenever the domain has =ExactOrder=. E.g.
-   =interval_opp_exact : unary_exact itv itv interval_opp (collecting_forward
-   Z.opp)=; =nb_interval_add_exact= for addition on /non-bottom/ intervals.
-2. *Best* — =unary_best= / =binary_best=, optimality in the abstract order.
-   Requires every domain involved to be an =abstract_domain= with α-relations
-   set up (see =BoundAbstraction.v=). E.g. =interval_quot_full_best=, stating
-   =BestAbstraction (interval_quot_full i2 i1) (collecting_quot …)=.
-3. *Most precise* — =unary/binary_most_precise=. Only useful when there is no
-   abstract order (rare here), but other work states precision this way.
-4. *Sound* — =unary/binary_overapproximation=. State this when you only need
-   correctness for now. Even when aiming for optimality, prove soundness first:
-   it is easier, and the proof is reused later (e.g. for preservation of
-   non-emptiness). E.g. =interval_add_sound : binary_overapproximation itv itv
-   itv interval_add (collecting_binary_forward Z.add)=.
-
-Whether a transfer function is /exact/ is independent of how it is written: it
-is a statement about how well the *abstraction* characterises the concrete
-operation. It is worth recording the negative results too — they justify the
-domain design. =interval_add_not_exact= proves addition is /not/ exact on plain
-intervals (=4 ∈ [1,0] + [3,8]= even though =γ[1,0]= is empty), whereas
-=nb_interval_add_exact= shows it /is/ exact once bottom intervals are excluded.
-
-*** How to prove
-
-- /Finite domains/ (=QuadrivalentTheory=): mechanical — =move=>= the abstract args,
-  unfold to set form (=to_set=, or =rewrite /ExactlyRepresents; unfold_set=),
-  =move:= the args back into the goal, then =solve_with_autoreflect= does
-  exhaustive boolean case analysis.
-- /Forward soundness/: the =overapproximation_proof= tactic introduces the
-  abstract and concrete elements and their membership hypotheses with proper
-  names for the unary/binary forward cases. =interval_add_sound= is then a
-  single case split on the bound shapes (=[|l] [|h]=) closed by =lia=.
-- /Infinite domains/ (=ZIntervalTheory=): the set reasoning is done by hand,
-  following the recipe — case-split on the bound shapes, =unfold_set= /
-  =to_set=, discharge arithmetic with =lia=. An =_exact= proof typically
-  splits into the soundness half and an =_gamma_complete= (underapproximation)
-  half, as in =nb_interval_add_exact=.
-
-*** Extraction and the backward-function interface
-
-The =_exact= / =_best= lemmas above use the /declarative/ backward function
-(all arguments present, result is the refined set). For execution, wrap it in
-the option-returning interface: =None= means "no refinement", =Some a'= means a
-strictly smaller element. Define =impl_backward_...= and prove it against the
-declarative backward function with =backward_unary_function_correct= /
-=backward_binary_function_correct=. See =impl_backward_abs_negb= and its
-correctness proof in =Transfer_function/Quadrivalent/OpsTheory.v= (the local =symbolic_run= tactic
-discharges these by symbolic execution over every match branch).
-
-Finally, collect the forward/backward functions into named modules
-(=Boolean_Forward= / =Boolean_Backward= in =Transfer_function/Quadrivalent/OpsComp.v=) so consumers and
-extraction have a stable interface.
-
-** Adding a new domain
-
-1. *Carrier + concretization → =abstraction=.* Define the carrier type and
-   =gamma : car -> ℘ C=, then =BuildAbstraction gamma=. Add a =Hint Unfold= for
-   your gamma into =unfold_gamma= so the set tactics can see through it. If the
-   domain is finite, also provide the =AutoReflect= instance for membership —
-   that is what unlocks =solve_with_autoreflect= later. At this layer you can
-   already state all the concrete-precision notions and compare elements with
-   the /concrete order/ =⊑γ= (=γ a1 ⊆ γ a2=).
-
-2. *Abstract order → =abstract_domain=.* Define =sqsubseteq= (a =bool= test reflected
-   via =AutoReflect=, or a =Prop=) and prove =abstract_domain_laws gamma
-   sqsubseteq=, which requires exactly two things: =⊑= is a =PreOrder=, and =γ= is
-   =OrderPreserving= from =⊑= into =⊆= (this is /soundness of the abstract
-   order/). Then =BuildAbstractDomain gamma sqsubseteq mixin=. Aim for
-   =ExactOrder= (=⊑= ⇔ =⊑γ=) and you get γ-injectivity for free:
-   =qv_sqsubseteq_exact= shows the pattern for a finite domain, =ZCongruenceTheory.v=
-   and the non-empty part of =ZIntervalTheory.v= for infinite ones.
-
-3. *Optional structure — state only what holds.*
-   - /Join-semilattice/: add a join =⊔= and discharge the
-     =abstract_join_semilattice_laws= (=AbstractLattice.v=) — just that both
-     arguments are =⊑= the join. This already gives soundness (=join_sound=:
-     =γ a1 ∪ γ a2 ⊆ γ (a1 ⊔ a2)=). The key optional property is =JoinIsLUB=
-     (the join is the /least/ upper bound, not merely an upper bound); it
-     unlocks the connecting lemma and the fact that join distributes over
-     α-relations (=a1= adjoint to =S1=, =a2= adjoint to =S2= ⇒ =a1 ⊔ a2=
-     adjoint to =S1 ∪ S2=). Most domains here are join-semilattices but not
-     meet-semilattices — meet can produce the empty set, which domains like
-     =ZCongruenceTheory.v= cannot represent without a separate ⊥. For domains built
-     from a GLB/LUB structure, =BoundLattice.v= derives the semilattice laws
-     from a =ConcreteLattice= (see =ZIntervalTheory.v=).
-   - /Lattice/: add a meet =⊓= over-approximating intersection
-     (=γ a1 ∩ γ a2 ⊆ γ (a1 ⊓ a2)=) and discharge the =abstract_lattice= laws.
-   - /Galois insertion — get =ExactOrder=/: the goal of this step is to prove
-     =ExactOrder=, because it makes =ExactlyRepresents= the strongest spec and
-     collapses =MostPrecise= and =BestAbstraction= (see the recipe above). The
-     route to it goes through the α-relation machinery: define an =IsAlpha=
-     (α) relation for your domain, show every element is its own best
-     abstraction (=MaximallyReduced=), and you have a /Galois insertion/, which
-     implies =ExactOrder=. If a domain is /not/ a Galois insertion as defined
-     (e.g. a reduced product, where distinct elements share a concretization),
-     restore it with a =Reduction= function that maps each element to a
-     maximally-reduced one — or, more simply, by composing the combinators in
-     step 4, which are built to do exactly this. =BoundAbstraction.v= is the
-     worked example for the α-relations; =ZIntervalCongruenceTheory.v= for reductions.
-
-4. *Trim with combinators instead of hand-rolling.* =AbstractionCombination.v=
-   builds new domains from existing ones, and most exist specifically to
-   re-establish =ExactOrder= / a Galois insertion — prefer these over
-   redefining structure: =WithTop= / =WithBottom= (adjoin a fresh ⊤/⊥;
-   =WithTop.lift2= lifts a binary op through it), =Subset= / =NonEmpty= (restrict
-   to a sub-predicate of elements), =Conjunction= (reduced product),
-   =CollapsedBottom= / =CanonicalBottom= / =MaximallyReducedSubset= (normalise
-   redundant representations, e.g. the multiple empty-set
-   elements). =ZIntervalTheory.v= is assembled as a conjunection of =WithTop.ad glb=
-   and =WithTop.ad lub= rather than defined from scratch.
-
-5. *Verify the interface for extraction.* If the domain is meant to be
-   extracted, expose =t=, =concr=, =ad=, =is_included= and the =ad_car_ad_eq_t=
-   proof, then add a =Module XCheck <: ABSTRACT_DOMAIN= check (cf.
-   =quadrivalentextract.v=) so any interface drift becomes a build error.
+The Dockerfile pins the =rocq/rocq-prover:9.0= base image *by digest*, so that the recipe keeps building the artifact exactly as archived. That image ships the Rocq 9 driver (=rocq=, =rocqchk=) but none of the compatibility binaries named above, so the Dockerfile supplies =coqc=, =coqdep= and =coqdoc= as one-line shims onto the driver, using the same mapping (=rocq c=, =rocq dep=, =rocq doc=) that Rocq's own generated =Makefile.coq= uses.
