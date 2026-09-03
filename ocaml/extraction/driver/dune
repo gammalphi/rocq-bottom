@@ -14,7 +14,10 @@
 (coq.extraction
  (prelude extract)
  (theories RocqBottom RocqBottomExtr Stdlib)
- (extracted_modules AbstractionCombination
+ (extracted_modules AbstractionCombination Backward
                     Quadrivalent QuadrivalentOps
-                    ZInterval ZIntervalAPI ZIntervalOps ; API
+                    ZInterval ZIntervalAPI ZIntervalOps RemOps
+                    API ZIntervalBackwardOps BitOpBackwardOps
+                    BackwardInterface BackwardMulOps BackwardRemOps
+                    BackwardShiftOps BitwiseOps
  ))
