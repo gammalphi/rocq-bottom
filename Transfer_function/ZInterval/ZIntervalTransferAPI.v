@@ -1,4 +1,4 @@
-(** * API.v - Export layer for the ZInterval single-value abstraction.
+(** * ZIntervalTransferAPI.v - Export layer for the ZInterval single-value abstraction.
 
    The extraction target. [Forward] holds the transfer functions and
    [Backward] the backward refinements; each extracts to a nested OCaml

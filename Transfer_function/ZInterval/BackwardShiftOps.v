@@ -396,7 +396,7 @@ Definition impl_backward_interval_shiftr (i2 i1 i0 : nb_interval)
        (shiftl_value_half (`i2) (`i0) Cn))
     (interval_opp (ZInterval.join_possibly_bottom Cp Cn)).
 
-(** The capped pair, and what [API.Backward.shiftl] / [shiftr] are. Same shape as
+(** The capped pair, and what [ZIntervalTransferAPI.Backward.shiftl] / [shiftr] are. Same shape as
     the two above with [shiftl_value_half_capped] in place of
     [shiftl_value_half]; the count side is shared unchanged. *)
 Definition impl_backward_interval_shiftl_capped_unopt :=

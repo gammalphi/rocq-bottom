@@ -37,7 +37,7 @@ From RocqBottom Require Import Transfer_function.ZInterval.BackwardMulOps.
 From RocqBottom Require Import Transfer_function.ZInterval.BackwardRemOps.
 From RocqBottom Require Import Transfer_function.ZInterval.BackwardShiftOps.
 From RocqBottom Require Import Transfer_function.ZInterval.ZIntervalBackwardOps.
-From RocqBottom Require Import Transfer_function.ZInterval.API.
+From RocqBottom Require Import Transfer_function.ZInterval.ZIntervalTransferAPI.
 
 
 (** * Generic inlining
@@ -156,8 +156,8 @@ Separate Extraction
   ZIntervalOps.interval_ltb ZIntervalOps.interval_quot
 
   (* Transfer-functions with proper interface, on the nb_interval carrier. *)
-  API.Forward
-  API.Backward
+  ZIntervalTransferAPI.Forward
+  ZIntervalTransferAPI.Backward
   ZIntervalBackwardOps.impl_backward_interval_add
   ZIntervalBackwardOps.impl_backward_interval_sub
   BackwardMulOps.impl_backward_interval_mul

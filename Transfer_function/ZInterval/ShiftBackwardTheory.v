@@ -8,7 +8,7 @@
    sides ([backward_interval_shift{l,r}_{value,count}_best],
    [impl_backward_interval_shift{l,r}_most_precise]).
 
-   The *capped* pair -- what is extracted, and what [API.Backward.shiftl]/[shiftr]
+   The *capped* pair -- what is extracted, and what [ZIntervalTransferAPI.Backward.shiftl]/[shiftr]
    are -- is sound on both operands unconditionally
    ([impl_backward_interval_shift{l,r}_capped_over]) and equal to the pair
    above, hence best, when each sign half's count interval is within the

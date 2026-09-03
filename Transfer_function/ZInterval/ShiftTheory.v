@@ -8,7 +8,7 @@
      ([interval_shiftl_not_exact]).
 
      capped shiftl, shiftr -- the forms that are extracted, and what
-     [API.Forward.shiftl]/[shiftr] are: sound ([interval_shift{l,r}_capped_sound]),
+     [ZIntervalTransferAPI.Forward.shiftl]/[shiftr] are: sound ([interval_shift{l,r}_capped_sound]),
      and equal to the uncapped ones, hence best and α-complete, whenever
      the count interval's finite bounds are within the limit for their
      direction ([bound_in_shift{l,r}_range])

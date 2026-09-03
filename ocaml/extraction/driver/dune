@@ -17,7 +17,7 @@
  (extracted_modules AbstractionCombination Backward
                     Quadrivalent QuadrivalentOps
                     ZInterval ZIntervalAPI ZIntervalOps RemOps
-                    API ZIntervalBackwardOps BitOpBackwardOps
+                    ZIntervalTransferAPI ZIntervalBackwardOps BitOpBackwardOps
                     BackwardInterface BackwardMulOps BackwardRemOps
                     BackwardShiftOps BitwiseOps
  ))

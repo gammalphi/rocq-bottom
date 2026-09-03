@@ -654,7 +654,7 @@ Qed.
 (** How far the scans are allowed to run. A policy, not a bound derived
     from the operands: the honest bound is the length of the sign half,
     and the backward interface fixes the arity at three
-    ([Transfer_function/ZInterval/API.v]), so there is nowhere to pass one
+    ([Transfer_function/ZInterval/ZIntervalTransferAPI.v]), so there is nowhere to pass one
     in. A derived fuel would also be a [Z.to_nat] of an operand magnitude,
     and [nat] is realized as OCaml's [int] here
     ([PrimitiveExtraction.v], rule 3), which detects no overflow — hence

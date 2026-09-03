@@ -18,7 +18,7 @@
             rocqbottom_zinterval)
  (modules ZIntervalOps RemOps BackwardInterface BackwardMulOps
           BackwardRemOps BackwardShiftOps ZIntervalBackwardOps
-          BitOpBackwardOps BitwiseOps API)
+          BitOpBackwardOps BitwiseOps ZIntervalTransferAPI)
  (flags (:standard -w -a
          -open Rocqbottom_abstractioncombination
          -open Rocqbottom_backward
@@ -30,4 +30,4 @@
 ; tree on every build. (mode promote) means `dune build` overwrites them,
 ; so a hand-edit does not survive and a proof change shows up as a plain
 ; `git diff` — git is the record of what the OCaml is supposed to be.
-(copy_files (mode promote) (files ../extraction/driver/{API,ZIntervalOps,RemOps,BackwardInterface,BackwardMulOps,BackwardRemOps,BackwardShiftOps,ZIntervalBackwardOps,BitOpBackwardOps,BitwiseOps}.ml*))
+(copy_files (mode promote) (files ../extraction/driver/{ZIntervalTransferAPI,ZIntervalOps,RemOps,BackwardInterface,BackwardMulOps,BackwardRemOps,BackwardShiftOps,ZIntervalBackwardOps,BitOpBackwardOps,BitwiseOps}.ml*))
