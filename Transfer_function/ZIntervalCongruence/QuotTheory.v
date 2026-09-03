@@ -895,21 +895,15 @@ Proof.
   have Ha2' : IsAlpha (A:=cong_ad) (b, snd (snd a2)) (γ[collapsed_ad] a2).
   { move: Ha2; case: a2 Hbmem Hsign {Hwit Hdm Hz2 Hmod} => [i [r m]] Hbmem Hsign /= Ha2.
     exact: cong_alpha_shift_rep r m b _ Ha2 Hbmem. }
-  have Hd0 : (d =? 0) = false by apply/Z.eqb_neq.
   have Hm0 : (snd (snd a2) mod d =? 0) = true by apply/Z.eqb_eq.
-  rewrite /quot_cong_unopt Hsing Hwit Hd0 Hm0 /=.
-  exact: cong_quot_const_sign_alpha_complete b (snd (snd a2)) d
-           (γ[collapsed_ad] a2) (γ[collapsed_ad] a1) Hd Hdm Hbmem Hsign Ha2' HS1.
+  rewrite /quot_cong_unopt Hsing Hwit.
+  case: (Z.eq_dec d 0) => [Hd0|Hd'].
+  - by move: Hd; rewrite Hd0.
+  - rewrite Hm0 /=.
+    exact: cong_quot_const_sign_alpha_complete b (snd (snd a2)) d
+             (γ[collapsed_ad] a2) (γ[collapsed_ad] a1) Hd Hdm Hbmem Hsign Ha2' HS1.
 Qed.
 
-(** * Both components at once: [quot_raw] is *best* on the detected case.
-
-    This is the first input class on which [Z.quot] is genuinely best on
-    interval × congruence. The two components are proved separately and
-    combined by [ajsl_is_alpha_split] — the unconditional splitting of
-    [IsAlpha] over the reduced product — with no interaction between
-    them: the interval half never looks at a congruence, the congruence
-    half never looks at a bound beyond the sign witness. *)
 Lemma quot_raw_best_const (a2 a1 : zintervalcongruence) (z2 z1 d b : Z) :
   z2 ∈ γ[collapsed_ad] a2 -> z1 ∈ γ[collapsed_ad] a1 ->
   IsAlpha (A:=itv) (fst a2) (γ[collapsed_ad] a2) ->
@@ -1000,15 +994,27 @@ Proof.
       last by rewrite /quot_cong_unopt Hsing.
     case Hwit : (dividend_witness (rd_car x)) => [b|];
       last by rewrite /quot_cong_unopt Hsing Hwit.
-    case Hcond : ((d =? 0) || negb (snd (snd (rd_car x)) mod d =? 0));
-      first by rewrite /quot_cong_unopt Hsing Hwit Hcond.
-    have [Hd0 Hmod0] := Bool.orb_false_elim _ _ Hcond.
-    have Hd : d <> 0 by apply/Z.eqb_neq.
-    have Hmod : snd (snd (rd_car x)) mod d = 0
-      by apply/Z.eqb_eq; move: Hmod0; case: (_ =? 0).
-    have Hbest := quot_cong_unopt_best_const (rd_car x) (rd_car y) c2 c1 d b
-                    Hc2 Hc1 (nb_cong_alpha x) Hsing Hwit Hd Hmod.
-    exact: (is_alpha_overapproximates _ _ Hbest c Hc).
+    rewrite /quot_cong_unopt Hsing Hwit.
+    case: (Z.eq_dec d 0) => [Hd0|Hd].
+    exact: Hfallback.
+    case Hmod : (negb (snd (snd (rd_car x)) mod d =? 0)).
+    exact: Hfallback.
+    have Hmod0 : snd (snd (rd_car x)) mod d = 0.
+    apply/Z.eqb_eq.
+    move: Hmod; rewrite /negb; case: (snd (snd (rd_car x)) mod d =? 0) => //.
+    have [Hbmem Hsign] := dividend_witness_spec (rd_car x) b c2 Hc2 Hwit.
+    have HS1 := const_divisor_set (rd_car y) d c1 Hsing Hc1.
+    have Hdm : (d | snd (snd (rd_car x))) by apply/Z.mod_divide.
+    have Ha2' : IsAlpha (A:=cong_ad) (b, snd (snd (rd_car x)))
+                  (γ[collapsed_ad] (rd_car x)).
+      move: (nb_cong_alpha x); case: (rd_car x) Hbmem Hsign
+        {Hwit Hdm Hc2 Hmod0} => [i [r m]] Hbmem Hsign /= Ha2.
+      exact: cong_alpha_shift_rep r m b _ Ha2 Hbmem.
+    have Halpha := cong_quot_const_sign_alpha_complete b (snd (snd (rd_car x))) d
+                     (γ[collapsed_ad] (rd_car x)) (γ[collapsed_ad] (rd_car y))
+                     Hd Hdm Hbmem Hsign Ha2' HS1.
+    rewrite /Primitives.quot_non_zero.
+    exact: (is_alpha_overapproximates _ _ Halpha c Hc).
 Qed.
 
 (** * What the congruence buys, computed.

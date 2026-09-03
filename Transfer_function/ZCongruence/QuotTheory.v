@@ -351,11 +351,10 @@ Proof.
         by apply: quot_gcd_compute_divides.
       by exists j; lia. }
   move: Hmb => /Z.eqb_eq Hmb.
-  case Hrb: (rb =? 0).
-  { move: Hrb => /Z.eqb_eq Hrb. subst rb mb.
+  case: (Z.eq_dec rb 0) => Hrb.
+  { move: Hrb => Hrb. subst rb mb.
     move/gamma_singleton in Hb.
     by rewrite Hb in Hc1_ne. }
-  move: Hrb => /Z.eqb_neq Hrb.
   case Hcond : ((ma =? 0) || ((ma mod rb =? 0) && (ra mod rb =? 0))); last first.
   - simpl. move: Hc0 => <-. exact: Htop.
   - unfold_set in Ha. unfold_set in Hb. case: Ha => [k Hk]. case: Hb => [k' Hk'].
@@ -366,6 +365,7 @@ Proof.
         [by left | right].
       split; by apply/Z.mod_divide. }
     simpl. move: Hc0 => <-. rewrite Hc2 Hc1_eq.
+    rewrite /Primitives.quot_non_zero.
     rewrite (cong_quot_const_divides_eq _ _ _ _ Hrb Hdivs).
     unfold_set. by exists k; lia.
 Qed.
@@ -974,10 +974,9 @@ Proof.
   rewrite /cong_quot.
   case Hm2 : (m2 =? 0).
   - move/Z.eqb_eq: Hm2 => ->.
-    case Hr2 : (r2 =? 0).
-    + move/Z.eqb_eq: Hr2 => ->. exact: cong_quot_best_divisor_zero.
-    + move/Z.eqb_neq: Hr2 => Hr2.
-      case Hcond : ((m1 =? 0) || ((m1 mod r2 =? 0) && (r1 mod r2 =? 0))).
+    case: (Z.eq_dec r2 0) => Hr2.
+    + move: Hr2 => ->. exact: cong_quot_best_divisor_zero.
+    + case Hcond : ((m1 =? 0) || ((m1 mod r2 =? 0) && (r1 mod r2 =? 0))).
       * (* const_divides *)
         apply: cong_quot_best_const_divides => //.
         move: Hcond => /orP [/Z.eqb_eq ->|/andP [/Z.eqb_eq Hmm /Z.eqb_eq Hrm]].

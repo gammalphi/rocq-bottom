@@ -131,12 +131,16 @@ Definition land_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
 Definition const_block (a2 a1 : zintervalcongruence) : option (Z * Z) :=
   match ZInterval.is_singleton (fst a1) with
   | Some n =>
-      if n =? 0 then None
-      else match fst a2 with
-           | (WithTop.NotTop l2, WithTop.NotTop h2) =>
-               if Z.quot l2 n =? Z.quot h2 n then Some (n, Z.quot l2 n) else None
-           | _ => None
-           end
+      match Z.eq_dec n 0 with
+      | left _ => None
+      | right Hn =>
+          match fst a2 with
+          | (WithTop.NotTop l2, WithTop.NotTop h2) =>
+              if quot_non_zero l2 n Hn =? quot_non_zero h2 n Hn
+              then Some (n, quot_non_zero l2 n Hn) else None
+          | _ => None
+          end
+      end
    | None => None
    end.
 
@@ -312,9 +316,13 @@ Definition dividend_witness (a2 : zintervalcongruence) : option Z :=
 Definition quot_cong_unopt (a2 a1 : zintervalcongruence) : zcongruence :=
   match ZInterval.is_singleton (fst a1), dividend_witness a2 with
   | Some d, Some b =>
-      if (d =? 0) || negb (snd (snd a2) mod d =? 0)
-      then quot_cong (snd a2) (snd a1)
-      else (Z.quot b d, Z.quot (snd (snd a2)) d)
+      match Z.eq_dec d 0 with
+      | left _ => quot_cong (snd a2) (snd a1)
+      | right Hd =>
+          if negb (snd (snd a2) mod d =? 0)
+          then quot_cong (snd a2) (snd a1)
+          else (quot_non_zero b d Hd, quot_non_zero (snd (snd a2)) d Hd)
+      end
   | _, _ => quot_cong (snd a2) (snd a1)
   end.
 

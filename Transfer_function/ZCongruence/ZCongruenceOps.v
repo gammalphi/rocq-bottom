@@ -7,6 +7,7 @@
    quot (QuotTheory), le (LeTheory), eqb (EqbTheory). *)
 
 From Stdlib Require Import ZArith Bool.
+Require Import Primitives.
 Require Import AbstractionCombination Quadrivalent.
 Require Import ZCongruence.
 Open Scope Z_scope.
@@ -99,19 +100,21 @@ Definition quot_gcd_compute (r1 r2 m2 : Z) : Z :=
           only if both are 2. *)
     Z.gcd (quot_gcd_progression ar rm am)
           (quot_gcd_progression ar (am - rm) am).
-
 Definition cong_quot (a1 a2 : zcongruence) : WithBottom.with_bottom zcongruence :=
   let (r1, m1) := a1 in
   let (r2, m2) := a2 in
   if m2 =? 0 then
-    if r2 =? 0 then WithBottom.Bot                                   (* divisor_zero *)
-    else if (m1 =? 0) || ((m1 mod r2 =? 0) && (r1 mod r2 =? 0)) then
-           WithBottom.NotBot (Z.quot r1 r2, Z.quot m1 r2)            (* const_divides *)
-    else WithBottom.NotBot (0, 1)                                    (* top (const_pos/neg) *)
+    match Z.eq_dec r2 0 with
+    | left _ => WithBottom.Bot                                   (* divisor_zero *)
+    | right Hr2 =>
+        if (m1 =? 0) || ((m1 mod r2 =? 0) && (r1 mod r2 =? 0)) then
+          WithBottom.NotBot (quot_non_zero r1 r2 Hr2, quot_non_zero m1 r2 Hr2)  (* const_divides *)
+        else WithBottom.NotBot (0, 1)                            (* top (const_pos/neg) *)
+    end
   else
     if m1 =? 0 then
-      WithBottom.NotBot (0, quot_gcd_compute r1 r2 m2)               (* D2a / gcd case *)
-    else WithBottom.NotBot (0, 1).                                   (* top (m1 ≠ 0) *)
+      WithBottom.NotBot (0, quot_gcd_compute r1 r2 m2)           (* D2a / gcd case *)
+    else WithBottom.NotBot (0, 1).                               (* top (m1 ≠ 0) *)
 
 (** * Z.leb. See [LeTheory.v]. *)
 
