@@ -129,7 +129,7 @@ Extract Inlined Constant Z.double => "(fun x -> Z.shift_left x 1)".
 (* Extract Inlined Constant Z.pos_sub => "Z.sub". *)
 
 (** Non-negative, and [gcd 0 0 = 0] on both sides. For ZCongruence. *)
-(* Extract Inlined Constant Z.gcd => "Z.gcd". *)
+Extract Inlined Constant Z.gcd => "Z.gcd".
 
 Extract Inlined Constant Z.eqb => "Z.equal".
 Extract Inlined Constant Z.eq_dec => "Z.equal".
@@ -143,7 +143,7 @@ Extract Inlined Constant Z.leb => "Z.leq".
 Extract Inlined Constant Z.ltb => "Z.lt".
 Extract Inlined Constant Z.geb => "Z.geq".
 Extract Inlined Constant Z.gtb => "Z.gt".
-(* Extract Inlined Constant Z.even => "(fun x -> Z.is_even x)". *)
+Extract Inlined Constant Z.even => "(fun x -> Z.is_even x)".
 (* Extract Inlined Constant Z.odd => "(fun x -> Z.is_odd x)". *)
 (** ** Division
 
