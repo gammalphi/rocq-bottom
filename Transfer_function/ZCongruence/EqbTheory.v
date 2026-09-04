@@ -15,6 +15,7 @@ From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms
 Require Import Stdlib.ZArith.ZArith.
 Require Import Stdlib.ZArith.Znumtheory.
 Require Import ZCongruenceTheory.
+Require Import Primitives.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Open Scope Z_scope.
 
@@ -28,8 +29,8 @@ Lemma may_be_true_eqb_spec r1 m1 r2 m2 :
                 Z.eqb c2 c1 = true.
 Proof.
   rewrite /may_be_true_eqb.
-  case Hg : (Z.gcd m1 m2 =? 0).
-  - move/Z.eqb_eq: Hg => Hg.
+  case: (Z.eq_dec (Z.gcd m1 m2) 0) => Hg.
+  - move: Hg => Hg.
     have Hm1 := Z.gcd_eq_0_l _ _ Hg.
     have Hm2 := Z.gcd_eq_0_r _ _ Hg. subst m1 m2.
     split.
@@ -42,8 +43,7 @@ Proof.
       move/gamma_singleton in Hc1.
       rewrite Hc2 Hc1 in Heq.
       apply/Z.eqb_eq. by move/Z.eqb_eq: Heq.
-  - move/Z.eqb_neq: Hg => Hg.
-    rewrite Z.eqb_eq Z.mod_divide //. split.
+  - rewrite /divisible Z.eqb_eq Z.mod_divide //. split.
     + move=> [q Hq].
       move: (Zis_gcd_bezout _ _ _ (Zgcd_is_gcd m1 m2)) => [u v Huv].
       exists (r1 + q * u * m1), (r1 + q * u * m1). split; [|split].

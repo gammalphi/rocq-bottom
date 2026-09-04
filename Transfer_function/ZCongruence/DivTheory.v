@@ -21,6 +21,7 @@ From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms
 Require Import Stdlib.ZArith.ZArith.
 Require Import Stdlib.ZArith.Znumtheory.
 Require Import ZTheory.
+Require Import Primitives.
 Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Open Scope Z_scope.
@@ -65,22 +66,21 @@ Proof.
       simpl. move: Hc0 => <-. rewrite Ha Zdiv_0_l.
       by apply/gamma_singleton. }
   move: Hmb => /Z.eqb_eq Hmb.
-  case Hrb: (rb =? 0).
+  case: (Z.eq_dec rb 0) => Hrb.
   { (* divisor_zero: divisor set = {0}, but c1 ≠ 0 is required — contradiction. *)
-    move: Hrb => /Z.eqb_eq Hrb. subst rb mb.
+    move: Hrb => Hrb. subst rb mb.
     move/gamma_singleton in Hb.
     by rewrite Hb in Hc1_ne. }
-  move: Hrb => /Z.eqb_neq Hrb.
-  case Hma_mod: (ma mod rb =? 0); last first.
+  case Hma_div: (divisible ma rb Hrb); last first.
   - (* const_pos/neg (top). *)
     simpl. move: Hc0 => <-. exact: Htop.
-  - move: Hma_mod => /Z.eqb_eq Hma_mod.
+  - move: Hma_div => /Z.eqb_eq Hma_mod.
     subst mb. move/gamma_singleton in Hb.
     unfold_set in Ha. move: Ha => [k Hk].
     have Hma_eq : ma = rb * (ma / rb) by have := Z.div_mod ma rb Hrb; lia.
     have Hc2 : c2 = ra + (k * (ma / rb)) * rb by nia.
     simpl. move: Hc0 => <-. rewrite Hc2 Hb (Z.div_add _ _ _ Hrb).
-    unfold_set. exists k. lia.
+    rewrite /Primitives.fdiv_non_zero. unfold_set. exists k. lia.
 Qed.
 
 (** ** Total-semantics case lemmas (on [cong_ad]).
@@ -594,14 +594,13 @@ Proof.
   rewrite /cong_div.
   case Hm2 : (m2 =? 0).
   - move/Z.eqb_eq: Hm2 => ->.
-    case Hr2 : (r2 =? 0).
-    + move/Z.eqb_eq: Hr2 => ->. exact: cong_div_best_divisor_zero.
-    + move/Z.eqb_neq: Hr2 => Hr2.
-      case Hdiv : (m1 mod r2 =? 0).
-      * move/Z.eqb_eq: Hdiv => Hdiv.
+    case: (Z.eq_dec r2 0) => Hr2.
+    + move: Hr2 => ->. exact: cong_div_best_divisor_zero.
+    + case Hdiv : (divisible m1 r2 Hr2).
+      * move: Hdiv => /Z.eqb_eq Hdiv.
         apply: cong_div_best_const_divides => //.
         by apply/Z.mod_divide.
-      * move/Z.eqb_neq: Hdiv => Hdiv.
+      * move: Hdiv => /Z.eqb_neq Hdiv.
         have Hnd : ~(r2 | m1).
         { move=> H. apply: Hdiv. by apply/Z.mod_divide. }
         case: (Z_lt_le_dec 0 r2) => Hr2sgn.
