@@ -24,6 +24,7 @@ Require Import Stdlib.Bool.Bool.
 Require Import Quadrivalent.
 (* From Hammer Require Import Hammer. *)
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
+Require Import Primitives.
 Require Import ZCongruence.
 Require Import ZTheory.
 Require Import Stdlib.ZArith.ZArith.
@@ -115,6 +116,23 @@ Qed.
 (** Hence [order] goals are [¬¬]-stable. *)
 Global Instance order_stable a b : Stable (order a b) :=
   dec_stable (order_dec a b).
+
+(** [ZCongruence.is_included] is the boolean form of [order] — the one the
+    API exports, [order_dec] being opaque. *)
+Lemma cong_is_includedP a b : reflect (order a b) (ZCongruence.is_included a b).
+Proof.
+  move: a b => [ra ma] [rb mb]. rewrite /ZCongruence.is_included /order.
+  case: (Z.eq_dec mb 0) => Hmb.
+  - subst mb. apply: (iffP andP).
+    + case=> [/Z.eqb_eq -> /Z.eqb_eq ->].
+      by split; exists 0; lia.
+    + case=> [[k Hk] [j Hj]]. split; apply/Z.eqb_eq; lia.
+  - rewrite /divisible. apply: (iffP andP).
+    + case=> [/Z.eqb_eq H1 /Z.eqb_eq H2].
+      by split; apply (Z.mod_divide _ _ Hmb).
+    + case=> [H1 H2].
+      by split; apply/Z.eqb_eq; apply (Z.mod_divide _ _ Hmb).
+Qed.
 
 (** * Concretization. *)
 
@@ -338,17 +356,47 @@ Qed.
 Definition cong_equiv (a1 a2 : zcongruence) : Prop :=
   order a1 a2 /\ order a2 a1.
 
+(** Mutual inclusion is the moduli being equal up to sign plus one
+    divisibility: with the moduli pinned down, the two residue conjuncts of
+    [order] say the same thing. *)
+Lemma cong_equiv_iff r1 m1 r2 m2 :
+  cong_equiv (r1, m1) (r2, m2) <-> ((m1 = m2 \/ m1 = - m2) /\ (m1 | r1 - r2)).
+Proof.
+  rewrite /cong_equiv /order; split.
+  - move=> [[Hd1 Hr1] [Hd2 Hr2]]. split; first by apply/Z_divide_antisym_pm.
+    by case: Hr2 => k Hk; exists (- k); lia.
+  - move=> [Hm Hd].
+    have [Hd1 Hd2] : (m2 | m1) /\ (m1 | m2) by apply/Z_divide_antisym_pm; lia.
+    split; split=> //; first by transitivity m1.
+    by case: Hd => k Hk; exists (- k); lia.
+Qed.
+
+(** and [ZCongruence.equiv] its boolean form: the characterisation above is
+    already the shape of the test, one case split apart ([divisible] wants a
+    non-zero modulus). *)
+Lemma cong_equivP a1 a2 : reflect (cong_equiv a1 a2) (ZCongruence.equiv a1 a2).
+Proof.
+  move: a1 a2 => [r1 m1] [r2 m2].
+  apply: (equivP _ (iff_sym (cong_equiv_iff r1 m1 r2 m2))).
+  rewrite /ZCongruence.equiv; case: (Z.eq_dec m1 0) => Hm1.
+  - subst m1; apply: (iffP andP).
+    + by case=> [/Z.eqb_eq -> /Z.eqb_eq ->]; split; [lia | exists 0; lia].
+    + by case=> [Hm [k Hk]]; split; apply/Z.eqb_eq; lia.
+  - rewrite /divisible; apply: (iffP andP).
+    + case=> [/orP Hor /Z.eqb_eq Hd]; split.
+      * by case: Hor => /Z.eqb_eq; lia.
+      * exact: (proj1 (Z.mod_divide _ _ Hm1) Hd).
+    + case=> [Hm Hd]; split.
+      * by apply/orP; case: Hm => Hm; [left | right]; apply/Z.eqb_eq; lia.
+      * by apply/Z.eqb_eq; apply (Z.mod_divide _ _ Hm1).
+Qed.
+
 Lemma conv_equiv1 (a1 a2 : zcongruence) :
   let (r1, m1) := a1 in
   let (r2, m2) := a2 in
   cong_equiv a1 a2 ->
   m1 = m2 \/ m1 = - m2.
-Proof.
-  move: a1 a2 => [r1 m1] [r2 m2] [[Hll _] [Hrr _]]. 
-  unfold order in *.
-  have H:= (Z.divide_antisym_abs _ _ Hll Hrr).
-  lia.
-Qed.
+Proof. by move: a1 a2 => [r1 m1] [r2 m2] /cong_equiv_iff [H _]. Qed.
 
 Lemma cong_join_compat_l a1 a2 : order a1 (cong_join a1 a2).
 Proof.
