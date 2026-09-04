@@ -1,0 +1,13 @@
+; Abstraction/ZCongruence — the congruence carrier (r, m) and its lattice
+; operations.
+(include_subdirs no)
+
+(library
+ (name rocqbottom_zcongruence)
+ (libraries zarith)
+ (modules ZCongruence ZCongruenceAPI)
+ (flags (:standard -w -a)))
+
+; Extraction writes into _build; this copies our modules into the source
+; tree on every build. 
+(copy_files (mode promote) (files ../extraction/driver/{ZCongruence,ZCongruenceAPI}.ml*))
