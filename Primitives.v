@@ -11,7 +11,7 @@
     TODO: bitvector types corresponding to [int], [Int64.t] etc.; and make sure
     we check all overflows. *)
 
-From Stdlib Require Import ZArith Lia.
+From Stdlib Require Import ZArith Lia ssreflect.
 
 Open Scope Z_scope.
 
@@ -73,6 +73,21 @@ Definition cdiv_non_zero (x y : Z) (Hy : y <> 0) : Z := - Z.div (- x) y.
 
 Arguments fdiv_non_zero : simpl never.
 Arguments cdiv_non_zero : simpl never.
+
+(** Floor modulo as the partial function it is in OCaml. Rocq's [Z.modulo]
+    is floor (rounds toward −∞); zarith's [Z.erem] is Euclidean, but the two
+    agree when the divisor is positive, which is the only case used here. *)
+Definition mod_positive (x y : Z) (Hy : 0 < y) : Z := Z.modulo x y.
+
+Arguments mod_positive : simpl never.
+
+(** Divisibility test, for the congruence tests ([cong_div], [cong_quot],
+    [may_be_true_eqb]). Every division convention (truncated, euclidian) puts
+    the same multiples of [b] in the remainder, so *whether* it is zero does not
+    depend on the convention. *)
+Definition divisible (a b : Z) (Hb : b <> 0) : bool := Z.eqb (Z.modulo a b) 0.
+
+Arguments divisible : simpl never.
 
 (** Integer square root as the partial function it is in OCaml: the proof
     erases, so this extracts to zarith's [Z.sqrt] itself.  Rocq's [Z.sqrt] is

@@ -158,6 +158,14 @@ Extract Inlined Constant rem_non_zero => "Z.rem".
     non-zeroness a hypothesis rather than a guard, exactly as above. *)
 Extract Inlined Constant fdiv_non_zero => "Z.fdiv".
 Extract Inlined Constant cdiv_non_zero => "Z.cdiv".
+(** Floor modulo at a positive divisor. Rocq's [Z.modulo] is floor; zarith's
+    [Z.erem] is Euclidean, and the two agree when the divisor is positive,
+    which is the only case the sites use (a [Z.abs] of a nonzero, or a power
+    of two). *)
+Extract Inlined Constant mod_positive => "Z.erem".
+(** Divisibility test, total on both sides: [Z.divisible a b] is [b | a] with
+    [b = 0] accepted, exactly [Z.modulo a b = 0]. *)
+Extract Inlined Constant divisible => "Z.divisible".
 
 (** ** Bits
 
