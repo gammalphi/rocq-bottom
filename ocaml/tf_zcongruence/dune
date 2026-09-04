@@ -1,0 +1,32 @@
+; Transfer_function/ZCongruence — the forward transfer functions over the
+; congruence abstraction, plus ZCongruenceTransferAPI, the GOAL-facing
+; export layer.
+;
+; Kept apart from ../zcongruence for the same reason ../tf_zinterval is kept
+; apart from ../zinterval: a transfer-function library is indexed by the
+; *set* of abstractions it relates, not by one.
+;
+; -open: the generated sources say plain `open AbstractionCombination`,
+; because in Rocq that is a sibling module, not a qualified path. Opening
+; the dependency library-wide resolves those names without post-processing
+; the extracted code. Each -open corresponds to one Require in the .v.
+
+(include_subdirs no)
+
+(library
+ (name rocqbottom_tf_zcongruence)
+ ; abstractioncombination for [WithBottom.with_bottom], the result type of
+ ; the two partial operations; quadrivalent for the comparisons' result.
+ (libraries zarith rocqbottom_abstractioncombination
+            rocqbottom_quadrivalent rocqbottom_zcongruence)
+ (modules ZCongruenceOps ZCongruenceTransferAPI)
+ (flags (:standard -w -a
+         -open Rocqbottom_abstractioncombination
+         -open Rocqbottom_quadrivalent
+         -open Rocqbottom_zcongruence)))
+
+; Extraction writes into _build; this copies our modules into the source
+; tree on every build. (mode promote) means `dune build` overwrites them,
+; so a hand-edit does not survive and a proof change shows up as a plain
+; `git diff` — git is the record of what the OCaml is supposed to be.
+(copy_files (mode promote) (files ../extraction/driver/{ZCongruenceOps,ZCongruenceTransferAPI}.ml*))

@@ -1,0 +1,29 @@
+open AbstractionCombination
+open Quadrivalent
+open ZCongruence
+
+val cong_add : zcongruence -> zcongruence -> zcongruence
+
+val cong_opp : zcongruence -> zcongruence
+
+val cong_sub : zcongruence -> zcongruence -> zcongruence
+
+val cong_mul : zcongruence -> zcongruence -> zcongruence
+
+val cong_div :
+  zcongruence -> zcongruence -> zcongruence WithBottom.with_bottom
+
+val quot_gcd_progression : Z.t -> Z.t -> Z.t -> Z.t
+
+val quot_gcd_compute : Z.t -> Z.t -> Z.t -> Z.t
+
+val cong_quot :
+  zcongruence -> zcongruence -> zcongruence WithBottom.with_bottom
+
+val cong_le : zcongruence -> zcongruence -> quadrivalent
+
+val may_be_true_eqb : Z.t -> Z.t -> Z.t -> Z.t -> bool
+
+val may_be_false_eqb : Z.t -> Z.t -> Z.t -> Z.t -> bool
+
+val cong_eqb : zcongruence -> zcongruence -> quadrivalent
