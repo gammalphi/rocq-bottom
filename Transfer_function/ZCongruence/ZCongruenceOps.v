@@ -6,7 +6,7 @@
    STATUS: add, opp, sub (AddTheory), mul (MulTheory), div (DivTheory),
    quot (QuotTheory), le (LeTheory), eqb (EqbTheory). *)
 
-From Stdlib Require Import ZArith Bool.
+From Stdlib Require Import ZArith Bool Lia.
 Require Import Primitives.
 Require Import AbstractionCombination Quadrivalent.
 Require Import ZCongruence.
@@ -49,21 +49,38 @@ Definition cong_mul (a1 a2 : zcongruence) : zcongruence :=
   let (r2, m2) := a2 in
   (r1 * r2, Z.gcd (Z.gcd (r1 * m2) (r2 * m1)) (m1 * m2)).
 
+(** The obligations left by the [_]s below are arithmetic facts one unfolded.
+    [assumption] comes first and is not redundant with [lia]: [lia] produces
+    abstract constants. *)
+#[local] Obligation Tactic :=
+  intros; repeat match goal with x := _ |- _ => unfold x in * end;
+  unfold mod_positive in *;
+  solve [ assumption
+        | lia
+        | match goal with
+          | |- context [?a mod ?b] => pose proof (Z.mod_pos_bound a b ltac:(lia)); lia
+          end ].
+
 (** * Z.div (floor division). See [DivTheory.v]. *)
 
 (** [cong_div] now returns a [WithBottom]-wrapped result so that the case
     where the divisor abstraction is exactly {0} (no valid divisor under
     the partial semantics) can be represented as [Bot]. *)
-Definition cong_div (a1 a2 : zcongruence) : WithBottom.with_bottom zcongruence :=
+Program Definition cong_div (a1 a2 : zcongruence) : WithBottom.with_bottom zcongruence :=
   let (r1, m1) := a1 in
   let (r2, m2) := a2 in
   if m2 =? 0 then
-    if r2 =? 0 then WithBottom.Bot                          (* divisor_zero *)
-    else if m1 mod r2 =? 0 then WithBottom.NotBot (r1 / r2, m1 / r2)  (* const_divides *)
-    else WithBottom.NotBot (0, 1)                           (* const_pos/neg (top) *)
+    match Z.eq_dec r2 0 return WithBottom.with_bottom zcongruence with
+    | left _ => WithBottom.Bot (* divisor_zero *)
+    | right Hr2 =>
+        if divisible m1 r2 _ then
+          WithBottom.NotBot (fdiv_non_zero r1 r2 _, fdiv_non_zero m1 r2 _)  (* const_divides *)
+        else WithBottom.NotBot (0, 1) (* const_pos/neg (top) *)
+    end
   else
-    if (m1 =? 0) && (r1 =? 0) then WithBottom.NotBot (0, 0) (* dividend_zero *)
-    else WithBottom.NotBot (0, 1).                          (* nonconstant_divisor (top) *)
+    if (m1 =? 0) && (r1 =? 0)
+    then WithBottom.NotBot (0, 0) (* dividend_zero *)
+    else WithBottom.NotBot (0, 1). (* nonconstant_divisor (top) *)
 
 (** * Z.quot (truncating division). See [QuotTheory.v]. *)
 
@@ -75,9 +92,9 @@ Definition cong_div (a1 a2 : zcongruence) : WithBottom.with_bottom zcongruence :
     - if [d ≤ ar < d + step]: a single term [d], contribute [ar / d];
     - if [d + step ≤ ar]: at least two terms; the gcd collapses to [1]
       (some term lies in [(ar/2, ar]] with quotient [1]). *)
-Definition quot_gcd_progression (ar d step : Z) : Z :=
+Program Definition quot_gcd_progression (ar d step : Z) (Hd : 1 <= d) (Hstep : 1 <= step) : Z :=
   if ar <? d then 0
-  else if ar <? d + step then ar / d
+  else if ar <? d + step then fdiv_non_zero ar d _
   else 1.
 
 (* Note: examples of interesting runs:
@@ -87,34 +104,38 @@ Definition quot_gcd_progression (ar d step : Z) : Z :=
 
 (** GCD of all |r1|-div-|c| for nonzero c ∈ γ(r2, m2) with |c| ≤ |r1|.
     Returns 0 when no such c exists (D2a case). *)
-Definition quot_gcd_compute (r1 r2 m2 : Z) : Z :=
+Program Definition quot_gcd_compute (r1 r2 m2 : Z) (Hm2 : m2 <> 0) : Z :=
   let ar := Z.abs r1 in
   let am := Z.abs m2 in
-  let rm := r2 mod am in
-  if rm =? 0 then
-    quot_gcd_progression ar am am
-  else
-    (** This could be replaced by a case split:
-        - Either one of the quot_gcd_progression is 0 (we take the other);
-        - Otherwise, it returns a value in {1;2;3}, and the end result is 2
-          only if both are 2. *)
-    Z.gcd (quot_gcd_progression ar rm am)
-          (quot_gcd_progression ar (am - rm) am).
-Definition cong_quot (a1 a2 : zcongruence) : WithBottom.with_bottom zcongruence :=
+  let rm := mod_positive r2 am _ in
+  match Z.eq_dec rm 0 return Z with
+  | left _ =>
+      quot_gcd_progression ar am am _ _
+  | right Hrm =>
+      (** This could be replaced by a case split:
+          - Either one of the quot_gcd_progression is 0 (we take the other);
+          - Otherwise, it returns a value in {1;2;3}, and the end result is 2
+            only if both are 2. *)
+      Z.gcd (quot_gcd_progression ar rm am _ _)
+            (quot_gcd_progression ar (am - rm) am _ _)
+  end.
+Program Definition cong_quot (a1 a2 : zcongruence) : WithBottom.with_bottom zcongruence :=
   let (r1, m1) := a1 in
   let (r2, m2) := a2 in
-  if m2 =? 0 then
-    match Z.eq_dec r2 0 with
-    | left _ => WithBottom.Bot                                   (* divisor_zero *)
-    | right Hr2 =>
-        if (m1 =? 0) || ((m1 mod r2 =? 0) && (r1 mod r2 =? 0)) then
-          WithBottom.NotBot (quot_non_zero r1 r2 Hr2, quot_non_zero m1 r2 Hr2)  (* const_divides *)
-        else WithBottom.NotBot (0, 1)                            (* top (const_pos/neg) *)
-    end
-  else
-    if m1 =? 0 then
-      WithBottom.NotBot (0, quot_gcd_compute r1 r2 m2)           (* D2a / gcd case *)
-    else WithBottom.NotBot (0, 1).                               (* top (m1 ≠ 0) *)
+  match Z.eq_dec m2 0 return WithBottom.with_bottom zcongruence with
+  | left _ =>
+      match Z.eq_dec r2 0 return WithBottom.with_bottom zcongruence with
+      | left _ => WithBottom.Bot                                   (* divisor_zero *)
+      | right Hr2 =>
+          if (m1 =? 0) || (divisible m1 r2 _ && divisible r1 r2 _) then
+            WithBottom.NotBot (quot_non_zero r1 r2 _, quot_non_zero m1 r2 _)  (* const_divides *)
+          else WithBottom.NotBot (0, 1)                            (* top (const_pos/neg) *)
+      end
+  | right Hm2 =>
+      if m1 =? 0 then
+        WithBottom.NotBot (0, quot_gcd_compute r1 r2 m2 _)         (* D2a / gcd case *)
+      else WithBottom.NotBot (0, 1)                                (* top (m1 ≠ 0) *)
+  end.
 
 (** * Z.leb. See [LeTheory.v]. *)
 
@@ -145,7 +166,10 @@ Definition cong_le (a1 a2 : zcongruence) : quadrivalent :=
 
 Definition may_be_true_eqb (r1 m1 r2 m2 : Z) : bool :=
   let g := Z.gcd m1 m2 in
-  if g =? 0 then r1 =? r2 else (r2 - r1) mod g =? 0.
+  match Z.eq_dec g 0 with
+  | left _ => r1 =? r2
+  | right Hg => divisible (r2 - r1) g Hg
+  end.
 
 Definition may_be_false_eqb (r1 m1 r2 m2 : Z) : bool :=
   negb ((m1 =? 0) && (m2 =? 0) && (r1 =? r2)).
