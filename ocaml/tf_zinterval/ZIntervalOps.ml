@@ -26,6 +26,23 @@ let add_const_bound k = function
 let itv_add_const k i =
   ((add_const_bound k (fst i)), (add_const_bound k (snd i)))
 
+(** val itv_abs_min : interval -> Z.t option **)
+
+let itv_abs_min = function
+| (w, w0) ->
+  (match w with
+   | WithTop.Top ->
+     (match w0 with
+      | WithTop.Top -> None
+      | WithTop.NotTop h -> if Z.lt h Z.zero then Some (Z.neg h) else None)
+   | WithTop.NotTop l ->
+     (match w0 with
+      | WithTop.Top -> if Z.lt Z.zero l then Some l else None
+      | WithTop.NotTop h ->
+        if Z.lt Z.zero l
+        then Some l
+        else if Z.lt h Z.zero then Some (Z.neg h) else None))
+
 (** val interval_add : interval -> interval -> interval **)
 
 let interval_add i2 i1 =
