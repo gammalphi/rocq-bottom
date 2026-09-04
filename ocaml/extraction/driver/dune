@@ -20,4 +20,7 @@
                     ZIntervalTransferAPI ZIntervalBackwardOps BitOpBackwardOps
                     BackwardInterface BackwardMulOps BackwardRemOps
                     BackwardShiftOps BitwiseOps
+                    ZCongruence ZCongruenceAPI
+                    ZCongruenceOps ZCongruenceTransferAPI
+                    ZIntervalCongruence ZIntervalCongruenceOps
  ))

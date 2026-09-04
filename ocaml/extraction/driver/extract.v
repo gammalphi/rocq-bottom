@@ -38,6 +38,10 @@ From RocqBottom Require Import Transfer_function.ZInterval.BackwardRemOps.
 From RocqBottom Require Import Transfer_function.ZInterval.BackwardShiftOps.
 From RocqBottom Require Import Transfer_function.ZInterval.ZIntervalBackwardOps.
 From RocqBottom Require Import Transfer_function.ZInterval.ZIntervalTransferAPI.
+From RocqBottom Require Import ZCongruence ZCongruenceTheory ZCongruenceAPI.
+From RocqBottom Require Import Transfer_function.ZCongruence.ZCongruenceOps.
+From RocqBottom Require Import Transfer_function.ZCongruence.ZCongruenceTransferAPI.
+From RocqBottom Require Import ZIntervalCongruence ZIntervalCongruenceOps.
 
 
 (** * Generic inlining
@@ -142,7 +146,7 @@ Separate Extraction
 
   (* ZIntervalAPI: combines computations and proofs in a single API conforming
      to NONEMPTY_ABSTRACT_LATTICE. Members are listed one by one on purpose:
-     rooting the whole module also extracts [gamma_ne]/[gamma_pe] snf and
+     rooting the whole module also extracts [gamma_ne]/[gamma_pe] and
      dependencies. *)
   ZIntervalAPI.non_empty ZIntervalAPI.possibly_empty
   ZIntervalAPI.singleton ZIntervalAPI.is_included
@@ -170,5 +174,20 @@ Separate Extraction
   BackwardShiftOps.impl_backward_interval_shiftr_capped
   ZIntervalBackwardOps.impl_backward_interval_eqb
   ZIntervalBackwardOps.impl_backward_interval_leb
-  ZIntervalBackwardOps.impl_backward_interval_ltb.
+  ZIntervalBackwardOps.impl_backward_interval_ltb
+  (* ZCongruenceAPI: the congruence abstraction as a
+     NONEMPTY_ABSTRACT_JOIN_SEMILATTICE. . *)
+  ZCongruenceAPI.non_empty ZCongruenceAPI.possibly_empty
+  ZCongruenceAPI.singleton ZCongruenceAPI.is_included
+  ZCongruenceAPI.is_non_empty ZCongruenceAPI.to_non_empty
+  ZCongruenceAPI.equiv ZCongruenceAPI.join
+
+  (* ZCongruence / ZIntervalCongruence raw ops. *)
+  ZCongruenceOps.cong_add ZCongruenceOps.cong_opp ZCongruenceOps.cong_sub
+  ZCongruenceOps.cong_mul ZCongruenceOps.cong_div ZCongruenceOps.cong_quot
+  ZCongruenceOps.cong_le ZCongruenceOps.cong_eqb
+  ZCongruenceTransferAPI.Forward
+  ZIntervalCongruenceOps.add_raw ZIntervalCongruenceOps.lor_raw
+  ZIntervalCongruenceOps.land_raw ZIntervalCongruenceOps.rem_raw
+  ZIntervalCongruenceOps.quot_raw.
 
