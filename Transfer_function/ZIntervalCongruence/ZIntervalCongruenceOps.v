@@ -126,8 +126,7 @@ Definition land_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
     within a single [Z.quot _ n] block (both endpoints have quotient [q]).
     In that case [Z.rem _ n] is the affine map [c2 ↦ c2 - n*q] over
     [γ a2], whose best interval is [fst a2] shifted by [-(n*q)] — the
-    shift itself is [itv_add_const], shared with the plain-interval rem
-    via [ZIntervalOps.v]. *)
+    shift itself is [itv_add_const] ([ZIntervalOps.v]).  *)
 Definition const_block (a2 a1 : zintervalcongruence) : option (Z * Z) :=
   match ZInterval.is_singleton (fst a1) with
   | Some n =>
