@@ -393,9 +393,16 @@ Module Type NONEMPTY_ABSTRACT_DOMAIN.
   Parameter singleton_sound : forall k, (k ∈ gamma_ne (singleton k)).
 End NONEMPTY_ABSTRACT_DOMAIN.
 
-Module Type NONEMPTY_ABSTRACT_LATTICE.
+Module Type NONEMPTY_ABSTRACT_JOIN_SEMILATTICE.
   Include NONEMPTY_ABSTRACT_DOMAIN.
   Parameter equiv : non_empty -> non_empty -> bool.
   Parameter join : non_empty -> non_empty -> non_empty.
+End NONEMPTY_ABSTRACT_JOIN_SEMILATTICE.
+
+(* [meet] returns a [possibly_empty]: two non-empty elements can have an empty
+   intersection. Congruences stop at the semilattice above, having no way to
+   represent that empty (see [Abstraction/ZCongruence/ZCongruenceAPI.v]). *)
+Module Type NONEMPTY_ABSTRACT_LATTICE.
+  Include NONEMPTY_ABSTRACT_JOIN_SEMILATTICE.
   Parameter meet : non_empty -> non_empty -> possibly_empty.
 End NONEMPTY_ABSTRACT_LATTICE.
