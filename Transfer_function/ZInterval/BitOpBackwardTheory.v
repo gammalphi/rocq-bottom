@@ -1786,8 +1786,7 @@ Qed.
    construction, with no reduction step to tighten bounds against mask or the
    other way round. It is *not* [α]-completeness: no abstraction of the
    operands records their interiors, so [best] stays the ceiling on the product
-   exactly as it does on the interval component
-   ([todo/bitop_backward_product.md]). *)
+   exactly as it does on the interval component. *)
 Theorem bitop_backward_full_spec
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : BitWin)
   (q : Result) :

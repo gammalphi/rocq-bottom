@@ -106,8 +106,7 @@ Definition impl_backward_itv_solve {I0 : Type}
 (** One function computing BOTH solve sets, for an operation whose two
     refinements come out of the same computation. The bitwise triple is the
     case: its digit-DP produces the two operands' bounds from a single scan,
-    and splitting that into two functions would run the scan twice
-    ([todo/bitop_backward_fuse_passes.md]). *)
+    and splitting that into two functions would run the scan twice. *)
 Definition impl_backward_itv_pair {I0 : Type}
   (solve : nb_interval -> nb_interval -> I0 -> interval * interval)
   (i2 i1 : nb_interval) (i0 : I0) : itv_binary_result :=

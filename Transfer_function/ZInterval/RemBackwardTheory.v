@@ -12,9 +12,8 @@
    characterization of the same per-divisor image; the two developments rest
    independently on their own.
 
-   STATUS: complete.  The soundness, bestness and bottom results are listed in
-   [todo/done-backward_rem_best.md]; the witness at the shipped fuel is the
-   [Example] at the end of this file. *)
+   STATUS: complete.  The witness at the shipped fuel is the [Example] at the
+   end of this file. *)
 
 From Stdlib Require Import ZArith Lia Zquot.
 Require Import ssreflect ssrbool ssrfun.

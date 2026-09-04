@@ -580,7 +580,7 @@ Proof. move: i0 im => [a0 b0] [iml imh]. exact: mul_div_hull_neg_covers_bounds. 
     exactly when [B(n)] meets [- P]. A negative half therefore negates its
     partner once, in [mul_scan_hull_neg], and the scans stay magnitude-only.
     Skipping that negation is *unsound*, not merely imprecise: measured, it
-    loses on 27% of random boxes (`status/backward_mul_h3_experiment.md`). *)
+    loses on 27% of random boxes. *)
 Definition mul_feasibleb (i0 P : interval) (c : Z) (Hc : c <> 0) : bool :=
   ZInterval.intersects P (mul_block i0 c Hc).
 

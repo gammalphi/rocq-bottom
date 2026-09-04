@@ -2730,8 +2730,8 @@ End Split_at_zero.
 
 (** * Infinite bounds.
 
-    Two experiments settled the design before any of this was written (see
-    `status/intervalbitw.md`): boundedness of the image is a clean predicate on
+    Two experiments settled the design before any of this was written:
+    boundedness of the image is a clean predicate on
     the four bounds, and on the bounded side truncating [Top] to a large finite
     value gives the *correct* finite extreme. So the two components are handled
     separately — [Top] when unbounded, the truncated finite answer otherwise.
@@ -3026,8 +3026,8 @@ End Lor_absorb.
 
 (** * Reading the boundedness flags back off the intervals.
 
-    [lor_low_top] and [lor_high_top] are the eight-row rule of
-    `status/intervalbitw.md` written as booleans; here they are turned into the
+    [lor_low_top] and [lor_high_top] are the eight-row boundedness rule
+    written as booleans; here they are turned into the
     unboundedness witnesses that [glbtop_top_of_unbounded] and
     [lubtop_top_of_unbounded] consume. *)
 
@@ -4581,19 +4581,7 @@ Section Max_lxor.
 
 End Max_lxor.
 
-(** * [min_lxor_z], and [Z.lxor] on non-negative intervals.
-
-    `status/intervalbitw.md` used to say [lxor] "gets nothing from the [wcompl_z]
-    duality … so it needs its own combining step throughout". The premise is
-    right and the conclusion is wrong. [wcompl_z n z = z ^ ones n], so
-
-        wcompl_z n (x ^ y) = (x ^ y) ^ ones n = (x ^ ones n) ^ y = (wcompl_z n x) ^ y
-
-    and [wcompl_z] is an antitone involution of the window. So the minimum still
-    falls out of the maximum — the difference from [lor]/[land] is only that
-    complementation leaves the *operation* alone and complements one
-    *argument*, instead of swapping the two operations by De Morgan. Only the
-    left interval moves, which is one fewer moving part than [min_lor_z]. *)
+(** * [min_lxor_z], and [Z.lxor] on non-negative intervals.  *)
 
 Section Min_lxor.
 

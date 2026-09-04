@@ -4,8 +4,7 @@
 (* All transfer functions now live in Transfer_function/ZInterval/; what is
    left here is the abstraction itself, the generic α-machinery the operation
    proofs share, and the [classify] inversion lemmas. Each operation's
-   strongest result is stated in the header of the file that proves it, and
-   status/zinterval.md is the map across them.
+   strongest result is stated in the header of the file that proves it.
 
    NOTE: this file still bundles the computational core of the abstraction
    (the extractable lattice/bound definitions) and its mathematical theory.

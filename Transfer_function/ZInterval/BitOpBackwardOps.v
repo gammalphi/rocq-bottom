@@ -55,8 +55,7 @@
    Both operands come out of the *same* scan. Each transition already has the
    digits of both in hand, so a second aggregate quadruple in [Reach] costs
    eight accumulator updates per transition instead of four, against a whole
-   second traversal of the table — measured at 1.5x ([status/zinterval.md],
-   [todo/bitop_backward_fuse_passes.md]). *)
+   second traversal of the table — measured at 1.5x. *)
 
 From Stdlib Require Import Bool ZArith Lia List.
 (* [WithTop.with_top], for the [Top] layer at the end of the file. [ZInterval]
@@ -398,8 +397,7 @@ Definition reach_zero : Reach :=
 Definition dp_init : Table := (bitflags_init, reach_zero) :: nil.
 
 (** The eight aggregates of the two refinements: the bounds pairs the interface
-    consumes, plus the OR/AND of each solution set — the product-answer half
-    ([todo/bitop_backward_product.md]). *)
+    consumes, plus the OR/AND of each solution set — the product-answer half. *)
 Definition bitop_backward_full (op : nat -> bool -> bool -> bool)
   (nbits : nat) (win : BitWin) : option Result :=
   reach_extremes (dp_fold op nbits win dp_init).
@@ -412,8 +410,7 @@ Definition bitop_backward_full (op : nat -> bool -> bool -> bool)
     the two projections of one solution set, and every transition of the
     automaton already has both digits in hand, so the second traversal the
     earlier "run the left one on the swapped window" formulation needed bought
-    nothing but a second pass over the table. Measured at 1.5x
-    ([status/zinterval.md]). *)
+    nothing but a second pass over the table. Measured at 1.5x. *)
 Definition bitop_backward_pair (op : nat -> bool -> bool -> bool)
   (nbits : nat) (win : BitWin) : option ((Z * Z) * (Z * Z)) :=
   match bitop_backward_full op nbits win with
