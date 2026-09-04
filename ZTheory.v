@@ -109,6 +109,14 @@ Proof.
   - move=> [k Hk]. exists (k * t'). rewrite Hk. ring.
 Qed.
 
+(** Mutual divisibility pins a pair down to a sign. *)
+Lemma Z_divide_antisym_pm (a b : Z) : ((a | b) /\ (b | a)) <-> (a = b \/ a = - b).
+Proof.
+  split.
+  - by move=> [H1 H2]; have := Z.divide_antisym_abs _ _ H1 H2; lia.
+  - by move=> [->|->]; split; [exists 1 | exists 1 | exists (-1) | exists (-1)]; lia.
+Qed.
+
 (** * Sign parts of a set of integers.
 
     The four ways a set of integers is cut at zero.  The [strictly_] pair
