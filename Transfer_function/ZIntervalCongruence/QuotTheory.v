@@ -851,7 +851,7 @@ Lemma nb_cong_alpha (x : non_bottom_zic) :
   IsAlpha (A:=cong_ad) (snd (rd_car x)) (γ[collapsed_ad] (rd_car x)).
 Proof.
   case: x => [[[i c] n] m] /=.
-  have Hmr := proj1 (mr_nonempty_iff_prod (i, c) n) m.
+  have Hmr := proj1 (maximally_reduced_nonempty_iff_prod (i, c) n) m.
   have Ha : IsAlpha (A:=prod_ajsl) (i, c) (γ[prod_ajsl] (i, c))
     by apply/is_alpha_iff_best_abstraction.
   by have [_ Hc] := proj1 (Conjunction.is_alpha_pair_iff itv cong_ajsl i c _) Ha.
@@ -957,7 +957,7 @@ Lemma nb_itv_alpha (x : non_bottom_zic) :
   IsAlpha (A:=itv) (fst (rd_car x)) (γ[collapsed_ad] (rd_car x)).
 Proof.
   case: x => [[[i c] n] m] /=.
-  have Hmr := proj1 (mr_nonempty_iff_prod (i, c) n) m.
+  have Hmr := proj1 (maximally_reduced_nonempty_iff_prod (i, c) n) m.
   have Ha : IsAlpha (A:=prod_ajsl) (i, c) (γ[prod_ajsl] (i, c))
     by apply/is_alpha_iff_best_abstraction.
   by have [Hi _] := proj1 (Conjunction.is_alpha_pair_iff itv cong_ajsl i c _) Ha.

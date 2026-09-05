@@ -76,7 +76,7 @@ Qed.
     Core lemma, stated at the base [prod_ajsl]; both L2 and L3 consume
     it. The non-emptiness hypotheses are exactly what
     [add_raw_alpha_complete_prod] needs, so there are no bottom cases. *)
-Lemma add_raw_preserves_mr (a2 a1 : prod_ajsl) :
+Lemma add_raw_preserves_maximally_reduced (a2 a1 : prod_ajsl) :
   nonempty_pred a2 -> nonempty_pred a1 ->
   MaximallyReduced (A:=prod_ajsl) a2 -> MaximallyReduced (A:=prod_ajsl) a1 ->
   MaximallyReduced (A:=prod_ajsl) (add_raw a2 a1).
@@ -101,23 +101,23 @@ Definition add_nonempty : nonempty_prod_ajsl -> nonempty_prod_ajsl -> nonempty_p
   NonEmpty.nonempty_lift_total_binary prod_ajsl nonempty_pred
     (fun a => iff_refl _) add_raw Z.add (Hsound := add_raw_sound_prod).
 
-(** [mr_nonempty_iff_prod] (maximal reduction coincides on the
+(** [maximally_reduced_nonempty_iff_prod] (maximal reduction coincides on the
     [nonempty_prod_ajsl] subtype and the base [prod_ajsl]) lives in
     [ZIntervalCongruenceTheory]. *)
 
 (** [add] preserves maximal reduction on [nonempty_prod_ajsl] — thin wrapper
-    of [add_raw_preserves_mr] through the bridge. No bottom cases. *)
+    of [add_raw_preserves_maximally_reduced] through the bridge. No bottom cases. *)
 Lemma add_reduced_closure (x y : nonempty_prod_ajsl) :
   MaximallyReduced (A:=nonempty_prod_ajsl) x -> MaximallyReduced (A:=nonempty_prod_ajsl) y ->
   MaximallyReduced (A:=nonempty_prod_ajsl) (add_nonempty x y).
 Proof.
   move: x y => [ax px] [ay py] Hmrx Hmry.
-  apply/(mr_nonempty_iff_prod (add_raw ax ay)).
-  apply: add_raw_preserves_mr.
+  apply/(maximally_reduced_nonempty_iff_prod (add_raw ax ay)).
+  apply: add_raw_preserves_maximally_reduced.
   - exact: px.
   - exact: py.
-  - exact: (proj1 (mr_nonempty_iff_prod ax px) Hmrx).
-  - exact: (proj1 (mr_nonempty_iff_prod ay py) Hmry).
+  - exact: (proj1 (maximally_reduced_nonempty_iff_prod ax px) Hmrx).
+  - exact: (proj1 (maximally_reduced_nonempty_iff_prod ay py) Hmry).
 Qed.
 
 (** [add] on the maximally-reduced subtype [non_bottom_zic] (L2). This is
@@ -169,8 +169,8 @@ Lemma add_reduced_best :
     (collecting_binary_forward Z.add).
 Proof.
   move=> [[a2 n2] m2] [[a1 n1] m1].
-  have Hmr2 := proj1 (mr_nonempty_iff_prod a2 n2) m2.
-  have Hmr1 := proj1 (mr_nonempty_iff_prod a1 n1) m1.
+  have Hmr2 := proj1 (maximally_reduced_nonempty_iff_prod a2 n2) m2.
+  have Hmr1 := proj1 (maximally_reduced_nonempty_iff_prod a1 n1) m1.
   have [Hover Hopt] :=
     proj1 (best_abstraction_iff _ _) (add_raw_best_prod a2 a1 n2 n1 Hmr2 Hmr1).
   apply/best_abstraction_iff. split.

@@ -1047,7 +1047,7 @@ Definition nb_car (x : non_bottom_zic) : prod_ajsl := proj1_sig (proj1_sig x).
 (** Maximal reduction coincides on the [nonempty_prod_ajsl] subtype and
     the base [prod_ajsl]: an over-approximation of a non-empty set is
     itself non-empty, so the optimality quantifier loses nothing. *)
-Lemma mr_nonempty_iff_prod (a : prod_ajsl) (p : nonempty_pred a) :
+Lemma maximally_reduced_nonempty_iff_prod (a : prod_ajsl) (p : nonempty_pred a) :
   MaximallyReduced (A:=nonempty_prod_ajsl) (exist _ a p) <->
   MaximallyReduced (A:=prod_ajsl) a.
 Proof.
@@ -1066,7 +1066,7 @@ Qed.
 (** Any [prod_ajsl] competitor over-approximating a non-empty γ is itself
     non-empty, hence a [cbot_ajsl] element — so [cbot]-maximal-reduction
     transports back to [prod_ajsl]-maximal-reduction. *)
-Lemma cbot_mr_nonempty (x : cbot_ajsl) :
+Lemma cbot_maximally_reduced_nonempty (x : cbot_ajsl) :
   (exists c, c ∈ γ[prod_ajsl] (`x)) ->
   MaximallyReduced (A:=cbot_ajsl) x ->
   MaximallyReduced (A:=prod_ajsl) (`x).
@@ -1105,8 +1105,8 @@ Proof.
              (zic_car z) (proj2_sig (proj1_sig z))).
     by move/negbTE: Hnb => ->. }
   refine (exist _ (exist _ (zic_car z) Hne) _).
-  apply/(mr_nonempty_iff_prod (zic_car z) Hne).
-  exact: (cbot_mr_nonempty (proj1_sig z) Hne (proj2_sig z)).
+  apply/(maximally_reduced_nonempty_iff_prod (zic_car z) Hne).
+  exact: (cbot_maximally_reduced_nonempty (proj1_sig z) Hne (proj2_sig z)).
 Defined.
 
 (** ** Landing a raw result into [zic] via [reduce].
@@ -1121,7 +1121,7 @@ Defined.
 
 (** For a γ-non-empty element the [CollapsedBottom] order does not change
     maximal reduction: the collapse only re-orders γ-empty elements. *)
-Lemma collapsed_mr_nonempty (p : prod_ajsl) :
+Lemma collapsed_maximally_reduced_nonempty (p : prod_ajsl) :
   (exists c, c ∈ γ[prod_ajsl] p) ->
   MaximallyReduced (A:=collapsed_ad) p <-> MaximallyReduced (A:=prod_ajsl) p.
 Proof.
@@ -1254,8 +1254,8 @@ Qed.
     [m | h - r]). Such a pair is exactly an [RS_interval] shape, so it is
     maximally reduced on [collapsed_ad] ([RS_interval_maximally_reduced]);
     being non-empty, this transports down to [prod_ajsl]
-    ([collapsed_mr_nonempty]) and then to the subtype
-    ([mr_nonempty_iff_prod]). *)
+    ([collapsed_maximally_reduced_nonempty]) and then to the subtype
+    ([maximally_reduced_nonempty_iff_prod]). *)
 Lemma interval_cong_maximally_reduced (l h r m : Z)
   (p : nonempty_pred ((WithTop.NotTop l, WithTop.NotTop h), (r, m))) :
   0 < m -> (m | l - r) -> (m | h - r) -> l < h ->
@@ -1263,8 +1263,8 @@ Lemma interval_cong_maximally_reduced (l h r m : Z)
     (exist _ ((WithTop.NotTop l, WithTop.NotTop h), (r, m)) p).
 Proof.
   move=> Hm Hl Hh Hlh.
-  apply (proj2 (mr_nonempty_iff_prod _ p)).
-  apply (proj1 (collapsed_mr_nonempty
+  apply (proj2 (maximally_reduced_nonempty_iff_prod _ p)).
+  apply (proj1 (collapsed_maximally_reduced_nonempty
                   ((WithTop.NotTop l, WithTop.NotTop h), (r, m)) p)).
   exact: (RS_interval_maximally_reduced
             (WithTop.NotTop l) (WithTop.NotTop h) r m Hm Hl Hh Hlh).
