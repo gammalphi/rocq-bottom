@@ -30,14 +30,17 @@
    [best_abstraction_is_optimal_reduction] (the "α ∘ γ" recipe).
 
    STATUS: reduce: best abstraction — the maximal/optimal reduction,
-   via the α∘γ recipe ([reduce_best_abstraction], [reduce_final_best]).
-   Domains [zic] / [non_bottom_zic]: sound + JoinIsLUB.
-   [is_singleton]: sound. *)
+   via the α∘γ recipe ([reduce_best_abstraction], [reduce_zic_best]).
+   Domains [zic] / [non_bottom_zic]: sound + JoinIsLUB, members
+   characterised by [zic_pred] (MR, hence γ-non-empty by
+   [maximally_reduced_prod_nonempty], or [is_bottom]; emptiness decidable on [zic]
+   by [zic_gamma_empty_is_bottomb]). [is_singleton]: sound. *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool.
+Require ZInterval ZCongruence.
 Require Import base Abstraction AbstractLattice
-  AbstractionCombination ZInterval ZIntervalTheory ZCongruence ZCongruenceTheory
+  AbstractionCombination ZIntervalTheory ZCongruenceTheory
   ZIntervalCongruence.
 
 Open Scope Z_scope.
@@ -96,7 +99,7 @@ Qed.
     interval being bottom). *)
 
 Definition is_bottom (p : collapsed_ad) : Prop :=
-  let '(i, _) := p in ~ non_bottom i.
+  let '(i, _) := p in ~ ZInterval.non_bottom i.
 
 
 Lemma is_bottombP p : reflect (is_bottom p) (is_bottomb p).
@@ -108,7 +111,7 @@ Qed.
 
 Lemma is_bottom_bottom : is_bottom bottom.
 Proof.
-  rewrite /is_bottom /bottom /non_bottom /=. lia.
+  rewrite /is_bottom /bottom /ZInterval.non_bottom /=. lia.
 Qed.
   
 Lemma is_bottom_gamma_empty p :
@@ -189,7 +192,7 @@ Qed.
 
 (** ** Singleton output helpers. *)
 
-Lemma singleton_le_itv (z : Z) (i : interval) :
+Lemma singleton_le_itv (z : Z) (i : ZInterval.interval) :
   z ∈ γ[itv] i -> (WithTop.NotTop z, WithTop.NotTop z) ⊑[itv] i.
 Proof.
   case: i => l h Hin.
@@ -213,7 +216,7 @@ Qed.
 
 (** When [r ∈ γ_itv i] and [m = 0], the conjunction γ collapses to
     [{r}]: γ_cong (r, 0) = {r} and γ_itv ∩ {r} = {r}. *)
-Lemma gamma_pair_singleton_hit (i : interval) (r : Z) :
+Lemma gamma_pair_singleton_hit (i : ZInterval.interval) (r : Z) :
   r ∈ γ[itv] i ->
   γ[collapsed_ad] (i, (r, 0)) ⊆⊇ {[ x | x = r ]}.
 Proof.
@@ -253,7 +256,7 @@ Qed.
 (** ** Helpers for γ-emptiness in the input. *)
 
 (** When [m = 0] and [r ∉ γ_itv i], the conjunction is γ-empty. *)
-Lemma gamma_pair_empty_of_singleton_miss (i : interval) (r : Z) :
+Lemma gamma_pair_empty_of_singleton_miss (i : ZInterval.interval) (r : Z) :
   ~ (r ∈ γ[itv] i) -> γ[collapsed_ad] (i, (r, 0)) ⊆⊇ ∅.
 Proof.
   move=> Hmiss. split=> z Hz; last by [].
@@ -290,7 +293,7 @@ Qed.
 
 (** Build_snapped output γ-equals γ p on the four non-bottom branches. *)
 Lemma gamma_pair_build_snapped_eq
-  (i : interval) (r m : Z) (l' h' : WithTop.with_top Z) :
+  (i : ZInterval.interval) (r m : Z) (l' h' : WithTop.with_top Z) :
   m <> 0 ->
   snap_low (fst i) r (Z.abs m) = l' ->
   snap_high (snd i) r (Z.abs m) = h' ->
@@ -325,7 +328,7 @@ Qed.
 (** When [m ≠ 0] and the snapped bounds collapse to the same value
     [l'z], the conjunction γ collapses to [{l'z}]. *)
 Lemma gamma_pair_snap_collapse
-  (i : interval) (r m l'z : Z) :
+  (i : ZInterval.interval) (r m l'z : Z) :
   m <> 0 ->
   snap_low (fst i) r (Z.abs m) = WithTop.NotTop l'z ->
   snap_high (snd i) r (Z.abs m) = WithTop.NotTop l'z ->
@@ -357,7 +360,7 @@ Qed.
 (** When [m ≠ 0] and the snapped bounds cross (h'z < l'z), no element
     of the original interval can be congruent to [r] modulo [|m|]. *)
 Lemma gamma_pair_empty_of_snap_disjoint
-  (i : interval) (r m l'z h'z : Z) :
+  (i : ZInterval.interval) (r m l'z h'z : Z) :
   m <> 0 ->
   snap_low (fst i) r (Z.abs m) = WithTop.NotTop l'z ->
   snap_high (snd i) r (Z.abs m) = WithTop.NotTop h'z ->
@@ -390,7 +393,7 @@ Proof.
   case: (p : zintervalcongruence) => [[l h] [r m]].
   rewrite /reduce /ZCongruence.is_singleton.
   case_eq (Z.eqb m 0) => Hm0.
-  - case_eq (itv_gammab (l, h) r) => Hmem.
+  - case_eq (ZInterval.itv_gammab (l, h) r) => Hmem.
     + (* B2: singleton {r} in [l,h]. *)
       move/Z.eqb_eq: Hm0 => ?; subst m.
       have Hin : r ∈ γ[itv] (l, h) by apply/itv_gammaP; rewrite Hmem.
@@ -772,7 +775,7 @@ Proof.
   - (* [reduce] reuses the argument's congruence here, so [m] must be
        substituted before [RS_singleton], whose class is [(r, 0)]. *)
     move/Z.eqb_eq: Hm0 => ?; subst m.
-    case_eq (itv_gammab (l, h) r) => Hmem.
+    case_eq (ZInterval.itv_gammab (l, h) r) => Hmem.
     + exact: RS_singleton.
     + exact: (RS_bottom bottom is_bottom_bottom).
   - move/Z.eqb_neq: Hm0 => Hmne.
@@ -797,7 +800,7 @@ Proof.
               the [bottom] sentinel, but the pair it returns is itself
               [is_bottom] — a predicate on the interval alone. *)
            move/Z.ltb_lt: Hlt => Hlt'.
-           apply: RS_bottom. rewrite /is_bottom /non_bottom /=. lia.
+           apply: RS_bottom. rewrite /is_bottom /ZInterval.non_bottom /=. lia.
         -- move/Z.ltb_ge: Hlt => Hge.
            move/Z.eqb_neq: Heq => Hneq.
            have Hltz : l'z < h'z by lia.
@@ -848,7 +851,7 @@ Qed.
     non-empty [S], leaving the plain [Conjunction] of [itv] and
     [cong_ad]. This is a generic helper used by the transfer-function
     proofs (e.g. add, rem). *)
-Lemma ajsl_is_alpha_split (i : interval) (c : Z * Z) (S : ℘ Z) :
+Lemma ajsl_is_alpha_split (i : ZInterval.interval) (c : Z * Z) (S : ℘ Z) :
   (exists z, z ∈ S) ->
   IsAlpha (A:=collapsed_ad) (i, c) S <->
   IsAlpha (A:=itv) i S /\ IsAlpha (A:=cong_ad) c S.
