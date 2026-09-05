@@ -5,7 +5,7 @@
    [rem_final] and the definitions it calls live in the computational
    layer ([ZIntervalCongruenceOps.v]).
 
-   [rem_final : non_bottom_zic -> non_bottom_zic -> zic] follows the
+   [rem_final : nbzic -> nbzic -> zic] follows the
    transfer-function convention (non-bottom args, bottom-carrying result).
    It is sound ([rem_final_sound]) for all inputs and *exact* on the
    bottom branch (empty result <-> divisor trivially {0}, the only empty
@@ -31,7 +31,8 @@
    envelope (const-divisor multi-block, non-constant bounded divisors),
    and bestness of the congruence beyond the trivial regimes.
 
-   The old [collapsed_ad]-typed [rem_itv] (and its WithBottom interval result)
+   The old [collapsbot_rawzic]-typed [rem_itv] (and its WithBottom
+   interval result)
    are kept for now as scaffolding toward that envelope. *)
 
 
@@ -130,16 +131,18 @@ Qed.
 
     When every dividend value is strictly smaller in magnitude than every
     nonzero divisor value, [Z.rem] acts as the identity, so the result set
-    is exactly [γ[collapsed_ad] a2]. This is the case where the *divisor interval*
+    is exactly [γ[collapsbot_rawzic] a2]. This is the case where the
+    *divisor interval*
     certifies that [rem] is a no-op — a refinement visible only on the
     product. *)
 
-Lemma rem_collecting_identity (a2 a1 : collapsed_ad) :
-  (exists c1, c1 ∈ γ[collapsed_ad] a1 /\ c1 <> 0) ->
-  (forall c2, c2 ∈ γ[collapsed_ad] a2 ->
-   forall c1, c1 ∈ γ[collapsed_ad] a1 -> c1 <> 0 -> Z.abs c2 < Z.abs c1) ->
+Lemma rem_collecting_identity (a2 a1 : collapsbot_rawzic) :
+  (exists c1, c1 ∈ γ[collapsbot_rawzic] a1 /\ c1 <> 0) ->
+  (forall c2, c2 ∈ γ[collapsbot_rawzic] a2 ->
+   forall c1, c1 ∈ γ[collapsbot_rawzic] a1 -> c1 <> 0 -> Z.abs c2 < Z.abs c1) ->
   collecting_rem
-    (γ[collapsed_ad] a2) (γ[collapsed_ad] a1) ⊆⊇ γ[collapsed_ad] a2.
+    (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)
+  ⊆⊇ γ[collapsbot_rawzic] a2.
 Proof.
   move=> [d1 [Hd1 Hd1ne]] Hnarrow.
   apply propset_equiv_iff => x. split.
@@ -155,21 +158,22 @@ Qed.
 
 (** In the identity case the best result interval is just the dividend's
     interval component [fst a2], since [a2] is maximally reduced. *)
-Lemma rem_itv_identity_best (a2 a1 : collapsed_ad) :
+Lemma rem_itv_identity_best (a2 a1 : collapsbot_rawzic) :
   MaximallyReduced a2 ->
-  (exists c2, c2 ∈ γ[collapsed_ad] a2) ->
-  (exists c1, c1 ∈ γ[collapsed_ad] a1 /\ c1 <> 0) ->
-  (forall c2, c2 ∈ γ[collapsed_ad] a2 ->
-   forall c1, c1 ∈ γ[collapsed_ad] a1 -> c1 <> 0 -> Z.abs c2 < Z.abs c1) ->
+  (exists c2, c2 ∈ γ[collapsbot_rawzic] a2) ->
+  (exists c1, c1 ∈ γ[collapsbot_rawzic] a1 /\ c1 <> 0) ->
+  (forall c2, c2 ∈ γ[collapsbot_rawzic] a2 ->
+   forall c1, c1 ∈ γ[collapsbot_rawzic] a1 -> c1 <> 0 -> Z.abs c2 < Z.abs c1) ->
   BestAbstraction (A:=itv) (fst a2)
     (collecting_rem
-       (γ[collapsed_ad] a2) (γ[collapsed_ad] a1)).
+       (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
 Proof.
   case: a2 => i2 c2 /= Hred Hne2 Hne1 Hnarrow.
-  have Halpha : IsAlpha (A:=collapsed_ad) (i2, c2) (γ[collapsed_ad] (i2, c2))
+  have Halpha : IsAlpha (A:=collapsbot_rawzic) (i2, c2)
+                  (γ[collapsbot_rawzic] (i2, c2))
     := best_abstraction_is_is_alpha _ _ Hred.
   have [Hi _] := proj1 (ajsl_is_alpha_split i2 c2 _ Hne2) Halpha.
-  have Hbest : BestAbstraction (A:=itv) i2 (γ[collapsed_ad] (i2, c2))
+  have Hbest : BestAbstraction (A:=itv) i2 (γ[collapsbot_rawzic] (i2, c2))
     := is_alpha_is_best_abstraction _ _ Hi.
   have Heq := rem_collecting_identity (i2, c2) a1 Hne1 Hnarrow.
   apply: (best_abstraction_equiv (A:=itv) i2 _ _ Hbest).
@@ -180,8 +184,8 @@ Qed.
 
     When the divisor abstraction is a constant [n] and the dividend lies
     entirely within one quotient block (i.e. [Z.quot c2 n] is a constant
-    [q] across [γ[collapsed_ad] a2]), [Z.rem c2 n] is the affine map
-    [c2 ↦ c2 - n*q]. The result set is then [γ[collapsed_ad] a2] shifted by
+    [q] across [γ[collapsbot_rawzic] a2]), [Z.rem c2 n] is the affine map
+    [c2 ↦ c2 - n*q]. The result set is then [γ[collapsbot_rawzic] a2] shifted by
     [-(n*q)] — exactly the collecting sum with the singleton [{-(n*q)}],
     so the best interval is obtained by interval addition of a constant. *)
 
@@ -211,14 +215,15 @@ Proof.
     lia.
 Qed.
 
-Lemma rem_collecting_const_block (a2 a1 : collapsed_ad) (n q : Z) :
+Lemma rem_collecting_const_block (a2 a1 : collapsbot_rawzic) (n q : Z) :
   n <> 0 ->
-  (exists c1, c1 ∈ γ[collapsed_ad] a1) ->
-  (forall c1, c1 ∈ γ[collapsed_ad] a1 -> c1 = n) ->
-  (forall c2, c2 ∈ γ[collapsed_ad] a2 -> Z.quot c2 n = q) ->
+  (exists c1, c1 ∈ γ[collapsbot_rawzic] a1) ->
+  (forall c1, c1 ∈ γ[collapsbot_rawzic] a1 -> c1 = n) ->
+  (forall c2, c2 ∈ γ[collapsbot_rawzic] a2 -> Z.quot c2 n = q) ->
   collecting_rem
-    (γ[collapsed_ad] a2) (γ[collapsed_ad] a1)
-  ⊆⊇ collecting_binary_forward Z.add (γ[collapsed_ad] a2) {[ x | x = - (n * q) ]}.
+    (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)
+  ⊆⊇ collecting_binary_forward Z.add
+       (γ[collapsbot_rawzic] a2) {[ x | x = - (n * q) ]}.
 Proof.
   move=> Hn [d1 Hd1] Hconst Hblock.
   apply propset_equiv_iff => x. split.
@@ -242,22 +247,23 @@ Qed.
     affine map [c2 ↦ c2 - n*q]; the best result interval is then the
     dividend's interval [fst a2] shifted by [-(n*q)]. Combines
     [rem_collecting_const_block] with [itv_add_const_best]. *)
-Lemma rem_itv_const_block_best (a2 a1 : collapsed_ad) (n q : Z) :
+Lemma rem_itv_const_block_best (a2 a1 : collapsbot_rawzic) (n q : Z) :
   MaximallyReduced a2 ->
-  (exists c2, c2 ∈ γ[collapsed_ad] a2) ->
+  (exists c2, c2 ∈ γ[collapsbot_rawzic] a2) ->
   n <> 0 ->
-  (exists c1, c1 ∈ γ[collapsed_ad] a1) ->
-  (forall c1, c1 ∈ γ[collapsed_ad] a1 -> c1 = n) ->
-  (forall c2, c2 ∈ γ[collapsed_ad] a2 -> Z.quot c2 n = q) ->
+  (exists c1, c1 ∈ γ[collapsbot_rawzic] a1) ->
+  (forall c1, c1 ∈ γ[collapsbot_rawzic] a1 -> c1 = n) ->
+  (forall c2, c2 ∈ γ[collapsbot_rawzic] a2 -> Z.quot c2 n = q) ->
   BestAbstraction (A:=itv) (itv_add_const (- (n * q)) (fst a2))
     (collecting_rem
-       (γ[collapsed_ad] a2) (γ[collapsed_ad] a1)).
+       (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
 Proof.
   case: a2 => i2 c2 /= Hred Hne2 Hn Hne1 Hconst Hblock.
-  have Halpha : IsAlpha (A:=collapsed_ad) (i2, c2) (γ[collapsed_ad] (i2, c2))
+  have Halpha : IsAlpha (A:=collapsbot_rawzic) (i2, c2)
+                  (γ[collapsbot_rawzic] (i2, c2))
     := best_abstraction_is_is_alpha _ _ Hred.
   have [Hi _] := proj1 (ajsl_is_alpha_split i2 c2 _ Hne2) Halpha.
-  have Hbest : BestAbstraction (A:=itv) i2 (γ[collapsed_ad] (i2, c2))
+  have Hbest : BestAbstraction (A:=itv) i2 (γ[collapsbot_rawzic] (i2, c2))
     := is_alpha_is_best_abstraction _ _ Hi.
   apply: (best_abstraction_equiv (A:=itv) (itv_add_const (- (n * q)) i2)).
   - exact: (itv_add_const_best (- (n * q)) i2 _ Hbest).
@@ -279,18 +285,19 @@ Qed.
     — currently a sound placeholder (the top interval); replacing it and
     proving [rem_itv_envelope_best] is the remaining work (case 2). *)
 
-(** [γ[collapsed_ad] a1 ⊆ {0}]: detected via the interval component being the
+(** [γ[collapsbot_rawzic] a1 ⊆ {0}]: detected via the interval component being the
     point interval [[0,0]] (or [a1] being γ-empty). Sound for *any* [a1],
-    not just reduced ones, because [γ[collapsed_ad]] refines the interval γ. *)
-Definition divisor_trivialb (a1 : collapsed_ad) : bool :=
+    not just reduced ones, because [γ[collapsbot_rawzic]] refines the
+    interval γ. *)
+Definition divisor_trivialb (a1 : collapsbot_rawzic) : bool :=
   is_bottomb a1 ||
   match fst a1 with
   | (WithTop.NotTop l, WithTop.NotTop h) => (l =? 0) && (h =? 0)
   | _ => false
   end.
 
-Lemma divisor_trivial_empty (a1 : collapsed_ad) :
-  divisor_trivialb a1 -> forall c1, c1 ∈ γ[collapsed_ad] a1 -> c1 = 0.
+Lemma divisor_trivial_empty (a1 : collapsbot_rawzic) :
+  divisor_trivialb a1 -> forall c1, c1 ∈ γ[collapsbot_rawzic] a1 -> c1 = 0.
 Proof.
   move=> Ht c1 Hc1.
   move: Ht. rewrite /divisor_trivialb => /orP [Hb | Hz].
@@ -308,18 +315,18 @@ Qed.
 (** Interval projection of [γ]: any concrete value of [a] lies in the
     interval component [fst a]. (Casing [a] into a pair makes the product
     γ reduce to its intersection form, which then destructs.) *)
-Lemma gamma_fst_itv (a : collapsed_ad) (c : Z) :
-  c ∈ γ[collapsed_ad] a -> c ∈ γ[itv] (fst a).
+Lemma gamma_fst_itv (a : collapsbot_rawzic) (c : Z) :
+  c ∈ γ[collapsbot_rawzic] a -> c ∈ γ[itv] (fst a).
 Proof. case: a => [ia ca] [Hi _]. exact: Hi. Qed.
 
 (** When [const_block] fires it certifies the three facts feeding
     [rem_collecting_const_block] / [rem_itv_const_block_best]: a nonzero
     constant divisor, and a constant dividend quotient [q]. *)
-Lemma const_block_some (a2 a1 : collapsed_ad) (n q : Z) :
+Lemma const_block_some (a2 a1 : collapsbot_rawzic) (n q : Z) :
   const_block a2 a1 = Some (n, q) ->
   n <> 0 /\
-  (forall c1, c1 ∈ γ[collapsed_ad] a1 -> c1 = n) /\
-  (forall c2, c2 ∈ γ[collapsed_ad] a2 -> Z.quot c2 n = q).
+  (forall c1, c1 ∈ γ[collapsbot_rawzic] a1 -> c1 = n) /\
+  (forall c2, c2 ∈ γ[collapsbot_rawzic] a2 -> Z.quot c2 n = q).
 Proof.
   case: a2 => [ia2 ca2]. rewrite /const_block.
   case Hsg: (ZInterval.is_singleton (fst a1)) => [m|] //.
@@ -384,11 +391,11 @@ Proof. by vm_compute. Qed.
 
 (** What [narrow_divb] certifies: the divisor values are all nonzero,
     and each strictly exceeds every dividend value in magnitude. *)
-Lemma narrow_divb_spec (a2 a1 : collapsed_ad) :
+Lemma narrow_divb_spec (a2 a1 : collapsbot_rawzic) :
   narrow_divb a2 a1 ->
-  (forall c1, c1 ∈ γ[collapsed_ad] a1 -> c1 <> 0) /\
-  (forall c2, c2 ∈ γ[collapsed_ad] a2 ->
-   forall c1, c1 ∈ γ[collapsed_ad] a1 -> Z.abs c2 < Z.abs c1).
+  (forall c1, c1 ∈ γ[collapsbot_rawzic] a1 -> c1 <> 0) /\
+  (forall c2, c2 ∈ γ[collapsbot_rawzic] a2 ->
+   forall c1, c1 ∈ γ[collapsbot_rawzic] a1 -> Z.abs c2 < Z.abs c1).
 Proof.
   rewrite /narrow_divb.
   case Hi2: (fst a2) => [l2b h2b].
@@ -437,12 +444,12 @@ Qed.
 
 (** What [const_residue] certifies: a nonzero constant divisor [n], and
     a *constant* remainder [rho] across the dividend's concretization. *)
-Lemma const_residue_some (a2 a1 : collapsed_ad) (rho : Z) :
+Lemma const_residue_some (a2 a1 : collapsbot_rawzic) (rho : Z) :
   const_residue a2 a1 = Some rho ->
   exists n : Z,
     n <> 0 /\
-    (forall c1, c1 ∈ γ[collapsed_ad] a1 -> c1 = n) /\
-    (forall c2, c2 ∈ γ[collapsed_ad] a2 -> Z.rem c2 n = rho).
+    (forall c1, c1 ∈ γ[collapsbot_rawzic] a1 -> c1 = n) /\
+    (forall c2, c2 ∈ γ[collapsbot_rawzic] a2 -> Z.rem c2 n = rho).
 Proof.
   case: a2 => [i2 [r2 m2]].
   rewrite /const_residue /=.
@@ -483,12 +490,12 @@ Qed.
 
 (** On a [const_residue] input the collecting set is exactly the
     singleton [{rho}] (both operands being non-empty). *)
-Lemma rem_collecting_const_residue (a2 a1 : collapsed_ad) (rho : Z) :
+Lemma rem_collecting_const_residue (a2 a1 : collapsbot_rawzic) (rho : Z) :
   const_residue a2 a1 = Some rho ->
-  (exists c2, c2 ∈ γ[collapsed_ad] a2) ->
-  (exists c1, c1 ∈ γ[collapsed_ad] a1) ->
+  (exists c2, c2 ∈ γ[collapsbot_rawzic] a2) ->
+  (exists c1, c1 ∈ γ[collapsbot_rawzic] a1) ->
   collecting_rem
-    (γ[collapsed_ad] a2) (γ[collapsed_ad] a1)
+    (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)
   ⊆⊇ {[ x | x = rho ]}.
 Proof.
   move=> Hcr [c20 Hc20] [c10 Hc10].
@@ -532,10 +539,10 @@ Qed.
     branch it is the precise shifted interval; on the [narrow_divb] branch
     [Z.rem] is the identity and the envelope is the dividend's interval;
     otherwise the top interval. *)
-Lemma rem_itv_envelope_sound (a2 a1 : collapsed_ad) :
+Lemma rem_itv_envelope_sound (a2 a1 : collapsbot_rawzic) :
   Overapproximates (A:=itv) (rem_itv_envelope a2 a1)
     (collecting_rem
-       (γ[collapsed_ad] a2) (γ[collapsed_ad] a1)).
+       (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
 Proof.
   rewrite /rem_itv_envelope.
   case Hcb: (const_block a2 a1) => [[n q]|].
@@ -562,15 +569,15 @@ Qed.
 
 (** On the [narrow_divb] branch the envelope is the *best* interval, by
     [rem_itv_identity_best]. *)
-Lemma rem_itv_envelope_narrow_best (a2 a1 : collapsed_ad) :
+Lemma rem_itv_envelope_narrow_best (a2 a1 : collapsbot_rawzic) :
   const_block a2 a1 = None ->
   narrow_divb a2 a1 ->
   MaximallyReduced a2 ->
-  (exists c2, c2 ∈ γ[collapsed_ad] a2) ->
-  (exists c1, c1 ∈ γ[collapsed_ad] a1) ->
+  (exists c2, c2 ∈ γ[collapsbot_rawzic] a2) ->
+  (exists c1, c1 ∈ γ[collapsbot_rawzic] a1) ->
   BestAbstraction (A:=itv) (rem_itv_envelope a2 a1)
     (collecting_rem
-       (γ[collapsed_ad] a2) (γ[collapsed_ad] a1)).
+       (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
 Proof.
   move=> Hcb Hnb Hred Hne2 [c1 Hc1].
   have [Hnz Hnarrow] := narrow_divb_spec a2 a1 Hnb.
@@ -584,15 +591,15 @@ Qed.
     the collecting set is exactly the singleton [{rho}], and the point
     interval is its best abstraction. No maximal-reduction hypothesis on
     the operands is needed. *)
-Lemma rem_itv_envelope_const_residue_best (a2 a1 : collapsed_ad) (rho : Z) :
+Lemma rem_itv_envelope_const_residue_best (a2 a1 : collapsbot_rawzic) (rho : Z) :
   const_block a2 a1 = None ->
   narrow_divb a2 a1 = false ->
   const_residue a2 a1 = Some rho ->
-  (exists c2, c2 ∈ γ[collapsed_ad] a2) ->
-  (exists c1, c1 ∈ γ[collapsed_ad] a1) ->
+  (exists c2, c2 ∈ γ[collapsbot_rawzic] a2) ->
+  (exists c1, c1 ∈ γ[collapsbot_rawzic] a1) ->
   BestAbstraction (A:=itv) (rem_itv_envelope a2 a1)
     (collecting_rem
-       (γ[collapsed_ad] a2) (γ[collapsed_ad] a1)).
+       (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
 Proof.
   move=> Hcb Hnb Hcr Hne2 Hne1.
   rewrite /rem_itv_envelope Hcb Hnb Hcr.
@@ -615,14 +622,14 @@ Proof. by vm_compute. Qed.
 
 (** On the [const_block] branch the envelope is the *best* interval, by
     [rem_itv_const_block_best]. *)
-Lemma rem_itv_envelope_const_block_best (a2 a1 : collapsed_ad) (n q : Z) :
+Lemma rem_itv_envelope_const_block_best (a2 a1 : collapsbot_rawzic) (n q : Z) :
   const_block a2 a1 = Some (n, q) ->
   MaximallyReduced a2 ->
-  (exists c2, c2 ∈ γ[collapsed_ad] a2) ->
-  (exists c1, c1 ∈ γ[collapsed_ad] a1) ->
+  (exists c2, c2 ∈ γ[collapsbot_rawzic] a2) ->
+  (exists c1, c1 ∈ γ[collapsbot_rawzic] a1) ->
   BestAbstraction (A:=itv) (rem_itv_envelope a2 a1)
     (collecting_rem
-       (γ[collapsed_ad] a2) (γ[collapsed_ad] a1)).
+       (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
 Proof.
   move=> Hcb Hred Hne2 Hne1.
   have [Hn [Hconst Hblock]] := const_block_some a2 a1 n q Hcb.
@@ -630,17 +637,18 @@ Proof.
   exact: rem_itv_const_block_best a2 a1 n q Hred Hne2 Hn Hne1 Hconst Hblock.
 Qed.
 
-Definition rem_itv (a2 a1 : collapsed_ad) : WithBottom.with_bottom interval :=
+Definition rem_itv (a2 a1 : collapsbot_rawzic)
+  : WithBottom.with_bottom interval :=
   if is_bottomb a2 || is_bottomb a1 || divisor_trivialb a1
   then WithBottom.Bot
   else WithBottom.NotBot (rem_itv_envelope a2 a1).
 
 (** The collecting [Z.rem] set is empty whenever the [Bot] dispatch
     condition holds. *)
-Lemma rem_collecting_empty (a2 a1 : collapsed_ad) :
+Lemma rem_collecting_empty (a2 a1 : collapsbot_rawzic) :
   is_bottomb a2 || is_bottomb a1 || divisor_trivialb a1 ->
   forall c, c ∈ collecting_rem
-                 (γ[collapsed_ad] a2) (γ[collapsed_ad] a1) -> False.
+                 (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1) -> False.
 Proof.
   move=> Hcond c [c2 [c1 [Hc2 [Hc1 [Hc1ne Heq]]]]].
   move: Hcond => /orP [/orP [Hb | Hb] | Ht].
@@ -654,10 +662,10 @@ Qed.
 (** Soundness of [rem_itv]: holds for all inputs. On the [NotBot] branch
     it delegates to [rem_itv_envelope_sound], which is precise on the
     [const_block] case and the top interval otherwise. *)
-Lemma rem_itv_sound (a2 a1 : collapsed_ad) :
+Lemma rem_itv_sound (a2 a1 : collapsbot_rawzic) :
   Overapproximates (A:=WithBottom.ad itv) (rem_itv a2 a1)
     (collecting_rem
-       (γ[collapsed_ad] a2) (γ[collapsed_ad] a1)).
+       (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
 Proof.
   move=> c Hc. rewrite /rem_itv.
   case Hcond: (is_bottomb a2 || is_bottomb a1 || divisor_trivialb a1).
@@ -668,11 +676,11 @@ Qed.
 
 (** Optimality, empty branch: [Bot] is the best abstraction whenever the
     dispatch condition holds. *)
-Lemma rem_itv_bot_best (a2 a1 : collapsed_ad) :
+Lemma rem_itv_bot_best (a2 a1 : collapsbot_rawzic) :
   is_bottomb a2 || is_bottomb a1 || divisor_trivialb a1 ->
   BestAbstraction (A:=WithBottom.ad itv) WithBottom.Bot
     (collecting_rem
-       (γ[collapsed_ad] a2) (γ[collapsed_ad] a1)).
+       (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
 Proof.
   move=> Hcond. apply: WithBottom.BestAbstraction_Bot.
   exact: rem_collecting_empty a2 a1 Hcond.
@@ -681,14 +689,14 @@ Qed.
 (** ** [rem] on the convention-compliant signature.
 
     Per the transfer-function convention, [rem] takes *non-bottom*
-    arguments ([non_bottom_zic]) and returns a *bottom-carrying* result
+    arguments ([nbzic]) and returns a *bottom-carrying* result
     ([zic]), because [rem] of two non-empty sets can still be empty
     — namely when the divisor concretizes to [{0}] (no valid divisor
     under the partial [d <> 0] semantics).
 
     With non-bottom arguments the empty-result condition collapses to a
     single test: the [is_bottomb a2 || is_bottomb a1] cases of the old
-    [collapsed_ad]-typed [rem_itv] cannot arise. So the only dispatch is
+    [collapsbot_rawzic]-typed [rem_itv] cannot arise. So the only dispatch is
     [divisor_trivialb_nb]; otherwise we land a raw result into [zic]
     via [reduce_zic].
 
@@ -699,8 +707,8 @@ Qed.
     the congruence is still the placeholder [(0,1)] (= ℤ). Remaining
     precision work: the general interval envelope, and a real [rem_cong]. *)
 
-Lemma divisor_trivial_nb_empty (a1 : prod_ajsl) :
-  divisor_trivialb_nb a1 -> forall c1, c1 ∈ γ[prod_ajsl] a1 -> c1 = 0.
+Lemma divisor_trivial_nb_empty (a1 : rawzic) :
+  divisor_trivialb_nb a1 -> forall c1, c1 ∈ γ[rawzic] a1 -> c1 = 0.
 Proof.
   rewrite /divisor_trivialb_nb.
   case: a1 => [[l h] c]. rewrite /fst.
@@ -711,12 +719,12 @@ Proof.
   move: Hle Hge => /Z.leb_le ? /Z.leb_le ?. lia.
 Qed.
 
-(** γ passes through the two [Subset] layers unchanged: the concretization
-    of a [non_bottom_zic] is that of its raw carrier. (Holds by reduction
+(** γ passes through the [Subset] layer unchanged: the concretization of
+    a [nbzic] is that of its raw carrier. (Holds by reduction
     once [a] is exposed as an [exist].) *)
-Lemma nb_gamma (a : non_bottom_zic) :
-  γ[non_bottom_zic] a = γ[collapsed_ad] (rd_car a).
-Proof. by case: a => [[a0 p0] p]. Qed.
+Lemma nb_gamma (a : nbzic) :
+  γ[nbzic] a = γ[collapsbot_rawzic] (rd_car a).
+Proof. by case: a => [a0 p]. Qed.
 
 (** *** Result congruence.
 
@@ -766,8 +774,8 @@ Qed.
 (** Soundness of the result congruence, at the product level: for any
     concrete pair drawn from the operands' concretizations, the remainder
     lies in the class computed by [rem_cong]. *)
-Lemma rem_cong_sound (a2 a1 : collapsed_ad) (c2 c1 : Z) :
-  c2 ∈ γ[collapsed_ad] a2 -> c1 ∈ γ[collapsed_ad] a1 ->
+Lemma rem_cong_sound (a2 a1 : collapsbot_rawzic) (c2 c1 : Z) :
+  c2 ∈ γ[collapsbot_rawzic] a2 -> c1 ∈ γ[collapsbot_rawzic] a1 ->
   Z.rem c2 c1 ∈ γ[cong_ad] (rem_cong (snd a2) (snd a1)).
 Proof.
   case: a2 => [i2 [r2 m2]]; case: a1 => [i1 [r1 m1]].
@@ -778,20 +786,20 @@ Qed.
 
 (** With non-bottom arguments, the collecting [Z.rem] set is empty
     exactly when the divisor is trivial. *)
-Lemma rem_final_empty (x y : non_bottom_zic) :
+Lemma rem_final_empty (x y : nbzic) :
   divisor_trivialb_nb (rd_car y) ->
   forall c, c ∈ collecting_rem
-                 (γ[non_bottom_zic] x) (γ[non_bottom_zic] y) -> False.
+                 (γ[nbzic] x) (γ[nbzic] y) -> False.
 Proof.
   move=> Ht c [c2 [c1 [_ [Hc1 [Hc1ne _]]]]].
-  apply: Hc1ne. move: Ht Hc1. case: y => [[ay py] my] Ht Hc1.
+  apply: Hc1ne. move: Ht Hc1. case: y => [ay my] Ht Hc1.
   exact: (divisor_trivial_nb_empty ay Ht c1 Hc1).
 Qed.
 
-Lemma rem_final_sound (x y : non_bottom_zic) :
+Lemma rem_final_sound (x y : nbzic) :
   Overapproximates (A:=zic) (rem_final x y)
     (collecting_rem
-       (γ[non_bottom_zic] x) (γ[non_bottom_zic] y)).
+       (γ[nbzic] x) (γ[nbzic] y)).
 Proof.
   move=> c Hc. rewrite /rem_final.
   case Hcond: (divisor_trivialb_nb (rd_car y)).

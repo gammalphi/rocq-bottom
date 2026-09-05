@@ -17,24 +17,21 @@ Open Scope Z_scope.
 
 (** Carrier: an interval paired with a congruence, both constraining the
     same concrete value. *)
-Definition zintervalcongruence := (interval * zcongruence)%type.
-
-(** Short name, for qualified use from other modules. *)
-Definition t := zintervalcongruence.
+Definition t := (interval * zcongruence)%type.
 
 (** Canonical bottom. The interval component is γ-empty
     ([1 > 0]); the congruence component is [(0, 0)]. The conjunction
     is γ-empty regardless, so (via [CollapsedBottom]) it is [⊑] every
     element. *)
-Definition bottom : zintervalcongruence :=
+Definition bottom : t :=
   (ZInterval.bottom, ZCongruence.singleton 0).
 
-Definition is_bottomb (p : zintervalcongruence) : bool :=
+Definition is_bottomb (p : t) : bool :=
   let '(i, _) := p in negb (non_bottomb i).
 
 (** [singleton k] is the product element concretizing to exactly [{k}],
     built from the component singletons. Already reduced. *)
-Definition singleton (k : Z) : zintervalcongruence :=
+Definition singleton (k : Z) : t :=
   (ZInterval.singleton k, ZCongruence.singleton k).
 
 (** ** Snap helpers.
@@ -77,7 +74,7 @@ Definition snap_high (h : WithTop.with_top Z) (r m' : Z) : WithTop.with_top Z :=
     lift the singleton into the congruence. No emptiness test: when the
     snapped bounds cross, the pair [((l, h), _)] with [l > h] is already
     [is_bottom], which is a predicate on the interval alone. *)
-Definition build_snapped (l h : WithTop.with_top Z) (r m' : Z) : zintervalcongruence :=
+Definition build_snapped (l h : WithTop.with_top Z) (r m' : Z) : t :=
   match l, h with
   | WithTop.NotTop lz, WithTop.NotTop hz =>
       if Z.eqb lz hz
@@ -88,7 +85,7 @@ Definition build_snapped (l h : WithTop.with_top Z) (r m' : Z) : zintervalcongru
 
 (** The [m ≠ 0] rule, shared by [reduce_ne] and [reduce]. [m'] is the
     modulus already made positive by the caller. *)
-Definition reduce_snap (l h : WithTop.with_top Z) (r m' : Z) : zintervalcongruence :=
+Definition reduce_snap (l h : WithTop.with_top Z) (r m' : Z) : t :=
   build_snapped (snap_low l r m') (snap_high h r m') r m'.
 
 (** Reduction of a γ-non-empty argument. Neither of [reduce]'s emptiness
@@ -98,7 +95,7 @@ Definition reduce_snap (l h : WithTop.with_top Z) (r m' : Z) : zintervalcongruen
 
     [is_singleton c = Some r] means [c = (r, 0)], so the congruence half of
     the result is [c] itself; only the interval is rebuilt. *)
-Definition reduce_ne (p : zintervalcongruence) : zintervalcongruence :=
+Definition reduce_ne (p : t) : t :=
   let (i, c) := p in
   let (l,h) := i in
   match ZCongruence.is_singleton c with
@@ -111,7 +108,7 @@ Definition reduce_ne (p : zintervalcongruence) : zintervalcongruence :=
 (** Reduction of an arbitrary element. Only the [m = 0] branch differs from
     [reduce_ne]: there the congruence pins the value to [r], so emptiness is
     a membership test that the result cannot record. *)
-Definition reduce (p : zintervalcongruence) : zintervalcongruence :=
+Definition reduce (p : t) : t :=
   let (i, c) := p in
   let (l,h) := i in
   match ZCongruence.is_singleton c with

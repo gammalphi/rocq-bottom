@@ -31,7 +31,7 @@ Open Scope Z_scope.
     abstraction of the collecting sum — it is maximally reduced, and no
     [reduce] is needed afterwards. See [AddTheory.add],
     [AddTheory.add_raw_alpha_complete] and [AddTheory.add_alpha_complete]. *)
-Definition add_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
+Definition add_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
   (interval_add i2 i1, cong_add c2 c1).
@@ -96,7 +96,7 @@ Definition itv_shiftr (t : Z) (i : interval) : interval :=
 Definition itv_scale (t c : Z) (i : interval) : interval :=
   (bound_scale t c (fst i), bound_scale t c (snd i)).
 
-Definition lor_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
+Definition lor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
   let (r2, m2) := c2 in
@@ -111,10 +111,10 @@ Definition lor_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
 Definition cong_lnot (c : zcongruence) : zcongruence :=
   let (r, m) := c in (Z.lnot r, m).
 
-Definition zic_lnot (a : zintervalcongruence) : zintervalcongruence :=
+Definition zic_lnot (a : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i, c) := a in (interval_lnot i, cong_lnot c).
 
-Definition land_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
+Definition land_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   zic_lnot (lor_raw (zic_lnot a2) (zic_lnot a1)).
 
 (** * Z.rem. See [RemTheory.v]. *)
@@ -127,7 +127,7 @@ Definition land_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
     In that case [Z.rem _ n] is the affine map [c2 ↦ c2 - n*q] over
     [γ a2], whose best interval is [fst a2] shifted by [-(n*q)] — the
     shift itself is [itv_add_const] ([ZIntervalOps.v]).  *)
-Definition const_block (a2 a1 : zintervalcongruence) : option (Z * Z) :=
+Definition const_block (a2 a1 : ZIntervalCongruence.t) : option (Z * Z) :=
   match ZInterval.is_singleton (fst a1) with
   | Some n =>
       match Z.eq_dec n 0 with
@@ -143,7 +143,7 @@ Definition const_block (a2 a1 : zintervalcongruence) : option (Z * Z) :=
    | None => None
    end.
 
-Definition narrow_divb (a2 a1 : zintervalcongruence) : bool :=
+Definition narrow_divb (a2 a1 : ZIntervalCongruence.t) : bool :=
   match fst a2, itv_abs_min (fst a1) with
   | (WithTop.NotTop l2, WithTop.NotTop h2), Some B =>
       (Z.abs l2 <? B) && (Z.abs h2 <? B)
@@ -162,7 +162,7 @@ Definition itv_negative_or_zerob (i : interval) : bool :=
   | WithTop.Top => false
   end.
 
-Definition const_residue (a2 a1 : zintervalcongruence) : option Z :=
+Definition const_residue (a2 a1 : ZIntervalCongruence.t) : option Z :=
   match ZInterval.is_singleton (fst a1) with
   | Some n =>
       if (n =? 0) || negb (snd (snd a2) mod Z.abs n =? 0) then None
@@ -172,7 +172,7 @@ Definition const_residue (a2 a1 : zintervalcongruence) : option Z :=
   | None => None
   end.
 
-Definition rem_itv_envelope (a2 a1 : zintervalcongruence) : interval :=
+Definition rem_itv_envelope (a2 a1 : ZIntervalCongruence.t) : interval :=
   match const_block a2 a1 with
   | Some (n, q) => itv_add_const (- (n * q)) (fst a2)
   | None => if narrow_divb a2 a1 then fst a2
@@ -184,17 +184,17 @@ Definition rem_itv_envelope (a2 a1 : zintervalcongruence) : interval :=
 
 (** Divisor-trivial test for non-bottom arguments: no [is_bottomb] case
     (the argument is structurally non-empty). *)
-Definition divisor_trivialb_nb (a1 : zintervalcongruence) : bool :=
+Definition divisor_trivialb_nb (a1 : ZIntervalCongruence.t) : bool :=
   match fst a1 with
   | (WithTop.NotTop l, WithTop.NotTop h) => (l =? 0) && (h =? 0)
   | _ => false
   end.
 
-(** Projection of a [non_bottom_zic] element to its raw [prod_ajsl]
-    carrier (through the two [Subset] layers). The pattern match forces
-    the [abs_car]/[ad_car] reductions a bare backtick leaves stuck. *)
-Definition rd_car (a : non_bottom_zic) : zintervalcongruence :=
-  match a with exist _ (exist _ a0 _) _ => a0 end.
+(** Projection of a [nbzic] element to its raw [rawzic]
+    carrier. The pattern match forces the [abs_car]/[ad_car] reductions
+    a bare backtick leaves stuck. *)
+Definition rd_car (a : nbzic) : ZIntervalCongruence.t :=
+  match a with exist _ a0 _ => a0 end.
 
 Definition rem_cong (g2 g1 : zcongruence) : zcongruence :=
   let '(r2, m2) := g2 in
@@ -205,10 +205,10 @@ Definition rem_cong (g2 g1 : zcongruence) : zcongruence :=
     the constant-divisor single-block, narrow-dividend, and
     congruence-pinned-residue cases, the top interval otherwise. The
     congruence is [rem_cong] — sound on all inputs. *)
-Definition rem_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
+Definition rem_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   (rem_itv_envelope a2 a1, rem_cong (snd a2) (snd a1)).
 
-Definition rem_final (x y : non_bottom_zic) : zic :=
+Definition rem_final (x y : nbzic) : zic :=
   if divisor_trivialb_nb (rd_car y)
   then bottom_zic
   else reduce_zic (rem_raw (rd_car x) (rd_car y)).
@@ -239,10 +239,10 @@ Definition interval_quot_tot (i2 i1 : interval) : interval :=
     cannot supply: it can only ever claim ∓1, whereas the congruence
     names the divisors that are really there. A half is [is_bottomb]
     when the divisor has no value of that sign. *)
-Definition divisor_strictly_negative_half (a1 : zintervalcongruence) : zintervalcongruence :=
+Definition divisor_strictly_negative_half (a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   reduce (ZInterval.meet (fst a1) (WithTop.Top, WithTop.NotTop (-1)), snd a1).
 
-Definition divisor_strictly_positive_half (a1 : zintervalcongruence) : zintervalcongruence :=
+Definition divisor_strictly_positive_half (a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   reduce (ZInterval.meet (fst a1) (WithTop.NotTop 1, WithTop.Top), snd a1).
 
 (** Result interval: divide by each sign half separately — each is a
@@ -264,7 +264,7 @@ Definition divisor_strictly_positive_half (a1 : zintervalcongruence) : zinterval
     [interval_quot_tot] is used rather than threading the
     [exist _ _ (non_bottomb_non_bottom _ H)] construction through each
     branch: it is a single call that [reduce]'s proofs below dispatch on. *)
-Definition quot_itv_envelope (a2 a1 : zintervalcongruence) : interval :=
+Definition quot_itv_envelope (a2 a1 : ZIntervalCongruence.t) : interval :=
   ZInterval.join_possibly_bottom
     (interval_quot_tot (fst a2) (fst (divisor_strictly_negative_half a1)))
     (interval_quot_tot (fst a2) (fst (divisor_strictly_positive_half a1))).
@@ -291,7 +291,7 @@ Definition quot_cong (g2 g1 : zcongruence) : zcongruence :=
     [None] when the dividend crosses zero (the rule is then false: see
     [cong_quot_best]) or when its congruence is constant (which
     [cong_quot] already handles exactly). *)
-Definition dividend_witness (a2 : zintervalcongruence) : option Z :=
+Definition dividend_witness (a2 : ZIntervalCongruence.t) : option Z :=
   let '(i, (r, m)) := a2 in
   if m =? 0 then None
   else if itv_positive_or_zerob i then
@@ -312,7 +312,7 @@ Definition dividend_witness (a2 : zintervalcongruence) : option Z :=
     the quotient set is again a progression and its best congruence is
     computed exactly; otherwise fall back to [cong_quot], which sees no
     interval and must answer ⊤ in that regime. *)
-Definition quot_cong_unopt (a2 a1 : zintervalcongruence) : zcongruence :=
+Definition quot_cong_unopt (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
   match ZInterval.is_singleton (fst a1), dividend_witness a2 with
   | Some d, Some b =>
       match Z.eq_dec d 0 with
@@ -325,12 +325,12 @@ Definition quot_cong_unopt (a2 a1 : zintervalcongruence) : zcongruence :=
   | _, _ => quot_cong (snd a2) (snd a1)
   end.
 
-Definition quot_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
+Definition quot_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   (quot_itv_envelope a2 a1, quot_cong_unopt a2 a1).
 
 (** No divisor-trivial guard is needed: on a divisor of [{0}] the
     envelope is already the bottom interval, and [reduce_zic] turns
     the pair into [bottom_zic]. *)
-Definition quot_final (x y : non_bottom_zic) : zic :=
+Definition quot_final (x y : nbzic) : zic :=
   reduce_zic (quot_raw (rd_car x) (rd_car y)).
 

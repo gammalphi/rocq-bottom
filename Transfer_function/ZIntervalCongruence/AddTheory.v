@@ -8,7 +8,7 @@
 
    [add_raw] lives in the computational layer ([ZIntervalCongruenceOps.v]). The
    user-facing operation is [add_reduced], typed on the *non-bottom*
-   maximally-reduced domain [non_bottom_zic]: since [add] of two non-empty
+   maximally-reduced domain [nbzic]: since [add] of two non-empty
    sets is never empty, that domain is its natural home and there are no
    bottom cases. [add_reduced_best] shows the raw result is already the
    best abstraction of the collecting sum (α-complete), so no [reduce] is
@@ -30,14 +30,14 @@ Require Import
 
 Open Scope Z_scope.
 
-(** ** [add] on the plain product base [prod_ajsl] (L0).
+(** ** [add] on the plain product base [rawzic].
 
-    The same [add_raw], but stated over [prod_ajsl] (carrier identical
-    to [collapsed_ad]; γ identical since [CollapsedBottom] only changes the
-    order). These are the bridges the L1/L2 layers consume. *)
+    The same [add_raw], but stated over [rawzic] (carrier identical
+    to [collapsbot_rawzic]; γ identical since [CollapsedBottom] only changes the
+    order). These are the bridges [nbzic] consumes. *)
 
 Lemma add_raw_sound_prod :
-  binary_overapproximation prod_ajsl prod_ajsl prod_ajsl add_raw
+  binary_overapproximation rawzic rawzic rawzic add_raw
     (collecting_binary_forward Z.add).
 Proof.
   move=> [i2 c2] [i1 c1] c0 [d2 [d1 [Hd2 [Hd1 Hc0]]]].
@@ -51,14 +51,14 @@ Qed.
 (** Best-abstraction split over the plain product, directly via
     [Conjunction.is_alpha_pair_iff] — no [CollapsedBottom] hops. *)
 Lemma prod_is_alpha_split (i : interval) (c : Z * Z) (S : ℘ Z) :
-  IsAlpha (A:=prod_ajsl) (i, c) S <->
+  IsAlpha (A:=rawzic) (i, c) S <->
   IsAlpha (A:=itv) i S /\ IsAlpha (A:=cong_ad) c S.
 Proof. exact: (Conjunction.is_alpha_pair_iff itv cong_ajsl i c S). Qed.
 
-Lemma add_raw_alpha_complete_prod (a2 a1 : prod_ajsl) (S2 S1 : ℘ Z) :
-  IsAlpha (A:=prod_ajsl) a2 S2 -> IsAlpha (A:=prod_ajsl) a1 S1 ->
+Lemma add_raw_alpha_complete_prod (a2 a1 : rawzic) (S2 S1 : ℘ Z) :
+  IsAlpha (A:=rawzic) a2 S2 -> IsAlpha (A:=rawzic) a1 S1 ->
   (exists c, c ∈ S1) -> (exists c, c ∈ S2) ->
-  IsAlpha (A:=prod_ajsl) (add_raw a2 a1)
+  IsAlpha (A:=rawzic) (add_raw a2 a1)
     (collecting_binary_forward Z.add S2 S1).
 Proof.
   move: a2 a1 => [i2 c2] [i1 c1] Ha2 Ha1 Hne1 Hne2.
@@ -73,21 +73,21 @@ Qed.
 
 (** ** [add] preserves maximal reduction (the headline result).
 
-    Core lemma, stated at the base [prod_ajsl]; both L2 and L3 consume
-    it. The non-emptiness hypotheses are exactly what
+    Core lemma, stated at the base [rawzic]; both [nbzic] and [zic]
+    consume it. The non-emptiness hypotheses are exactly what
     [add_raw_alpha_complete_prod] needs, so there are no bottom cases. *)
-Lemma add_raw_preserves_maximally_reduced (a2 a1 : prod_ajsl) :
+Lemma add_raw_preserves_maximally_reduced (a2 a1 : rawzic) :
   nonempty_pred a2 -> nonempty_pred a1 ->
-  MaximallyReduced (A:=prod_ajsl) a2 -> MaximallyReduced (A:=prod_ajsl) a1 ->
-  MaximallyReduced (A:=prod_ajsl) (add_raw a2 a1).
+  MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
+  MaximallyReduced (A:=rawzic) (add_raw a2 a1).
 Proof.
   move=> Hne2 Hne1 Hmr2 Hmr1.
-  have Ha2 : IsAlpha (A:=prod_ajsl) a2 (γ[prod_ajsl] a2)
+  have Ha2 : IsAlpha (A:=rawzic) a2 (γ[rawzic] a2)
     by apply/is_alpha_iff_best_abstraction.
-  have Ha1 : IsAlpha (A:=prod_ajsl) a1 (γ[prod_ajsl] a1)
+  have Ha1 : IsAlpha (A:=rawzic) a1 (γ[rawzic] a1)
     by apply/is_alpha_iff_best_abstraction.
-  apply: (is_alpha_maximally_reduced (A:=prod_ajsl) (add_raw a2 a1)
-            (collecting_binary_forward Z.add (γ[prod_ajsl] a2) (γ[prod_ajsl] a1))).
+  apply: (is_alpha_maximally_reduced (A:=rawzic) (add_raw a2 a1)
+            (collecting_binary_forward Z.add (γ[rawzic] a2) (γ[rawzic] a1))).
   exact: (add_raw_alpha_complete_prod a2 a1 _ _ Ha2 Ha1 Hne1 Hne2).
 Qed.
 
@@ -132,16 +132,16 @@ Definition add_reduced (x y : non_bottom_zic) : non_bottom_zic :=
     plain product, whenever its operands are non-empty and maximally
     reduced. This is [add_raw_alpha_complete_prod] read through
     [is_alpha_is_best_abstraction]. *)
-Lemma add_raw_best_prod (a2 a1 : prod_ajsl) :
+Lemma add_raw_best_prod (a2 a1 : rawzic) :
   nonempty_pred a2 -> nonempty_pred a1 ->
-  MaximallyReduced (A:=prod_ajsl) a2 -> MaximallyReduced (A:=prod_ajsl) a1 ->
-  BestAbstraction (A:=prod_ajsl) (add_raw a2 a1)
-    (collecting_binary_forward Z.add (γ[prod_ajsl] a2) (γ[prod_ajsl] a1)).
+  MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
+  BestAbstraction (A:=rawzic) (add_raw a2 a1)
+    (collecting_binary_forward Z.add (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
   move=> Hne2 Hne1 Hmr2 Hmr1.
-  have Ha2 : IsAlpha (A:=prod_ajsl) a2 (γ[prod_ajsl] a2)
+  have Ha2 : IsAlpha (A:=rawzic) a2 (γ[rawzic] a2)
     by apply/is_alpha_iff_best_abstraction.
-  have Ha1 : IsAlpha (A:=prod_ajsl) a1 (γ[prod_ajsl] a1)
+  have Ha1 : IsAlpha (A:=rawzic) a1 (γ[rawzic] a1)
     by apply/is_alpha_iff_best_abstraction.
   apply: is_alpha_is_best_abstraction.
   exact: (add_raw_alpha_complete_prod a2 a1 _ _ Ha2 Ha1 Hne1 Hne2).
@@ -149,38 +149,38 @@ Qed.
 
 (** [add_reduced] is sound on the non-bottom maximally-reduced domain.
     Reduces to [add_raw_sound_prod] since [γ] and [add_reduced]'s
-    carrier pass through the two [Subset] layers unchanged. *)
+    carrier pass through the [Subset] layer unchanged. *)
 Lemma add_reduced_sound :
-  binary_overapproximation non_bottom_zic non_bottom_zic non_bottom_zic add_reduced
+  binary_overapproximation nbzic nbzic nbzic add_reduced
     (collecting_binary_forward Z.add).
 Proof.
-  move=> [[a2 n2] m2] [[a1 n1] m1] c Hc.
+  move=> [a2 m2] [a1 m1] c Hc.
   exact: (add_raw_sound_prod a2 a1 c Hc).
 Qed.
 
 (** Headline: [add_reduced] computes the *best* abstraction of the
-    collecting sum. On the non-bottom domain [non_bottom_zic] every
+    collecting sum. On the non-bottom domain [nbzic] every
     element is non-empty and maximally reduced (structurally), so there
     are no bottom/empty side conditions: this is the universal
     [binary_best], lifted from [add_raw_best_prod] through the [Subset]
     layers (which leave [γ] and [⊑] unchanged). *)
 Lemma add_reduced_best :
-  binary_best non_bottom_zic non_bottom_zic non_bottom_zic add_reduced
+  binary_best nbzic nbzic nbzic add_reduced
     (collecting_binary_forward Z.add).
 Proof.
-  move=> [[a2 n2] m2] [[a1 n1] m1].
-  have Hmr2 := proj1 (maximally_reduced_nonempty_iff_prod a2 n2) m2.
-  have Hmr1 := proj1 (maximally_reduced_nonempty_iff_prod a1 n1) m1.
+  move=> [a2 m2] [a1 m1].
   have [Hover Hopt] :=
-    proj1 (best_abstraction_iff _ _) (add_raw_best_prod a2 a1 n2 n1 Hmr2 Hmr1).
+    proj1 (best_abstraction_iff _ _)
+      (add_raw_best_prod a2 a1 (maximally_reduced_prod_nonempty _ m2)
+         (maximally_reduced_prod_nonempty _ m1) m2 m1).
   apply/best_abstraction_iff. split.
   - exact: Hover.
-  - move=> [[a' n'] m'] Ha'. exact: (Hopt a' Ha').
+  - move=> [a' m'] Ha'. exact: (Hopt a' Ha').
 Qed.
 
 (** [add] is non-bottom in and non-bottom out (per the transfer-function
     convention): the user-facing operation is [add_reduced] above, on the
-    non-bottom maximally-reduced domain [non_bottom_zic]. Bottom
+    non-bottom maximally-reduced domain [nbzic]. Bottom
     short-circuiting, when composing with operations that can be empty, is
     the caller's responsibility — there is no [zic]-typed [add]. *)
 
@@ -219,11 +219,11 @@ Definition quad_set : ℘ Z := {[ x | x = 0 \/ x = 3 \/ x = 8 \/ x = 11 ]}.
     [itv_convex]) the whole of [[0,11] ∋ 1]; and the modulus divides both
     [3] and [8], hence [gcd 3 8 = 1], so the congruence class is all of ℤ. *)
 Lemma quad_enclosure_has_1 (i : interval) (c : Z * Z) :
-  quad_set ⊆ γ[prod_ajsl] (i, c) -> (1:Z) ∈ γ[prod_ajsl] (i, c).
+  quad_set ⊆ γ[rawzic] (i, c) -> (1:Z) ∈ γ[rawzic] (i, c).
 Proof.
   case: i => l h. case: c => r m. move=> Hsub.
   have mem : forall k : Z, k = 0 \/ k = 3 \/ k = 8 \/ k = 11 ->
-              k ∈ γ[prod_ajsl] ((l, h), (r, m)).
+              k ∈ γ[rawzic] ((l, h), (r, m)).
   { move=> k Hk. apply: Hsub. rewrite /quad_set. by apply/propset_elem_of_iff. }
   have [H0i  H0c]  := mem 0  (or_introl eq_refl).
   have [H3i  H3c]  := mem 3  (or_intror (or_introl eq_refl)).
@@ -259,7 +259,7 @@ Qed.
     yet it would also be included in the set, forcing the absurd
     [1 ∈ {0,3,8,11}]. *)
 Lemma quad_set_not_representable :
-  ~ exists a : prod_ajsl, ExactlyRepresents (A := prod_ajsl) a quad_set.
+  ~ exists a : rawzic, ExactlyRepresents (A := rawzic) a quad_set.
 Proof.
   move=> [[i c] Hrep]. have [Hfwd Hbwd] := Hrep.
   have H1 := quad_enclosure_has_1 i c Hbwd.
@@ -269,10 +269,10 @@ Qed.
 
 (** The two operands: [{0,8} = [0,8] ∩ (0+8ℤ)] and [{0,3} = [0,3] ∩ (0+3ℤ)],
     each an exact (two-point) representation. *)
-Definition op08 : non_bottom_zic :=
+Definition op08 : nbzic :=
   interval_cong_elt 0 8 0 8
     ltac:(lia) ltac:(by exists 0) ltac:(by exists 1) ltac:(lia).
-Definition op03 : non_bottom_zic :=
+Definition op03 : nbzic :=
   interval_cong_elt 0 3 0 3
     ltac:(lia) ltac:(by exists 0) ltac:(by exists 1) ltac:(lia).
 
@@ -280,17 +280,17 @@ Definition op03 : non_bottom_zic :=
     [γ op08 = {0,8}], [γ op03 = {0,3}], and their pairwise sums exhaust
     [{0,3,8,11}]. *)
 Lemma add_collecting_quad :
-  collecting_binary_forward Z.add (γ[non_bottom_zic] op08) (γ[non_bottom_zic] op03)
+  collecting_binary_forward Z.add (γ[nbzic] op08) (γ[nbzic] op03)
     ⊆⊇ quad_set.
 Proof.
   (* Membership in each operand: "in range and on the class", both ways. *)
-  have e08 : forall z, 0 <= z <= 8 -> (8 | z - 0) -> z ∈ γ[non_bottom_zic] op08.
+  have e08 : forall z, 0 <= z <= 8 -> (8 | z - 0) -> z ∈ γ[nbzic] op08.
   { move=> z Hb Hc. rewrite /op08. apply/interval_cong_elt_gammaE. by split. }
-  have e03 : forall z, 0 <= z <= 3 -> (3 | z - 0) -> z ∈ γ[non_bottom_zic] op03.
+  have e03 : forall z, 0 <= z <= 3 -> (3 | z - 0) -> z ∈ γ[nbzic] op03.
   { move=> z Hb Hc. rewrite /op03. apply/interval_cong_elt_gammaE. by split. }
-  have d08 : forall z, z ∈ γ[non_bottom_zic] op08 -> 0 <= z <= 8 /\ (8 | z - 0).
+  have d08 : forall z, z ∈ γ[nbzic] op08 -> 0 <= z <= 8 /\ (8 | z - 0).
   { move=> z H. rewrite /op08 in H. by move/interval_cong_elt_gammaE: H => H. }
-  have d03 : forall z, z ∈ γ[non_bottom_zic] op03 -> 0 <= z <= 3 /\ (3 | z - 0).
+  have d03 : forall z, z ∈ γ[nbzic] op03 -> 0 <= z <= 3 /\ (3 | z - 0).
   { move=> z H. rewrite /op03 in H. by move/interval_cong_elt_gammaE: H => H. }
   rewrite /quad_set. split.
   - (* collecting ⊆ {0,3,8,11}: divide both summands out, then lia *)
@@ -314,18 +314,18 @@ Qed.
 
     Were [add_reduced] exact, [add_reduced op08 op03] would exactly
     represent the collecting sum [= {0,3,8,11}] (its carrier is a
-    [prod_ajsl] element with that concretization), contradicting
+    [rawzic] element with that concretization), contradicting
     [quad_set_not_representable]. *)
 Lemma add_reduced_not_gamma_exact :
-  ~ binary_exact non_bottom_zic non_bottom_zic non_bottom_zic add_reduced
+  ~ binary_exact nbzic nbzic nbzic add_reduced
       (collecting_binary_forward Z.add).
 Proof.
   move=> Hex. apply: quad_set_not_representable.
   exists (nb_car (add_reduced op08 op03)).
   have Hrep := Hex op08 op03.
-  have Hgoal : γ[prod_ajsl] (nb_car (add_reduced op08 op03)) ⊆⊇ quad_set.
+  have Hgoal : γ[rawzic] (nb_car (add_reduced op08 op03)) ⊆⊇ quad_set.
   { transitivity (collecting_binary_forward Z.add
-                    (γ[non_bottom_zic] op08) (γ[non_bottom_zic] op03)).
+                    (γ[nbzic] op08) (γ[nbzic] op03)).
     - exact: Hrep.
     - exact: add_collecting_quad. }
   exact: Hgoal.

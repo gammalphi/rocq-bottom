@@ -57,10 +57,25 @@
      reduction. The Warren scan even gets *shorter*: [max_lor]'s fuel is
      [Z.log2 (Z.lor b d) + 1] and the shifted bounds are [k] bits smaller.
 
-     So: retire this only if known bits are wanted for other reasons. In a
-     triple product do not port the mechanism — the congruence should enter
-     through its *odd* part alone (§12), the 2-power part being redundant with
-     the mask. *)
+     REVISED 2026-09-03. The "retire only if known bits are wanted for other
+     reasons" above no longer holds, because it assumed known bits cost a
+     domain component. They need not: deriving a
+     known-bits *view* inside this transfer function — the interval's common
+     high prefix plus the congruence's low 2-power bits, no search — and running
+     a 16-state digit DP over it reaches the exact extremes on 90.2% of pairs
+     against this split's 82.7%, with no change to the domain, no rule in
+     [add]/[mul]/[quot]/[rem] and no new reduction. A real known-bits component
+     would add 1.9 points on top of that, and no more.
+
+     Two consequences recorded so they are not re-derived. Extending this split
+     to *unequal* 2-adic valuations (partition the less-aligned operand into its
+     2^Δ classes, join) is provable and reaches best on the whole 2-power
+     fragment — and is **not worth building**: it never beats the DP (0 of 3000
+     pairs) and nothing else reuses the mechanism. And in a triple product do
+     not port this mechanism either — the congruence should enter through its
+     *odd* part alone (§12), the 2-power part being redundant with the mask;
+     what the odd part is good for there is choosing where to *split* an
+     operand, which is a different use than supplying bits. *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool.
@@ -216,7 +231,7 @@ End Split_tools.
 Section Lor_sound.
 
   Lemma lor_raw_sound_prod :
-    binary_overapproximation prod_ajsl prod_ajsl prod_ajsl lor_raw
+    binary_overapproximation rawzic rawzic rawzic lor_raw
       (collecting_binary_forward Z.lor).
   Proof.
     move=> [i2 [r2 m2]] [i1 [r1 m1]] c0 [d2 [d1 [Hd2 [Hd1 Hc0]]]].
@@ -267,8 +282,8 @@ Section Land_sound.
     exists (- z). rewrite !Zlnot_alt. lia.
   Qed.
 
-  Lemma zic_lnot_sound (a : prod_ajsl) (x : Z) :
-    x ∈ γ[prod_ajsl] a -> Z.lnot x ∈ γ[prod_ajsl] (zic_lnot a).
+  Lemma zic_lnot_sound (a : rawzic) (x : Z) :
+    x ∈ γ[rawzic] a -> Z.lnot x ∈ γ[rawzic] (zic_lnot a).
   Proof.
     case: a => [i cc] [Hi Hc]. split.
     - apply/gamma_lnot_iff. by rewrite Zlnot_involutive.
@@ -280,12 +295,12 @@ Section Land_sound.
   Proof. by rewrite -lnot_land Zlnot_involutive. Qed.
 
   Lemma land_raw_sound_prod :
-    binary_overapproximation prod_ajsl prod_ajsl prod_ajsl land_raw
+    binary_overapproximation rawzic rawzic rawzic land_raw
       (collecting_binary_forward Z.land).
   Proof.
     move=> a2 a1 c0 [d2 [d1 [Hd2 [Hd1 Hc0]]]].
     have Hmem : Z.lor (Z.lnot d2) (Z.lnot d1)
-                ∈ γ[prod_ajsl] (lor_raw (zic_lnot a2) (zic_lnot a1)).
+                ∈ γ[rawzic] (lor_raw (zic_lnot a2) (zic_lnot a1)).
     { apply: (lor_raw_sound_prod (zic_lnot a2) (zic_lnot a1)).
       exists (Z.lnot d2), (Z.lnot d1).
       split; first exact: zic_lnot_sound.
@@ -429,7 +444,7 @@ Section Aligned.
       abstraction of the shifted problem tight rather than merely sound. *)
   Lemma gamma_aligned (i : interval) (r M : Z) :
     0 < M -> cong_bound_ok r M (fst i) -> cong_bound_ok r M (snd i) ->
-    γ[prod_ajsl] (i, (r, M)) ⊆⊇ scale_set M (r mod M) (γ[itv] (itv_shiftr M i)).
+    γ[rawzic] (i, (r, M)) ⊆⊇ scale_set M (r mod M) (γ[itv] (itv_shiftr M i)).
   Proof.
     move=> HM Hlo Hhi.
     have Hrb : 0 <= r mod M < M by apply: Z.mod_pos_bound; lia.
@@ -460,7 +475,7 @@ Section Aligned.
     cong_bound_ok r2 (2^k) (fst i2) -> cong_bound_ok r2 (2^k) (snd i2) ->
     cong_bound_ok r1 (2^k) (fst i1) -> cong_bound_ok r1 (2^k) (snd i1) ->
     collecting_binary_forward Z.lor
-      (γ[prod_ajsl] (i2, (r2, 2^k))) (γ[prod_ajsl] (i1, (r1, 2^k)))
+      (γ[rawzic] (i2, (r2, 2^k))) (γ[rawzic] (i1, (r1, 2^k)))
     ⊆⊇ scale_set (2^k) (Z.lor (r2 mod 2^k) (r1 mod 2^k))
          (collecting_binary_forward Z.lor
             (γ[itv] (itv_shiftr (2^k) i2)) (γ[itv] (itv_shiftr (2^k) i1))).
@@ -511,8 +526,8 @@ Section Aligned.
     cong_bound_ok r1 m1 (fst i1) -> cong_bound_ok r1 m1 (snd i1) ->
     IsAlpha (A:=itv) (fst (lor_raw (i2, (r2, m2)) (i1, (r1, m1))))
       (collecting_binary_forward Z.lor
-         (γ[prod_ajsl] (i2, (r2, 2 ^ lor_shift m2 m1)))
-         (γ[prod_ajsl] (i1, (r1, 2 ^ lor_shift m2 m1)))).
+         (γ[rawzic] (i2, (r2, 2 ^ lor_shift m2 m1)))
+         (γ[rawzic] (i1, (r1, 2 ^ lor_shift m2 m1)))).
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
     have Hk := lor_shift_nonneg m2 m1.
@@ -546,7 +561,7 @@ Section Aligned.
     cong_bound_ok r1 (2^k) (fst i1) -> cong_bound_ok r1 (2^k) (snd i1) ->
     IsAlpha (A:=itv) (fst (lor_raw (i2, (r2, 2^k)) (i1, (r1, 2^k))))
       (collecting_binary_forward Z.lor
-         (γ[prod_ajsl] (i2, (r2, 2^k))) (γ[prod_ajsl] (i1, (r1, 2^k)))).
+         (γ[rawzic] (i2, (r2, 2^k))) (γ[rawzic] (i1, (r1, 2^k)))).
   Proof.
     move=> Hk Hnb2 Hnb1 H2l H2h H1l H1h.
     have H := lor_raw_itv_alpha_gen i2 i1 r2 r1 (2^k) (2^k)
@@ -617,11 +632,11 @@ End Aligned.
 
 Section Odd_not_best.
 
-  Definition odd_operand : zintervalcongruence :=
+  Definition odd_operand : ZIntervalCongruence.t :=
     ((WithTop.NotTop 1, WithTop.NotTop 4), (1, 3)).
 
   Lemma odd_operand_gamma (x : Z) :
-    x ∈ γ[prod_ajsl] odd_operand <-> x = 1 \/ x = 4.
+    x ∈ γ[rawzic] odd_operand <-> x = 1 \/ x = 4.
   Proof.
     rewrite /odd_operand. split.
     - move=> [Hi Hc].
@@ -635,11 +650,11 @@ Section Odd_not_best.
   Example lor_raw_not_best_odd :
     ~ IsAlpha (A:=itv) (fst (lor_raw odd_operand odd_operand))
         (collecting_binary_forward Z.lor
-           (γ[prod_ajsl] odd_operand) (γ[prod_ajsl] odd_operand)).
+           (γ[rawzic] odd_operand) (γ[rawzic] odd_operand)).
   Proof.
     move=> H.
     have Hsub : collecting_binary_forward Z.lor
-                  (γ[prod_ajsl] odd_operand) (γ[prod_ajsl] odd_operand)
+                  (γ[rawzic] odd_operand) (γ[rawzic] odd_operand)
                 ⊆ γ[itv] (WithTop.NotTop 1, WithTop.NotTop 5).
     { move=> z; unfold_set => -[x [y [Hx [Hy Hz]]]].
       move/odd_operand_gamma: Hx => Hx. move/odd_operand_gamma: Hy => Hy.
