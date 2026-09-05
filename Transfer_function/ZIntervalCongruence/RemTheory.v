@@ -690,7 +690,7 @@ Qed.
     single test: the [is_bottomb a2 || is_bottomb a1] cases of the old
     [collapsed_ad]-typed [rem_itv] cannot arise. So the only dispatch is
     [divisor_trivialb_nb]; otherwise we land a raw result into [zic]
-    via [reduce_final].
+    via [reduce_zic].
 
     PRECISION STATUS: the bottom branch is exact. On the non-bottom
     branch the interval is now [rem_itv_envelope], which is *best* on the
@@ -796,7 +796,7 @@ Proof.
   move=> c Hc. rewrite /rem_final.
   case Hcond: (divisor_trivialb_nb (rd_car y)).
   - exfalso. exact: rem_final_empty x y Hcond c Hc.
-  - have [_ Hsub] := reduce_final_gamma (rem_raw (rd_car x) (rd_car y)).
+  - have [_ Hsub] := reduce_zic_gamma (rem_raw (rd_car x) (rd_car y)).
     apply: (Hsub c). split.
     + rewrite !nb_gamma in Hc.
       exact: rem_itv_envelope_sound (rd_car x) (rd_car y) c Hc.

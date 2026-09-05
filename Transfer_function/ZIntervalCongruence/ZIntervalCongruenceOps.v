@@ -210,8 +210,8 @@ Definition rem_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
 
 Definition rem_final (x y : non_bottom_zic) : zic :=
   if divisor_trivialb_nb (rd_car y)
-  then bottom_final
-  else reduce_final (rem_raw (rd_car x) (rd_car y)).
+  then bottom_zic
+  else reduce_zic (rem_raw (rd_car x) (rd_car y)).
 
 (** * Z.quot (truncating division). See [QuotTheory.v]. *)
 
@@ -329,8 +329,8 @@ Definition quot_raw (a2 a1 : zintervalcongruence) : zintervalcongruence :=
   (quot_itv_envelope a2 a1, quot_cong_unopt a2 a1).
 
 (** No divisor-trivial guard is needed: on a divisor of [{0}] the
-    envelope is already the bottom interval, and [reduce_final] turns
-    the pair into [bottom_final]. *)
+    envelope is already the bottom interval, and [reduce_zic] turns
+    the pair into [bottom_zic]. *)
 Definition quot_final (x y : non_bottom_zic) : zic :=
-  reduce_final (quot_raw (rd_car x) (rd_car y)).
+  reduce_zic (quot_raw (rd_car x) (rd_car y)).
 

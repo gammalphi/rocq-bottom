@@ -971,7 +971,7 @@ Proof.
   rewrite !nb_gamma_car in Hc.
   have [c2 [c1 [Hc2 [Hc1 [Hc1nz Heq]]]]] := Hc.
   rewrite /quot_final.
-  have [_ Hsub] := reduce_final_gamma (quot_raw (rd_car x) (rd_car y)).
+  have [_ Hsub] := reduce_zic_gamma (quot_raw (rd_car x) (rd_car y)).
   apply: (Hsub c); split.
   - (* interval: soundness is the [Overapproximates] half of bestness *)
     have Hitv := quot_itv_envelope_alpha (rd_car x) (rd_car y)
@@ -1042,13 +1042,13 @@ Proof. by []. Qed.
 (** * Lifting to [quot_final] : [non_bottom_zic -> non_bottom_zic -> zic].
 
     [quot_raw] is best for the collecting set, hence maximally reduced,
-    so [reduce_final] cannot lose anything — but the two live in
+    so [reduce_zic] cannot lose anything — but the two live in
     different domains ([collapsed_ad] and [zic]) and the optimality has
     to hop between them. It does so through the shared raw carrier: an
     over-approximating [zic] element *is* an over-approximating
     [collapsed_ad] element, [quot_raw]'s optimality applies there, and
     [sound_order] turns the resulting ⊑ into the γ-inclusion
-    [reduce_final_best] wants. *)
+    [reduce_zic_best] wants. *)
 
 (** γ of a [zic] is that of its raw carrier, as [nb_gamma_car] for the
     non-bottom domain. *)
@@ -1073,7 +1073,7 @@ Proof.
   have Hraw := quot_raw_best_const (rd_car x) (rd_car y) z2 z1 d b
                  Hz2 Hz1 (nb_itv_alpha x) (nb_cong_alpha x) Hsing Hwit Hd Hmod.
   have [Hover Hopt] := proj1 (best_abstraction_iff _ _)
-                         (reduce_final_best (quot_raw (rd_car x) (rd_car y))).
+                         (reduce_zic_best (quot_raw (rd_car x) (rd_car y))).
   apply/best_abstraction_iff; split.
   - move=> c Hc; apply: Hover; exact: (is_alpha_overapproximates _ _ Hraw c Hc).
   - move=> a' Ha'.

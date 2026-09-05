@@ -853,8 +853,8 @@ Qed.
 
     - [non_bottom_zic] : the *non-bottom* ZIntervalCongruence — the
                          maximally-reduced elements of [itv × cong]. Since
-                         maximal reduction implies a non-empty γ (∅ has no
-                         best abstraction here), this is exactly the subset
+                         maximal reduction implies a non-empty γ
+                         ([maximally_reduced_prod_nonempty]), this is exactly the subset
                          of [nbitv × cong] of maximally-reduced elements.
                          Total transfer functions (e.g. [add_reduced]) take
                          and return [non_bottom_zic].
@@ -867,7 +867,7 @@ Qed.
                          transfer functions (e.g. [rem_final]) and [reduce]'s
                          landing return [zic].
 
-    [zic_inject] / [zic_case] translate between them.
+    [zic_inject] / [zic_project] translate between them.
 
     Construction (proofs only; all [Subset] layers erase at extraction):
 
@@ -880,11 +880,11 @@ Qed.
                                [cbot_ajsl = CanonicalBottom.ajsl prod_ajsl
                                is_bottomb …] (the canonical-bottom product
                                with a bottom-absorbing join). Members are
-                               exactly [final_pred].
+                               exactly [zic_pred].
 
     Separately, [reduce]/[collapsed_ad] use a [CollapsedBottom] widening
     of the same [prod_ajsl] (it is the engine that snaps a raw product to
-    a [zic] member; see [reduce_final]). *)
+    a [zic] member; see [reduce_zic]). *)
 
 (* nonempty_pred a := exists c, c ∈ γ[prod_ajsl] a. *)
 Definition nonempty_pred := (NonEmpty.pred prod_ajsl).
@@ -909,19 +909,20 @@ Definition non_bottom_zic : abstract_join_semilattice Z :=
 
 (** ** L3: the final reduced join-semilattice [ajsl] / [zic].
 
-    Its members are exactly [final_pred]: either γ-non-empty and
-    maximally reduced, or [is_bottom] (an empty interval — the canonical
-    sentinel). It is built (below) as [MaximallyReducedSubset.ajsl] over
-    [cbot_ajsl], the canonical-bottom product whose only accepted
-    γ-empty representatives are the [is_bottom] ones, with a
-    bottom-absorbing join (so [JoinIsLUB] holds) and a widened order
-    making every [is_bottom] element a [⊑]-minimum. This is the
-    extraction-facing layer: a flat carrier [interval × cong] (the
-    nested subset proofs are erased) with [bottom = ((1,0),(0,0))] as
-    sentinel and O(1) [is_bottomb] testing.
+    Its members are exactly [zic_pred]: either maximally reduced (which
+    forces a γ-non-empty concretization, [maximally_reduced_prod_nonempty]), or
+    [is_bottom] (an empty interval — the canonical sentinel). It is
+    built (below) as [MaximallyReducedSubset.ajsl] over [cbot_ajsl], the
+    canonical-bottom product whose only accepted γ-empty
+    representatives are the [is_bottom] ones, with a bottom-absorbing
+    join (so [JoinIsLUB] holds) and a widened order making every
+    [is_bottom] element a [⊑]-minimum. This is the extraction-facing
+    layer: a flat carrier [interval × cong] (the nested subset proofs
+    are erased) with [bottom = ((1,0),(0,0))] as sentinel and O(1)
+    [is_bottomb] testing.
 
-    [final_pred] is the membership predicate of [zic] (read on the raw
-    [prod_ajsl] carrier): [final_of_pred] turns any of its witnesses into
+    [zic_pred] is the membership predicate of [zic] (read on the raw
+    [prod_ajsl] carrier): [zic_of_pred] turns any of its witnesses into
     a [zic] element. The [reduce] machinery above is left intact. *)
 
 Definition final_pred (a : prod_ajsl) : Prop :=
@@ -1085,7 +1086,7 @@ Defined.
 
 (** ** Landing a raw result into [zic] via [reduce].
 
-    [reduce_final] is the canonical way for a transfer function to land
+    [reduce_zic] is the canonical way for a transfer function to land
     a freshly-computed raw element into the maximally-reduced
     collapsed-bottom domain [zic]: it post-composes with [reduce],
     whose output is already maximally reduced (or [is_bottom]). This is
