@@ -787,6 +787,25 @@ Proof.
   apply: reduced_shape_maximally_reduced. exact: reduce_reduced_shape.
 Qed.
 
+(** Every [reduced_shape] value is either γ-non-empty or [is_bottom]:
+    [RS_bottom] is the latter; [RS_singleton]/[RS_interval] exhibit a witness
+    via [RS_interval_witness]. This means that cases where the intersection
+    between interval and congruence are empty (without the interval being empty)
+    are ruled out. *)
+Lemma reduced_shape_nonempty_or_bottom (p : collapsed_ad) :
+  reduced_shape p -> (exists c, c ∈ γ[prod_ajsl] p) \/ is_bottom p.
+Proof.
+  case=> {p}.
+  - move=> p Hbot. by right.
+  - move=> r. left. exists r. split.
+    + apply/itv_gammaP.
+      rewrite /ZInterval.itv_gammab /=. apply/andP; split; apply/Z.leb_spec0; lia.
+    + by apply/gamma_singleton.
+  - move=> l h r m Hm Hl Hh Hlh. left.
+    have [x [_ [Hx _]]] := RS_interval_witness l h r m Hm Hl Hh Hlh.
+    by exists x.
+Qed.
+
 (** *** [BestAbstraction] of [reduce p] via the two halves above. *)
 Lemma reduce_best_abstraction (p : collapsed_ad) :
   BestAbstraction (A := collapsed_ad) (reduce p) (γ[collapsed_ad] p).
