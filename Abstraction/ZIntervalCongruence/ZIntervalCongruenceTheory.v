@@ -95,7 +95,7 @@ Definition is_bottom (p : collapsbot_rawzic) : Prop :=
   let '(i, _) := p in ~ ZInterval.non_bottom i.
 
 
-Lemma is_bottombP p : reflect (is_bottom p) (is_bottomb p).
+Lemma is_bottomP p : reflect (is_bottom p) (is_bottomb p).
 Proof.
   case: p => i c.
   rewrite /is_bottom /is_bottomb /=.
@@ -940,7 +940,7 @@ Definition nbzic : abstract_join_semilattice Z :=
 Lemma nonempty_predP (a : rawzic) :
   reflect (nonempty_pred a) (negb (is_bottomb (reduce a))).
 Proof.
-  apply: (iffP (negPP (is_bottombP (reduce a)))).
+  apply: (iffP (negPP (is_bottomP (reduce a)))).
   - move=> Hnb.
     have [Hne | Hbot] := reduced_shape_nonempty_or_bottom (reduce a)
                            (reduce_reduced_shape a).
@@ -996,7 +996,7 @@ Definition zic_pred (a : rawzic) : Prop :=
 
 Lemma is_bottomb_gamma_empty (a : rawzic) :
   is_bottomb a -> γ[rawzic] a ⊆⊇ ∅.
-Proof. move=> Hb. exact: (is_bottom_gamma_empty a (elimT (is_bottombP a) Hb)). Qed.
+Proof. move=> Hb. exact: (is_bottom_gamma_empty a (elimT (is_bottomP a) Hb)). Qed.
 
 (* TODO: Rename. *)
 Lemma nonempty_join_canonbot (a1 a2 : rawzic) :
@@ -1050,7 +1050,7 @@ Lemma zic_pred_cbot (a : rawzic) :
   zic_pred a -> CanonicalBottom.pred rawzic is_bottomb a.
 Proof.
   case=> [Hmr | Hbot]; [by left; exact: maximally_reduced_prod_nonempty a Hmr
-                       | by right; exact/is_bottombP].
+                       | by right; exact/is_bottomP].
 Qed.
 
 Lemma zic_pred_maximally_reduced (a : rawzic) (H : zic_pred a) :
@@ -1062,7 +1062,7 @@ Proof.
     move=> [a'0 Hp'] Ha'.
     rewrite /(_ ⊑[canonbot_rawzic] _) /= /CanonicalBottom.is_included /=.
     right. exact: (Hopt a'0 Ha').
-  - apply: canonbot_rawzic_is_bottomb_maximally_reduced. exact/is_bottombP.
+  - apply: canonbot_rawzic_is_bottomb_maximally_reduced. exact/is_bottomP.
 Qed.
 
 Definition zic_of_pred (a : rawzic) (H : zic_pred a) : zic :=

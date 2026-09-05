@@ -302,7 +302,7 @@ Proof.
   move=> Ht c1 Hc1.
   move: Ht. rewrite /divisor_trivialb => /orP [Hb | Hz].
   - exfalso.
-    move/is_bottombP: Hb => Hbot.
+    move/is_bottomP: Hb => Hbot.
     have := proj1 (is_bottom_gamma_empty a1 Hbot) c1 Hc1. by [].
   - move: Hz Hc1. case: a1 => [[l h] c]. rewrite /fst.
     case: l => [|lz] //; case: h => [|hz] //.
@@ -652,9 +652,9 @@ Lemma rem_collecting_empty (a2 a1 : collapsbot_rawzic) :
 Proof.
   move=> Hcond c [c2 [c1 [Hc2 [Hc1 [Hc1ne Heq]]]]].
   move: Hcond => /orP [/orP [Hb | Hb] | Ht].
-  - move/is_bottombP: Hb => Hbot.
+  - move/is_bottomP: Hb => Hbot.
     have := proj1 (is_bottom_gamma_empty a2 Hbot) c2 Hc2. by [].
-  - move/is_bottombP: Hb => Hbot.
+  - move/is_bottomP: Hb => Hbot.
     have := proj1 (is_bottom_gamma_empty a1 Hbot) c1 Hc1. by [].
   - apply: Hc1ne. exact: divisor_trivial_empty a1 Ht c1 Hc1.
 Qed.
