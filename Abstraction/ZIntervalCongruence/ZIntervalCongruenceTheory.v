@@ -35,7 +35,7 @@
    Domains [zic] / [nbzic]: sound + JoinIsLUB, members
    characterised by [zic_pred] (MR, hence γ-non-empty by
    [maximally_reduced_prod_nonempty], or [is_bottom]; emptiness decidable on [zic]
-   by [zic_gamma_empty_is_bottomb]). [is_singleton]: sound. *)
+   by [zic_gamma_emptyP]). [is_singleton]: sound. *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool.
@@ -208,7 +208,7 @@ Qed.
       the maximally-reduced subset. Partial transfer functions ([quot],
       [rem]) return it, so an empty result is the single sentinel
       [bottom] and [is_bottomb] decides emptiness in O(1)
-      ([zic_gamma_empty_is_bottomb]).
+      ([zic_gamma_emptyP]).
 
     [zic_inject] / [zic_project] translate between [nbzic] and [zic].
 
@@ -980,7 +980,7 @@ Qed.
     ([CollapsedBottom.is_empty_maximally_reduced]), so that reading
     would admit every γ-empty pair and stop being the invariant that
     makes [is_bottomb] a complete emptiness test
-    ([zic_gamma_empty_is_bottomb]). The disjuncts are exclusive:
+    ([zic_gamma_emptyP]). The disjuncts are exclusive:
     [is_bottom] is γ-empty and maximal reduction forces non-empty
     ([maximally_reduced_prod_nonempty]). *)
 Definition zic_pred (a : rawzic) : Prop :=
@@ -1081,23 +1081,16 @@ Definition bottom_zic : zic :=
 Definition zic_car (z : zic) : rawzic := proj1_sig (proj1_sig z).
 Definition nb_car (x : nbzic) : rawzic := proj1_sig x.
 
-(** Maximal reduction coincides on the [nonempty_prod_ajsl] subtype and
-    the base [prod_ajsl]: an over-approximation of a non-empty set is
-    itself non-empty, so the optimality quantifier loses nothing. *)
-Lemma maximally_reduced_nonempty_iff_prod (a : prod_ajsl) (p : nonempty_pred a) :
-  MaximallyReduced (A:=nonempty_prod_ajsl) (exist _ a p) <->
-  MaximallyReduced (A:=prod_ajsl) a.
+(** [is_bottomb] decides emptiness on [zic]: sound by
+    [is_bottomb_gamma_empty], complete by [CanonicalBottom.pred_empty_is_bot]
+    — the carrier admits no γ-empty element other than the [is_bottomb]
+    ones. *)
+Lemma zic_gamma_emptyP (z : zic) :
+  reflect (γ[zic] z ⊆⊇ ∅) (is_bottomb (zic_car z)).
 Proof.
-  split.
-  - move=> [_ Hopt]. split; first done.
-    move=> a' Ha'.
-    have p' : nonempty_pred a'.
-    { have [c Hc] := p. exists c.
-      have Hsub : γ[prod_ajsl] a ⊆ γ[prod_ajsl] a' by exact: Ha'.
-      unfold_set in *. exact: (Hsub c Hc). }
-    exact: (Hopt (exist _ a' p') Ha').
-  - move=> [_ Hopt]. split; first done.
-    move=> [a' p'] Ha'. exact: (Hopt a' Ha').
+  case: z => [[a Hp] Hmr]. apply: (iffP idP).
+  - exact: is_bottomb_gamma_empty a.
+  - exact: (CanonicalBottom.pred_empty_is_bot rawzic is_bottomb a Hp).
 Qed.
 
 (** Any [rawzic] competitor over-approximating a non-empty γ is itself
@@ -1204,7 +1197,7 @@ Proof.
   - move=> [[a'0 Hp'] Hmr'] Ha'.
     rewrite /(_ ⊑[zic] _) /= /CanonicalBottom.is_included /=.
     case: (Hopt a'0 Ha') => [Hemp | Hle']; last by right.
-    left. apply/is_bottombP.
+    left. apply/is_bottomP.
     case: (reduced_shape_nonempty_or_bottom (reduce p) (reduce_reduced_shape p))
       => [Hne | //].
     exfalso. case: Hne => c Hc. exact: (proj1 Hemp c Hc).
