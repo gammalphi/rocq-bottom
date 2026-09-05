@@ -66,30 +66,58 @@ Definition snap_high (h : WithTop.with_top Z) (r m' : Z) : WithTop.with_top Z :=
     - if [m = 0], the cong is the singleton [{r}]; produce the
       singleton interval (or bottom if [r ∉ [l, h]]);
     - otherwise, snap each finite endpoint to the nearest element of
-      [r + |m|Z], then return either bottom (if the snapped interval
-      is empty), the singleton (if it collapsed to one point), or
-      the snapped pair otherwise. *)
+      [r + |m|Z], then return the singleton (if it collapsed to one
+      point) or the snapped pair.
 
-(** Build a non-empty result from snapped bounds. If both are
-    [NotTop] and equal, lift the singleton into the congruence. *)
+    [reduce_ne] is the form for a γ-non-empty argument and [reduce] the
+    general one. They differ only in the [m = 0] branch; the [m ≠ 0]
+    rule is [reduce_snap], shared verbatim. *)
+
+(** Build a result from snapped bounds. If both are [NotTop] and equal,
+    lift the singleton into the congruence. No emptiness test: when the
+    snapped bounds cross, the pair [((l, h), _)] with [l > h] is already
+    [is_bottom], which is a predicate on the interval alone. *)
 Definition build_snapped (l h : WithTop.with_top Z) (r m' : Z) : zintervalcongruence :=
   match l, h with
   | WithTop.NotTop lz, WithTop.NotTop hz =>
-      if Z.ltb hz lz then bottom
-      else if Z.eqb lz hz
+      if Z.eqb lz hz
         then singleton lz
         else ((l, h), (r, m'))
   | _, _ => ((l, h), (r, m'))
   end.
 
+(** The [m ≠ 0] rule, shared by [reduce_ne] and [reduce]. [m'] is the
+    modulus already made positive by the caller. *)
+Definition reduce_snap (l h : WithTop.with_top Z) (r m' : Z) : zintervalcongruence :=
+  build_snapped (snap_low l r m') (snap_high h r m') r m'.
+
+(** Reduction of a γ-non-empty argument. Neither of [reduce]'s emptiness
+    tests is performed: both are provably dead here, and the total forward
+    operations are sound on non-empty operands, so their callers already
+    hold the proof.
+
+    [is_singleton c = Some r] means [c = (r, 0)], so the congruence half of
+    the result is [c] itself; only the interval is rebuilt. *)
+Definition reduce_ne (p : zintervalcongruence) : zintervalcongruence :=
+  let (i, c) := p in
+  let (l,h) := i in
+  match ZCongruence.is_singleton c with
+  | Some r => (ZInterval.singleton r, c)
+  | None => let (r, m) := c in
+      (* Note: [Z.abs] could be removed if congruence guaranteed m >= 0. *)
+      reduce_snap l h r (Z.abs m)
+  end.
+
+(** Reduction of an arbitrary element. Only the [m = 0] branch differs from
+    [reduce_ne]: there the congruence pins the value to [r], so emptiness is
+    a membership test that the result cannot record. *)
 Definition reduce (p : zintervalcongruence) : zintervalcongruence :=
   let (i, c) := p in
   let (l,h) := i in
   match ZCongruence.is_singleton c with
   | Some r =>
-      if itv_gammab (l, h) r then singleton r else bottom
-  | None =>
-      let (r, m) := c in
-      let m' := Z.abs m in (* Note: could be removed if congruence guaranteed m >= 0. *)
-      build_snapped (snap_low l r m') (snap_high h r m') r m'
+      if itv_gammab (l, h) r then (ZInterval.singleton r, c) else bottom
+  | None => let (r, m) := c in
+      (* Note: [Z.abs] could be removed if congruence guaranteed m >= 0. *)
+      reduce_snap l h r (Z.abs m)
   end.

@@ -407,27 +407,25 @@ Proof.
       exact: bottom_gamma_of_empty Hgp.
   - set m' := Z.abs m.
     move/Z.eqb_neq: Hm0 => Hmne.
-    rewrite /build_snapped.
-    case_eq (snap_low l r m') => [|l'z] El';
-    case_eq (snap_high h r m') => [|h'z] Eh';
-      (* B4d-1/2/3: at least one [Top] bound; [build_snapped] returns
-         the snapped pair directly. *)
-      try exact: gamma_pair_build_snapped_eq (l, h) r m _ _ Hmne El' Eh'.
-    (* Both bounds finite: split on the snapped range. *)
-    case_eq (Z.ltb h'z l'z) => Hlt.
-    + (* B4a: snapped bounds cross — empty. *)
-      move/Z.ltb_lt: Hlt => Hlt'.
-      have Hgp := gamma_pair_empty_of_snap_disjoint
-                    (l, h) r m l'z h'z Hmne El' Eh' Hlt'.
-      exact: bottom_gamma_of_empty Hgp.
-    + case_eq (Z.eqb l'z h'z) => Heq.
-      * (* B4b: snap collapses to {l'z}. *)
-        move/Z.eqb_eq: Heq => ?; subst h'z.
-        transitivity ({[ x | x = l'z ]} : propset Z).
-        -- exact: singleton_gamma_eq.
-        -- symmetry. exact: gamma_pair_snap_collapse (l, h) r m l'z Hmne El' Eh'.
-      * (* B4c: snapped range *)
-        exact: gamma_pair_build_snapped_eq (l, h) r m _ _ Hmne El' Eh'.
+    rewrite /reduce_snap /build_snapped.
+    case_eq (snap_low l r m') => [|l'z] El'.
+    { (* B4d-1/2: [Top] lower bound; the snapped pair is returned directly. *)
+      case_eq (snap_high h r m') => [|h'z] Eh';
+        exact: gamma_pair_build_snapped_eq (l, h) r m _ _ Hmne El' Eh'. }
+    case_eq (snap_high h r m') => [|h'z] Eh'.
+    { (* B4d-3: [Top] upper bound, likewise. *)
+      exact: gamma_pair_build_snapped_eq (l, h) r m _ _ Hmne El' Eh'. }
+    (* Both bounds finite. Crossed bounds need no case of their own:
+       [gamma_pair_build_snapped_eq] is unconditional, and both sides are
+       then ∅. *)
+    case_eq (Z.eqb l'z h'z) => Heq.
+    + (* B4b: snap collapses to {l'z}. *)
+      move/Z.eqb_eq: Heq => ?; subst h'z.
+      transitivity ({[ x | x = l'z ]} : propset Z).
+      * exact: singleton_gamma_eq.
+      * symmetry. exact: gamma_pair_snap_collapse (l, h) r m l'z Hmne El' Eh'.
+    + (* B4c: snapped range, crossed or not *)
+      exact: gamma_pair_build_snapped_eq (l, h) r m _ _ Hmne El' Eh'.
 Qed.
 
 (** ** Witness / unboundedness helpers for the snapped output's γ. *)
@@ -771,13 +769,16 @@ Proof.
   case: (p : zintervalcongruence) => [[l h] [r m]].
   rewrite /reduce /ZCongruence.is_singleton.
   case_eq (Z.eqb m 0) => Hm0.
-  - case_eq (itv_gammab (l, h) r) => Hmem.
+  - (* [reduce] reuses the argument's congruence here, so [m] must be
+       substituted before [RS_singleton], whose class is [(r, 0)]. *)
+    move/Z.eqb_eq: Hm0 => ?; subst m.
+    case_eq (itv_gammab (l, h) r) => Hmem.
     + exact: RS_singleton.
     + exact: (RS_bottom bottom is_bottom_bottom).
   - move/Z.eqb_neq: Hm0 => Hmne.
     set m' := Z.abs m.
     have Hm' : 0 < m' by lia.
-    rewrite /build_snapped.
+    rewrite /reduce_snap /build_snapped.
     case_eq (snap_low l r m') => [|l'z] El';
     case_eq (snap_high h r m') => [|h'z] Eh'.
     + apply: RS_interval; [exact Hm' | by [] | by [] | by []].
@@ -789,10 +790,14 @@ Proof.
       { move: El'. rewrite /snap_low. case: l => [|lz] //=.
         case=> <-. exact: snap_low_z_cong. }
       apply: RS_interval; [exact Hm' | exact Hl'z_cong | by [] | by []].
-    + case_eq (Z.ltb h'z l'z) => Hlt.
-      * exact: (RS_bottom bottom is_bottom_bottom).
-      * case_eq (Z.eqb l'z h'z) => Heq.
-        -- move/Z.eqb_eq: Heq => ?; subst h'z. exact: RS_singleton.
+    + case_eq (Z.eqb l'z h'z) => Heq.
+      * move/Z.eqb_eq: Heq => ?; subst h'z. exact: RS_singleton.
+      * case_eq (Z.ltb h'z l'z) => Hlt.
+        -- (* Crossed bounds. [build_snapped] no longer collapses these to
+              the [bottom] sentinel, but the pair it returns is itself
+              [is_bottom] — a predicate on the interval alone. *)
+           move/Z.ltb_lt: Hlt => Hlt'.
+           apply: RS_bottom. rewrite /is_bottom /non_bottom /=. lia.
         -- move/Z.ltb_ge: Hlt => Hge.
            move/Z.eqb_neq: Heq => Hneq.
            have Hltz : l'z < h'z by lia.
@@ -1185,6 +1190,27 @@ Proof.
 Qed.
 
 
+(** ** [reduce_ne] agrees with [reduce] on a non-empty argument.
+
+    The [m ≠ 0] branch is [reduce_snap] in both, so it is a definitional
+    identity; only [m = 0] needs an argument, and there non-emptiness is
+    exactly the [itv_gammab] test that [reduce] performs and [reduce_ne]
+    skips. This is the bridge that lets the non-bottom landing below use
+    [reduce_ne] while reusing [reduce]'s theory unchanged. *)
+
+Lemma reduce_ne_eq_reduce (p : collapsed_ad) :
+  nonempty_pred p -> reduce_ne p = reduce p.
+Proof.
+  case: (p : zintervalcongruence) => [[l h] [r m]] [c [Hci Hcc]].
+  rewrite /reduce_ne /reduce /ZCongruence.is_singleton.
+  case_eq (Z.eqb m 0) => Hm0 //.
+  move/Z.eqb_eq: Hm0 => ?; subst m.
+  (* The congruence pins [c] to [r], so [r] is the witness in [l, h]. *)
+  move/gamma_singleton: Hcc => ?; subst c.
+  by rewrite (introT (itv_gammaP (l, h) r) Hci).
+Qed.
+
+(** ** Landing a non-empty raw result in [non_bottom_zic] via [reduce_ne].
 (** ** Singleton detection.
 
     [is_singleton a = Some n] when the interval component of [a] is the
