@@ -184,6 +184,39 @@ Qed.
 
 
 
+(** * The domains of this file.
+
+    All are built over [ZIntervalCongruence.t = interval × zcongruence];
+    the [Subset] layers erase at extraction, so every carrier is that
+    flat pair. They differ in which elements they admit and how they
+    order them.
+
+    | domain              | kind | members                                |
+    |---------------------|------|----------------------------------------|
+    | [rawzic]            | ajsl | every pair                             |
+    | [collapsbot_rawzic] | ad   | every pair, γ-empties made ⊑-minimal   |
+    | [nbzic]             | ajsl | the [MaximallyReduced] pairs           |
+    | [canonbot_rawzic]   | ajsl | the γ-non-empty and [is_bottomb] pairs |
+    | [zic]               | ajsl | [zic_pred]: MR, or [is_bottom]         |
+
+    Two chains build on [rawzic], which has [JoinIsLUB]
+    ([rawzic_join_is_lub]):
+
+    - [rawzic → nbzic] — the maximally-reduced subset. Total transfer
+      functions ([add], [lor], [land], [const]) take and return it.
+    - [rawzic → canonbot_rawzic → zic] — canonical bottoms first, then
+      the maximally-reduced subset. Partial transfer functions ([quot],
+      [rem]) return it, so an empty result is the single sentinel
+      [bottom] and [is_bottomb] decides emptiness in O(1)
+      ([zic_gamma_empty_is_bottomb]).
+
+    [zic_inject] / [zic_project] translate between [nbzic] and [zic].
+
+    [collapsbot_rawzic] is off to the side: it is the domain [reduce]'s
+    theory runs on. It is an [ad] and not an [ajsl] because
+    [CollapsedBottom] does not lift [JoinIsLUB], and [reduce] needs no
+    joins. *)
+
 (** * Reduce: best abstraction.
 
     Goal: prove that [reduce] is the maximal reduction by showing
@@ -433,41 +466,6 @@ Proof.
       exact: gamma_pair_build_snapped_eq (l, h) r m _ _ Hmne El' Eh'.
 Qed.
 
-(** Two-points lemma: any cong [ac] containing two AP points differing
-    by exactly [m'] (with [m' > 0]) covers the entire AP at [(r, m')]. *)
-Lemma cong_le_via_two_pts (r m' : Z) (ac : Z * Z) (x : Z) :
-  0 < m' ->
-  (m' | x - r) ->
-  x ∈ γ[cong_ajsl] ac ->
-  (x + m') ∈ γ[cong_ajsl] ac ->
-  (r, m') ⊑[cong_ajsl] ac.
-Proof.
-  move=> Hm' Hxr Hx Hxm.
-  apply: (proj2 (cong_exact_order _ _)).
-  move=> z Hz.
-  have Hzr : (m' | z - r) by exact: Hz.
-  case: ac Hx Hxm => [ra ma] /=. unfold_set => [[k1 Hk1]] [k2 Hk2].
-  have Hma_m' : (ma | m').
-  { exists (k2 - k1). lia. }
-  have Hxma : (ma | x - ra) by exists k1; lia.
-  have Hzma : (ma | z - x).
-  { case: Hxr => [j1 Hj1]. case: Hzr => [j2 Hj2].
-    case: Hma_m' => [u Hu]. exists ((j2 - j1) * u). nia. }
-  have : (ma | z - ra).
-  { replace (z - ra) with ((z - x) + (x - ra)) by lia.
-    apply: Z.divide_add_r; assumption. }
-  case=> j Hj. exists j; lia.
-Qed.
-
-(** Bridges from γ-membership to ⊑ in the bound domains. *)
-Lemma gamma_lubtop_le (c : Z) (b : WithTop.with_top Z) :
-  c ∈ γ[lubtop] b -> WithTop.NotTop c ⊑[lubtop] b.
-Proof. by case: b => [|hh] /=. Qed.
-
-Lemma gamma_glbtop_le (c : Z) (b : WithTop.with_top Z) :
-  c ∈ γ[glbtop] b -> WithTop.NotTop c ⊑[glbtop] b.
-Proof. by case: b => [|lz] /=. Qed.
-
 (** ** Structural shape of [reduce]'s output.
 
     We characterise the possible outputs of [reduce] with an inductive
@@ -518,6 +516,43 @@ Proof.
   have Hkk : 1 <= k2 - k1 by nia.
   nia.
 Qed.
+
+(** *** Bridges from γ-membership to ⊑ in the bound domains. *)
+
+(** Two-points lemma: any cong [ac] containing two arithmetic-progression points
+    differing by exactly [m'] (with [m' > 0]) covers the entire arithmetic
+    progression at [(r, m')]. *)
+Lemma cong_le_via_two_pts (r m' : Z) (ac : Z * Z) (x : Z) :
+  0 < m' ->
+  (m' | x - r) ->
+  x ∈ γ[cong_ajsl] ac ->
+  (x + m') ∈ γ[cong_ajsl] ac ->
+  (r, m') ⊑[cong_ajsl] ac.
+Proof.
+  move=> Hm' Hxr Hx Hxm.
+  apply: (proj2 (cong_exact_order _ _)).
+  move=> z Hz.
+  have Hzr : (m' | z - r) by exact: Hz.
+  case: ac Hx Hxm => [ra ma] /=. unfold_set => [[k1 Hk1]] [k2 Hk2].
+  have Hma_m' : (ma | m').
+  { exists (k2 - k1). lia. }
+  have Hxma : (ma | x - ra) by exists k1; lia.
+  have Hzma : (ma | z - x).
+  { case: Hxr => [j1 Hj1]. case: Hzr => [j2 Hj2].
+    case: Hma_m' => [u Hu]. exists ((j2 - j1) * u). nia. }
+  have : (ma | z - ra).
+  { replace (z - ra) with ((z - x) + (x - ra)) by lia.
+    apply: Z.divide_add_r; assumption. }
+  case=> j Hj. exists j; lia.
+Qed.
+
+Lemma gamma_lubtop_le (c : Z) (b : WithTop.with_top Z) :
+  c ∈ γ[lubtop] b -> WithTop.NotTop c ⊑[lubtop] b.
+Proof. by case: b => [|hh] /=. Qed.
+
+Lemma gamma_glbtop_le (c : Z) (b : WithTop.with_top Z) :
+  c ∈ γ[glbtop] b -> WithTop.NotTop c ⊑[glbtop] b.
+Proof. by case: b => [|lz] /=. Qed.
 
 (** Membership lemmas: witnesses for the [MaximallyReduced]
     proof of an [RS_interval] value. *)
@@ -846,79 +881,41 @@ Qed.
 (* The [Z.add] transfer function (add / add_sound / add_alpha_complete)
    lives in Transfer_function/ZIntervalCongruence/AddTheory.v. *)
 
-(** * Layer stack over the plain product [itv × cong].
+(** * The subset layers. See the domain table at the top of this file.
 
-    Built over *plain* [itv] — which already has full [JoinIsLUB]
-    ([itv_join_is_lub]) — so empties are not collapsed until the bottom
-    layers. [prod_ajsl] is the single product base shared by the [reduce]
-    machinery above (whose order is widened by [collapsed_ad =
-    CollapsedBottom.ad prod_ajsl]) and by the subset layers below.
+    All of them sit over *plain* [itv], which already has full
+    [JoinIsLUB] ([itv_join_is_lub]), so γ-empty elements are not
+    collapsed until the bottom layers.
 
-    Two independent concerns are kept separate (see [AbstractionCombination]):
-    order-widening for γ-empty elements ([CollapsedBottom], used only by
-    [reduce]/[collapsed_ad]); and the *final* domain, built as a subset of
-    the product whose only bottoms are the canonical [is_bottom] ones, with
-    a bottom-absorbing join.
+    The two bottom treatments are kept apart deliberately (see
+    [AbstractionCombination]): [CollapsedBottom] widens the order without
+    restricting the carrier and is used only by [reduce];
+    [CanonicalBottom] restricts the carrier to the [is_bottomb]
+    representatives and gives a bottom-absorbing join, which is what
+    [zic] needs to keep [JoinIsLUB]. *)
 
-    The two user-facing domains, both with [JoinIsLUB]:
+(** ** [nbzic]: the maximally-reduced subset of [rawzic].
 
-    - [non_bottom_zic] : the *non-bottom* ZIntervalCongruence — the
-                         maximally-reduced elements of [itv × cong]. Since
-                         maximal reduction implies a non-empty γ
-                         ([maximally_reduced_prod_nonempty]), this is exactly the subset
-                         of [nbitv × cong] of maximally-reduced elements.
-                         Total transfer functions (e.g. [add_reduced]) take
-                         and return [non_bottom_zic].
-    - [zic]            : the *possibly-bottom* ZIntervalCongruence — the
-                         subset of [itv × cong] of elements that are
-                         maximally reduced *or* have an [is_bottom] (empty)
-                         interval. Bottom is the single sentinel
-                         [bottom = ((1,0),(0,0))], so the carrier extracts
-                         flat with an O(1) [is_bottomb] test. Possibly-empty
-                         transfer functions (e.g. [rem_final]) and [reduce]'s
-                         landing return [zic].
+    Non-emptiness is not a layer of its own: maximal reduction already
+    forces a non-empty γ ([maximally_reduced_prod_nonempty]), so [nbzic]
+    is a subset of [rawzic] directly. [nonempty_pred] survives as the
+    γ-witness several proofs below need. *)
 
-    [zic_inject] / [zic_project] translate between them.
+(* nonempty_pred a := exists c, c ∈ γ[rawzic] a. *)
+Definition nonempty_pred := (NonEmpty.pred rawzic).
 
-    Construction (proofs only; all [Subset] layers erase at extraction):
-
-    - L0 [prod_ajsl]         : plain componentwise product, full [JoinIsLUB].
-    - L1 [nonempty_prod_ajsl]: its γ-non-empty subset (non-emptiness is
-                               carried structurally, so the L2 [add]-closure
-                               proof has no bottom/empty cases).
-    - L2 [non_bottom_zic]    : the maximally-reduced elements of L1.
-    - L3 [zic_ajsl] / [zic]  : the maximally-reduced elements of
-                               [cbot_ajsl = CanonicalBottom.ajsl prod_ajsl
-                               is_bottomb …] (the canonical-bottom product
-                               with a bottom-absorbing join). Members are
-                               exactly [zic_pred].
-
-    Separately, [reduce]/[collapsed_ad] use a [CollapsedBottom] widening
-    of the same [prod_ajsl] (it is the engine that snaps a raw product to
-    a [zic] member; see [reduce_zic]). *)
-
-(* nonempty_pred a := exists c, c ∈ γ[prod_ajsl] a. *)
-Definition nonempty_pred := (NonEmpty.pred prod_ajsl).
-
-Lemma nonempty_join_closure (a1 a2 : prod_ajsl) :
+Lemma nonempty_join_closed (a1 a2 : rawzic) :
   nonempty_pred a1 -> nonempty_pred a2 ->
-  nonempty_pred (ajsl_join prod_ajsl a1 a2).
+  nonempty_pred (a1 ⊔[rawzic] a2).
 Proof.
   move=> H1 _.
-  exact: NonEmpty.nonempty_join_sound prod_ajsl a1 a2 H1.
+  exact: NonEmpty.nonempty_join_sound rawzic a1 a2 H1.
 Qed.
 
-Definition nonempty_prod_ajsl : abstract_join_semilattice Z :=
-  NonEmpty.ajsl prod_ajsl nonempty_pred nonempty_join_closure.
+Definition nbzic : abstract_join_semilattice Z :=
+  MaximallyReducedSubset.ajsl rawzic.
 
-Instance nonempty_prod_join_is_lub : JoinIsLUB nonempty_prod_ajsl.
-Proof. exact: Subset.Subset_JoinIsLUB. Qed.
-
-(* L2 *)
-Definition non_bottom_zic : abstract_join_semilattice Z :=
-  MaximallyReducedSubset.ajsl nonempty_prod_ajsl.
-
-(** ** L3: the final reduced join-semilattice [ajsl] / [zic].
+(** ** [zic]: the bottom-carrying reduced domain.
 
     Its members are exactly [zic_pred]: either maximally reduced (which
     forces a γ-non-empty concretization, [maximally_reduced_prod_nonempty]), or
@@ -933,33 +930,85 @@ Definition non_bottom_zic : abstract_join_semilattice Z :=
     [is_bottomb] testing.
 
     [zic_pred] is the membership predicate of [zic] (read on the raw
-    [prod_ajsl] carrier): [zic_of_pred] turns any of its witnesses into
+    [rawzic] carrier): [zic_of_pred] turns any of its witnesses into
     a [zic] element. The [reduce] machinery above is left intact. *)
 
-Definition final_pred (a : prod_ajsl) : Prop :=
-  (nonempty_pred a /\ MaximallyReduced (A:=prod_ajsl) a) \/ is_bottom a.
+(** [nonempty_pred] on the product is decided by [reduce]'s own output
+    shape: [is_bottom (reduce a)] decides it. [reduced_shape_nonempty_or_bottom]
+    gives the forward direction (a non-bottom reduced value is γ-non-empty),
+    and [is_bottom_gamma_empty] the backward one. *)
+Lemma nonempty_predP (a : rawzic) :
+  reflect (nonempty_pred a) (negb (is_bottomb (reduce a))).
+Proof.
+  apply: (iffP (negPP (is_bottombP (reduce a)))).
+  - move=> Hnb.
+    have [Hne | Hbot] := reduced_shape_nonempty_or_bottom (reduce a)
+                           (reduce_reduced_shape a).
+    + case: Hne => [c Hc]. exists c.
+      exact: (proj1 (reduce_preserves_gamma a) c Hc).
+    + exfalso. exact: Hnb Hbot.
+  - move=> [c Hc] Hb.
+    have Hin : c ∈ γ[collapsbot_rawzic] (reduce a)
+      := proj2 (reduce_preserves_gamma a) c Hc.
+    exact: (proj1 (is_bottom_gamma_empty (reduce a) Hb) c Hin).
+Qed.
 
-(** *** L3a: canonical-empty product with bottom-absorbing join.
+(** [nonempty_pred] is ¬¬-stable, since [nonempty_predP] decides it. *)
+Global Instance nonempty_pred_stable (a : rawzic) : Stable (nonempty_pred a) :=
+  dec_stable (decP (nonempty_predP a)).
 
-    [cbot_ajsl] is the generalised [CanonicalBottom] over [prod_ajsl]
+(** Maximally-Reduced on the plain product forces a non-empty γ: the itv
+    component is α of the pair's concretization
+    ([Conjunction.is_alpha_pair_iff]), and ∅ has no interval abstraction
+    ([itv_is_alpha_nonempty_witness]). This implies that
+    [nbzic] elements can rely only on being maximally-reduced
+    to be non-empty. *)
+Lemma maximally_reduced_prod_nonempty (a : rawzic) :
+  MaximallyReduced (A:=rawzic) a -> nonempty_pred a.
+Proof.
+  case: a => i c Hmr.
+  have Ha : IsAlpha (A:=rawzic) (i, c) (γ[rawzic] (i, c))
+    by apply/is_alpha_iff_best_abstraction.
+  have [Hitv _] := proj1 (Conjunction.is_alpha_pair_iff itv cong_ajsl i c _) Ha.
+  apply: (itv_is_alpha_nonempty_witness i (γ[rawzic] (i, c)) Hitv).
+  by [].
+Qed.
+
+(** Membership predicate of [zic], read on the raw [rawzic] carrier.
+    [MaximallyReduced] here is w.r.t. [rawzic], *not* [collapsbot_rawzic]:
+    on the collapsed order every γ-empty element is maximally reduced
+    ([CollapsedBottom.is_empty_maximally_reduced]), so that reading
+    would admit every γ-empty pair and stop being the invariant that
+    makes [is_bottomb] a complete emptiness test
+    ([zic_gamma_empty_is_bottomb]). The disjuncts are exclusive:
+    [is_bottom] is γ-empty and maximal reduction forces non-empty
+    ([maximally_reduced_prod_nonempty]). *)
+Definition zic_pred (a : rawzic) : Prop :=
+  MaximallyReduced (A:=rawzic) a \/ is_bottom a.
+
+(** *** [canonbot_rawzic]: canonical bottoms, bottom-absorbing join.
+
+    [canonbot_rawzic] is the generalised [CanonicalBottom] over [rawzic]
     whose accepted γ-empty representatives are exactly the [is_bottom]
     ones. It widens the order so every [is_bottom] element is a
     [⊑]-minimum and absorbs them in the join, so [JoinIsLUB] lifts from
-    [prod_ajsl]. *)
+    [rawzic]. *)
 
-Lemma is_bottomb_gamma_empty (a : prod_ajsl) :
-  is_bottomb a -> γ[prod_ajsl] a ⊆⊇ ∅.
+Lemma is_bottomb_gamma_empty (a : rawzic) :
+  is_bottomb a -> γ[rawzic] a ⊆⊇ ∅.
 Proof. move=> Hb. exact: (is_bottom_gamma_empty a (elimT (is_bottombP a) Hb)). Qed.
 
-Lemma final_join_closure (a1 a2 : prod_ajsl) :
-  NonEmpty.pred prod_ajsl a1 -> NonEmpty.pred prod_ajsl a2 ->
-  CanonicalBottom.pred prod_ajsl is_bottomb (ajsl_join prod_ajsl a1 a2).
-Proof. move=> H1 H2. left. exact: nonempty_join_closure a1 a2 H1 H2. Qed.
+(* TODO: Rename. *)
+Lemma nonempty_join_canonbot (a1 a2 : rawzic) :
+  NonEmpty.pred rawzic a1 -> NonEmpty.pred rawzic a2 ->
+  CanonicalBottom.pred rawzic is_bottomb (a1 ⊔[rawzic] a2).
+Proof. move=> H1 H2. left. exact: nonempty_join_closed a1 a2 H1 H2. Qed.
 
-Definition cbot_ajsl : abstract_join_semilattice Z :=
-  CanonicalBottom.ajsl prod_ajsl is_bottomb is_bottomb_gamma_empty final_join_closure.
+Definition canonbot_rawzic : abstract_join_semilattice Z :=
+  CanonicalBottom.ajsl rawzic is_bottomb is_bottomb_gamma_empty
+    nonempty_join_canonbot.
 
-Instance cbot_join_is_lub : JoinIsLUB cbot_ajsl.
+Instance canonbot_rawzic_join_is_lub : JoinIsLUB canonbot_rawzic.
 Proof. exact: CanonicalBottom.CanonicalBottom_JoinIsLUB. Qed.
 
 (** *** [zic]: the possibly-bottom reduced domain.
@@ -1028,9 +1077,9 @@ Definition bottom_zic : zic :=
     layers erase at extraction); these accessors and the
     [zic_inject]/[zic_project] pair are the bridge. *)
 
-(** Raw [prod_ajsl] carrier of a [zic] / [non_bottom_zic] element. *)
-Definition zic_car (z : zic) : prod_ajsl := proj1_sig (proj1_sig z).
-Definition nb_car (x : non_bottom_zic) : prod_ajsl := proj1_sig (proj1_sig x).
+(** Raw [rawzic] carrier of a [zic] / [nbzic] element. *)
+Definition zic_car (z : zic) : rawzic := proj1_sig (proj1_sig z).
+Definition nb_car (x : nbzic) : rawzic := proj1_sig x.
 
 (** Maximal reduction coincides on the [nonempty_prod_ajsl] subtype and
     the base [prod_ajsl]: an over-approximation of a non-empty set is
@@ -1051,22 +1100,22 @@ Proof.
     move=> [a' p'] Ha'. exact: (Hopt a' Ha').
 Qed.
 
-(** Any [prod_ajsl] competitor over-approximating a non-empty γ is itself
-    non-empty, hence a [cbot_ajsl] element — so [cbot]-maximal-reduction
-    transports back to [prod_ajsl]-maximal-reduction. *)
-Lemma cbot_maximally_reduced_nonempty (x : cbot_ajsl) :
-  (exists c, c ∈ γ[prod_ajsl] (`x)) ->
-  MaximallyReduced (A:=cbot_ajsl) x ->
-  MaximallyReduced (A:=prod_ajsl) (`x).
+(** Any [rawzic] competitor over-approximating a non-empty γ is itself
+    non-empty, hence a [canonbot_rawzic] element — so [cbot]-maximal-reduction
+    transports back to [rawzic]-maximal-reduction. *)
+Lemma canonbot_rawzic_maximally_reduced_nonempty (x : canonbot_rawzic) :
+  (exists c, c ∈ γ[rawzic] (`x)) ->
+  MaximallyReduced (A:=canonbot_rawzic) x ->
+  MaximallyReduced (A:=rawzic) (`x).
 Proof.
   case: x => a Hp /= Hne Hmr.
   have [_ Hopt] := proj1 (best_abstraction_iff _ _) Hmr.
   apply/best_abstraction_iff. split; first by [].
   move=> a'0 Ha'0.
-  have Hp'0 : CanonicalBottom.pred prod_ajsl is_bottomb a'0.
+  have Hp'0 : CanonicalBottom.pred rawzic is_bottomb a'0.
   { left. have [c Hc] := Hne. by exists c; apply: Ha'0. }
   have Hle := Hopt (exist _ a'0 Hp'0) Ha'0.
-  move: Hle. rewrite /(_ ⊑[cbot_ajsl] _) /= /CanonicalBottom.is_included /=.
+  move: Hle. rewrite /(_ ⊑[canonbot_rawzic] _) /= /CanonicalBottom.is_included /=.
   move=> -[Hb | Hle']; last exact: Hle'.
   exfalso. have [c Hc] := Hne.
   have [He _] := is_bottomb_gamma_empty a Hb. exact: (He c Hc).
@@ -1221,15 +1270,13 @@ Proof.
 Qed.
 
 (** The interval × congruence pair [([l,h], (r,m))] is maximally reduced
-    (as a [non_bottom_zic] element) whenever [0 < m], [l < h], and both
-    endpoints lie on the congruence class [r + mℤ] (i.e. [m | l - r] and
-    [m | h - r]). Such a pair is exactly an [RS_interval] shape, so it is
-    maximally reduced on [collapsed_ad] ([RS_interval_maximally_reduced]);
-    being non-empty, this transports down to [prod_ajsl]
-    ([collapsed_maximally_reduced_nonempty]) and then to the subtype
-    ([maximally_reduced_nonempty_iff_prod]). *)
-Lemma interval_cong_maximally_reduced (l h r m : Z)
-  (p : nonempty_pred ((WithTop.NotTop l, WithTop.NotTop h), (r, m))) :
+    whenever [0 < m], [l < h], and both endpoints lie on the congruence
+    class [r + mℤ] (i.e. [m | l - r] and [m | h - r]). Such a pair is
+    exactly an [RS_interval] shape, so it is maximally reduced on
+    [collapsbot_rawzic] ([RS_interval_maximally_reduced]); being non-empty,
+    this transports down to [rawzic]
+    ([collapsbot_rawzic_maximally_reduced_nonempty]). *)
+Lemma interval_cong_maximally_reduced (l h r m : Z) :
   0 < m -> (m | l - r) -> (m | h - r) -> l < h ->
   MaximallyReduced (A:=rawzic)
     ((WithTop.NotTop l, WithTop.NotTop h), (r, m)).
