@@ -612,12 +612,12 @@ Module Subset.
       join-semilattice structure with the same join. *)
   Section AJSL.
     Context {C : Type} (AJSL : abstract_join_semilattice C) (P : AJSL -> Prop).
-    Context (Hjoin_closure :
-      forall a1 a2 : AJSL, P a1 -> P a2 -> P (ajsl_join AJSL a1 a2)).
+    Context (Hjoin_closed :
+      forall a1 a2 : AJSL, P a1 -> P a2 -> P (a1 ⊔[AJSL] a2)).
 
     Definition join (a1 a2 : { a : AJSL | P a }) : { a : AJSL | P a } :=
       exist _ (ajsl_join AJSL (`a1) (`a2))
-        (Hjoin_closure (`a1) (`a2) (proj2_sig a1) (proj2_sig a2)).
+        (Hjoin_closed (`a1) (`a2) (proj2_sig a1) (proj2_sig a2)).
 
     Definition equiv (a1 a2 : { a : AJSL | P a }) : Prop :=
       ajsl_equiv AJSL (`a1) (`a2).
@@ -649,17 +649,17 @@ Module Subset.
       no laws are required on [meet]. *)
   Section AL.
     Context {C : Type} (AL : abstract_lattice C) (P : AL -> Prop).
-    Context (Hjoin_closure :
-              forall a1 a2 : AL, P a1 -> P a2 -> P (ajsl_join AL a1 a2)).
-    Context (Hmeet_closure :
-              forall a1 a2 : AL, P a1 -> P a2 -> P (al_meet AL a1 a2)).
+    Context (Hjoin_closed :
+              forall a1 a2 : AL, P a1 -> P a2 -> P (a1 ⊔[AL] a2)).
+    Context (Hmeet_closed :
+              forall a1 a2 : AL, P a1 -> P a2 -> P (a1 ⊓[AL] a2)).
 
     Definition meet (a1 a2 : { a : AL | P a }) : { a : AL | P a } :=
       exist _ (al_meet AL (`a1) (`a2))
-        (Hmeet_closure (`a1) (`a2) (proj2_sig a1) (proj2_sig a2)).
+        (Hmeet_closed (`a1) (`a2) (proj2_sig a1) (proj2_sig a2)).
 
     Definition al : abstract_lattice C :=
-      MkAbstractLattice (ajsl (al_ajsl AL) P Hjoin_closure) meet.
+      MkAbstractLattice (ajsl (al_ajsl AL) P Hjoin_closed) meet.
   End AL.
 End Subset.
 
@@ -749,21 +749,21 @@ Module MaximallyReducedSubset.
     Qed.
   End AD.
 
-  (** Join-closure: if [A] has [JoinIsLUB], then [MaximallyReduced] is
+  (** Closed under join: if [A] has [JoinIsLUB], then [MaximallyReduced] is
       closed under join. Direct corollary of [join_is_lub_maximally_reduced]
       via [is_alpha_iff_best_abstraction]. *)
   Section AJSL.
     Context {C : Type} (AJSL : abstract_join_semilattice C) `{!JoinIsLUB AJSL}.
 
-    Lemma join_closure (a1 a2 : AJSL) :
-      pred AJSL a1 -> pred AJSL a2 -> pred AJSL (ajsl_join AJSL a1 a2).
+    Lemma join_closed (a1 a2 : AJSL) :
+      pred AJSL a1 -> pred AJSL a2 -> pred AJSL (a1 ⊔[AJSL] a2).
     Proof using JoinIsLUB0.
       rewrite /pred /MaximallyReduced -!is_alpha_iff_best_abstraction.
       exact: join_is_lub_maximally_reduced.
     Qed.
 
     Definition ajsl : abstract_join_semilattice C :=
-      Subset.ajsl AJSL (pred AJSL) join_closure.
+      Subset.ajsl AJSL (pred AJSL) join_closed.
 
     Instance MaximallyReducedSubset_JoinIsLUB : JoinIsLUB ajsl.
     Proof. exact: Subset.Subset_JoinIsLUB. Qed.
@@ -859,17 +859,17 @@ Module CanonicalBottom.
   Section AJSL.
     Context {C : Type} (AJSL : abstract_join_semilattice C) (is_bottomb : AJSL -> bool)
             (HBot_empty : forall a, is_bottomb a -> γ[AJSL] a ⊆⊇ ∅).
-    (** Join-closure is only required on *non-empty* inputs: [bot_join]
+    (** The join obligation is stated on *non-empty* inputs: [bot_join]
         is bottom-absorbing, so it only ever applies the underlying join
         when neither input is [is_bottomb] (hence both non-empty). The
         stronger "closed on all [pred] inputs" statement would be false
         whenever [is_bottomb] admits several bottoms that join to a
         non-bottom γ-empty element (e.g. interval-bottom in a reduced
         product). *)
-    Context (Hjoin_closure :
+    Context (Hnonempty_join_pred :
       forall a1 a2 : AJSL,
         NonEmpty.pred AJSL a1 -> NonEmpty.pred AJSL a2 ->
-        pred AJSL is_bottomb (ajsl_join AJSL a1 a2)).
+        pred AJSL is_bottomb (a1 ⊔[AJSL] a2)).
 
     Local Notation P := (pred AJSL is_bottomb).
     Local Notation carrier := { a : AJSL | P a }.
@@ -886,14 +886,14 @@ Module CanonicalBottom.
 
     (** [join_raw] preserves the [pred] invariant. In the fall-through
         branch both inputs are not [is_bottomb], so [pred_not_bot_nonempty]
-        turns their [pred] proofs into the non-emptiness [Hjoin_closure]
+        turns their [pred] proofs into the non-emptiness [Hnonempty_join_pred]
         needs. *)
     Lemma join_raw_pred (a1 a2 : carrier) : P (join_raw (`a1) (`a2)).
-    Proof using AJSL C Hjoin_closure is_bottomb.
+    Proof using AJSL C Hnonempty_join_pred is_bottomb.
       rewrite /join_raw.
       case E1: (is_bottomb (`a1)); first exact: (proj2_sig a2).
       case E2: (is_bottomb (`a2)); first exact: (proj2_sig a1).
-      apply: Hjoin_closure; apply: pred_not_bot_nonempty;
+      apply: Hnonempty_join_pred; apply: pred_not_bot_nonempty;
         [exact: (proj2_sig a1) | by rewrite E1
         | exact: (proj2_sig a2) | by rewrite E2].
     Qed.
@@ -950,17 +950,17 @@ Module CanonicalBottom.
   Section AL.
     Context {C : Type} (AL : abstract_lattice C) (is_bottomb : AL -> bool)
             (HBot_empty : forall a, is_bottomb a -> γ[AL] a ⊆⊇ ∅).
-    Context (Hjoin_closure :
+    Context (Hnonempty_join_pred :
       forall a1 a2 : AL,
         NonEmpty.pred AL a1 -> NonEmpty.pred AL a2 ->
-        pred AL is_bottomb (ajsl_join AL a1 a2)).
+        pred AL is_bottomb (a1 ⊔[AL] a2)).
     Context (pred_dec : AL -> bool).
     Context (Hpred_dec : forall a, reflect (pred AL is_bottomb a) (pred_dec a)).
     Context (bot0 : AL) (Hbot0 : is_bottomb bot0).
 
     Definition meet (a1 a2 : { a : AL | pred AL is_bottomb a })
       : { a : AL | pred AL is_bottomb a }.
-    Proof using AL C is_bottomb bot0 Hbot0 pred_dec Hpred_dec Hjoin_closure.
+    Proof using AL C is_bottomb bot0 Hbot0 pred_dec Hpred_dec Hnonempty_join_pred.
       set m := al_meet AL (`a1) (`a2).
       case: (Hpred_dec m) => [Hp|_].
       - exact (exist _ m Hp).
@@ -968,7 +968,7 @@ Module CanonicalBottom.
     Defined.
 
     Definition al : abstract_lattice C :=
-      MkAbstractLattice (ajsl AL is_bottomb HBot_empty Hjoin_closure) meet.
+      MkAbstractLattice (ajsl AL is_bottomb HBot_empty Hnonempty_join_pred) meet.
   End AL.
 
 End CanonicalBottom.
