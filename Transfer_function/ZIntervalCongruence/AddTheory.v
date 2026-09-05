@@ -91,42 +91,16 @@ Proof.
   exact: (add_raw_alpha_complete_prod a2 a1 _ _ Ha2 Ha1 Hne1 Hne2).
 Qed.
 
-(** ** L1 ([nonempty_prod_ajsl]) and L2 ([non_bottom_zic]) typed operations. *)
+(** ** [add] on [nbzic].
 
-(** [add] lifted to the γ-non-empty subtype, via the generic
-    [NonEmpty] machinery; non-emptiness is preserved because [add_raw]
-    is a sound over-approximation of a total function. Extracts to
-    [add_raw]. *)
-Definition add_nonempty : nonempty_prod_ajsl -> nonempty_prod_ajsl -> nonempty_prod_ajsl :=
-  NonEmpty.nonempty_lift_total_binary prod_ajsl nonempty_pred
-    (fun a => iff_refl _) add_raw Z.add (Hsound := add_raw_sound_prod).
-
-(** [maximally_reduced_nonempty_iff_prod] (maximal reduction coincides on the
-    [nonempty_prod_ajsl] subtype and the base [prod_ajsl]) lives in
-    [ZIntervalCongruenceTheory]. *)
-
-(** [add] preserves maximal reduction on [nonempty_prod_ajsl] — thin wrapper
-    of [add_raw_preserves_maximally_reduced] through the bridge. No bottom cases. *)
-Lemma add_reduced_closure (x y : nonempty_prod_ajsl) :
-  MaximallyReduced (A:=nonempty_prod_ajsl) x -> MaximallyReduced (A:=nonempty_prod_ajsl) y ->
-  MaximallyReduced (A:=nonempty_prod_ajsl) (add_nonempty x y).
-Proof.
-  move: x y => [ax px] [ay py] Hmrx Hmry.
-  apply/(maximally_reduced_nonempty_iff_prod (add_raw ax ay)).
-  apply: add_raw_preserves_maximally_reduced.
-  - exact: px.
-  - exact: py.
-  - exact: (proj1 (maximally_reduced_nonempty_iff_prod ax px) Hmrx).
-  - exact: (proj1 (maximally_reduced_nonempty_iff_prod ay py) Hmry).
-Qed.
-
-(** [add] on the maximally-reduced subtype [non_bottom_zic] (L2). This is
-    the typed operation through which "[add] returns a maximally-reduced
-    element when given maximally-reduced ones" holds. Extracts to
-    [add_raw]. *)
-Definition add_reduced (x y : non_bottom_zic) : non_bottom_zic :=
-  exist _ (add_nonempty (`x) (`y))
-    (add_reduced_closure (`x) (`y) (proj2_sig x) (proj2_sig y)).
+    The typed operation through which "[add] returns a maximally-reduced
+    element when given maximally-reduced ones" holds. Extracts to [add_raw]. *)
+Definition add_reduced (x y : nbzic) : nbzic :=
+  exist _ (add_raw (`x) (`y))
+    (add_raw_preserves_maximally_reduced (`x) (`y)
+       (maximally_reduced_prod_nonempty _ (proj2_sig x))
+       (maximally_reduced_prod_nonempty _ (proj2_sig y))
+       (proj2_sig x) (proj2_sig y)).
 
 (** [add_raw] is the *best* abstraction of the collecting sum on the
     plain product, whenever its operands are non-empty and maximally
