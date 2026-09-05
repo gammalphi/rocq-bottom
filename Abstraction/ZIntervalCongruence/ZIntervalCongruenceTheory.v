@@ -80,15 +80,6 @@ Proof.
   by symmetry.
 Qed.
 
-(** Canonical bottom is MaximallyReduced: every value with the same
-    (empty) concretization is above it. *)
-Instance bottom_maximally_reduced :
-  @MaximallyReduced Z collapsed_ad bottom.
-Proof.
-  apply: (CollapsedBottom.is_empty_maximally_reduced prod_ajsl).
-  exact: bottom_gamma_empty.
-Qed.
-
 (** ** Bottom predicate.
 
     [is_bottom p] holds when the interval component's bounds are not
@@ -431,25 +422,6 @@ Proof.
       exact: gamma_pair_build_snapped_eq (l, h) r m _ _ Hmne El' Eh'.
 Qed.
 
-(** ** Witness / unboundedness helpers for the snapped output's γ. *)
-
-(** When [snap_low (fst (` i)) r m' = Top], the original lower bound
-    is [Top], so [γ_output] is unbounded below in the cong class. *)
-Lemma snap_low_Top_inv (l : WithTop.with_top Z) (r m' : Z) :
-  snap_low l r m' = WithTop.Top -> l = WithTop.Top.
-Proof. rewrite /snap_low. by case: l. Qed.
-
-Lemma snap_high_Top_inv (h : WithTop.with_top Z) (r m' : Z) :
-  snap_high h r m' = WithTop.Top -> h = WithTop.Top.
-Proof. rewrite /snap_high. by case: h. Qed.
-
-(** [r] is in [γ_output] when [m ≠ 0] and the interval covers it.
-    For B4d-* / B4c branches we'll often use a different witness. *)
-
-(** AP-element witness via cong: [r + k*m'] is in [γ_cong (r, m')]. *)
-Lemma cong_AP_pt (r m' k : Z) : r + k * m' ∈ γ[cong_ajsl] (r, m').
-Proof. simpl. unfold_set. exists k. lia. Qed.
-
 (** Two-points lemma: any cong [ac] containing two AP points differing
     by exactly [m'] (with [m' > 0]) covers the entire AP at [(r, m')]. *)
 Lemma cong_le_via_two_pts (r m' : Z) (ac : Z * Z) (x : Z) :
@@ -646,26 +618,6 @@ Proof.
     + exact: (RS_interval_h'zm_in WithTop.Top r m h'z Hm I I Hh).
     + have ->: h'z - m + m = h'z by lia.
       exact: (RS_interval_h'z_in WithTop.Top r m h'z Hm I I Hh).
-Qed.
-
-(* When [p] satisfies [reduced_shape], we can check that the
-   concretization is empty by looking only at the interval. *)
-Lemma gamma_empty_is_bottom p :
-  reduced_shape p -> γ[collapsed_ad] p ⊆⊇ ∅ -> is_bottom p.
-Proof.
-  case=> {p}.
-  - move=> p Hbot _. exact: Hbot.
-  - move=> r Hempty.
-    have : r ∈ γ[collapsed_ad] ((WithTop.NotTop r, WithTop.NotTop r), (r, 0)).
-    { split.
-      - apply/itv_gammaP.
-        rewrite /itv_gammab /=. apply/andP; split; apply/Z.leb_spec0; lia.
-      - rewrite gamma_singleton. reflexivity. }
-    move=> /(proj1 Hempty) //.
-  - move=> l h r m Hm Hl Hh Hlh Hempty.
-    have Hwit := RS_interval_witness l h r m Hm Hl Hh Hlh.
-    move: Hwit => [x [Hdiv [Hxg _]]].
-    exfalso. exact: (proj1 Hempty x Hxg).
 Qed.
 
 (** *** Forcing lemmas for the itv side. Centralise the case analysis
