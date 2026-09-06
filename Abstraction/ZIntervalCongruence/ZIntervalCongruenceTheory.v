@@ -982,6 +982,16 @@ Proof.
   rewrite (CollapsedBottom.collapsedbottom_is_alpha rawzic (i, c) S Hne).
   exact: (Conjunction.is_alpha_pair_iff itv cong_ajsl i c S).
 Qed.
+(** Component projections of [γ]: a concrete value of the pair lies in each
+    half. (Casing [a] into a pair makes the product γ reduce to its
+    intersection form, which then destructs.) *)
+Lemma gamma_fst_itv (a : rawzic) (c : Z) :
+  c ∈ γ[rawzic] a -> c ∈ γ[itv] (fst a).
+Proof. case: a => [ia ca] [Hi _]. exact: Hi. Qed.
+
+Lemma gamma_snd_cong (a : rawzic) (c : Z) :
+  c ∈ γ[rawzic] a -> c ∈ γ[cong_ad] (snd a).
+Proof. case: a => [ia ca] [_ Hc]. exact: Hc. Qed.
 
 (* The [Z.add] transfer function (add / add_sound / add_alpha_complete)
    lives in Transfer_function/ZIntervalCongruence/AddTheory.v. *)
@@ -1185,6 +1195,19 @@ Definition bottom_zic : zic :=
 (** Raw [rawzic] carrier of a [zic] / [nbzic] element. *)
 Definition zic_car (z : zic) : rawzic := proj1_sig (proj1_sig z).
 Definition nb_car (x : nbzic) : rawzic := proj1_sig x.
+
+(** γ passes through the [Subset] layers unchanged: the concretization of a
+    [zic] / [nbzic] is that of its raw carrier. (Holds by reduction once the
+    element is exposed as an [exist].) *)
+Lemma zic_gamma_car (a : zic) : γ[zic] a = γ[rawzic] (zic_car a).
+Proof. by case: a => [[a0 p0] p]. Qed.
+
+Lemma nb_gamma_car (a : nbzic) : γ[nbzic] a = γ[rawzic] (nb_car a).
+Proof. by case: a => [a0 p]. Qed.
+
+(** Non-emptiness comes free from maximal reduction. *)
+Lemma nb_nonempty (x : nbzic) : exists z, z ∈ γ[rawzic] (nb_car x).
+Proof. by case: x => [a0 m]; exact: (rawzic_maximally_reduced_nonempty a0 m). Qed.
 
 (** [is_bottomb] decides emptiness on [zic]: sound by
     [is_bottomb_gamma_empty], complete by [CanonicalBottom.pred_empty_is_bot]
@@ -1409,6 +1432,28 @@ Proof.
   have [Hover Hopt] := proj1 (best_abstraction_iff _ _) Hprod.
   apply/best_abstraction_iff. split; first exact: Hover.
   move=> [a' m'] Ha'. exact: (Hopt a' Ha').
+Qed.
+
+(** Each component of a [nbzic] element is the best abstraction of the
+    pair's concretization: maximal reduction on the raw carrier, split by
+    [rawzic_is_alpha_split]. This is the hypothesis the interval and
+    congruence transfer lemmas ask of an operand, and it is free here. *)
+Lemma nb_itv_alpha (x : nbzic) :
+  IsAlpha (A:=itv) (fst (nb_car x)) (γ[rawzic] (nb_car x)).
+Proof.
+  case: x => [[i c] m] /=.
+  have Ha : IsAlpha (A:=rawzic) (i, c) (γ[rawzic] (i, c))
+    by apply/is_alpha_iff_best_abstraction.
+  by have [Hi _] := proj1 (rawzic_is_alpha_split i c _) Ha.
+Qed.
+
+Lemma nb_cong_alpha (x : nbzic) :
+  IsAlpha (A:=cong_ad) (snd (nb_car x)) (γ[rawzic] (nb_car x)).
+Proof.
+  case: x => [[i c] m] /=.
+  have Ha : IsAlpha (A:=rawzic) (i, c) (γ[rawzic] (i, c))
+    by apply/is_alpha_iff_best_abstraction.
+  by have [_ Hc] := proj1 (rawzic_is_alpha_split i c _) Ha.
 Qed.
 
 (** ** The point element [{k}], on [nbzic].
