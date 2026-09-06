@@ -967,24 +967,14 @@ Qed.
 
 (** ** Splitting [IsAlpha] over the reduced product.
 
-    [IsAlpha] on the reduced product splits into its two components. The
-    single [CollapsedBottom] layer on the product collapses away for a
-    non-empty [S], leaving the plain [Conjunction] of [itv] and
-    [cong_ad]. This is a generic helper used by the transfer-function
-    proofs (e.g. add, rem). *)
-Lemma ajsl_is_alpha_split (i : ZInterval.interval)
+    [IsAlpha] on the reduced product splits into its two components, the
+    plain [Conjunction] of [itv] and [cong_ad]. *)
+Lemma rawzic_is_alpha_split (i : ZInterval.interval)
       (c : ZCongruence.zcongruence) (S : ℘ Z) :
-  (exists z, z ∈ S) ->
-  IsAlpha (A:=collapsbot_rawzic) (i, c) S <->
+  IsAlpha (A:=rawzic) (i, c) S <->
   IsAlpha (A:=itv) i S /\ IsAlpha (A:=cong_ad) c S.
-Proof.
-  move=> Hne.
-  rewrite (CollapsedBottom.collapsedbottom_is_alpha rawzic (i, c) S Hne).
-  exact: (Conjunction.is_alpha_pair_iff itv cong_ajsl i c S).
-Qed.
-(** Component projections of [γ]: a concrete value of the pair lies in each
-    half. (Casing [a] into a pair makes the product γ reduce to its
-    intersection form, which then destructs.) *)
+Proof. exact: (Conjunction.is_alpha_pair_iff itv cong_ajsl i c S). Qed.
+
 (** γ of the product, on a *variable* pair. [Conjunction.gammaE] says the
     same thing, but only of an explicit [(i, c)]: the product γ is a
     destructuring [let], so it stays stuck until the operand is cased — and
