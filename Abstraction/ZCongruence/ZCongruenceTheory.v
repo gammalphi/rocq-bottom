@@ -181,6 +181,19 @@ Proof.
       by apply (Z.mod_divide _ _ Hm0).
 Qed.
 
+(** * Stability.
+
+    Both leaves of an [IsAlpha (A:=cong_ad) …] are decided by the
+    reflections above, hence [¬¬]-stable, and the [∀/↔/→] around them is
+    stable by [base.v]'s closure instances. Stated at the [⊑[cong_ad]] /
+    [γ[cong_ad]] forms, which is what typeclass resolution keys on; [itv]
+    states [itv_le_stable] / [itv_gamma_stable] for the same reason. *)
+Global Instance cong_le_stable (a b : zcongruence) :
+  Stable (a ⊑[cong_ad] b) := dec_stable (decP (cong_is_includedP a b)).
+
+Global Instance cong_gamma_stable (z : Z) (a : zcongruence) :
+  Stable (z ∈ γ[cong_ad] a) := dec_stable (decP (cong_gammaP a z)).
+
 (** * ExactOrder. *)
 
 Instance cong_exact_order : ExactOrder cong_ad.
