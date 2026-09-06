@@ -36,6 +36,15 @@ Definition add_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i1, c1) := a1 in
   (interval_add i2 i1, cong_add c2 c1).
 
+(** * Z.sub transfer function (raw).
+
+    [add_raw]'s shape and [add_raw]'s justification: [interval_sub] and
+    [cong_sub] are each α-complete, so the pair is already maximally reduced.
+    See [AddTheory.sub_reduced_best]. *)
+Definition sub_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
+  let (i2, c2) := a2 in
+  let (i1, c1) := a1 in
+  (interval_sub i2 i1, cong_sub c2 c1).
 (** * Z.lor and Z.land. See [BitwiseTheory.v].
 
     Component-wise is not an option here: a congruence has no bitwise transfer
