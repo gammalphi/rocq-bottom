@@ -602,6 +602,21 @@ Module Subset.
         case: b => b Hb [Hover Hub]; split; first exact: Hover.
         by move=> [a Ha] Hov; exact: (Hub a Hov).
       Qed.
+
+      (** [BestAbstraction] and [IsAlpha] transport for the same reason as
+          [most_precise]: fewer competitors. Only this direction is free —
+          a subset α-witness is not a wide-domain one, since the competitors
+          it was never tested against are exactly the ones [P] excludes. *)
+      Lemma best (b : A) S :
+        BestAbstraction (A:=R) (`b) S -> BestAbstraction (A:=A) b S.
+      Proof.
+        case: b => b Hb [Hover Hopt]; split; first exact: Hover.
+        by move=> [a Ha] Hov; exact: (Hopt a Hov).
+      Qed.
+
+      Lemma is_alpha (b : A) S :
+        IsAlpha (A:=R) (`b) S -> IsAlpha (A:=A) b S.
+      Proof. by case: b => b Hb H [a Ha]; exact: H a. Qed.
     End Transport.
   End Transport.
 
