@@ -161,6 +161,26 @@ Lemma cong_gammaE (r m : Z) (Hm : 0 <= m) (z : Z) :
   z ∈ γ[cong_ad] (mk_cong r m Hm) <-> (m | z - r).
 Proof. reflexivity. Qed.
 
+(** [ZCongruence.gammab] is the boolean form of γ-membership, the
+    companion of [cong_is_includedP] above. *)
+Lemma cong_gammaP (a : zcongruence) (z : Z) :
+  reflect (z ∈ γ[cong_ad] a) (ZCongruence.gammab a z).
+Proof.
+  (* [cbn]: [gammab] reads its argument through [sval], which does not
+     reduce on its own, and the [Z.eq_dec] below is under that projection. *)
+  case: a => [[r m] Hm]. rewrite /ZCongruence.gammab. cbn [sval proj1_sig].
+  case: (Z.eq_dec m 0) => [Hm0|Hm0].
+  - subst m. apply: (iffP (Z.eqb_spec z r)).
+    + move=> ->. have H : (0 | r - r) by rewrite Z.sub_diag; exact: Z.divide_0_r.
+      exact: H.
+    + move=> Hin. have /Z.divide_0_l H : (0 | z - r) := Hin. lia.
+  - rewrite /divisible. apply: (iffP (Z.eqb_spec ((z - r) mod m) 0)).
+    + move=> H. have Hd : (m | z - r) by apply (Z.mod_divide _ _ Hm0).
+      exact: Hd.
+    + move=> Hin. have H : (m | z - r) := Hin.
+      by apply (Z.mod_divide _ _ Hm0).
+Qed.
+
 (** * ExactOrder. *)
 
 Instance cong_exact_order : ExactOrder cong_ad.

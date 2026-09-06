@@ -2,7 +2,7 @@
    (r, m) ↦ { z | m | z - r }. This is the executable core, destined to be
    extracted 1:1 to OCaml. Its proofs are in [ZCongruenceTheory.v].
 
-   STATUS: join, is_included, equiv. *)
+   STATUS: join, is_included, gammab, equiv. *)
 
 From Stdlib Require Import ZArith.
 Require Import Primitives base.
@@ -53,6 +53,17 @@ Definition is_included (a b : zcongruence) : bool :=
   match Z.eq_dec mb 0 with
   | left _ => (ma =? 0) && (ra =? rb)
   | right Hmb => divisible ma mb Hmb && divisible (ra - rb) mb Hmb
+  end.
+
+(** [gammab a z] decides membership in γ(a), i.e. [m | z - r]. The [m = 0]
+    branch is the singleton class [{r}], where divisibility degenerates to
+    equality. Named after [ZInterval.itv_gammab], whose reflection instance
+    it mirrors. *)
+Definition gammab (a : zcongruence) (z : Z) : bool :=
+  let (r, m) := `a in
+  match Z.eq_dec m 0 with
+  | left _ => z =? r
+  | right Hm => divisible (z - r) m Hm
   end.
 
 (** Equivalence (mutual inclusion). Thanks to the requirement that moduli are
