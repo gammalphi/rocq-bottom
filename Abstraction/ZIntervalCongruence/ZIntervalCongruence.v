@@ -1,6 +1,7 @@
 (* ZIntervalCongruence.v - Computational core of the reduced product of
    integer intervals and integer congruences: the raw carrier, the bottom
-   test, the bound reductions and the reduction. This is the executable core,
+   test, the bound reductions and the two directional reductions. This is
+   the executable core,
    destined to be extracted 1:1 to OCaml. Its proofs are in
    [ZIntervalCongruenceTheory.v].
 
@@ -61,62 +62,66 @@ Definition high_bound_reduce (h : WithTop.with_top Z) (r m' : Z) : WithTop.with_
 
 (** ** Reduction.
 
-    Given an interval [(l, h)] and a congruence [(r, m)]:
-    - if [m = 0], the cong is the singleton [{r}]; produce the
-      singleton interval (or bottom if [r ∉ [l, h]]);
-    - otherwise, reduce each finite endpoint onto the nearest element
-      of [r + |m|Z], then return the singleton (if it collapsed to one
-      point) or the reduced pair.
+    Reduction propagates in two independent directions, and this file
+    keeps them apart so that a caller pays only the one it needs:
+
+    - [itv_reduce_from_cong] moves each finite endpoint onto the class
+      [r + m'ℤ]. Two [mod]s — the expensive direction, and provably the
+      identity whenever both bounds are already [bound_reduced]
+      ([ZIntervalCongruenceTheory.v]).
+    - [cong_reduce_from_itv] drops the modulus to [0] when the interval
+      has collapsed to a point. One compare.
+
+    The component being refined comes first and last in each signature,
+    so the name reads off the type.
 
     [reduce_ne] is the form for a γ-non-empty argument and [reduce] the
-    general one. They differ only in the [m = 0] branch; the [m ≠ 0]
-    rule is [reduce_snap], shared verbatim. *)
+    general one. They differ only in the singleton branch of the
+    cong → itv direction, so [cong_reduce_from_itv] is shared verbatim. *)
 
-(** Build a result from reduced bounds. If both are [NotTop] and equal,
-    lift the singleton into the congruence. No emptiness test: when the
-    reduced bounds cross, the pair [((l, h), _)] with [l > h] is already
-    [is_bottom], which is a predicate on the interval alone. *)
-Definition build_snapped (l h : WithTop.with_top Z) (r m' : Z)
-           (Hm' : 0 <= m') : t :=
-  match l, h with
-  | WithTop.NotTop lz, WithTop.NotTop hz =>
-      if Z.eqb lz hz
-        then singleton lz
-        else ((l, h), ZCongruence.mk_cong r m' Hm')
-  | _, _ => ((l, h), ZCongruence.mk_cong r m' Hm')
+(** The cong → itv direction, for a γ-non-empty argument. Neither of
+    [reduce]'s emptiness tests is performed: both are provably dead here,
+    and the total forward operations are sound on non-empty operands, so
+    their callers already hold the proof.
+
+    Not typed [nb_interval -> _ -> nb_interval]. Non-emptiness of the
+    *pair* is what justifies skipping the tests, and it is strictly
+    stronger than [nb_interval]. *)
+Definition itv_reduce_from_cong_ne (i : interval) (c : zcongruence) : interval :=
+  let (l, h) := i in
+  match ZCongruence.is_singleton c with
+  | Some r => ZInterval.singleton r
+  | None =>
+      let '(exist _ (r, m) _) := c in
+      (low_bound_reduce l r m, high_bound_reduce h r m)
   end.
 
-(** The [m ≠ 0] rule, shared by [reduce_ne] and [reduce]. [m'] is the
-    modulus, non-negative by the carrier invariant. *)
-Definition reduce_snap (l h : WithTop.with_top Z) (r m' : Z)
-           (Hm' : 0 <= m') : t :=
-  build_snapped (low_bound_reduce l r m') (high_bound_reduce h r m') r m' Hm'.
+(** The cong → itv direction on an arbitrary element. Only the singleton
+    branch differs from [itv_reduce_from_cong_ne]: there the congruence
+    pins the value to [r], so emptiness is a membership test. *)
+Definition itv_reduce_from_cong (i : interval) (c : zcongruence) : interval :=
+  let (l, h) := i in
+  match ZCongruence.is_singleton c with
+  | Some r => if itv_gammab (l, h) r then ZInterval.singleton r else ZInterval.bottom
+  | None =>
+      let '(exist _ (r, m) _) := c in
+      (low_bound_reduce l r m, high_bound_reduce h r m)
+  end.
 
-(** Reduction of a γ-non-empty argument. Neither of [reduce]'s emptiness
-    tests is performed: both are provably dead here, and the total forward
-    operations are sound on non-empty operands, so their callers already
-    hold the proof.
+(** The itv → cong direction. No emptiness test: when the reduced bounds
+    cross, the pair [((l, h), _)] with [l > h] is already [is_bottom],
+    which is a predicate on the interval alone. *)
+Definition cong_reduce_from_itv (c : zcongruence) (i : interval) : zcongruence :=
+  match i with
+  | (WithTop.NotTop lz, WithTop.NotTop hz) =>
+      if Z.eqb lz hz then ZCongruence.singleton lz else c
+  | _ => c
+  end.
 
-    [is_singleton c = Some r] means [c = (r, 0)], so the congruence half of
-    the result is [c] itself; only the interval is rebuilt. *)
 Definition reduce_ne (p : t) : t :=
   let (i, c) := p in
-  let (l,h) := i in
-  match ZCongruence.is_singleton c with
-  | Some r => (ZInterval.singleton r, c)
-  | None =>
-      let '(exist _ (r, m) Hm) := c in reduce_snap l h r m Hm
-  end.
+  let i' := itv_reduce_from_cong_ne i c in (i', cong_reduce_from_itv c i').
 
-(** Reduction of an arbitrary element. Only the [m = 0] branch differs from
-    [reduce_ne]: there the congruence pins the value to [r], so emptiness is
-    a membership test that the result cannot record. *)
 Definition reduce (p : t) : t :=
   let (i, c) := p in
-  let (l,h) := i in
-  match ZCongruence.is_singleton c with
-  | Some r =>
-      if itv_gammab (l, h) r then (ZInterval.singleton r, c) else bottom
-  | None =>
-      let '(exist _ (r, m) Hm) := c in reduce_snap l h r m Hm
-  end.
+  let i' := itv_reduce_from_cong i c in (i', cong_reduce_from_itv c i').

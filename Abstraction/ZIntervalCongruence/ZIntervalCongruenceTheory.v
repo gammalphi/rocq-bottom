@@ -71,16 +71,17 @@ Proof.
   lia.
 Qed.
 
-(** A γ-empty element is γ-equal to [bottom] (which is γ-empty), so
-    [bottom] over-approximates it exactly. Packages the recurring
-    "[transitivity ∅]" step in [reduce_preserves_gamma]. *)
-Lemma bottom_gamma_of_empty (p : collapsbot_rawzic) :
+(** Two γ-empty elements over-approximate each other exactly. Packages
+    the recurring "[transitivity ∅]" step in [reduce_preserves_gamma].
+    Stated on an arbitrary γ-empty left side rather than on [bottom]:
+    [reduce] empties the *interval* and leaves the congruence component
+    alone, so its output is [is_bottom] without being the canonical
+    [bottom]. *)
+Lemma gamma_empty_of_empty (q p : collapsbot_rawzic) :
+  γ[collapsbot_rawzic] q ⊆⊇ ∅ ->
   γ[collapsbot_rawzic] p ⊆⊇ ∅ ->
-  γ[collapsbot_rawzic] bottom ⊆⊇ γ[collapsbot_rawzic] p.
-Proof.
-  move=> Hp. transitivity (∅ : propset Z); first exact: bottom_gamma_empty.
-  by symmetry.
-Qed.
+  γ[collapsbot_rawzic] q ⊆⊇ γ[collapsbot_rawzic] p.
+Proof. move=> Hq Hp. transitivity (∅ : propset Z) => //. by symmetry. Qed.
 
 (** ** Bottom predicate.
 
@@ -334,8 +335,8 @@ Proof.
   - apply: high_bound_reduce_z_largest => //.
 Qed.
 
-(** Build_snapped output γ-equals γ p on the four non-bottom branches. *)
-Lemma gamma_pair_build_snapped_eq
+(** The reduced pair γ-equals γ p on the four non-bottom branches. *)
+Lemma gamma_pair_bounds_reduced_eq
   (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m)
   (l' h' : WithTop.with_top Z) :
   m <> 0 ->
@@ -371,7 +372,7 @@ Qed.
 
 (** When [m ≠ 0] and the reduced bounds collapse to the same value
     [l'z], the conjunction γ collapses to [{l'z}]. *)
-Lemma gamma_pair_snap_collapse
+Lemma gamma_pair_reduce_collapse
   (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (l'z : Z) :
   m <> 0 ->
   low_bound_reduce (fst i) r m = WithTop.NotTop l'z ->
@@ -402,7 +403,7 @@ Qed.
 
 (** When [m ≠ 0] and the reduced bounds cross (h'z < l'z), no element
     of the original interval can be congruent to [r] modulo [|m|]. *)
-Lemma gamma_pair_empty_of_snap_disjoint
+Lemma gamma_pair_empty_of_reduce_disjoint
   (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (l'z h'z : Z) :
   m <> 0 ->
   low_bound_reduce (fst i) r m = WithTop.NotTop l'z ->
@@ -427,6 +428,20 @@ Proof.
   lia.
 Qed.
 
+(** ** The itv → cong direction at a collapsed and at a crossed interval.
+
+    Point evaluations, not [E] views: the guard is a [Z.eqb] on two
+    variables and does not reduce on its own, so the proofs rewrite with
+    these rather than unfolding [cong_reduce_from_itv]. *)
+
+Lemma cong_reduce_from_itv_singleton (c : ZCongruence.zcongruence) (z : Z) :
+  cong_reduce_from_itv c (ZInterval.singleton z) = ZCongruence.singleton z.
+Proof. by rewrite /cong_reduce_from_itv /ZInterval.singleton Z.eqb_refl. Qed.
+
+Lemma cong_reduce_from_itv_bottom (c : ZCongruence.zcongruence) :
+  cong_reduce_from_itv c ZInterval.bottom = c.
+Proof. by []. Qed.
+
 (** ** Main proof, split into γ-preservation and MaximallyReduced. *)
 
 (** *** γ-preservation. *)
@@ -434,34 +449,39 @@ Lemma reduce_preserves_gamma (p : collapsbot_rawzic) :
   γ[collapsbot_rawzic] (reduce p) ⊆⊇ γ[collapsbot_rawzic] p.
 Proof.
   case: (p : ZIntervalCongruence.t) => [[l h] [[r m] Hm]].
-  rewrite /reduce /ZCongruence.is_singleton. cbn [proj1_sig proj2_sig].
+  rewrite /reduce /itv_reduce_from_cong /ZCongruence.is_singleton.
+  cbn [proj1_sig proj2_sig].
   case_eq (Z.eqb m 0) => Hm0.
   - case_eq (ZInterval.itv_gammab (l, h) r) => Hmem.
     + (* B2: singleton {r} in [l,h]. *)
       move: Hm. move/Z.eqb_eq: Hm0 => -> Hm.
       have Hin : r ∈ γ[itv] (l, h) by apply/itv_gammaP; rewrite Hmem.
       clear Hmem.
+      rewrite cong_reduce_from_itv_singleton.
       transitivity ({[ x | x = r ]} : propset Z).
       * exact: singleton_gamma_eq.
       * symmetry. exact: gamma_pair_singleton_hit.
-    + (* B3: γ p = ∅, γ bottom = ∅. *)
+    + (* B3: γ p = ∅, and the reduced interval is [ZInterval.bottom]. *)
       move: Hm. move/Z.eqb_eq: Hm0 => -> Hm.
       have Hmem' : ~ r ∈ γ[itv] (l, h) by apply/itv_gammaP; rewrite Hmem.
       clear Hmem.
       have Hgp : γ[collapsbot_rawzic] ((l, h), ZCongruence.singleton r) ⊆⊇ ∅
         by apply: gamma_pair_empty_of_singleton_miss.
-      exact: bottom_gamma_of_empty Hgp.
+      rewrite cong_reduce_from_itv_bottom.
+      apply: gamma_empty_of_empty Hgp.
+      apply: is_bottom_gamma_empty.
+      by rewrite /is_bottom /ZInterval.bottom /ZInterval.non_bottom /=; lia.
   - move/Z.eqb_neq: Hm0 => Hmne.
-    rewrite /reduce_snap /build_snapped.
+    rewrite /cong_reduce_from_itv.
     case_eq (low_bound_reduce l r m) => [|l'z] El'.
     { (* B4d-1/2: [Top] lower bound; the reduced pair is returned directly. *)
       case_eq (high_bound_reduce h r m) => [|h'z] Eh';
-        exact: gamma_pair_build_snapped_eq (l, h) r m Hm _ _ Hmne El' Eh'. }
+        exact: gamma_pair_bounds_reduced_eq (l, h) r m Hm _ _ Hmne El' Eh'. }
     case_eq (high_bound_reduce h r m) => [|h'z] Eh'.
     { (* B4d-3: [Top] upper bound, likewise. *)
-      exact: gamma_pair_build_snapped_eq (l, h) r m Hm _ _ Hmne El' Eh'. }
+      exact: gamma_pair_bounds_reduced_eq (l, h) r m Hm _ _ Hmne El' Eh'. }
     (* Both bounds finite. Crossed bounds need no case of their own:
-       [gamma_pair_build_snapped_eq] is unconditional, and both sides are
+       [gamma_pair_bounds_reduced_eq] is unconditional, and both sides are
        then ∅. *)
     case_eq (Z.eqb l'z h'z) => Heq.
     + (* B4b: reduction collapses to {l'z}. *)
@@ -469,9 +489,9 @@ Proof.
       transitivity ({[ x | x = l'z ]} : propset Z).
       * exact: singleton_gamma_eq.
       * symmetry.
-        exact: gamma_pair_snap_collapse (l, h) r m Hm l'z Hmne El' Eh'.
+        exact: gamma_pair_reduce_collapse (l, h) r m Hm l'z Hmne El' Eh'.
     + (* B4c: reduced range, crossed or not *)
-      exact: gamma_pair_build_snapped_eq (l, h) r m Hm _ _ Hmne El' Eh'.
+      exact: gamma_pair_bounds_reduced_eq (l, h) r m Hm _ _ Hmne El' Eh'.
 Qed.
 
 (** ** Structural shape of [reduce]'s output.
@@ -791,16 +811,20 @@ Lemma reduce_reduced_shape (p : collapsbot_rawzic) :
 Proof.
   case: (p : ZIntervalCongruence.t) => [[l h] [[r m] Hm]].
   cbn [snd] in Hm.
-  rewrite /reduce /ZCongruence.is_singleton. cbn [proj1_sig proj2_sig].
+  rewrite /reduce /itv_reduce_from_cong /ZCongruence.is_singleton.
+  cbn [proj1_sig proj2_sig].
   case_eq (Z.eqb m 0) => Hm0.
-  - (* [reduce] reuses the argument's congruence here, so [RS_singleton]
-       is applied to that congruence, not to [ZCongruence.singleton r]. *)
-    case_eq (ZInterval.itv_gammab (l, h) r) => Hmem.
-    + apply: RS_singleton. by rewrite /ZCongruence.is_singleton /= Hm0.
-    + exact: (RS_bottom bottom is_bottom_bottom).
+  - case_eq (ZInterval.itv_gammab (l, h) r) => Hmem.
+    + rewrite cong_reduce_from_itv_singleton.
+      apply: RS_singleton. by rewrite /ZCongruence.is_singleton /=.
+    + (* The interval is [ZInterval.bottom]; the congruence component is
+         left alone, so this is not the canonical [bottom]. [is_bottom]
+         reads the interval only. *)
+      apply: RS_bottom.
+      by rewrite /is_bottom /ZInterval.bottom /ZInterval.non_bottom /=; lia.
   - move/Z.eqb_neq: Hm0 => Hmne.
     have Hm' : 0 < m by lia.
-    rewrite /reduce_snap /build_snapped.
+    rewrite /cong_reduce_from_itv.
     case_eq (low_bound_reduce l r m) => [|l'z] El';
     case_eq (high_bound_reduce h r m) => [|h'z] Eh'.
     + apply: RS_interval; [exact Hm' | by [] | by [] | by []].
@@ -816,9 +840,9 @@ Proof.
       * move/Z.eqb_eq: Heq => ?; subst h'z.
         apply: RS_singleton. by rewrite /ZCongruence.is_singleton /=.
       * case_eq (Z.ltb h'z l'z) => Hlt.
-        -- (* Crossed bounds. [build_snapped] no longer collapses these to
-              the [bottom] sentinel, but the pair it returns is itself
-              [is_bottom] — a predicate on the interval alone. *)
+        -- (* Crossed bounds are not collapsed to the [bottom] sentinel,
+              but the pair returned is itself [is_bottom] — a predicate on
+              the interval alone. *)
            move/Z.ltb_lt: Hlt => Hlt'.
            apply: RS_bottom. rewrite /is_bottom /ZInterval.non_bottom /=. lia.
         -- move/Z.ltb_ge: Hlt => Hge.
@@ -1229,7 +1253,7 @@ Qed.
 
 (** ** [reduce_ne] agrees with [reduce] on a non-empty argument.
 
-    The [m ≠ 0] branch is [reduce_snap] in both, so it is a definitional
+    The [m ≠ 0] branch is shared verbatim, so it is a definitional
     identity; only [m = 0] needs an argument, and there non-emptiness is
     exactly the [ZInterval.itv_gammab] test that [reduce] performs and [reduce_ne]
     skips. This is the bridge that lets the non-bottom landing below use
@@ -1239,7 +1263,8 @@ Lemma reduce_ne_eq_reduce (p : collapsbot_rawzic) :
   nonempty_pred p -> reduce_ne p = reduce p.
 Proof.
   case: (p : ZIntervalCongruence.t) => [[l h] [[r m] Hm]] [c [Hci Hcc]].
-  rewrite /reduce_ne /reduce /ZCongruence.is_singleton.
+  rewrite /reduce_ne /reduce /itv_reduce_from_cong_ne /itv_reduce_from_cong
+          /ZCongruence.is_singleton.
   cbn [proj1_sig proj2_sig].
   case_eq (Z.eqb m 0) => Hm0 //.
   (* The congruence pins [c] to [r], so [r] is the witness in [l, h]. *)
