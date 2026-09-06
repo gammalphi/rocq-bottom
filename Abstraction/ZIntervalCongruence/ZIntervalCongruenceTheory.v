@@ -118,47 +118,47 @@ Proof.
   exact: Hnot_nb Hnb.
 Qed.
 
-(** ** Snap arithmetic.
+(** ** Bound-reduction arithmetic.
 
-    The snapped endpoints [snap_low_z] / [snap_high_z] are the nearest
+    The reduced endpoints [low_bound_reduce_z] / [high_bound_reduce_z] are the nearest
     elements of the congruence class [r + m'ℤ] inside the interval: each
     is in range, on the class, and extremal among class elements in
     range. These are the per-component facts the γ-preservation proof
     and the [reduced_shape] membership lemmas both rest on. *)
 
-Lemma snap_low_z_ge lz r m' : 0 < m' -> lz <= snap_low_z lz r m'.
+Lemma low_bound_reduce_z_ge lz r m' : 0 < m' -> lz <= low_bound_reduce_z lz r m'.
 Proof.
-  move=> Hm. rewrite /snap_low_z.
+  move=> Hm. rewrite /low_bound_reduce_z.
   have Hb := Z.mod_pos_bound (r - lz) m' Hm.
   lia.
 Qed.
 
-Lemma snap_high_z_le hz r m' : 0 < m' -> snap_high_z hz r m' <= hz.
+Lemma high_bound_reduce_z_le hz r m' : 0 < m' -> high_bound_reduce_z hz r m' <= hz.
 Proof.
-  move=> Hm. rewrite /snap_high_z.
+  move=> Hm. rewrite /high_bound_reduce_z.
   have Hb := Z.mod_pos_bound (hz - r) m' Hm.
   lia.
 Qed.
 
-Lemma snap_low_z_cong lz r m' : 0 < m' -> (m' | snap_low_z lz r m' - r).
+Lemma low_bound_reduce_z_cong lz r m' : 0 < m' -> (m' | low_bound_reduce_z lz r m' - r).
 Proof.
-  move=> Hm. rewrite /snap_low_z.
+  move=> Hm. rewrite /low_bound_reduce_z.
   have Heq := Z.mod_eq (r - lz) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   exists (- ((r - lz) / m')). lia.
 Qed.
 
-Lemma snap_high_z_cong hz r m' : 0 < m' -> (m' | snap_high_z hz r m' - r).
+Lemma high_bound_reduce_z_cong hz r m' : 0 < m' -> (m' | high_bound_reduce_z hz r m' - r).
 Proof.
-  move=> Hm. rewrite /snap_high_z.
+  move=> Hm. rewrite /high_bound_reduce_z.
   have Heq := Z.mod_eq (hz - r) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   exists ((hz - r) / m'). lia.
 Qed.
 
-Lemma snap_low_z_smallest lz r m' z :
-  0 < m' -> lz <= z -> (m' | z - r) -> snap_low_z lz r m' <= z.
+Lemma low_bound_reduce_z_smallest lz r m' z :
+  0 < m' -> lz <= z -> (m' | z - r) -> low_bound_reduce_z lz r m' <= z.
 Proof.
   move=> Hm Hge [k Hk].
-  rewrite /snap_low_z.
+  rewrite /low_bound_reduce_z.
   have Hb := Z.mod_pos_bound (r - lz) m' Hm.
   have Heq := Z.mod_eq (r - lz) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   set q := (r - lz) / m' in Heq.
@@ -168,11 +168,11 @@ Proof.
   nia.
 Qed.
 
-Lemma snap_high_z_largest hz r m' z :
-  0 < m' -> z <= hz -> (m' | z - r) -> z <= snap_high_z hz r m' .
+Lemma high_bound_reduce_z_largest hz r m' z :
+  0 < m' -> z <= hz -> (m' | z - r) -> z <= high_bound_reduce_z hz r m' .
 Proof.
   move=> Hm Hle [k Hk].
-  rewrite /snap_high_z.
+  rewrite /high_bound_reduce_z.
   have Hb := Z.mod_pos_bound (hz - r) m' Hm.
   have Heq := Z.mod_eq (hz - r) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   set q := (hz - r) / m' in Heq.
@@ -295,7 +295,7 @@ Proof.
       by rewrite (proj1 (Hgc w) Hw).
 Qed.
 
-(** ** γ of the snapped output. *)
+(** ** γ of the reduced output. *)
 
 (** When [m = 0] and [r ∉ γ_itv i], the conjunction is γ-empty. *)
 Lemma gamma_pair_empty_of_singleton_miss (i : ZInterval.interval) (r : Z) :
@@ -309,29 +309,29 @@ Proof.
   by rewrite -Hzr.
 Qed.
 
-(** Per-component "snap preserves γ on the cong-class slice". *)
-Lemma gamma_glbtop_snap_low_iff (l : WithTop.with_top Z) (r m' x : Z) :
+(** Per-component "bound reduction preserves γ on the cong-class slice". *)
+Lemma gamma_glbtop_low_bound_reduce_iff (l : WithTop.with_top Z) (r m' x : Z) :
   0 < m' -> (m' | x - r) ->
-  x ∈ γ[glbtop] (snap_low l r m') <-> x ∈ γ[glbtop] l.
+  x ∈ γ[glbtop] (low_bound_reduce l r m') <-> x ∈ γ[glbtop] l.
 Proof.
   move=> Hm Hd. case: l => [|lz] //=.
-  rewrite /snap_low. split=> Hge.
-  - have Hlb := snap_low_z_ge lz r m' Hm.
-    have Hge' : snap_low_z lz r m' <= x by exact: Hge.
+  rewrite /low_bound_reduce. split=> Hge.
+  - have Hlb := low_bound_reduce_z_ge lz r m' Hm.
+    have Hge' : low_bound_reduce_z lz r m' <= x by exact: Hge.
     apply propset_elem_of_iff. lia.
-  - apply: snap_low_z_smallest => //.
+  - apply: low_bound_reduce_z_smallest => //.
 Qed.
 
-Lemma gamma_lubtop_snap_high_iff (h : WithTop.with_top Z) (r m' x : Z) :
+Lemma gamma_lubtop_high_bound_reduce_iff (h : WithTop.with_top Z) (r m' x : Z) :
   0 < m' -> (m' | x - r) ->
-  x ∈ γ[lubtop] (snap_high h r m') <-> x ∈ γ[lubtop] h.
+  x ∈ γ[lubtop] (high_bound_reduce h r m') <-> x ∈ γ[lubtop] h.
 Proof.
   move=> Hm Hd. case: h => [|hz] //=.
-  rewrite /snap_high. split=> Hle.
-  - have Hub := snap_high_z_le hz r m' Hm.
-    have Hle' : x <= snap_high_z hz r m' by exact: Hle.
+  rewrite /high_bound_reduce. split=> Hle.
+  - have Hub := high_bound_reduce_z_le hz r m' Hm.
+    have Hle' : x <= high_bound_reduce_z hz r m' by exact: Hle.
     apply propset_elem_of_iff. lia.
-  - apply: snap_high_z_largest => //.
+  - apply: high_bound_reduce_z_largest => //.
 Qed.
 
 (** Build_snapped output γ-equals γ p on the four non-bottom branches. *)
@@ -339,8 +339,8 @@ Lemma gamma_pair_build_snapped_eq
   (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m)
   (l' h' : WithTop.with_top Z) :
   m <> 0 ->
-  snap_low (fst i) r m = l' ->
-  snap_high (snd i) r m = h' ->
+  low_bound_reduce (fst i) r m = l' ->
+  high_bound_reduce (snd i) r m = h' ->
   γ[collapsbot_rawzic] ((l', h'), ZCongruence.mk_cong r m Hm)
     ⊆⊇ γ[collapsbot_rawzic] (i, ZCongruence.mk_cong r m Hm).
 Proof.
@@ -353,8 +353,8 @@ Proof.
     { case: Hxi => ? ?. by split. }
     split; last exact Hxc_m.
     rewrite -Esl in Hxg. rewrite -Esh in Hxlu.
-    move/(gamma_glbtop_snap_low_iff _ _ _ _ Hm' Hxc_m): Hxg => Hxg.
-    move/(gamma_lubtop_snap_high_iff _ _ _ _ Hm' Hxc_m): Hxlu => Hxlu.
+    move/(gamma_glbtop_low_bound_reduce_iff _ _ _ _ Hm' Hxc_m): Hxg => Hxg.
+    move/(gamma_lubtop_high_bound_reduce_iff _ _ _ _ Hm' Hxc_m): Hxlu => Hxlu.
     case: i Esl Esh Hxg Hxlu {Hxi Hxc} => ll hh /=.
     by move=> _ _ ? ?; split.
   - move=> [Hxi Hxc].
@@ -364,18 +364,18 @@ Proof.
     { case: i Hxi {Esl Esh} => ll hh /= [? ?]. by split. }
     split; last exact Hxc_m.
     rewrite -Esl -Esh.
-    move/(gamma_glbtop_snap_low_iff _ _ _ _ Hm' Hxc_m): Hxg_orig => Hxg_snap.
-    move/(gamma_lubtop_snap_high_iff _ _ _ _ Hm' Hxc_m): Hxlu_orig => Hxlu_snap.
+    move/(gamma_glbtop_low_bound_reduce_iff _ _ _ _ Hm' Hxc_m): Hxg_orig => Hxg_red.
+    move/(gamma_lubtop_high_bound_reduce_iff _ _ _ _ Hm' Hxc_m): Hxlu_orig => Hxlu_red.
     by split.
 Qed.
 
-(** When [m ≠ 0] and the snapped bounds collapse to the same value
+(** When [m ≠ 0] and the reduced bounds collapse to the same value
     [l'z], the conjunction γ collapses to [{l'z}]. *)
 Lemma gamma_pair_snap_collapse
   (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (l'z : Z) :
   m <> 0 ->
-  snap_low (fst i) r m = WithTop.NotTop l'z ->
-  snap_high (snd i) r m = WithTop.NotTop l'z ->
+  low_bound_reduce (fst i) r m = WithTop.NotTop l'z ->
+  high_bound_reduce (snd i) r m = WithTop.NotTop l'z ->
   γ[collapsbot_rawzic] (i, ZCongruence.mk_cong r m Hm) ⊆⊇ {[ x | x = l'z ]}.
 Proof.
   move=> Hmnz Esl Esh.
@@ -383,30 +383,30 @@ Proof.
   case: i Esl Esh => ll hh /= Esl Esh.
   case: ll Esl => [|lz] // Esl.
   case: hh Esh => [|hz] // Esh.
-  rewrite /snap_low in Esl. case: Esl => Elz.
-  rewrite /snap_high in Esh. case: Esh => Ehz.
-  have Hge_lz : lz <= l'z by rewrite -Elz; apply: snap_low_z_ge.
-  have Hle_hz : l'z <= hz by rewrite -Ehz; apply: snap_high_z_le.
-  have Hdiv_l'z : (m | l'z - r) by rewrite -Elz; exact: snap_low_z_cong.
+  rewrite /low_bound_reduce in Esl. case: Esl => Elz.
+  rewrite /high_bound_reduce in Esh. case: Esh => Ehz.
+  have Hge_lz : lz <= l'z by rewrite -Elz; apply: low_bound_reduce_z_ge.
+  have Hle_hz : l'z <= hz by rewrite -Ehz; apply: high_bound_reduce_z_le.
+  have Hdiv_l'z : (m | l'z - r) by rewrite -Elz; exact: low_bound_reduce_z_cong.
   apply propset_equiv_iff => x. split.
   - move=> [Hxi Hxc].
     have [Hge Hle] : lz <= x /\ x <= hz by exact: Hxi.
     have Hdiv : (m | x - r) by exact Hxc.
-    have Hl := snap_low_z_smallest lz r m x Hm' Hge Hdiv.
-    have Hh := snap_high_z_largest hz r m x Hm' Hle Hdiv.
+    have Hl := low_bound_reduce_z_smallest lz r m x Hm' Hge Hdiv.
+    have Hh := high_bound_reduce_z_largest hz r m x Hm' Hle Hdiv.
     apply/propset_elem_of_iff. lia.
   - move/propset_elem_of_iff => ->. split.
     + simpl. unfold_set. simpl. lia.
     + simpl. by [].
 Qed.
 
-(** When [m ≠ 0] and the snapped bounds cross (h'z < l'z), no element
+(** When [m ≠ 0] and the reduced bounds cross (h'z < l'z), no element
     of the original interval can be congruent to [r] modulo [|m|]. *)
 Lemma gamma_pair_empty_of_snap_disjoint
   (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (l'z h'z : Z) :
   m <> 0 ->
-  snap_low (fst i) r m = WithTop.NotTop l'z ->
-  snap_high (snd i) r m = WithTop.NotTop h'z ->
+  low_bound_reduce (fst i) r m = WithTop.NotTop l'z ->
+  high_bound_reduce (snd i) r m = WithTop.NotTop h'z ->
   h'z < l'z ->
   γ[collapsbot_rawzic] (i, ZCongruence.mk_cong r m Hm) ⊆⊇ ∅.
 Proof.
@@ -415,15 +415,15 @@ Proof.
   case: i Esl Esh => ll hh /= Esl Esh.
   case: ll Esl => [|lz] // Esl.
   case: hh Esh => [|hz] // Esh.
-  rewrite /snap_low in Esl. case: Esl => Elz.
-  rewrite /snap_high in Esh. case: Esh => Ehz.
+  rewrite /low_bound_reduce in Esl. case: Esl => Elz.
+  rewrite /high_bound_reduce in Esh. case: Esh => Ehz.
   split=> z Hz; last by [].
   exfalso.
   have [Hzi Hzc] := Hz. clear Hz.
   have [Hge Hle] : lz <= z /\ z <= hz by exact: Hzi.
   have Hdiv : (m | z - r) by exact Hzc.
-  have Hl := snap_low_z_smallest lz r m z Hm' Hge Hdiv.
-  have Hh := snap_high_z_largest hz r m z Hm' Hle Hdiv.
+  have Hl := low_bound_reduce_z_smallest lz r m z Hm' Hge Hdiv.
+  have Hh := high_bound_reduce_z_largest hz r m z Hm' Hle Hdiv.
   lia.
 Qed.
 
@@ -453,24 +453,24 @@ Proof.
       exact: bottom_gamma_of_empty Hgp.
   - move/Z.eqb_neq: Hm0 => Hmne.
     rewrite /reduce_snap /build_snapped.
-    case_eq (snap_low l r m) => [|l'z] El'.
-    { (* B4d-1/2: [Top] lower bound; the snapped pair is returned directly. *)
-      case_eq (snap_high h r m) => [|h'z] Eh';
+    case_eq (low_bound_reduce l r m) => [|l'z] El'.
+    { (* B4d-1/2: [Top] lower bound; the reduced pair is returned directly. *)
+      case_eq (high_bound_reduce h r m) => [|h'z] Eh';
         exact: gamma_pair_build_snapped_eq (l, h) r m Hm _ _ Hmne El' Eh'. }
-    case_eq (snap_high h r m) => [|h'z] Eh'.
+    case_eq (high_bound_reduce h r m) => [|h'z] Eh'.
     { (* B4d-3: [Top] upper bound, likewise. *)
       exact: gamma_pair_build_snapped_eq (l, h) r m Hm _ _ Hmne El' Eh'. }
     (* Both bounds finite. Crossed bounds need no case of their own:
        [gamma_pair_build_snapped_eq] is unconditional, and both sides are
        then ∅. *)
     case_eq (Z.eqb l'z h'z) => Heq.
-    + (* B4b: snap collapses to {l'z}. *)
+    + (* B4b: reduction collapses to {l'z}. *)
       move/Z.eqb_eq: Heq => ?; subst h'z.
       transitivity ({[ x | x = l'z ]} : propset Z).
       * exact: singleton_gamma_eq.
       * symmetry.
         exact: gamma_pair_snap_collapse (l, h) r m Hm l'z Hmne El' Eh'.
-    + (* B4c: snapped range, crossed or not *)
+    + (* B4c: reduced range, crossed or not *)
       exact: gamma_pair_build_snapped_eq (l, h) r m Hm _ _ Hmne El' Eh'.
 Qed.
 
@@ -486,7 +486,7 @@ Qed.
 
 (** A bound is "ok" relative to a congruence [(r, m)] if it is either
     [Top] or it lies on the AP {r + k*m}. *)
-Definition cong_bound_ok (r m : Z) (b : WithTop.with_top Z) : Prop :=
+Definition bound_reduced (r m : Z) (b : WithTop.with_top Z) : Prop :=
   match b with
   | WithTop.Top      => True
   | WithTop.NotTop z => (m | z - r)
@@ -507,8 +507,8 @@ Inductive reduced_shape : collapsbot_rawzic -> Prop :=
     reduced_shape ((WithTop.NotTop r, WithTop.NotTop r), c)
 | RS_interval : forall (l h : WithTop.with_top Z) (r m : Z) (Hm : 0 <= m),
     0 < m ->
-    cong_bound_ok r m l ->
-    cong_bound_ok r m h ->
+    bound_reduced r m l ->
+    bound_reduced r m h ->
     lt_with_top l h ->
     reduced_shape ((l, h), ZCongruence.mk_cong r m Hm).
 
@@ -569,7 +569,7 @@ Proof. by case: b => [|lz] /=. Qed.
 Lemma RS_interval_l'z_in (h : WithTop.with_top Z) (r m : Z) (Hmge : 0 <= m)
       (l'z : Z) :
   0 < m ->
-  cong_bound_ok r m h ->
+  bound_reduced r m h ->
   lt_with_top (WithTop.NotTop l'z) h ->
   (m | l'z - r) ->
   l'z ∈ γ[collapsbot_rawzic]
@@ -587,7 +587,7 @@ Qed.
 Lemma RS_interval_l'zm_in (h : WithTop.with_top Z) (r m : Z) (Hmge : 0 <= m)
       (l'z : Z) :
   0 < m ->
-  cong_bound_ok r m h ->
+  bound_reduced r m h ->
   lt_with_top (WithTop.NotTop l'z) h ->
   (m | l'z - r) ->
   (l'z + m) ∈ γ[collapsbot_rawzic]
@@ -607,7 +607,7 @@ Qed.
 Lemma RS_interval_h'z_in (l : WithTop.with_top Z) (r m : Z) (Hmge : 0 <= m)
       (h'z : Z) :
   0 < m ->
-  cong_bound_ok r m l ->
+  bound_reduced r m l ->
   lt_with_top l (WithTop.NotTop h'z) ->
   (m | h'z - r) ->
   h'z ∈ γ[collapsbot_rawzic]
@@ -625,7 +625,7 @@ Qed.
 Lemma RS_interval_h'zm_in (l : WithTop.with_top Z) (r m : Z) (Hmge : 0 <= m)
       (h'z : Z) :
   0 < m ->
-  cong_bound_ok r m l ->
+  bound_reduced r m l ->
   lt_with_top l (WithTop.NotTop h'z) ->
   (m | h'z - r) ->
   (h'z - m) ∈ γ[collapsbot_rawzic]
@@ -647,8 +647,8 @@ Qed.
     proof needs. *)
 Lemma RS_interval_witness l h r m (Hmge : 0 <= m) :
   0 < m ->
-  cong_bound_ok r m l ->
-  cong_bound_ok r m h ->
+  bound_reduced r m l ->
+  bound_reduced r m h ->
   lt_with_top l h ->
   exists x : Z, (m | x - r) /\
     x ∈ γ[collapsbot_rawzic] ((l, h), ZCongruence.mk_cong r m Hmge) /\
@@ -689,7 +689,7 @@ Qed.
     on whether each bound is [Top] or finite. *)
 
 Lemma RS_interval_glbtop_le l h r m (Hmge : 0 <= m) ai ac :
-  0 < m -> cong_bound_ok r m l -> cong_bound_ok r m h -> lt_with_top l h ->
+  0 < m -> bound_reduced r m l -> bound_reduced r m h -> lt_with_top l h ->
   Overapproximates (A := collapsbot_rawzic) (ai, ac)
     (γ[collapsbot_rawzic] ((l, h), ZCongruence.mk_cong r m Hmge)) ->
   l ⊑[glbtop] (fst ai).
@@ -726,7 +726,7 @@ Proof.
 Qed.
 
 Lemma RS_interval_lubtop_le l h r m (Hmge : 0 <= m) ai ac :
-  0 < m -> cong_bound_ok r m l -> cong_bound_ok r m h -> lt_with_top l h ->
+  0 < m -> bound_reduced r m l -> bound_reduced r m h -> lt_with_top l h ->
   Overapproximates (A := collapsbot_rawzic) (ai, ac)
     (γ[collapsbot_rawzic] ((l, h), ZCongruence.mk_cong r m Hmge)) ->
   h ⊑[lubtop] (snd ai).
@@ -764,7 +764,7 @@ Qed.
 
 (** *** RS_interval values are MaximallyReduced. *)
 Lemma RS_interval_maximally_reduced l h r m (Hmge : 0 <= m) :
-  0 < m -> cong_bound_ok r m l -> cong_bound_ok r m h -> lt_with_top l h ->
+  0 < m -> bound_reduced r m l -> bound_reduced r m h -> lt_with_top l h ->
   MaximallyReduced (A := collapsbot_rawzic)
     ((l, h), ZCongruence.mk_cong r m Hmge).
 Proof.
@@ -801,16 +801,16 @@ Proof.
   - move/Z.eqb_neq: Hm0 => Hmne.
     have Hm' : 0 < m by lia.
     rewrite /reduce_snap /build_snapped.
-    case_eq (snap_low l r m) => [|l'z] El';
-    case_eq (snap_high h r m) => [|h'z] Eh'.
+    case_eq (low_bound_reduce l r m) => [|l'z] El';
+    case_eq (high_bound_reduce h r m) => [|h'z] Eh'.
     + apply: RS_interval; [exact Hm' | by [] | by [] | by []].
     + have Hh'z_cong : (m | h'z - r).
-      { move: Eh'. rewrite /snap_high. case: h => [|hz] //=.
-        case=> <-. exact: snap_high_z_cong. }
+      { move: Eh'. rewrite /high_bound_reduce. case: h => [|hz] //=.
+        case=> <-. exact: high_bound_reduce_z_cong. }
       apply: RS_interval; [exact Hm' | by [] | exact Hh'z_cong | by []].
     + have Hl'z_cong : (m | l'z - r).
-      { move: El'. rewrite /snap_low. case: l => [|lz] //=.
-        case=> <-. exact: snap_low_z_cong. }
+      { move: El'. rewrite /low_bound_reduce. case: l => [|lz] //=.
+        case=> <-. exact: low_bound_reduce_z_cong. }
       apply: RS_interval; [exact Hm' | exact Hl'z_cong | by [] | by []].
     + case_eq (Z.eqb l'z h'z) => Heq.
       * move/Z.eqb_eq: Heq => ?; subst h'z.
@@ -825,11 +825,11 @@ Proof.
            move/Z.eqb_neq: Heq => Hneq.
            have Hltz : l'z < h'z by lia.
            have Hl'z_cong : (m | l'z - r).
-           { move: El'. rewrite /snap_low. case: l => [|lz] //=.
-             case=> <-. exact: snap_low_z_cong. }
+           { move: El'. rewrite /low_bound_reduce. case: l => [|lz] //=.
+             case=> <-. exact: low_bound_reduce_z_cong. }
            have Hh'z_cong : (m | h'z - r).
-           { move: Eh'. rewrite /snap_high. case: h => [|hz] //=.
-             case=> <-. exact: snap_high_z_cong. }
+           { move: Eh'. rewrite /high_bound_reduce. case: h => [|hz] //=.
+             case=> <-. exact: high_bound_reduce_z_cong. }
            apply: RS_interval;
              [exact Hm' | exact Hl'z_cong | exact Hh'z_cong | exact Hltz].
 Qed.

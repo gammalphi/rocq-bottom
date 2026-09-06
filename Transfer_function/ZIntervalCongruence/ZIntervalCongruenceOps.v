@@ -300,9 +300,9 @@ Definition quot_cong (g2 g1 : zcongruence) : zcongruence :=
     [cong_quot_const_sign_alpha_complete] reads the result's residue at a
     *member* of the dividend set. The stored representative will not do:
     residues are not normalised, so γ(-3,4) and γ(1,4) are the same set
-    while [Z.quot (-3) 2] is odd and [Z.quot 1 2] is even. Snapping the
+    while [Z.quot (-3) 2] is odd and [Z.quot 1 2] is even. Reducing the
     interval's near-zero bound onto the congruence ([reduce]'s own
-    [snap_low_z] / [snap_high_z]) produces a member, and does so from
+    [low_bound_reduce_z] / [high_bound_reduce_z]) produces a member, and does so from
     non-emptiness alone — no appeal to the operand being reduced.
 
     [None] when the dividend crosses zero (the rule is then false: see
@@ -314,12 +314,12 @@ Definition dividend_witness (a2 : ZIntervalCongruence.t) : option Z :=
   if m =? 0 then None
   else if itv_positive_or_zerob i then
     match fst i with
-    | WithTop.NotTop lz => Some (snap_low_z lz r m)
+    | WithTop.NotTop lz => Some (low_bound_reduce_z lz r m)
     | WithTop.Top => None
     end
   else if itv_negative_or_zerob i then
     match snd i with
-    | WithTop.NotTop hz => Some (snap_high_z hz r m)
+    | WithTop.NotTop hz => Some (high_bound_reduce_z hz r m)
     | WithTop.Top => None
     end
   else None.

@@ -1,6 +1,6 @@
 (* ZIntervalCongruence.v - Computational core of the reduced product of
    integer intervals and integer congruences: the raw carrier, the bottom
-   test, the snap helpers and the reduction. This is the executable core,
+   test, the bound reductions and the reduction. This is the executable core,
    destined to be extracted 1:1 to OCaml. Its proofs are in
    [ZIntervalCongruenceTheory.v].
 
@@ -36,27 +36,27 @@ Definition is_bottomb (p : t) : bool :=
 Definition singleton (k : Z) : t :=
   (ZInterval.singleton k, ZCongruence.singleton k).
 
-(** ** Snap helpers.
+(** ** Bound reduction.
 
     For [m' > 0], the smallest [k ≥ lz] with [k ≡ r (mod m')] is
     [lz + (r - lz) mod m']; the largest [k ≤ hz] with [k ≡ r (mod m')]
     is [hz - (hz - r) mod m']. *)
 
-Definition snap_low_z (lz r m' : Z) : Z := lz + (r - lz) mod m'.
-Definition snap_high_z (hz r m' : Z) : Z := hz - (hz - r) mod m'.
+Definition low_bound_reduce_z (lz r m' : Z) : Z := lz + (r - lz) mod m'.
+Definition high_bound_reduce_z (hz r m' : Z) : Z := hz - (hz - r) mod m'.
 
-(** ** WithTop-lifted snap. *)
+(** ** WithTop-lifted bound reduction. *)
 
-Definition snap_low (l : WithTop.with_top Z) (r m' : Z) : WithTop.with_top Z :=
+Definition low_bound_reduce (l : WithTop.with_top Z) (r m' : Z) : WithTop.with_top Z :=
   match l with
   | WithTop.Top => WithTop.Top
-  | WithTop.NotTop lz => WithTop.NotTop (snap_low_z lz r m')
+  | WithTop.NotTop lz => WithTop.NotTop (low_bound_reduce_z lz r m')
   end.
 
-Definition snap_high (h : WithTop.with_top Z) (r m' : Z) : WithTop.with_top Z :=
+Definition high_bound_reduce (h : WithTop.with_top Z) (r m' : Z) : WithTop.with_top Z :=
   match h with
   | WithTop.Top => WithTop.Top
-  | WithTop.NotTop hz => WithTop.NotTop (snap_high_z hz r m')
+  | WithTop.NotTop hz => WithTop.NotTop (high_bound_reduce_z hz r m')
   end.
 
 (** ** Reduction.
@@ -64,17 +64,17 @@ Definition snap_high (h : WithTop.with_top Z) (r m' : Z) : WithTop.with_top Z :=
     Given an interval [(l, h)] and a congruence [(r, m)]:
     - if [m = 0], the cong is the singleton [{r}]; produce the
       singleton interval (or bottom if [r ∉ [l, h]]);
-    - otherwise, snap each finite endpoint to the nearest element of
-      [r + |m|Z], then return the singleton (if it collapsed to one
-      point) or the snapped pair.
+    - otherwise, reduce each finite endpoint onto the nearest element
+      of [r + |m|Z], then return the singleton (if it collapsed to one
+      point) or the reduced pair.
 
     [reduce_ne] is the form for a γ-non-empty argument and [reduce] the
     general one. They differ only in the [m = 0] branch; the [m ≠ 0]
     rule is [reduce_snap], shared verbatim. *)
 
-(** Build a result from snapped bounds. If both are [NotTop] and equal,
+(** Build a result from reduced bounds. If both are [NotTop] and equal,
     lift the singleton into the congruence. No emptiness test: when the
-    snapped bounds cross, the pair [((l, h), _)] with [l > h] is already
+    reduced bounds cross, the pair [((l, h), _)] with [l > h] is already
     [is_bottom], which is a predicate on the interval alone. *)
 Definition build_snapped (l h : WithTop.with_top Z) (r m' : Z)
            (Hm' : 0 <= m') : t :=
@@ -90,7 +90,7 @@ Definition build_snapped (l h : WithTop.with_top Z) (r m' : Z)
     modulus, non-negative by the carrier invariant. *)
 Definition reduce_snap (l h : WithTop.with_top Z) (r m' : Z)
            (Hm' : 0 <= m') : t :=
-  build_snapped (snap_low l r m') (snap_high h r m') r m' Hm'.
+  build_snapped (low_bound_reduce l r m') (high_bound_reduce h r m') r m' Hm'.
 
 (** Reduction of a γ-non-empty argument. Neither of [reduce]'s emptiness
     tests is performed: both are provably dead here, and the total forward

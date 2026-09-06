@@ -45,8 +45,8 @@
      congruence class rather than an interval.
 
      COST / PRECISION (todo §14). A [ZInterval × KnownBits] product subsumes
-     this on *precision*: [kb_lor] is exact on the masks and the reduction snaps
-     the interval to them, which is the split's entire content — measured, the
+     this on *precision*: [kb_lor] is exact on the masks and the reduction pulls
+     the interval onto them, which is the split's entire content — measured, the
      split is never strictly tighter (0 of 60000 pairs) and loses on 16%.
 
      But it wins on cost, and by enough to matter: it captures ~63% of the gain
@@ -444,7 +444,7 @@ Section Aligned.
       interval. Both inclusions matter: [⊆] is soundness, [⊇] is what makes the
       abstraction of the shifted problem tight rather than merely sound. *)
   Lemma gamma_aligned (i : interval) (r M : Z) (HMge : 0 <= M) :
-    0 < M -> cong_bound_ok r M (fst i) -> cong_bound_ok r M (snd i) ->
+    0 < M -> bound_reduced r M (fst i) -> bound_reduced r M (snd i) ->
     γ[rawzic] (i, mk_cong r M HMge)
       ⊆⊇ scale_set M (r mod M) (γ[itv] (itv_shiftr M i)).
   Proof.
@@ -460,7 +460,7 @@ Section Aligned.
     - unfold_set => -[w [Hw Hz]].
       have Hr := Z.div_mod r M ltac:(lia).
       split; last by exists (w - r / M); lia.
-      move: Hlo Hhi Hw. rewrite /cong_bound_ok /itv_shiftr.
+      move: Hlo Hhi Hw. rewrite /bound_reduced /itv_shiftr.
       case: i => [[|l] [|h]] /= Hlo Hhi Hw.
       + by unfold_set.
       + have Hhm := Hmodof h Hhi. have := Z.div_mod h M ltac:(lia).
@@ -474,8 +474,8 @@ Section Aligned.
 
   Lemma collecting_aligned (i2 i1 : interval) (r2 r1 k : Z) :
     0 <= k ->
-    cong_bound_ok r2 (2^k) (fst i2) -> cong_bound_ok r2 (2^k) (snd i2) ->
-    cong_bound_ok r1 (2^k) (fst i1) -> cong_bound_ok r1 (2^k) (snd i1) ->
+    bound_reduced r2 (2^k) (fst i2) -> bound_reduced r2 (2^k) (snd i2) ->
+    bound_reduced r1 (2^k) (fst i1) -> bound_reduced r1 (2^k) (snd i1) ->
     collecting_binary_forward Z.lor
       (γ[rawzic] (i2, mk_cong r2 (2^k) (pow2_nonneg k)))
       (γ[rawzic] (i1, mk_cong r1 (2^k) (pow2_nonneg k)))
@@ -514,8 +514,8 @@ Section Aligned.
     exact: Z.div_le_mono.
   Qed.
 
-  Lemma cong_bound_ok_divide (r m t : Z) (b : WithTop.with_top Z) :
-    (t | m) -> cong_bound_ok r m b -> cong_bound_ok r t b.
+  Lemma bound_reduced_divide (r m t : Z) (b : WithTop.with_top Z) :
+    (t | m) -> bound_reduced r m b -> bound_reduced r t b.
   Proof. case: b => [|v] //= Hd Hb. exact: (Z.divide_trans _ m). Qed.
 
   (** The general statement, for *any* reduced pair: [lor_raw]'s interval
@@ -526,8 +526,8 @@ Section Aligned.
   Theorem lor_raw_itv_best_gen (i2 i1 : interval) (r2 r1 m2 m1 : Z)
     (H2ge : 0 <= m2) (H1ge : 0 <= m1) :
     non_bottom i2 -> non_bottom i1 ->
-    cong_bound_ok r2 m2 (fst i2) -> cong_bound_ok r2 m2 (snd i2) ->
-    cong_bound_ok r1 m1 (fst i1) -> cong_bound_ok r1 m1 (snd i1) ->
+    bound_reduced r2 m2 (fst i2) -> bound_reduced r2 m2 (snd i2) ->
+    bound_reduced r1 m1 (fst i1) -> bound_reduced r1 m1 (snd i1) ->
     BestAbstraction (A:=itv)
       (fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)))
       (collecting_binary_forward Z.lor
@@ -542,10 +542,10 @@ Section Aligned.
     have HM := lor_shift_pos m2 m1.
     have D2 := lor_shift_divides_l m2 m1.
     have D1 := lor_shift_divides_r m2 m1.
-    have K2l := cong_bound_ok_divide r2 m2 _ _ D2 H2l.
-    have K2h := cong_bound_ok_divide r2 m2 _ _ D2 H2h.
-    have K1l := cong_bound_ok_divide r1 m1 _ _ D1 H1l.
-    have K1h := cong_bound_ok_divide r1 m1 _ _ D1 H1h.
+    have K2l := bound_reduced_divide r2 m2 _ _ D2 H2l.
+    have K2h := bound_reduced_divide r2 m2 _ _ D2 H2h.
+    have K1l := bound_reduced_divide r1 m1 _ _ D1 H1l.
+    have K1h := bound_reduced_divide r1 m1 _ _ D1 H1h.
     set k := lor_shift m2 m1 in Hk HM K2l K2h K1l K1h *.
     have Hraw : fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge))
                 = itv_scale (2^k) (Z.lor (r2 mod 2^k) (r1 mod 2^k))
@@ -565,8 +565,8 @@ Section Aligned.
       [QuotTheory.quot_itv_envelope_alpha]. *)
   Corollary lor_raw_itv_best (i2 i1 : interval) (r2 r1 k : Z) :
     0 <= k -> non_bottom i2 -> non_bottom i1 ->
-    cong_bound_ok r2 (2^k) (fst i2) -> cong_bound_ok r2 (2^k) (snd i2) ->
-    cong_bound_ok r1 (2^k) (fst i1) -> cong_bound_ok r1 (2^k) (snd i1) ->
+    bound_reduced r2 (2^k) (fst i2) -> bound_reduced r2 (2^k) (snd i2) ->
+    bound_reduced r1 (2^k) (fst i1) -> bound_reduced r1 (2^k) (snd i1) ->
     BestAbstraction (A:=itv)
       (fst (lor_raw (i2, mk_cong r2 (2^k) (pow2_nonneg k))
                     (i1, mk_cong r1 (2^k) (pow2_nonneg k))))
@@ -600,8 +600,8 @@ Section Aligned.
   Corollary lor_raw_itv_refines (i2 i1 : interval) (r2 r1 m2 m1 : Z)
     (H2ge : 0 <= m2) (H1ge : 0 <= m1) :
     non_bottom i2 -> non_bottom i1 ->
-    cong_bound_ok r2 m2 (fst i2) -> cong_bound_ok r2 m2 (snd i2) ->
-    cong_bound_ok r1 m1 (fst i1) -> cong_bound_ok r1 m1 (snd i1) ->
+    bound_reduced r2 m2 (fst i2) -> bound_reduced r2 m2 (snd i2) ->
+    bound_reduced r1 m1 (fst i1) -> bound_reduced r1 m1 (snd i1) ->
     forall j : interval,
       (forall z, z ∈ collecting_binary_forward Z.lor (γ[itv] i2) (γ[itv] i1) ->
                  z ∈ γ[itv] j) ->
@@ -618,8 +618,8 @@ Section Aligned.
   Corollary lor_raw_itv_refines_interval_lor (i2 i1 : interval)
     (r2 r1 m2 m1 : Z) (H2ge : 0 <= m2) (H1ge : 0 <= m1) :
     non_bottom i2 -> non_bottom i1 ->
-    cong_bound_ok r2 m2 (fst i2) -> cong_bound_ok r2 m2 (snd i2) ->
-    cong_bound_ok r1 m1 (fst i1) -> cong_bound_ok r1 m1 (snd i1) ->
+    bound_reduced r2 m2 (fst i2) -> bound_reduced r2 m2 (snd i2) ->
+    bound_reduced r1 m1 (fst i1) -> bound_reduced r1 m1 (snd i1) ->
     fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge))
       ⊑[itv] interval_lor i2 i1.
   Proof.

@@ -805,7 +805,7 @@ Proof.
 Qed.
 
 (** The witness is a member of the dividend *set*, and the set has the
-    sign the detector claims. Both come from [reduce]'s snap lemmas, so
+    sign the detector claims. Both come from [reduce]'s bound-reduction lemmas, so
     neither needs the operand to be maximally reduced — only non-empty. *)
 Lemma dividend_witness_spec (a2 : ZIntervalCongruence.t) (b z : Z) :
   z ∈ γ[collapsbot_rawzic] a2 ->
@@ -823,28 +823,28 @@ Proof.
   have Hma : 0 < m by lia.
   have Hzc' : (m | z - r) by exact: Hzc.
   case Hnn : (itv_positive_or_zerob (l, h)).
-  - (* non-negative dividend: snap the low bound up onto the progression *)
+  - (* non-negative dividend: reduce the low bound up onto the progression *)
     move: Hnn Hzi Hz; rewrite /itv_positive_or_zerob /=.
     case: l => [|lz] //= /Z.leb_le Hlz Hzi Hz Heq.
-    have Hb : b = snap_low_z lz r m by case: Heq.
-    have Hlow : lz <= b by rewrite Hb; exact: snap_low_z_ge.
+    have Hb : b = low_bound_reduce_z lz r m by case: Heq.
+    have Hlow : lz <= b by rewrite Hb; exact: low_bound_reduce_z_ge.
     have Hzlow : lz <= z by move: Hzi; unfold_set; simpl; lia.
-    have Hbz : b <= z by rewrite Hb; exact: snap_low_z_smallest.
+    have Hbz : b <= z by rewrite Hb; exact: low_bound_reduce_z_smallest.
     split.
-    + split; last by rewrite Hb; exact: snap_low_z_cong.
+    + split; last by rewrite Hb; exact: low_bound_reduce_z_cong.
       by move: Hzi; case: h {Hz Heq} => [|hz];
          unfold_set; simpl in *; repeat split=> //; lia.
     + by left => y [Hyi _]; move: Hyi; unfold_set; simpl; lia.
   - case Hnp : (itv_negative_or_zerob (l, h)) => //.
-    (* non-positive dividend: snap the high bound down *)
+    (* non-positive dividend: reduce the high bound down *)
     clear Hnn; move: Hnp Hzi Hz; rewrite /itv_negative_or_zerob /=.
     case: h => [|hz] //= /Z.leb_le Hhz Hzi Hz Heq.
-    have Hb : b = snap_high_z hz r m by case: Heq.
-    have Hhigh : b <= hz by rewrite Hb; exact: snap_high_z_le.
+    have Hb : b = high_bound_reduce_z hz r m by case: Heq.
+    have Hhigh : b <= hz by rewrite Hb; exact: high_bound_reduce_z_le.
     have Hzhigh : z <= hz by move: Hzi; unfold_set; simpl; lia.
-    have Hzb : z <= b by rewrite Hb; exact: snap_high_z_largest.
+    have Hzb : z <= b by rewrite Hb; exact: high_bound_reduce_z_largest.
     split.
-    + split; last by rewrite Hb; exact: snap_high_z_cong.
+    + split; last by rewrite Hb; exact: high_bound_reduce_z_cong.
       by move: Hzi; case: l {Hz Heq} => [|lz];
          unfold_set; simpl in *; repeat split=> //; lia.
     + by right => y [Hyi _]; move: Hyi; unfold_set; simpl; lia.
