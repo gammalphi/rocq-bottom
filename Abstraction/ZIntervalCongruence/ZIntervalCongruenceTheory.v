@@ -512,6 +512,64 @@ Definition bound_reduced (r m : Z) (b : WithTop.with_top Z) : Prop :=
   | WithTop.NotTop z => (m | z - r)
   end.
 
+(** ** [bound_reduced] is exactly the fixpoint of the cong → itv direction.
+
+    Syntactic and decidable, with no precision notion involved. Stated as
+    an iff: the forward direction is what lets a caller skip the two
+    [mod]s, and the converse is what says a caller genuinely has to pay
+    them. *)
+
+Lemma low_bound_reduce_id (l : WithTop.with_top Z) (r m : Z) :
+  0 < m -> (low_bound_reduce l r m = l <-> bound_reduced r m l).
+Proof.
+  move=> Hm. have Hm0 : m <> 0 by lia.
+  case: l => [|lz]; first by split.
+  rewrite /low_bound_reduce /bound_reduced /low_bound_reduce_z. split.
+  - move=> [] Hlz.
+    have Hmod : (r - lz) mod m = 0 by lia.
+    have [k Hk] := proj1 (Z.mod_divide (r - lz) m Hm0) Hmod.
+    by exists (- k); lia.
+  - move=> [k Hk].
+    have Hd : (m | r - lz) by exists (- k); lia.
+    by rewrite (proj2 (Z.mod_divide (r - lz) m Hm0) Hd) Z.add_0_r.
+Qed.
+
+Lemma high_bound_reduce_id (h : WithTop.with_top Z) (r m : Z) :
+  0 < m -> (high_bound_reduce h r m = h <-> bound_reduced r m h).
+Proof.
+  move=> Hm. have Hm0 : m <> 0 by lia.
+  case: h => [|hz]; first by split.
+  rewrite /high_bound_reduce /bound_reduced /high_bound_reduce_z. split.
+  - move=> [] Hhz.
+    have Hmod : (hz - r) mod m = 0 by lia.
+    exact: (proj1 (Z.mod_divide (hz - r) m Hm0) Hmod).
+  - move=> Hd.
+    by rewrite (proj2 (Z.mod_divide (hz - r) m Hm0) Hd) Z.sub_0_r.
+Qed.
+
+(** [0 < m] is not decoration: at [m = 0] the congruence is the singleton
+    [{r}], the direction returns [ZInterval.singleton r] whatever [i] was,
+    and [(Top, NotTop r)] is [bound_reduced] on both bounds without being
+    a fixpoint. *)
+Lemma itv_reduce_from_cong_ne_id (i : ZInterval.interval) (r m : Z)
+      (Hmge : 0 <= m) :
+  0 < m ->
+  (itv_reduce_from_cong_ne i (ZCongruence.mk_cong r m Hmge) = i
+   <-> bound_reduced r m (fst i) /\ bound_reduced r m (snd i)).
+Proof.
+  move=> Hm. case: i => l h.
+  rewrite /itv_reduce_from_cong_ne /ZCongruence.is_singleton /=.
+  have -> : (m =? 0) = false by apply/Z.eqb_neq; lia.
+  split.
+  - move=> [] Hl Hh. split.
+    + exact: (proj1 (low_bound_reduce_id l r m Hm) Hl).
+    + exact: (proj1 (high_bound_reduce_id h r m Hm) Hh).
+  - move=> [Hl Hh].
+    by rewrite (proj2 (low_bound_reduce_id l r m Hm) Hl)
+               (proj2 (high_bound_reduce_id h r m Hm) Hh).
+Qed.
+
+
 (** Strict ordering on [with_top Z], with [Top] as +∞ on the right and
     -∞ on the left. Any pair involving a [Top] is "strict". *)
 Definition lt_with_top (l h : WithTop.with_top Z) : Prop :=
