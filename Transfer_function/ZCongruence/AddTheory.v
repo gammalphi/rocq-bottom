@@ -10,7 +10,8 @@
    opp (Z.opp): exact + α-complete (cong_opp_sound / cong_opp_exact /
      cong_opp_alpha_complete, with best_abstraction_cong_opp and
      is_alpha_cong_opp_iff);
-   sub (Z.sub): exact (cong_sub_sound / cong_sub_exact). *)
+   sub (Z.sub): exact + α-complete (cong_sub_sound / cong_sub_exact /
+     cong_sub_alpha_complete). *)
 
 Require Import Abstraction AbstractLattice.
 Require Import ssreflect ssrbool ssrfun.
@@ -26,6 +27,7 @@ Require Import Stdlib.ZArith.Znumtheory.
 Require Import ZCongruence.
 Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
+Require Import ZTheory.
 Open Scope Z_scope.
 Generalizable All Variables.
 
@@ -222,4 +224,18 @@ Lemma cong_sub_exact:
     (collecting_binary_forward Z.sub).
 Proof.
   move=> a2 a1; split; [apply cong_sub_gamma_complete|apply cong_sub_sound].
+Qed.
+
+(** α-completeness, from [add] and [opp]: [cong_sub] *is* [cong_add] against
+    [cong_opp] definitionally, so only the concrete set has to move
+    ([collecting_sub_eq_add_opp]). No non-emptiness hypothesis, for the same
+    reason as [cong_add_alpha_complete]. *)
+Lemma cong_sub_alpha_complete (c2 c1 : zcongruence) (S2 S1 : ℘ Z) :
+  binary_alpha_complete cong_ad cong_ad cong_ad cong_sub
+    (collecting_binary_forward Z.sub) c2 c1 S2 S1.
+Proof.
+  move=> Ha2 Ha1.
+  apply: (is_alpha_set_equiv _ _ _ (collecting_sub_eq_add_opp S2 S1)).
+  exact: (cong_add_alpha_complete c2 (cong_opp c1) S2 _ Ha2
+            (cong_opp_alpha_complete c1 S1 Ha1)).
 Qed.
