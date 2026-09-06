@@ -96,20 +96,26 @@ Definition itv_shiftr (t : Z) (i : interval) : interval :=
 Definition itv_scale (t c : Z) (i : interval) : interval :=
   (bound_scale t c (fst i), bound_scale t c (snd i)).
 
+(** The result modulus is a power of two, so the carrier invariant costs
+    nothing: [Z.pow] is [0] at a negative exponent and positive otherwise. *)
+Lemma pow2_nonneg (e : Z) : 0 <= 2 ^ e.
+Proof. apply Z.pow_nonneg. easy. Qed.
+
 Definition lor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
-  let (r2, m2) := c2 in
-  let (r1, m1) := c1 in
+  let (r2, m2) := `c2 in
+  let (r1, m1) := `c1 in
   let t := 2 ^ lor_shift m2 m1 in
   let c := Z.lor (r2 mod t) (r1 mod t) in
-  (itv_scale t c (interval_lor (itv_shiftr t i2) (itv_shiftr t i1)), (c, t)).
+  (itv_scale t c (interval_lor (itv_shiftr t i2) (itv_shiftr t i1)),
+   mk_cong c t (pow2_nonneg (lor_shift m2 m1))).
 
 (** [Z.lnot] is [-x-1], so it maps the class of [r] to the class of [lnot r]
     with the modulus unchanged — exact, like [interval_lnot]. That makes the
     De Morgan reduction of [Z.land] available on the product too. *)
 Definition cong_lnot (c : zcongruence) : zcongruence :=
-  let (r, m) := c in (Z.lnot r, m).
+  let '(exist _ (r, m) Hm) := c in mk_cong (Z.lnot r) m Hm.
 
 Definition zic_lnot (a : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i, c) := a in (interval_lnot i, cong_lnot c).
@@ -162,12 +168,23 @@ Definition itv_negative_or_zerob (i : interval) : bool :=
   | WithTop.Top => false
   end.
 
+(** [Z.rem _ n] is constant on the dividend set when [|n|] divides its
+    modulus, since every member is then congruent to the residue mod [|n|].
+    Which constant depends on the set's sign, because [Z.rem] follows the
+    dividend while Rocq's [mod] is floor: on a non-positive set the answer
+    lies in [(-|n|, 0]], and [- ((- r) mod |n|)] is that value.
+
+    Not [Z.rem r n]: the stored representative need not be a member, so its
+    own sign is no guide. γ(1,4) ∩ [-10,0] is [{-7,-3}], whose remainder mod
+    2 is [-1], while [r = 1] gives [1] either way. *)
 Definition const_residue (a2 a1 : ZIntervalCongruence.t) : option Z :=
   match ZInterval.is_singleton (fst a1) with
   | Some n =>
-      if (n =? 0) || negb (snd (snd a2) mod Z.abs n =? 0) then None
-      else if itv_positive_or_zerob (fst a2) then Some (fst (snd a2) mod Z.abs n)
-      else if itv_negative_or_zerob (fst a2) then Some (- ((- fst (snd a2)) mod Z.abs n))
+      if (n =? 0) || negb (snd (proj1_sig (snd a2)) mod Z.abs n =? 0) then None
+      else if itv_positive_or_zerob (fst a2)
+      then Some (fst (proj1_sig (snd a2)) mod Z.abs n)
+      else if itv_negative_or_zerob (fst a2)
+      then Some (- ((- fst (proj1_sig (snd a2))) mod Z.abs n))
       else None
   | None => None
   end.
@@ -197,9 +214,9 @@ Definition rd_car (a : nbzic) : ZIntervalCongruence.t :=
   match a with exist _ a0 _ => a0 end.
 
 Definition rem_cong (g2 g1 : zcongruence) : zcongruence :=
-  let '(r2, m2) := g2 in
-  let '(r1, m1) := g1 in
-  (r2, Z.gcd m2 (Z.gcd r1 m1)).
+  let '(r2, m2) := `g2 in
+  let '(r1, m1) := `g1 in
+  mk_cong r2 (Z.gcd m2 (Z.gcd r1 m1)) (Z.gcd_nonneg _ _).
 
 (** Raw (unreduced) result. The interval is [rem_itv_envelope] — best on
     the constant-divisor single-block, narrow-dividend, and
@@ -292,16 +309,17 @@ Definition quot_cong (g2 g1 : zcongruence) : zcongruence :=
     [cong_quot_best]) or when its congruence is constant (which
     [cong_quot] already handles exactly). *)
 Definition dividend_witness (a2 : ZIntervalCongruence.t) : option Z :=
-  let '(i, (r, m)) := a2 in
+  let '(i, c) := a2 in
+  let '(r, m) := `c in
   if m =? 0 then None
   else if itv_positive_or_zerob i then
     match fst i with
-    | WithTop.NotTop lz => Some (snap_low_z lz r (Z.abs m))
+    | WithTop.NotTop lz => Some (snap_low_z lz r m)
     | WithTop.Top => None
     end
   else if itv_negative_or_zerob i then
     match snd i with
-    | WithTop.NotTop hz => Some (snap_high_z hz r (Z.abs m))
+    | WithTop.NotTop hz => Some (snap_high_z hz r m)
     | WithTop.Top => None
     end
   else None.
@@ -318,9 +336,11 @@ Definition quot_cong_unopt (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
       match Z.eq_dec d 0 with
       | left _ => quot_cong (snd a2) (snd a1)
       | right Hd =>
-          if negb (snd (snd a2) mod d =? 0)
+          if negb (snd (proj1_sig (snd a2)) mod d =? 0)
           then quot_cong (snd a2) (snd a1)
-          else (quot_non_zero b d Hd, quot_non_zero (snd (snd a2)) d Hd)
+          else mk_cong (quot_non_zero b d Hd)
+                 (modulus_quot (snd (proj1_sig (snd a2))) d Hd)
+                 (Z.abs_nonneg _)
       end
   | _, _ => quot_cong (snd a2) (snd a1)
   end.

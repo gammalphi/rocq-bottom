@@ -41,7 +41,7 @@ Require Import ssreflect ssrbool.
 Require Import
   base Abstraction AbstractLattice
   AbstractionCombination
-  ZInterval ZIntervalTheory ZCongruenceTheory
+  ZInterval ZIntervalTheory ZCongruence ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory
   ZTheory
   Transfer_function.ZInterval.ZIntervalOps
@@ -385,8 +385,8 @@ Qed.
 (** A dividend in [[-5, 5]] is untouched by a divisor in [[10, 20]]:
     the envelope returns the dividend's interval. *)
 Example narrow_divb_example :
-  narrow_divb ((WithTop.NotTop (-5), WithTop.NotTop 5), (0, 1))
-              ((WithTop.NotTop 10, WithTop.NotTop 20), (0, 1)).
+  narrow_divb ((WithTop.NotTop (-5), WithTop.NotTop 5), mk_cong 0 1 Z.le_0_1)
+              ((WithTop.NotTop 10, WithTop.NotTop 20), mk_cong 0 1 Z.le_0_1).
 Proof. by vm_compute. Qed.
 
 (** What [narrow_divb] certifies: the divisor values are all nonzero,
@@ -451,7 +451,7 @@ Lemma const_residue_some (a2 a1 : collapsbot_rawzic) (rho : Z) :
     (forall c1, c1 ∈ γ[collapsbot_rawzic] a1 -> c1 = n) /\
     (forall c2, c2 ∈ γ[collapsbot_rawzic] a2 -> Z.rem c2 n = rho).
 Proof.
-  case: a2 => [i2 [r2 m2]].
+  case: a2 => [i2 [[r2 m2] Hm2ge]].
   rewrite /const_residue /=.
   case Hsg: (ZInterval.is_singleton (fst a1)) => [n|] //.
   case Hguard: ((n =? 0) || negb (m2 mod Z.abs n =? 0)) => //.
@@ -615,8 +615,9 @@ Qed.
     congruence pins the residue. Together with [rem_cong] (which yields
     [(3, 10)] here) the reduced result concretizes to [{3}]. *)
 Example rem_itv_envelope_flagship :
-  rem_itv_envelope ((WithTop.NotTop 0, WithTop.NotTop 100), (3, 10))
-                   ((WithTop.NotTop 10, WithTop.NotTop 10), (10, 0))
+  rem_itv_envelope ((WithTop.NotTop 0, WithTop.NotTop 100),
+                    mk_cong 3 10 ltac:(lia))
+                   ((WithTop.NotTop 10, WithTop.NotTop 10), ZCongruence.singleton 10)
   = (WithTop.NotTop 3, WithTop.NotTop 3).
 Proof. by vm_compute. Qed.
 
@@ -744,7 +745,8 @@ Proof. by case: a => [a0 p]. Qed.
 (** The flagship dividend [≡ 3 (mod 10)] with divisor the constant [10]
     (as a congruence, [(10, 0)]): the result congruence is [≡ 3 (mod 10)],
     since [gcd(10, gcd(10, 0)) = 10]. *)
-Example rem_cong_flagship : rem_cong (3, 10) (10, 0) = (3, 10).
+Example rem_cong_flagship :
+  proj1_sig (rem_cong (mk_cong 3 10 ltac:(lia)) (ZCongruence.singleton 10)) = (3, 10).
 Proof. by vm_compute. Qed.
 
 Lemma rem_cong_divide (r2 m2 r1 m1 c2 c1 : Z) :
@@ -778,7 +780,7 @@ Lemma rem_cong_sound (a2 a1 : collapsbot_rawzic) (c2 c1 : Z) :
   c2 ∈ γ[collapsbot_rawzic] a2 -> c1 ∈ γ[collapsbot_rawzic] a1 ->
   Z.rem c2 c1 ∈ γ[cong_ad] (rem_cong (snd a2) (snd a1)).
 Proof.
-  case: a2 => [i2 [r2 m2]]; case: a1 => [i1 [r1 m1]].
+  case: a2 => [i2 [[r2 m2] Hm2ge]]; case: a1 => [i1 [[r1 m1] Hm1ge]].
   move=> [_ Hc2] [_ Hc1] /=.
   unfold_set in Hc2. unfold_set in Hc1. unfold_set.
   exact: rem_cong_divide.

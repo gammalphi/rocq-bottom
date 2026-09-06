@@ -19,6 +19,7 @@ Require Import Quadrivalent.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import Stdlib.ZArith.ZArith.
 Require Import Stdlib.ZArith.Znumtheory.
+Require Import ZCongruence.
 Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Open Scope Z_scope.
@@ -38,12 +39,15 @@ Lemma cong_mul_not_gamma_exact :
       (collecting_binary_forward Z.mul).
 Proof.
   move=> Hex.
-  have Hc0_in : (3 : Z) ∈ γ[cong_ad] (cong_mul (1, 6) (1, 10)).
+  have Hc0_in : (3 : Z) ∈ γ[cong_ad] (cong_mul (mk_cong 1 6 ltac:(lia))
+                                               (mk_cong 1 10 ltac:(lia))).
   { rewrite /cong_mul. unfold_set. by exists 1. }
   (* Exactness forces 3 into the collecting product set of two odds. *)
   have Hin : (3 : Z) ∈ collecting_binary_forward Z.mul
-               (γ[cong_ad] (1, 6)) (γ[cong_ad] (1, 10))
-    by case: (Hex (1, 6) (1, 10)) => [Hsub _]; exact: (Hsub 3 Hc0_in).
+               (γ[cong_ad] (mk_cong 1 6 ltac:(lia)))
+               (γ[cong_ad] (mk_cong 1 10 ltac:(lia)))
+    by case: (Hex (mk_cong 1 6 ltac:(lia)) (mk_cong 1 10 ltac:(lia)))
+       => [Hsub _]; exact: (Hsub 3 Hc0_in).
   clear Hex Hc0_in.
   (* So c2 = 6·k2 + 1, c1 = 10·k1 + 1, with c2·c1 = 3. *)
   move: Hin; unfold_set; move=> -[c2 [c1 [[k2 Hk2] [[k1 Hk1] defc0]]]].
@@ -62,7 +66,8 @@ Lemma cong_mul_sound:
     (collecting_binary_forward Z.mul).
 Proof.
   overapproximation_proof.
-  move: a2 a1 Hc2_in_a2 Hc1_in_a1 => [ra ma] [rb mb] Ha Hb.
+  move: a2 a1 Hc2_in_a2 Hc1_in_a1
+    => [[ra ma] Hma] [[rb mb] Hmb] Ha Hb.
   unfold_set in *. move: Hc0 => <-.
   move: Ha Hb => [ka Hka] [kb Hkb].
   replace (c2 * c1 - ra * rb)
@@ -98,21 +103,22 @@ Qed.
 (** α-completeness proper. As in [cong_add_alpha_complete], no
     non-emptiness hypothesis on S2, S1 is needed: the goal [order ...] is
     decidable, so the two witnesses come from [alpha_non_empty_witness]. *)
-Lemma cong_mul_alpha_complete (c2 c1 : Z * Z) (S2 S1 : ℘ Z) :
+Lemma cong_mul_alpha_complete (c2 c1 : zcongruence) (S2 S1 : ℘ Z) :
   binary_alpha_complete cong_ad cong_ad cong_ad cong_mul
     (collecting_binary_forward Z.mul) c2 c1 S2 S1.
 Proof.
   rewrite /binary_alpha_complete => Ha2 Ha1 a.
   split.
   - (* T ⊆ γ a  ->  cong_mul c2 c1 ⊑ a *)
-    move: a => [r m] HT.
+    move: a => [[r m] Hm] HT.
     apply: (alpha_non_empty_witness c2 S2 Ha2) => -[s2 Hs2].
     apply: (alpha_non_empty_witness c1 S1 Ha1) => -[s1 Hs1].
-    move: c2 c1 Ha2 Ha1 => [r1 m1] [r2 m2] Ha2 Ha1.
+    move: c2 c1 Ha2 Ha1 => [[r1 m1] Hm1'] [[r2 m2] Hm2'] Ha2 Ha1.
     (* Every product of an element of S2 by one of S1 lands in γ(r,m). *)
     have Hprod : forall x y, x ∈ S2 -> y ∈ S1 -> (m | x * y - r).
     { move=> x y Hx Hy.
-      have Hxy : x * y ∈ γ[cong_ad] (r, m) by apply: HT; unfold_set; exists x, y.
+      have Hxy : x * y ∈ γ[cong_ad] (mk_cong r m Hm)
+        by apply: HT; unfold_set; exists x, y.
       by unfold_set in Hxy. }
     (* Differences of two products, and of all four. *)
     have Hd2 : forall x, x ∈ S2 -> (m | (x - s2) * s1).
@@ -133,12 +139,12 @@ Proof.
        [Hm2s2] consumes [Hd1], while [Hm2m1] consumes [Hd21] twice over,
        once per operand — the inner application produces the very
        hypothesis the outer one needs. *)
-    have Hm1s1 : (m | m1 * s1) by apply/(cong_alpha_modulus_divide _ _ _ _ _ _ Ha2 Hs2).
-    have Hm2s2 : (m | m2 * s2) by apply/(cong_alpha_modulus_divide _ _ _ _ _ _ Ha1 Hs1).
+    have Hm1s1 : (m | m1 * s1) by apply/(cong_alpha_modulus_divide _ _ _ _ _ _ Hm _ Ha2 Hs2).
+    have Hm2s2 : (m | m2 * s2) by apply/(cong_alpha_modulus_divide _ _ _ _ _ _ Hm _ Ha1 Hs1).
     have Hm2m1 : (m | m2 * m1).
-    { apply/(cong_alpha_modulus_divide _ _ _ _ _ _ Ha1 Hs1) => y Hy.
+    { apply/(cong_alpha_modulus_divide _ _ _ _ _ _ Hm _ Ha1 Hs1) => y Hy.
       rewrite Z.mul_comm.
-      by apply/(cong_alpha_modulus_divide _ _ _ _ _ _ Ha2 Hs2) => x Hx;
+      by apply/(cong_alpha_modulus_divide _ _ _ _ _ _ Hm _ Ha2 Hs2) => x Hx;
          apply: Hd21. }
     (* Each witness is congruent to its residue: s2 = r1 + k2·m1 and
        s1 = r2 + k1·m2. That substitution is what the [nia] identities
@@ -155,7 +161,7 @@ Proof.
       apply: Z.divide_sub_r; first exact: Hm1s1.
       by apply: Z.divide_mul_r. }
     (* Conclude: (r1·r2, d) ⊑ (r, m) where d is the congruence gcd. *)
-    rewrite /order /cong_mul. split.
+    rewrite /order /cong_mul. cbn [proj1_sig]. split.
     + apply: Z.gcd_greatest; last by rewrite Z.mul_comm.
       apply: Z.gcd_greatest; [exact: Hr1m2 | exact: Hr2m1].
     + replace (r1 * r2 - r)

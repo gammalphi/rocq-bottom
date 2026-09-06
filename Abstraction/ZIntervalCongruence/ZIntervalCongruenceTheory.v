@@ -234,7 +234,8 @@ Proof.
 Qed.
 
 Lemma singleton_gamma_eq (z : Z) :
-  γ[collapsbot_rawzic] ((WithTop.NotTop z, WithTop.NotTop z), (z, 0)) ⊆⊇
+  γ[collapsbot_rawzic]
+    ((WithTop.NotTop z, WithTop.NotTop z), ZCongruence.singleton z) ⊆⊇
   {[ x | x = z ]}.
 Proof.
   apply propset_equiv_iff => x. split.
@@ -251,7 +252,7 @@ Qed.
     [{r}]: γ_cong (r, 0) = {r} and γ_itv ∩ {r} = {r}. *)
 Lemma gamma_pair_singleton_hit (i : ZInterval.interval) (r : Z) :
   r ∈ γ[itv] i ->
-  γ[collapsbot_rawzic] (i, (r, 0)) ⊆⊇ {[ x | x = r ]}.
+  γ[collapsbot_rawzic] (i, ZCongruence.singleton r) ⊆⊇ {[ x | x = r ]}.
 Proof.
   move=> Hin. apply propset_equiv_iff => x. split.
   - move=> [_ Hxc]. apply/propset_elem_of_iff. by apply/gamma_singleton.
@@ -262,36 +263,44 @@ Qed.
 
 (** *** Singleton output is MaximallyReduced.
 
-    For the singleton output [((WithTop.NotTopz, NotTop z), (z, 0))], the
-    interval side is the unique tightest interval containing [z], and
-    the cong side [(z, 0)] is the unique tightest cong representing
-    [{z}]. Both components are [⊑]-minimum among over-approximations
-    of [{z}]. *)
-Lemma singleton_maximally_reduced (z : Z) :
+    For the singleton output [((WithTop.NotTop z, NotTop z), c)] with
+    [γ c = {z}], the interval side is the unique tightest interval
+    containing [z], and the cong side is the unique tightest cong
+    representing [{z}]. Both components are [⊑]-minimum among
+    over-approximations of [{z}].
+
+    The congruence is taken as an arbitrary [c] with [is_singleton c =
+    Some z] rather than [ZCongruence.singleton z]: [reduce] reuses its
+    argument's congruence in this branch, and two carrier values with the
+    same pair but different invariant witnesses are not the same term. *)
+Lemma singleton_maximally_reduced (z : Z) (c : ZCongruence.zcongruence)
+      (Hc : ZCongruence.is_singleton c = Some z) :
   MaximallyReduced (A := collapsbot_rawzic)
-    ((WithTop.NotTop z, WithTop.NotTop z), (z, 0)).
+    ((WithTop.NotTop z, WithTop.NotTop z), c).
 Proof.
+  have Hgc := proj1 (is_singleton_spec c z) Hc.
   unfold MaximallyReduced. split.
   - by [].
   - move=> [ai ac] Ha.
     have Hz_in_a : z ∈ γ[collapsbot_rawzic]
-                       ((WithTop.NotTop z, WithTop.NotTop z), (z, 0)).
+                       ((WithTop.NotTop z, WithTop.NotTop z), c).
     { split.
       + simpl. unfold_set. simpl. lia.
-      + by apply/gamma_singleton. }
+      + by apply/Hgc. }
     have [Hzi Hzc] := Ha _ Hz_in_a.
     right. split.
     + (* itv side: ⊑[itv] directly (no inner collapse). *)
       apply: singleton_le_itv. exact: Hzi.
-    + case: ac Hzc {Ha Hz_in_a} => rb mb Hzc.
-      apply (proj2 (singleton_order_gamma z rb mb)). exact: Hzc.
+    + apply: (proj2 (cong_exact_order c ac)) => w Hw.
+      by rewrite (proj1 (Hgc w) Hw).
 Qed.
 
 (** ** γ of the snapped output. *)
 
 (** When [m = 0] and [r ∉ γ_itv i], the conjunction is γ-empty. *)
 Lemma gamma_pair_empty_of_singleton_miss (i : ZInterval.interval) (r : Z) :
-  ~ (r ∈ γ[itv] i) -> γ[collapsbot_rawzic] (i, (r, 0)) ⊆⊇ ∅.
+  ~ (r ∈ γ[itv] i) ->
+  γ[collapsbot_rawzic] (i, ZCongruence.singleton r) ⊆⊇ ∅.
 Proof.
   move=> Hmiss. split=> z Hz; last by [].
   have [Hzi Hzc] := Hz.
@@ -327,50 +336,50 @@ Qed.
 
 (** Build_snapped output γ-equals γ p on the four non-bottom branches. *)
 Lemma gamma_pair_build_snapped_eq
-  (i : ZInterval.interval) (r m : Z) (l' h' : WithTop.with_top Z) :
+  (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m)
+  (l' h' : WithTop.with_top Z) :
   m <> 0 ->
-  snap_low (fst i) r (Z.abs m) = l' ->
-  snap_high (snd i) r (Z.abs m) = h' ->
-  γ[collapsbot_rawzic] ((l', h'), (r, Z.abs m))
-    ⊆⊇ γ[collapsbot_rawzic] (i, (r, m)).
+  snap_low (fst i) r m = l' ->
+  snap_high (snd i) r m = h' ->
+  γ[collapsbot_rawzic] ((l', h'), ZCongruence.mk_cong r m Hm)
+    ⊆⊇ γ[collapsbot_rawzic] (i, ZCongruence.mk_cong r m Hm).
 Proof.
-  move=> Hm Esl Esh.
-  have Hm' : 0 < Z.abs m by lia.
+  move=> Hmnz Esl Esh.
+  have Hm' : 0 < m by lia.
   apply propset_equiv_iff => x. split.
   - move=> [Hxi Hxc].
-    have Hxc_a : (Z.abs m | x - r) by exact Hxc.
-    have Hxc_m : (m | x - r) by apply/Z.divide_abs_l; exact Hxc_a.
+    have Hxc_m : (m | x - r) by exact Hxc.
     have [Hxg Hxlu] : x ∈ γ[glbtop] l' /\ x ∈ γ[lubtop] h'.
     { case: Hxi => ? ?. by split. }
     split; last exact Hxc_m.
     rewrite -Esl in Hxg. rewrite -Esh in Hxlu.
-    move/(gamma_glbtop_snap_low_iff _ _ _ _ Hm' Hxc_a): Hxg => Hxg.
-    move/(gamma_lubtop_snap_high_iff _ _ _ _ Hm' Hxc_a): Hxlu => Hxlu.
+    move/(gamma_glbtop_snap_low_iff _ _ _ _ Hm' Hxc_m): Hxg => Hxg.
+    move/(gamma_lubtop_snap_high_iff _ _ _ _ Hm' Hxc_m): Hxlu => Hxlu.
     case: i Esl Esh Hxg Hxlu {Hxi Hxc} => ll hh /=.
     by move=> _ _ ? ?; split.
   - move=> [Hxi Hxc].
-    have Hxc_a : (Z.abs m | x - r) by apply/Z.divide_abs_l; exact Hxc.
+    have Hxc_m : (m | x - r) by exact Hxc.
     have [Hxg_orig Hxlu_orig] : x ∈ γ[glbtop] (fst i) /\
                                 x ∈ γ[lubtop] (snd i).
     { case: i Hxi {Esl Esh} => ll hh /= [? ?]. by split. }
-    split; last exact Hxc_a.
+    split; last exact Hxc_m.
     rewrite -Esl -Esh.
-    move/(gamma_glbtop_snap_low_iff _ _ _ _ Hm' Hxc_a): Hxg_orig => Hxg_snap.
-    move/(gamma_lubtop_snap_high_iff _ _ _ _ Hm' Hxc_a): Hxlu_orig => Hxlu_snap.
+    move/(gamma_glbtop_snap_low_iff _ _ _ _ Hm' Hxc_m): Hxg_orig => Hxg_snap.
+    move/(gamma_lubtop_snap_high_iff _ _ _ _ Hm' Hxc_m): Hxlu_orig => Hxlu_snap.
     by split.
 Qed.
 
 (** When [m ≠ 0] and the snapped bounds collapse to the same value
     [l'z], the conjunction γ collapses to [{l'z}]. *)
 Lemma gamma_pair_snap_collapse
-  (i : ZInterval.interval) (r m l'z : Z) :
+  (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (l'z : Z) :
   m <> 0 ->
-  snap_low (fst i) r (Z.abs m) = WithTop.NotTop l'z ->
-  snap_high (snd i) r (Z.abs m) = WithTop.NotTop l'z ->
-  γ[collapsbot_rawzic] (i, (r, m)) ⊆⊇ {[ x | x = l'z ]}.
+  snap_low (fst i) r m = WithTop.NotTop l'z ->
+  snap_high (snd i) r m = WithTop.NotTop l'z ->
+  γ[collapsbot_rawzic] (i, ZCongruence.mk_cong r m Hm) ⊆⊇ {[ x | x = l'z ]}.
 Proof.
-  move=> Hm Esl Esh.
-  have Hm' : 0 < Z.abs m by lia.
+  move=> Hmnz Esl Esh.
+  have Hm' : 0 < m by lia.
   case: i Esl Esh => ll hh /= Esl Esh.
   case: ll Esl => [|lz] // Esl.
   case: hh Esh => [|hz] // Esh.
@@ -378,14 +387,13 @@ Proof.
   rewrite /snap_high in Esh. case: Esh => Ehz.
   have Hge_lz : lz <= l'z by rewrite -Elz; apply: snap_low_z_ge.
   have Hle_hz : l'z <= hz by rewrite -Ehz; apply: snap_high_z_le.
-  have Hdiv_l'z : (m | l'z - r).
-  { apply/Z.divide_abs_l. rewrite -Elz. exact: snap_low_z_cong. }
+  have Hdiv_l'z : (m | l'z - r) by rewrite -Elz; exact: snap_low_z_cong.
   apply propset_equiv_iff => x. split.
   - move=> [Hxi Hxc].
     have [Hge Hle] : lz <= x /\ x <= hz by exact: Hxi.
-    have Hdiv : (Z.abs m | x - r) by apply/Z.divide_abs_l; exact Hxc.
-    have Hl := snap_low_z_smallest lz r (Z.abs m) x Hm' Hge Hdiv.
-    have Hh := snap_high_z_largest hz r (Z.abs m) x Hm' Hle Hdiv.
+    have Hdiv : (m | x - r) by exact Hxc.
+    have Hl := snap_low_z_smallest lz r m x Hm' Hge Hdiv.
+    have Hh := snap_high_z_largest hz r m x Hm' Hle Hdiv.
     apply/propset_elem_of_iff. lia.
   - move/propset_elem_of_iff => ->. split.
     + simpl. unfold_set. simpl. lia.
@@ -395,15 +403,15 @@ Qed.
 (** When [m ≠ 0] and the snapped bounds cross (h'z < l'z), no element
     of the original interval can be congruent to [r] modulo [|m|]. *)
 Lemma gamma_pair_empty_of_snap_disjoint
-  (i : ZInterval.interval) (r m l'z h'z : Z) :
+  (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (l'z h'z : Z) :
   m <> 0 ->
-  snap_low (fst i) r (Z.abs m) = WithTop.NotTop l'z ->
-  snap_high (snd i) r (Z.abs m) = WithTop.NotTop h'z ->
+  snap_low (fst i) r m = WithTop.NotTop l'z ->
+  snap_high (snd i) r m = WithTop.NotTop h'z ->
   h'z < l'z ->
-  γ[collapsbot_rawzic] (i, (r, m)) ⊆⊇ ∅.
+  γ[collapsbot_rawzic] (i, ZCongruence.mk_cong r m Hm) ⊆⊇ ∅.
 Proof.
-  move=> Hm Esl Esh Hlt.
-  have Hm' : 0 < Z.abs m by lia.
+  move=> Hmnz Esl Esh Hlt.
+  have Hm' : 0 < m by lia.
   case: i Esl Esh => ll hh /= Esl Esh.
   case: ll Esl => [|lz] // Esl.
   case: hh Esh => [|hz] // Esh.
@@ -413,9 +421,9 @@ Proof.
   exfalso.
   have [Hzi Hzc] := Hz. clear Hz.
   have [Hge Hle] : lz <= z /\ z <= hz by exact: Hzi.
-  have Hdiv : (Z.abs m | z - r) by apply/Z.divide_abs_l; exact Hzc.
-  have Hl := snap_low_z_smallest lz r (Z.abs m) z Hm' Hge Hdiv.
-  have Hh := snap_high_z_largest hz r (Z.abs m) z Hm' Hle Hdiv.
+  have Hdiv : (m | z - r) by exact Hzc.
+  have Hl := snap_low_z_smallest lz r m z Hm' Hge Hdiv.
+  have Hh := snap_high_z_largest hz r m z Hm' Hle Hdiv.
   lia.
 Qed.
 
@@ -425,34 +433,33 @@ Qed.
 Lemma reduce_preserves_gamma (p : collapsbot_rawzic) :
   γ[collapsbot_rawzic] (reduce p) ⊆⊇ γ[collapsbot_rawzic] p.
 Proof.
-  case: (p : ZIntervalCongruence.t) => [[l h] [r m]].
-  rewrite /reduce /ZCongruence.is_singleton.
+  case: (p : ZIntervalCongruence.t) => [[l h] [[r m] Hm]].
+  rewrite /reduce /ZCongruence.is_singleton. cbn [proj1_sig proj2_sig].
   case_eq (Z.eqb m 0) => Hm0.
   - case_eq (ZInterval.itv_gammab (l, h) r) => Hmem.
     + (* B2: singleton {r} in [l,h]. *)
-      move/Z.eqb_eq: Hm0 => ?; subst m.
+      move: Hm. move/Z.eqb_eq: Hm0 => -> Hm.
       have Hin : r ∈ γ[itv] (l, h) by apply/itv_gammaP; rewrite Hmem.
       clear Hmem.
       transitivity ({[ x | x = r ]} : propset Z).
       * exact: singleton_gamma_eq.
       * symmetry. exact: gamma_pair_singleton_hit.
     + (* B3: γ p = ∅, γ bottom = ∅. *)
-      move/Z.eqb_eq: Hm0 => ?; subst m.
+      move: Hm. move/Z.eqb_eq: Hm0 => -> Hm.
       have Hmem' : ~ r ∈ γ[itv] (l, h) by apply/itv_gammaP; rewrite Hmem.
       clear Hmem.
-      have Hgp : γ[collapsbot_rawzic] ((l, h), (r, 0)) ⊆⊇ ∅
+      have Hgp : γ[collapsbot_rawzic] ((l, h), ZCongruence.singleton r) ⊆⊇ ∅
         by apply: gamma_pair_empty_of_singleton_miss.
       exact: bottom_gamma_of_empty Hgp.
-  - set m' := Z.abs m.
-    move/Z.eqb_neq: Hm0 => Hmne.
+  - move/Z.eqb_neq: Hm0 => Hmne.
     rewrite /reduce_snap /build_snapped.
-    case_eq (snap_low l r m') => [|l'z] El'.
+    case_eq (snap_low l r m) => [|l'z] El'.
     { (* B4d-1/2: [Top] lower bound; the snapped pair is returned directly. *)
-      case_eq (snap_high h r m') => [|h'z] Eh';
-        exact: gamma_pair_build_snapped_eq (l, h) r m _ _ Hmne El' Eh'. }
-    case_eq (snap_high h r m') => [|h'z] Eh'.
+      case_eq (snap_high h r m) => [|h'z] Eh';
+        exact: gamma_pair_build_snapped_eq (l, h) r m Hm _ _ Hmne El' Eh'. }
+    case_eq (snap_high h r m) => [|h'z] Eh'.
     { (* B4d-3: [Top] upper bound, likewise. *)
-      exact: gamma_pair_build_snapped_eq (l, h) r m _ _ Hmne El' Eh'. }
+      exact: gamma_pair_build_snapped_eq (l, h) r m Hm _ _ Hmne El' Eh'. }
     (* Both bounds finite. Crossed bounds need no case of their own:
        [gamma_pair_build_snapped_eq] is unconditional, and both sides are
        then ∅. *)
@@ -461,9 +468,10 @@ Proof.
       move/Z.eqb_eq: Heq => ?; subst h'z.
       transitivity ({[ x | x = l'z ]} : propset Z).
       * exact: singleton_gamma_eq.
-      * symmetry. exact: gamma_pair_snap_collapse (l, h) r m l'z Hmne El' Eh'.
+      * symmetry.
+        exact: gamma_pair_snap_collapse (l, h) r m Hm l'z Hmne El' Eh'.
     + (* B4c: snapped range, crossed or not *)
-      exact: gamma_pair_build_snapped_eq (l, h) r m _ _ Hmne El' Eh'.
+      exact: gamma_pair_build_snapped_eq (l, h) r m Hm _ _ Hmne El' Eh'.
 Qed.
 
 (** ** Structural shape of [reduce]'s output.
@@ -494,15 +502,15 @@ Definition lt_with_top (l h : WithTop.with_top Z) : Prop :=
 
 Inductive reduced_shape : collapsbot_rawzic -> Prop :=
 | RS_bottom : forall p, is_bottom p -> reduced_shape p
-| RS_singleton : forall r : Z,
-    reduced_shape
-      ((WithTop.NotTop r, WithTop.NotTop r), (r, 0))
-| RS_interval : forall (l h : WithTop.with_top Z) (r m : Z),
+| RS_singleton : forall (r : Z) (c : ZCongruence.zcongruence),
+    ZCongruence.is_singleton c = Some r ->
+    reduced_shape ((WithTop.NotTop r, WithTop.NotTop r), c)
+| RS_interval : forall (l h : WithTop.with_top Z) (r m : Z) (Hm : 0 <= m),
     0 < m ->
     cong_bound_ok r m l ->
     cong_bound_ok r m h ->
     lt_with_top l h ->
-    reduced_shape ((l, h), (r, m)).
+    reduced_shape ((l, h), ZCongruence.mk_cong r m Hm).
 
 (** When the bounds of an interval are both cong-class elements with
     [l'z < h'z], they differ by at least [m]. *)
@@ -522,18 +530,19 @@ Qed.
 (** Two-points lemma: any cong [ac] containing two arithmetic-progression points
     differing by exactly [m'] (with [m' > 0]) covers the entire arithmetic
     progression at [(r, m')]. *)
-Lemma cong_le_via_two_pts (r m' : Z) (ac : Z * Z) (x : Z) :
+Lemma cong_le_via_two_pts (r m' : Z) (Hm'ge : 0 <= m')
+      (ac : ZCongruence.zcongruence) (x : Z) :
   0 < m' ->
   (m' | x - r) ->
   x ∈ γ[cong_ajsl] ac ->
   (x + m') ∈ γ[cong_ajsl] ac ->
-  (r, m') ⊑[cong_ajsl] ac.
+  ZCongruence.mk_cong r m' Hm'ge ⊑[cong_ajsl] ac.
 Proof.
   move=> Hm' Hxr Hx Hxm.
   apply: (proj2 (cong_exact_order _ _)).
   move=> z Hz.
   have Hzr : (m' | z - r) by exact: Hz.
-  case: ac Hx Hxm => [ra ma] /=. unfold_set => [[k1 Hk1]] [k2 Hk2].
+  case: ac Hx Hxm => [[ra ma] Hma] /=. unfold_set => [[k1 Hk1]] [k2 Hk2].
   have Hma_m' : (ma | m').
   { exists (k2 - k1). lia. }
   have Hxma : (ma | x - ra) by exists k1; lia.
@@ -557,12 +566,14 @@ Proof. by case: b => [|lz] /=. Qed.
 (** Membership lemmas: witnesses for the [MaximallyReduced]
     proof of an [RS_interval] value. *)
 
-Lemma RS_interval_l'z_in (h : WithTop.with_top Z) (r m l'z : Z) :
+Lemma RS_interval_l'z_in (h : WithTop.with_top Z) (r m : Z) (Hmge : 0 <= m)
+      (l'z : Z) :
   0 < m ->
   cong_bound_ok r m h ->
   lt_with_top (WithTop.NotTop l'z) h ->
   (m | l'z - r) ->
-  l'z ∈ γ[collapsbot_rawzic] ((WithTop.NotTop l'z, h), (r, m)).
+  l'z ∈ γ[collapsbot_rawzic]
+          ((WithTop.NotTop l'z, h), ZCongruence.mk_cong r m Hmge).
 Proof.
   move=> Hm Hh Hlh Hcong. case: h Hh Hlh => [|hz] Hh Hlh.
   - split.
@@ -573,12 +584,14 @@ Proof.
     + simpl. unfold_set. by case: Hcong => k Hk; exists k; lia.
 Qed.
 
-Lemma RS_interval_l'zm_in (h : WithTop.with_top Z) (r m l'z : Z) :
+Lemma RS_interval_l'zm_in (h : WithTop.with_top Z) (r m : Z) (Hmge : 0 <= m)
+      (l'z : Z) :
   0 < m ->
   cong_bound_ok r m h ->
   lt_with_top (WithTop.NotTop l'z) h ->
   (m | l'z - r) ->
-  (l'z + m) ∈ γ[collapsbot_rawzic] ((WithTop.NotTop l'z, h), (r, m)).
+  (l'z + m) ∈ γ[collapsbot_rawzic]
+                ((WithTop.NotTop l'z, h), ZCongruence.mk_cong r m Hmge).
 Proof.
   move=> Hm Hh Hlh Hcong. case: h Hh Hlh => [|hz] Hh Hlh.
   - split.
@@ -591,12 +604,14 @@ Proof.
     + simpl. unfold_set. case: Hcong => k Hk. exists (k + 1); lia.
 Qed.
 
-Lemma RS_interval_h'z_in (l : WithTop.with_top Z) (r m h'z : Z) :
+Lemma RS_interval_h'z_in (l : WithTop.with_top Z) (r m : Z) (Hmge : 0 <= m)
+      (h'z : Z) :
   0 < m ->
   cong_bound_ok r m l ->
   lt_with_top l (WithTop.NotTop h'z) ->
   (m | h'z - r) ->
-  h'z ∈ γ[collapsbot_rawzic] ((l, WithTop.NotTop h'z), (r, m)).
+  h'z ∈ γ[collapsbot_rawzic]
+          ((l, WithTop.NotTop h'z), ZCongruence.mk_cong r m Hmge).
 Proof.
   move=> Hm Hl Hlh Hcong. case: l Hl Hlh => [|lz] Hl Hlh.
   - split.
@@ -607,12 +622,14 @@ Proof.
     + simpl. unfold_set. by case: Hcong => k Hk; exists k; lia.
 Qed.
 
-Lemma RS_interval_h'zm_in (l : WithTop.with_top Z) (r m h'z : Z) :
+Lemma RS_interval_h'zm_in (l : WithTop.with_top Z) (r m : Z) (Hmge : 0 <= m)
+      (h'z : Z) :
   0 < m ->
   cong_bound_ok r m l ->
   lt_with_top l (WithTop.NotTop h'z) ->
   (m | h'z - r) ->
-  (h'z - m) ∈ γ[collapsbot_rawzic] ((l, WithTop.NotTop h'z), (r, m)).
+  (h'z - m) ∈ γ[collapsbot_rawzic]
+                ((l, WithTop.NotTop h'z), ZCongruence.mk_cong r m Hmge).
 Proof.
   move=> Hm Hl Hlh Hcong. case: l Hl Hlh => [|lz] Hl Hlh.
   - split.
@@ -628,14 +645,14 @@ Qed.
 (** *** Witness pair for the cong side: we always find two AP-consecutive
     points in [γ a]. This is the reusable lemma the [(r, m)] best-cong
     proof needs. *)
-Lemma RS_interval_witness l h r m :
+Lemma RS_interval_witness l h r m (Hmge : 0 <= m) :
   0 < m ->
   cong_bound_ok r m l ->
   cong_bound_ok r m h ->
   lt_with_top l h ->
   exists x : Z, (m | x - r) /\
-    x ∈ γ[collapsbot_rawzic] ((l, h), (r, m)) /\
-    (x + m) ∈ γ[collapsbot_rawzic] ((l, h), (r, m)).
+    x ∈ γ[collapsbot_rawzic] ((l, h), ZCongruence.mk_cong r m Hmge) /\
+    (x + m) ∈ γ[collapsbot_rawzic] ((l, h), ZCongruence.mk_cong r m Hmge).
 Proof.
   move=> Hm Hl Hh Hlh.
   case: l Hl Hlh => [|l'z] Hl Hlh; last first.
@@ -643,11 +660,13 @@ Proof.
     exists l'z; split; first exact Hl.
     case: h Hh Hlh => [|h'z] Hh Hlh.
     - split.
-      + exact: (RS_interval_l'z_in WithTop.Top r m l'z Hm I I Hl).
-      + exact: (RS_interval_l'zm_in WithTop.Top r m l'z Hm I I Hl).
+      + exact: (RS_interval_l'z_in WithTop.Top r m Hmge l'z Hm I I Hl).
+      + exact: (RS_interval_l'zm_in WithTop.Top r m Hmge l'z Hm I I Hl).
     - simpl in Hh, Hlh. split.
-      + exact: (RS_interval_l'z_in (WithTop.NotTop h'z) r m l'z Hm Hh Hlh Hl).
-      + exact: (RS_interval_l'zm_in (WithTop.NotTop h'z) r m l'z Hm Hh Hlh Hl). }
+      + exact: (RS_interval_l'z_in (WithTop.NotTop h'z) r m Hmge l'z
+                  Hm Hh Hlh Hl).
+      + exact: (RS_interval_l'zm_in (WithTop.NotTop h'z) r m Hmge l'z
+                  Hm Hh Hlh Hl). }
   case: h Hh Hlh => [|h'z] Hh Hlh.
   - (* Top, Top: x = r *)
     exists r; split; first by exists 0; lia.
@@ -661,26 +680,26 @@ Proof.
     exists (h'z - m). split.
     { case: Hh => k Hk. exists (k - 1); lia. }
     split.
-    + exact: (RS_interval_h'zm_in WithTop.Top r m h'z Hm I I Hh).
+    + exact: (RS_interval_h'zm_in WithTop.Top r m Hmge h'z Hm I I Hh).
     + have ->: h'z - m + m = h'z by lia.
-      exact: (RS_interval_h'z_in WithTop.Top r m h'z Hm I I Hh).
+      exact: (RS_interval_h'z_in WithTop.Top r m Hmge h'z Hm I I Hh).
 Qed.
 
 (** *** Forcing lemmas for the itv side. Centralise the case analysis
     on whether each bound is [Top] or finite. *)
 
-Lemma RS_interval_glbtop_le l h r m ai ac :
+Lemma RS_interval_glbtop_le l h r m (Hmge : 0 <= m) ai ac :
   0 < m -> cong_bound_ok r m l -> cong_bound_ok r m h -> lt_with_top l h ->
   Overapproximates (A := collapsbot_rawzic) (ai, ac)
-    (γ[collapsbot_rawzic] ((l, h), (r, m))) ->
+    (γ[collapsbot_rawzic] ((l, h), ZCongruence.mk_cong r m Hmge)) ->
   l ⊑[glbtop] (fst ai).
 Proof.
   move=> Hm Hl Hh Hlh Ha. have Hm0 : m <> 0 by lia.
   case: l Hl Hlh Ha => [|l'z] Hl Hlh Ha; last first.
   { simpl in Hl.
     have Hl'z_in : l'z ∈ γ[collapsbot_rawzic]
-      ((WithTop.NotTop l'z, h), (r, m))
-      := RS_interval_l'z_in h r m l'z Hm Hh Hlh Hl.
+      ((WithTop.NotTop l'z, h), ZCongruence.mk_cong r m Hmge)
+      := RS_interval_l'z_in h r m Hmge l'z Hm Hh Hlh Hl.
     have [Hl'zi _] := Ha _ Hl'z_in.
     case Eai : ai => [la ha].
     rewrite Eai /= in Hl'zi.
@@ -689,14 +708,15 @@ Proof.
   case Eai : ai => [la ha] /=.
   case: la Eai => // za Eai. exfalso.
   have [z [Hz_in Hzlt]] :
-    exists z, z ∈ γ[collapsbot_rawzic] ((WithTop.Top, h), (r, m)) /\ z < za.
+    exists z, z ∈ γ[collapsbot_rawzic]
+                ((WithTop.Top, h), ZCongruence.mk_cong r m Hmge) /\ z < za.
   { case: h Hh Hlh Ha => [|hz] Hh Hlh Ha.
-    - have [z [Hz Hlt]] := cong_unbounded_below r m (za - 1) Hm0.
+    - have [z [Hz Hlt]] := cong_unbounded_below r m (za - 1) Hmge Hm0.
       exists z. split; last by lia.
       split; first by simpl; unfold_set.
       exact Hz.
     - simpl in Hh.
-      have [z [Hz Hlt]] := cong_unbounded_below r m (Z.min za (hz - 1) - 1) Hm0.
+      have [z [Hz Hlt]] := cong_unbounded_below r m (Z.min za (hz - 1) - 1) Hmge Hm0.
       exists z. split; last by lia.
       split; last exact Hz.
       simpl. unfold_set. simpl. lia. }
@@ -705,18 +725,18 @@ Proof.
   have Hge_z : za <= z by exact Hge. lia.
 Qed.
 
-Lemma RS_interval_lubtop_le l h r m ai ac :
+Lemma RS_interval_lubtop_le l h r m (Hmge : 0 <= m) ai ac :
   0 < m -> cong_bound_ok r m l -> cong_bound_ok r m h -> lt_with_top l h ->
   Overapproximates (A := collapsbot_rawzic) (ai, ac)
-    (γ[collapsbot_rawzic] ((l, h), (r, m))) ->
+    (γ[collapsbot_rawzic] ((l, h), ZCongruence.mk_cong r m Hmge)) ->
   h ⊑[lubtop] (snd ai).
 Proof.
   move=> Hm Hl Hh Hlh Ha. have Hm0 : m <> 0 by lia.
   case: h Hh Hlh Ha => [|h'z] Hh Hlh Ha; last first.
   { simpl in Hh.
     have Hh'z_in : h'z ∈ γ[collapsbot_rawzic]
-      ((l, WithTop.NotTop h'z), (r, m))
-      := RS_interval_h'z_in l r m h'z Hm Hl Hlh Hh.
+      ((l, WithTop.NotTop h'z), ZCongruence.mk_cong r m Hmge)
+      := RS_interval_h'z_in l r m Hmge h'z Hm Hl Hlh Hh.
     have [Hh'zi _] := Ha _ Hh'z_in.
     case Eai : ai => [la ha].
     rewrite Eai /= in Hh'zi.
@@ -725,14 +745,15 @@ Proof.
   case Eai : ai => [la ha] /=.
   case: ha Eai => // za Eai. exfalso.
   have [z [Hz_in Hzgt]] :
-    exists z, z ∈ γ[collapsbot_rawzic] ((l, WithTop.Top), (r, m)) /\ za < z.
+    exists z, z ∈ γ[collapsbot_rawzic]
+                ((l, WithTop.Top), ZCongruence.mk_cong r m Hmge) /\ za < z.
   { case: l Hl Hlh Ha => [|lz] Hl Hlh Ha.
-    - have [z [Hz Hgt]] := cong_unbounded_above r m (za + 1) Hm0.
+    - have [z [Hz Hgt]] := cong_unbounded_above r m (za + 1) Hmge Hm0.
       exists z. split; last by lia.
       split; first by simpl; unfold_set.
       exact Hz.
     - simpl in Hl.
-      have [z [Hz Hgt]] := cong_unbounded_above r m (Z.max za (lz + 1) + 1) Hm0.
+      have [z [Hz Hgt]] := cong_unbounded_above r m (Z.max za (lz + 1) + 1) Hmge Hm0.
       exists z. split; last by lia.
       split; last exact Hz.
       simpl. unfold_set. simpl. lia. }
@@ -742,20 +763,21 @@ Proof.
 Qed.
 
 (** *** RS_interval values are MaximallyReduced. *)
-Lemma RS_interval_maximally_reduced l h r m :
+Lemma RS_interval_maximally_reduced l h r m (Hmge : 0 <= m) :
   0 < m -> cong_bound_ok r m l -> cong_bound_ok r m h -> lt_with_top l h ->
-  MaximallyReduced (A := collapsbot_rawzic) ((l, h), (r, m)).
+  MaximallyReduced (A := collapsbot_rawzic)
+    ((l, h), ZCongruence.mk_cong r m Hmge).
 Proof.
   move=> Hm Hl Hh Hlh.
   unfold MaximallyReduced. split; first by [].
   move=> [ai ac] Ha.
-  have Hl_le := RS_interval_glbtop_le l h r m ai ac Hm Hl Hh Hlh Ha.
-  have Hh_le := RS_interval_lubtop_le l h r m ai ac Hm Hl Hh Hlh Ha.
-  have [x [Hxr [HxS HxmS]]] := RS_interval_witness l h r m Hm Hl Hh Hlh.
+  have Hl_le := RS_interval_glbtop_le l h r m Hmge ai ac Hm Hl Hh Hlh Ha.
+  have Hh_le := RS_interval_lubtop_le l h r m Hmge ai ac Hm Hl Hh Hlh Ha.
+  have [x [Hxr [HxS HxmS]]] := RS_interval_witness l h r m Hmge Hm Hl Hh Hlh.
   have [_ Hxc] := Ha _ HxS.
   have [_ Hxmc] := Ha _ HxmS.
-  have Hcong_le : (r, m) ⊑[cong_ajsl] ac
-    := cong_le_via_two_pts r m ac x Hm Hxr Hxc Hxmc.
+  have Hcong_le : ZCongruence.mk_cong r m Hmge ⊑[cong_ajsl] ac
+    := cong_le_via_two_pts r m Hmge ac x Hm Hxr Hxc Hxmc.
   right. split; last exact Hcong_le.
   (* itv side: ⊑[itv] directly (no inner collapse). *)
   case Eai : ai => [la ha].
@@ -767,32 +789,32 @@ Qed.
 Lemma reduce_reduced_shape (p : collapsbot_rawzic) :
   reduced_shape (reduce p).
 Proof.
-  case: (p : ZIntervalCongruence.t) => [[l h] [r m]].
-  rewrite /reduce /ZCongruence.is_singleton.
+  case: (p : ZIntervalCongruence.t) => [[l h] [[r m] Hm]].
+  cbn [snd] in Hm.
+  rewrite /reduce /ZCongruence.is_singleton. cbn [proj1_sig proj2_sig].
   case_eq (Z.eqb m 0) => Hm0.
-  - (* [reduce] reuses the argument's congruence here, so [m] must be
-       substituted before [RS_singleton], whose class is [(r, 0)]. *)
-    move/Z.eqb_eq: Hm0 => ?; subst m.
+  - (* [reduce] reuses the argument's congruence here, so [RS_singleton]
+       is applied to that congruence, not to [ZCongruence.singleton r]. *)
     case_eq (ZInterval.itv_gammab (l, h) r) => Hmem.
-    + exact: RS_singleton.
+    + apply: RS_singleton. by rewrite /ZCongruence.is_singleton /= Hm0.
     + exact: (RS_bottom bottom is_bottom_bottom).
   - move/Z.eqb_neq: Hm0 => Hmne.
-    set m' := Z.abs m.
-    have Hm' : 0 < m' by lia.
+    have Hm' : 0 < m by lia.
     rewrite /reduce_snap /build_snapped.
-    case_eq (snap_low l r m') => [|l'z] El';
-    case_eq (snap_high h r m') => [|h'z] Eh'.
+    case_eq (snap_low l r m) => [|l'z] El';
+    case_eq (snap_high h r m) => [|h'z] Eh'.
     + apply: RS_interval; [exact Hm' | by [] | by [] | by []].
-    + have Hh'z_cong : (m' | h'z - r).
+    + have Hh'z_cong : (m | h'z - r).
       { move: Eh'. rewrite /snap_high. case: h => [|hz] //=.
         case=> <-. exact: snap_high_z_cong. }
       apply: RS_interval; [exact Hm' | by [] | exact Hh'z_cong | by []].
-    + have Hl'z_cong : (m' | l'z - r).
+    + have Hl'z_cong : (m | l'z - r).
       { move: El'. rewrite /snap_low. case: l => [|lz] //=.
         case=> <-. exact: snap_low_z_cong. }
       apply: RS_interval; [exact Hm' | exact Hl'z_cong | by [] | by []].
     + case_eq (Z.eqb l'z h'z) => Heq.
-      * move/Z.eqb_eq: Heq => ?; subst h'z. exact: RS_singleton.
+      * move/Z.eqb_eq: Heq => ?; subst h'z.
+        apply: RS_singleton. by rewrite /ZCongruence.is_singleton /=.
       * case_eq (Z.ltb h'z l'z) => Hlt.
         -- (* Crossed bounds. [build_snapped] no longer collapses these to
               the [bottom] sentinel, but the pair it returns is itself
@@ -802,10 +824,10 @@ Proof.
         -- move/Z.ltb_ge: Hlt => Hge.
            move/Z.eqb_neq: Heq => Hneq.
            have Hltz : l'z < h'z by lia.
-           have Hl'z_cong : (m' | l'z - r).
+           have Hl'z_cong : (m | l'z - r).
            { move: El'. rewrite /snap_low. case: l => [|lz] //=.
              case=> <-. exact: snap_low_z_cong. }
-           have Hh'z_cong : (m' | h'z - r).
+           have Hh'z_cong : (m | h'z - r).
            { move: Eh'. rewrite /snap_high. case: h => [|hz] //=.
              case=> <-. exact: snap_high_z_cong. }
            apply: RS_interval;
@@ -821,8 +843,8 @@ Proof.
     have Hempty : γ[collapsbot_rawzic] p ⊆⊇ ∅ := is_bottom_gamma_empty p Hbot.
     apply: (CollapsedBottom.is_empty_maximally_reduced rawzic).
     exact: Hempty.
-  - move=> r. exact: singleton_maximally_reduced.
-  - move=> l h r m Hm Hl Hh Hlh.
+  - move=> r c Hc. exact: singleton_maximally_reduced r c Hc.
+  - move=> l h r m Hmge Hm Hl Hh Hlh.
     exact: RS_interval_maximally_reduced.
 Qed.
 
@@ -843,12 +865,12 @@ Lemma reduced_shape_nonempty_or_bottom (p : collapsbot_rawzic) :
 Proof.
   case=> {p}.
   - move=> p Hbot. by right.
-  - move=> r. left. exists r. split.
+  - move=> r c Hc. left. exists r. split.
     + apply/itv_gammaP.
       rewrite /ZInterval.itv_gammab /=. apply/andP; split; apply/Z.leb_spec0; lia.
-    + by apply/gamma_singleton.
-  - move=> l h r m Hm Hl Hh Hlh. left.
-    have [x [_ [Hx _]]] := RS_interval_witness l h r m Hm Hl Hh Hlh.
+    + by apply/(proj1 (is_singleton_spec c r) Hc).
+  - move=> l h r m Hmge Hm Hl Hh Hlh. left.
+    have [x [_ [Hx _]]] := RS_interval_witness l h r m Hmge Hm Hl Hh Hlh.
     by exists x.
 Qed.
 
@@ -868,7 +890,8 @@ Qed.
     non-empty [S], leaving the plain [Conjunction] of [itv] and
     [cong_ad]. This is a generic helper used by the transfer-function
     proofs (e.g. add, rem). *)
-Lemma ajsl_is_alpha_split (i : ZInterval.interval) (c : Z * Z) (S : ℘ Z) :
+Lemma ajsl_is_alpha_split (i : ZInterval.interval)
+      (c : ZCongruence.zcongruence) (S : ℘ Z) :
   (exists z, z ∈ S) ->
   IsAlpha (A:=collapsbot_rawzic) (i, c) S <->
   IsAlpha (A:=itv) i S /\ IsAlpha (A:=cong_ad) c S.
@@ -1215,16 +1238,100 @@ Qed.
 Lemma reduce_ne_eq_reduce (p : collapsbot_rawzic) :
   nonempty_pred p -> reduce_ne p = reduce p.
 Proof.
-  case: (p : ZIntervalCongruence.t) => [[l h] [r m]] [c [Hci Hcc]].
+  case: (p : ZIntervalCongruence.t) => [[l h] [[r m] Hm]] [c [Hci Hcc]].
   rewrite /reduce_ne /reduce /ZCongruence.is_singleton.
+  cbn [proj1_sig proj2_sig].
   case_eq (Z.eqb m 0) => Hm0 //.
-  move/Z.eqb_eq: Hm0 => ?; subst m.
   (* The congruence pins [c] to [r], so [r] is the witness in [l, h]. *)
-  move/gamma_singleton: Hcc => ?; subst c.
+  have Hcr : c = r.
+  { apply/(proj1 (is_singleton_spec
+                    (exist (fun q : Z * Z => 0 <= snd q) (r, m) Hm) r) _ c).
+    - by rewrite /ZCongruence.is_singleton /= Hm0.
+    - exact: Hcc. }
+  subst c.
   by rewrite (introT (itv_gammaP (l, h) r) Hci).
 Qed.
 
-(** ** Landing a non-empty raw result in [non_bottom_zic] via [reduce_ne].
+(** ** Landing a non-empty raw result in [nbzic] via [reduce_ne].
+
+    The non-bottom counterpart of [reduce_zic], and it uses the non-bottom
+    reduction: [reduce_ne] performs neither of [reduce]'s emptiness tests,
+    both being dead on a γ-non-empty argument. Its theory is [reduce]'s,
+    transported by [reduce_ne_eq_reduce]. The output is maximally reduced,
+    which is exactly the [Subset] predicate of [nbzic].
+
+    This is the landing every *total* transfer function needs. [add] does
+    not use it, and that route does not generalise: [add_raw] happens to be
+    maximally reduced already ([add_raw_preserves_maximally_reduced]), whereas [lor_raw] is
+    provably not ([BitwiseTheory.lor_raw_not_best_odd]). The operand half of
+    the argument — a total function on non-empty sets has a non-empty image
+    — is [NonEmpty.nonempty_lift_binary_sound]. *)
+
+Lemma reduce_ne_preserves_gamma (p : collapsbot_rawzic) (H : nonempty_pred p) :
+  γ[collapsbot_rawzic] (reduce_ne p) ⊆⊇ γ[collapsbot_rawzic] p.
+Proof. rewrite (reduce_ne_eq_reduce p H). exact: reduce_preserves_gamma p. Qed.
+
+(** The γ-witness the transport needs comes from [H] through
+    [reduce_ne_preserves_gamma]. *)
+Lemma reduce_nonempty_maximally_reduced
+  (p : collapsbot_rawzic) (H : nonempty_pred p) :
+  MaximallyReduced (A:=rawzic) (reduce_ne p).
+Proof.
+  have Hne : nonempty_pred (reduce_ne p).
+  { case: (H) => [c Hc]. exists c.
+    exact: (proj2 (reduce_ne_preserves_gamma p H) c Hc). }
+  apply/(collapsbot_rawzic_maximally_reduced_nonempty (reduce_ne p) Hne).
+  rewrite (reduce_ne_eq_reduce p H). exact: reduce_maximally_reduced p.
+Qed.
+
+Definition reduce_nb (p : collapsbot_rawzic) (H : nonempty_pred p) : nbzic :=
+  exist _ (reduce_ne p) (reduce_nonempty_maximally_reduced p H).
+
+(** [reduce_nb p H] is the best abstraction of [γ p] on [nbzic].
+    Stated on [γ[collapsbot_rawzic] p] rather than on an arbitrary set: a caller
+    holding an [IsAlpha] for the raw result composes with
+    [best_abstraction_equiv], which is the cheaper direction. *)
+Lemma reduce_nb_best (p : collapsbot_rawzic) (H : nonempty_pred p) :
+  BestAbstraction (A:=nbzic) (reduce_nb p H) (γ[collapsbot_rawzic] p).
+Proof.
+  have Hprod : BestAbstraction (A:=rawzic) (reduce_ne p) (γ[collapsbot_rawzic] p)
+    by apply: best_abstraction_equiv;
+       [exact: reduce_nonempty_maximally_reduced p H
+       | exact: reduce_ne_preserves_gamma p H].
+  have [Hover Hopt] := proj1 (best_abstraction_iff _ _) Hprod.
+  apply/best_abstraction_iff. split; first exact: Hover.
+  move=> [a' m'] Ha'. exact: (Hopt a' Ha').
+Qed.
+
+(** ** The point element [{k}], on [nbzic].
+
+    Built directly rather than as [reduce_nb (singleton k) _]: [reduce] on a
+    singleton congruence would recompute the membership test that
+    [singleton_maximally_reduced] already settles. *)
+
+Lemma singleton_nonempty (k : Z) : nonempty_pred (ZIntervalCongruence.singleton k).
+Proof.
+  exists k. split.
+  - simpl. unfold_set. simpl. lia.
+  - by apply/gamma_singleton.
+Qed.
+
+Lemma singleton_nonempty_maximally_reduced (k : Z) :
+  MaximallyReduced (A:=rawzic) (ZIntervalCongruence.singleton k).
+Proof.
+  apply/(collapsbot_rawzic_maximally_reduced_nonempty _ (singleton_nonempty k)).
+  apply: singleton_maximally_reduced.
+  by rewrite /ZCongruence.is_singleton.
+Qed.
+
+Definition singleton_nb (k : Z) : nbzic :=
+  exist _ (ZIntervalCongruence.singleton k)
+          (singleton_nonempty_maximally_reduced k).
+
+Lemma singleton_nb_gamma (k : Z) :
+  γ[nbzic] (singleton_nb k) ⊆⊇ {[ x | x = k ]}.
+Proof. exact: singleton_gamma_eq k. Qed.
+
 (** ** Singleton detection.
 
     [is_singleton a = Some n] when the interval component of [a] is the
@@ -1253,9 +1360,10 @@ Qed.
     concretization as soon as [l <= h] and its lower endpoint lies on the
     congruence class (i.e. [m | l - r]): the point [l] is then in both
     components, hence in [γ]. *)
-Lemma interval_cong_nonempty (l h r m : Z) :
+Lemma interval_cong_nonempty (l h r m : Z) (Hmge : 0 <= m) :
   (m | l - r) -> l <= h ->
-  nonempty_pred ((WithTop.NotTop l, WithTop.NotTop h), (r, m)).
+  nonempty_pred ((WithTop.NotTop l, WithTop.NotTop h),
+                 ZCongruence.mk_cong r m Hmge).
 Proof.
   move=> Hl Hlh. exists l. split.
   - simpl. unfold_set. simpl. lia.
@@ -1269,17 +1377,19 @@ Qed.
     [collapsbot_rawzic] ([RS_interval_maximally_reduced]); being non-empty,
     this transports down to [rawzic]
     ([collapsbot_rawzic_maximally_reduced_nonempty]). *)
-Lemma interval_cong_maximally_reduced (l h r m : Z) :
+Lemma interval_cong_maximally_reduced (l h r m : Z) (Hmge : 0 <= m) :
   0 < m -> (m | l - r) -> (m | h - r) -> l < h ->
   MaximallyReduced (A:=rawzic)
-    ((WithTop.NotTop l, WithTop.NotTop h), (r, m)).
+    ((WithTop.NotTop l, WithTop.NotTop h), ZCongruence.mk_cong r m Hmge).
 Proof.
   move=> Hm Hl Hh Hlh.
   apply (proj1 (collapsbot_rawzic_maximally_reduced_nonempty
-                  ((WithTop.NotTop l, WithTop.NotTop h), (r, m))
-                  (interval_cong_nonempty l h r m Hl (Z.lt_le_incl _ _ Hlh)))).
+                  ((WithTop.NotTop l, WithTop.NotTop h),
+                   ZCongruence.mk_cong r m Hmge)
+                  (interval_cong_nonempty l h r m Hmge Hl
+                     (Z.lt_le_incl _ _ Hlh)))).
   exact: (RS_interval_maximally_reduced
-            (WithTop.NotTop l) (WithTop.NotTop h) r m Hm Hl Hh Hlh).
+            (WithTop.NotTop l) (WithTop.NotTop h) r m Hmge Hm Hl Hh Hlh).
 Qed.
 
 (** Build the [nbzic] element denoting the interval [[l,h]]
@@ -1287,17 +1397,17 @@ Qed.
     case [0 < m], [l < h], and both endpoints on [r + mℤ]. Its
     concretization is exactly the set of class points in range,
     [{l, l+m, …, h}]. *)
-Definition interval_cong_elt (l h r m : Z)
+Definition interval_cong_elt (l h r m : Z) (Hmge : 0 <= m)
   (Hm : 0 < m) (Hl : (m | l - r)) (Hh : (m | h - r)) (Hlh : l < h)
   : nbzic :=
-  exist _ ((WithTop.NotTop l, WithTop.NotTop h), (r, m))
-          (interval_cong_maximally_reduced l h r m Hm Hl Hh Hlh).
+  exist _ ((WithTop.NotTop l, WithTop.NotTop h), ZCongruence.mk_cong r m Hmge)
+          (interval_cong_maximally_reduced l h r m Hmge Hm Hl Hh Hlh).
 
 (** Membership in [interval_cong_elt l h r m] is just being in range and on
     the congruence class — the two components, read off directly. *)
-Lemma interval_cong_elt_gammaE (l h r m : Z)
+Lemma interval_cong_elt_gammaE (l h r m : Z) (Hmge : 0 <= m)
   (Hm : 0 < m) (Hl : (m | l - r)) (Hh : (m | h - r)) (Hlh : l < h) (z : Z) :
-  z ∈ γ[nbzic] (interval_cong_elt l h r m Hm Hl Hh Hlh)
+  z ∈ γ[nbzic] (interval_cong_elt l h r m Hmge Hm Hl Hh Hlh)
   <-> l <= z <= h /\ (m | z - r).
 Proof.
   split.

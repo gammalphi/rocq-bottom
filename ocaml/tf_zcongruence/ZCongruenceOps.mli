@@ -10,6 +10,8 @@ val cong_sub : zcongruence -> zcongruence -> zcongruence
 
 val cong_mul : zcongruence -> zcongruence -> zcongruence
 
+val modulus_quot : Z.t -> Z.t -> Z.t
+
 val cong_div :
   zcongruence -> zcongruence -> zcongruence WithBottom.with_bottom
 

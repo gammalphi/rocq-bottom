@@ -14,6 +14,7 @@
    le   (Z.leb)  : exact + best         LeTheory.v
    eqb  (Z.eqb)  : exact + best         EqbTheory.v *)
 
+Require Import base.
 Require Import Abstraction AbstractLattice.
 Require Import ssreflect ssrbool ssrfun.
 Require Import BoundAbstraction.
@@ -50,15 +51,6 @@ From Stdlib Require Export Morphisms.
    it). No need for most proofs I think; but we could be proving that
    our transfer functions have this invariant.
 
-   What is nice is that we can have an equiv variant that would not
-   need that. It suffices to show that dividors are the same or
-   opposite, and the rests are multiple of that divisor.
-
-   Asking the divisor to be positive is probably best.
-
-   This is nice because it allows exposing the various implementation
-   options.
-
    The use of preorder instead of complete order (without
    antisymmetry) is nice here. Something to say in the text.
 
@@ -68,17 +60,18 @@ From Stdlib Require Export Morphisms.
    ordering; i.e. smaller multiples represent a larger set of
    numbers. *)
 Definition order (a b: zcongruence) :=
-  let (ra,ma) := a in
-  let (rb,mb) := b in   
+  let (ra,ma) := `a in
+  let (rb,mb) := `b in
   Z.divide mb ma /\ Z.divide mb (ra - rb).
 
 Lemma order_preorder: PreOrder order.
 Proof.
   constructor.
-  - move => [r m]. rewrite /order; split.
+  - move => [[r m] Hm]. rewrite /order. split.
     + reflexivity.
     + replace (r-r) with 0 by lia. apply Z.divide_0_r.
-  - move => [rx mx] [ry my] [rz mz]; rewrite /order; move => [Hmxy Hrxy] [Hmyz Hryz]; split.
+  - move => [[rx mx] Hx] [[ry my] Hy] [[rz mz] Hz]; rewrite /order; simpl;
+      move => [Hmxy Hrxy] [Hmyz Hryz]; split.
     + by transitivity my.
     + have H: (mz | rx - ry) by transitivity my.
       replace (rx - rz) with ((rx - ry) + (ry - rz)).
@@ -90,24 +83,23 @@ Qed.
 
 
 (** (0,1) is the maximal (top) element: every pair is below it. *)
-Lemma order_top a : order a (0, 1).
+Lemma order_top a : order a top_cong.
 Proof.
-  destruct a as [r m]. rewrite /order. split.
-  - apply Z.divide_1_l.
-  - apply Z.divide_1_l.
+  move: a => [[r m] Hm]. rewrite /order; simpl. split; apply Z.divide_1_l.
 Qed.
 
 (** (r,0) elements are minimal: the only element below (r,0) is itself. *)
-Lemma order_minimal r r' m' : order (r', m') (r, 0) -> r' = r /\ m' = 0.
+Lemma order_minimal (r r' m' : Z) (Hm' : 0 <= m') :
+  order (mk_cong r' m' Hm') (singleton r) -> r' = r /\ m' = 0.
 Proof.
-  rewrite /order. move=> [[k Hk] [j Hj]].
+  rewrite /order; simpl. move=> [[k Hk] [j Hj]].
   split; lia.
 Qed.
 
 (** [order] is decidable: it is a conjunction of divisibility tests. *)
 Lemma order_dec a b : {order a b} + {~ order a b}.
 Proof.
-  move: a b => [ra ma] [rb mb]. rewrite /order.
+  move: a b => [[ra ma] Hma] [[rb mb] Hmb]. rewrite /order; simpl.
   case: (Zdivide_dec mb ma) => Hd1; last by right; tauto.
   case: (Zdivide_dec mb (ra - rb)) => Hd2; last by right;tauto.
   by left.
@@ -121,17 +113,17 @@ Global Instance order_stable a b : Stable (order a b) :=
     API exports, [order_dec] being opaque. *)
 Lemma cong_is_includedP a b : reflect (order a b) (ZCongruence.is_included a b).
 Proof.
-  move: a b => [ra ma] [rb mb]. rewrite /ZCongruence.is_included /order.
-  case: (Z.eq_dec mb 0) => Hmb.
+  move: a b => [[ra ma] Hma] [[rb mb] Hmb]. rewrite /ZCongruence.is_included /order.
+  cbn [sval proj1_sig]. case: (Z.eq_dec mb 0) => [Hmb0|Hmbnz].
   - subst mb. apply: (iffP andP).
     + case=> [/Z.eqb_eq -> /Z.eqb_eq ->].
       by split; exists 0; lia.
     + case=> [[k Hk] [j Hj]]. split; apply/Z.eqb_eq; lia.
   - rewrite /divisible. apply: (iffP andP).
     + case=> [/Z.eqb_eq H1 /Z.eqb_eq H2].
-      by split; apply (Z.mod_divide _ _ Hmb).
+      by split; apply (Z.mod_divide _ _ Hmbnz).
     + case=> [H1 H2].
-      by split; apply/Z.eqb_eq; apply (Z.mod_divide _ _ Hmb).
+      by split; apply/Z.eqb_eq; apply (Z.mod_divide _ _ Hmbnz).
 Qed.
 
 (** * Concretization. *)
@@ -139,7 +131,7 @@ Qed.
 (** γ(r,m) = {z ∈ Z | m divides (z - r)}.
     When m = 0, Z.divide 0 x iff x = 0, so γ(r,0) = {r}. *)
 Definition cong_gamma (a : zcongruence) : ℘ Z :=
-  let (r, m) := a in {[ z | (m | (z - r)) ]}.
+  let (r, m) := `a in {[ z | (m | (z - r)) ]}.
 
 Definition cong_abs : abstraction Z := BuildAbstraction cong_gamma.
 
@@ -150,25 +142,37 @@ Existing Instance order_preorder.
 Program Instance cong_ad_laws :
   abstract_domain_laws (A:=cong_abs) cong_gamma order.
 Next Obligation.
-  (* OrderPreserving cong_gamma order propset_subseteq *)
-  move=> [r1 m1] [r2 m2] [Hm Hr] z. unfold_set.
-  move=> Hz.
-  replace (z - r2) with ((z - r1) + (r1 - r2)) by lia.
-  apply Z.divide_add_r; [by transitivity m1 | done].
+  move=> [[r1 m1] Hm1] [[r2 m2] Hm2] [Hm Hr] z Hz.
+  have Hz1 : (m1 | z - r1) := Hz.
+  have Hd : (m2 | z - r2).
+  { replace (z - r2) with ((z - r1) + (r1 - r2)) by lia.
+    apply Z.divide_add_r; [by transitivity m1 | done]. }
+  exact: Hd.
 Qed.
 
 Definition cong_ad : abstract_domain Z :=
   BuildAbstractDomain cong_gamma order cong_ad_laws.
 Global Hint Unfold cong_ad cong_gamma : unfold_gamma.
 
+(** The γ of [mk_cong r m Hm], in the plain divisibility vocabulary —
+    the bridge every element-wise proof goes through (iota reduces
+    through the opaque proof component). *)
+Lemma cong_gammaE (r m : Z) (Hm : 0 <= m) (z : Z) :
+  z ∈ γ[cong_ad] (mk_cong r m Hm) <-> (m | z - r).
+Proof. reflexivity. Qed.
+
 (** * ExactOrder. *)
 
 Instance cong_exact_order : ExactOrder cong_ad.
 Proof.
-  move=> [r1 m1] [r2 m2]. split.
+  move=> [[r1 m1] Hm1] [[r2 m2] Hm2]. split.
   - apply sound_order.
-  - unfold_set; simpl; unfold_set.
-    move=> H. split.
+  - move=> Hsub.
+    have H : forall z : Z, (m1 | z - r1) -> (m2 | z - r2).
+    { move=> z Hz. have Hmem : z ∈ γ[cong_ad] (mk_cong r1 m1 Hm1) := Hz.
+      have Hmem2 := Hsub z Hmem.
+      have Hd : (m2 | z - r2) := Hmem2. exact Hd. }
+    split.
     + (* m2 | m1 *)
       replace m1 with ((r1 + m1 - r2) - (r1 - r2)) by lia.
       apply Z.divide_sub_r.
@@ -183,16 +187,15 @@ Qed.
 (** Every congruence class is inhabited: r ∈ γ(r, m). *)
 Lemma gamma_non_empty (a : zcongruence) : exists z, z ∈ γ[cong_ad] a.
 Proof.
-  destruct a as [r m]. exists r. simpl. unfold_set.
-  exists 0. lia.
+  move: a => [[r m] Hm]. exists r. rewrite cong_gammaE. exists 0. lia.
 Qed.
 
 (** γ(r, 0) = {r}: the only element of a singleton congruence class is r. *)
-Lemma gamma_singleton c r : c ∈ γ[cong_ad] (r, 0) <-> c = r.
+Lemma gamma_singleton c r : c ∈ γ[cong_ad] (singleton r) <-> c = r.
 Proof.
   split.
-  - unfold_set. by case=> k; lia.
-  - move=> ->. unfold_set. by exists 0; lia.
+  - move=> H. have H' : (0 | c - r) := H. case: H' => k. lia.
+  - move=> ->. rewrite cong_gammaE. exists 0. lia.
 Qed.
 
 (** [is_singleton c = Some x] exactly when [γ c] is the singleton [{x}].
@@ -202,16 +205,17 @@ Qed.
 Lemma is_singleton_spec (c : zcongruence) (x : Z) :
   is_singleton c = Some x <-> (forall z, z ∈ γ[cong_ad] c <-> z = x).
 Proof.
-  destruct c as [r m]. unfold is_singleton. split.
-  - destruct (Z.eqb m 0) eqn:Hm; [| discriminate].
-    apply Z.eqb_eq in Hm. subst m.
+  move: c => [[r m] Hm]. unfold is_singleton. cbn [sval proj1_sig]. split.
+  - destruct (Z.eqb m 0) eqn:Hmb; [| discriminate].
+    apply Z.eqb_eq in Hmb. subst m.
     move=> H. injection H as Heq. subst x.
     move=> z. exact: gamma_singleton.
   - move=> Hchar.
-    have Hr : r ∈ γ[cong_ad] (r, m) by simpl; unfold_set; exists 0; lia.
+    have Hr : r ∈ γ[cong_ad] (mk_cong r m Hm) by (rewrite cong_gammaE; exists 0; lia).
     have Hrx : r = x := proj1 (Hchar r) Hr.
     have Hm0 : m = 0.
-    { have Hrm : (r + m) ∈ γ[cong_ad] (r, m) by simpl; unfold_set; exists 1; lia.
+    { have Hrm : r + m ∈ γ[cong_ad] (mk_cong r m Hm)
+        by (rewrite cong_gammaE; exists 1; lia).
       have Hrmx : r + m = x := proj1 (Hchar (r + m)) Hrm. lia. }
     subst m. simpl. by rewrite Hrx.
 Qed.
@@ -223,10 +227,10 @@ Lemma alpha_non_empty a S:
   IsAlpha (A:=cong_ad) a S ->
   (forall z, ~(z ∈ S)) -> False.
 Proof.
-  destruct a as [r m].
+  move: a => [[r m] Hm].
   rewrite is_alpha_iff_best_abstraction.
   move=> [Hsound Hopt] Hempty.
-  have Hsub: Overapproximates (A:=cong_ad) (r + 1, 0) S.
+  have Hsub: Overapproximates (A:=cong_ad) (mk_cong (r + 1) 0 ltac:(lia)) S.
   { move=> z Hz. exfalso. by apply Hempty in Hz. }
   move: (Hopt _ Hsub).
   move=> [_ [k Hk]]. lia.
@@ -253,13 +257,13 @@ Qed.
 
 (** Any member of the set may serve as the residue: two congruences with
     the same modulus and mutually congruent residues have the same γ. *)
-Lemma cong_alpha_shift_rep (r m b : Z) (S : ℘ Z) :
-  IsAlpha (A:=cong_ad) (r, m) S -> b ∈ S ->
-  IsAlpha (A:=cong_ad) (b, m) S.
+Lemma cong_alpha_shift_rep (r m b : Z) (Hm : 0 <= m) (S : ℘ Z) :
+  IsAlpha (A:=cong_ad) (mk_cong r m Hm) S -> b ∈ S ->
+  IsAlpha (A:=cong_ad) (mk_cong b m Hm) S.
 Proof.
   move=> Ha Hb a'.
   have Hmb : (m | b - r) := is_alpha_overapproximates _ _ Ha b Hb.
-  rewrite (Ha a'); case: a' => [r' m'] /=; split;
+  rewrite (Ha a'); case: a' => [[r' m'] Hm'] /=; split;
     move=> [Hdiv Hres]; (split; first exact: Hdiv).
   - by have [k Hk] := Hmb; have [j Hj] := Hres;
       have [i Hi] := Hdiv; exists (k * i + j); lia.
@@ -271,12 +275,13 @@ Qed.
     pure divisibility of moduli:the residue conjunct of [order] becomes
     trivial. This is the "[mm] is the gcd of the differences" statement in the
     form the callers want. *)
-Lemma cong_alpha_modulus_iff (r mm s M : Z) (S : ℘ Z) :
-  IsAlpha (A:=cong_ad) (r, mm) S -> s ∈ S ->
-  ((S ⊆ γ[cong_ad] (s, M)) <-> (M | mm)).
+Lemma cong_alpha_modulus_iff (r mm s M : Z) (Hm : 0 <= mm) (HM : 0 <= M)
+      (S : ℘ Z) :
+  IsAlpha (A:=cong_ad) (mk_cong r mm Hm) S -> s ∈ S ->
+  ((S ⊆ γ[cong_ad] (mk_cong s M HM)) <-> (M | mm)).
 Proof.
   move=> Ha Hs.
-  rewrite (cong_alpha_shift_rep r mm s S Ha Hs (s, M)) /order.
+  rewrite (cong_alpha_shift_rep r mm s Hm S Ha Hs (mk_cong s M HM)) /order.
   split; first by move=> [H _].
   by move=> H; split; [exact: H | exists 0; lia].
 Qed.
@@ -289,16 +294,22 @@ Qed.
     congruence around [s], but one of modulus [m/gcd(m,t)] rather than
     [m] — so the hypothesis has to have [t] divided out of [m] before
     [cong_alpha_modulus_iff] applies, and the conclusion has to have it
-    put back. [Z_divide_mul_iff_div_gcd] is both of those steps. *)
-Lemma cong_alpha_modulus_divide (r mm s t m : Z) (S : ℘ Z) :
-  IsAlpha (A:=cong_ad) (r, mm) S -> s ∈ S ->
+    put back. [Z_divide_mul_iff_div_gcd] is both of those steps.
+
+    [Hm0] is the non-negativity of the divided modulus, needed to build
+    the γ it appears in; [m] is a modulus at every call site. *)
+Lemma cong_alpha_modulus_divide (r mm s t m : Z) (Hm : 0 <= mm) (Hm0 : 0 <= m)
+      (S : ℘ Z) :
+  IsAlpha (A:=cong_ad) (mk_cong r mm Hm) S -> s ∈ S ->
   ((forall x, x ∈ S -> (m | (x - s) * t)) <-> (m | mm * t)).
 Proof.
   move=> Ha Hs.
   case: (Z.eq_dec t 0) => [->|Ht].
   { by split=> [_|_ x _]; rewrite Z.mul_0_r; apply Z.divide_0_r. }
+  have Hg : 0 <= Z.gcd m t := Z.gcd_nonneg m t.
+  have Hdm : 0 <= m / Z.gcd m t by apply Z_div_nonneg_nonneg; lia.
   rewrite (Z_divide_mul_iff_div_gcd m t mm Ht)
-          -(cong_alpha_modulus_iff r mm s (m / Z.gcd m t) S Ha Hs).
+          -(cong_alpha_modulus_iff r mm s (m / Z.gcd m t) Hm Hdm S Ha Hs).
   split=> H x Hx.
   - unfold_set. by apply/(Z_divide_mul_iff_div_gcd m t _ Ht); apply: H.
   - apply/(Z_divide_mul_iff_div_gcd m t _ Ht). by move: (H x Hx); unfold_set.
@@ -313,15 +324,15 @@ Definition lub_ad : abstract_domain zcongruence :=
 
 (** Embed integers into congruence pairs: z ↦ (z, 0). *)
 Definition singleton_embed (S : propset Z) : propset zcongruence :=
-  {[ p | exists z, z ∈ S /\ p = (z, 0) ]}.
+  {[ p | exists z, z ∈ S /\ p = singleton z ]}.
 
-(** The key bijection: (z, 0) ≤ (r, m) ⟺ z ∈ γ(r, m). *)
-Lemma singleton_order_gamma z r m :
-  order (z, 0) (r, m) <-> z ∈ γ[cong_ad] (r, m).
+(** The key bijection: singleton z ≤ (r, m) ⟺ z ∈ γ(r, m). *)
+Lemma singleton_order_gamma z r m (Hm : 0 <= m) :
+  order (singleton z) (mk_cong r m Hm) <-> z ∈ γ[cong_ad] (mk_cong r m Hm).
 Proof.
-  rewrite /order. simpl. unfold_set. split.
-  - move=> [_ H]. done.
-  - move=> H. split; [apply Z.divide_0_r | done].
+  rewrite /order. split.
+  - move=> [_ H]. exact: H.
+  - move=> /cong_gammaE H. split; [apply Z.divide_0_r | exact: H].
 Qed.
 
 (** Lifting: membership in γ[lub_ad] via singleton_embed
@@ -329,13 +340,16 @@ Qed.
 Lemma singleton_embed_sub_gamma (S : propset Z) (a : zcongruence) :
   singleton_embed S ⊆ γ[lub_ad] a <-> S ⊆ γ[cong_ad] a.
 Proof.
-  destruct a as [r m]. split.
+  move: a => [[r m] Hm]. split.
   - move=> Hsub z Hz.
-    have := Hsub (z, 0) (ex_intro _ z (conj Hz eq_refl)).
-    simpl. unfold_set. rewrite /order. move=> [_ H]. done.
-  - move=> Hsub [rz mz] [z [Hz Heq]].
-    injection Heq => -> ->.
-    simpl. unfold_set. rewrite /order. split.
+    have Hd : (m | z - r).
+    { have Hl : order (singleton z) (mk_cong r m Hm)
+        := Hsub (singleton z) (ex_intro _ z (conj Hz eq_refl)).
+      move: Hl => [_ H]. exact H. }
+    exact: Hd.
+  - move=> Hsub p Hp. move: Hp => [z [Hz Heq]].
+    have Hp1 : p = singleton z := Heq. subst p.
+    unfold_set. rewrite /order. cbn [sval proj1_sig]. split.
     + apply Z.divide_0_r.
     + exact (Hsub z Hz).
 Qed.
@@ -356,19 +370,22 @@ Qed.
 Definition cong_equiv (a1 a2 : zcongruence) : Prop :=
   order a1 a2 /\ order a2 a1.
 
-(** Mutual inclusion is the moduli being equal up to sign plus one
-    divisibility: with the moduli pinned down, the two residue conjuncts of
-    [order] say the same thing. *)
-Lemma cong_equiv_iff r1 m1 r2 m2 :
-  cong_equiv (r1, m1) (r2, m2) <-> ((m1 = m2 \/ m1 = - m2) /\ (m1 | r1 - r2)).
+(** Mutual inclusion pins the moduli to each other: both are
+    non-negative, so the sign alternative of a raw-pair formulation is
+    dead, and the residue divisibility is shared. *)
+Lemma cong_equiv_iff r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
+  cong_equiv (mk_cong r1 m1 Hm1) (mk_cong r2 m2 Hm2) <-> (m1 = m2 /\ (m1 | r1 - r2)).
 Proof.
-  rewrite /cong_equiv /order; split.
-  - move=> [[Hd1 Hr1] [Hd2 Hr2]]. split; first by apply/Z_divide_antisym_pm.
-    by case: Hr2 => k Hk; exists (- k); lia.
-  - move=> [Hm Hd].
-    have [Hd1 Hd2] : (m2 | m1) /\ (m1 | m2) by apply/Z_divide_antisym_pm; lia.
-    split; split=> //; first by transitivity m1.
-    by case: Hd => k Hk; exists (- k); lia.
+  rewrite /cong_equiv /order. cbn [sval proj1_sig]. split.
+  - move=> [[Hd1 Hr1] [Hd2 Hr2]].
+    case: (proj1 (Z_divide_antisym_pm m1 m2) (conj Hd2 Hd1)) => E.
+    + split; [exact: E | rewrite E; exact: Hr1].
+    + split; first by lia. have Hm : m1 = m2 by lia. rewrite Hm. exact: Hr1.
+  - move=> [Hm Hd]. split.
+    + split; first by rewrite Hm; apply Z.divide_refl.
+      rewrite Hm in Hd. exact: Hd.
+    + split; first by rewrite -Hm; apply Z.divide_refl.
+      case: Hd => k Hk. by exists (- k); lia.
 Qed.
 
 (** and [ZCongruence.equiv] its boolean form: the characterisation above is
@@ -376,31 +393,33 @@ Qed.
     non-zero modulus). *)
 Lemma cong_equivP a1 a2 : reflect (cong_equiv a1 a2) (ZCongruence.equiv a1 a2).
 Proof.
-  move: a1 a2 => [r1 m1] [r2 m2].
-  apply: (equivP _ (iff_sym (cong_equiv_iff r1 m1 r2 m2))).
-  rewrite /ZCongruence.equiv; case: (Z.eq_dec m1 0) => Hm1.
+  move: a1 a2 => [[r1 m1] Hm1] [[r2 m2] Hm2].
+  apply: (equivP _ (iff_sym (cong_equiv_iff r1 m1 r2 m2 Hm1 Hm2))).
+  rewrite /ZCongruence.equiv. cbn [sval proj1_sig].
+  case: (Z.eq_dec m1 0) => [Hm10|Hm1nz].
   - subst m1; apply: (iffP andP).
-    + by case=> [/Z.eqb_eq -> /Z.eqb_eq ->]; split; [lia | exists 0; lia].
-    + by case=> [Hm [k Hk]]; split; apply/Z.eqb_eq; lia.
-  - rewrite /divisible; apply: (iffP andP).
-    + case=> [/orP Hor /Z.eqb_eq Hd]; split.
-      * by case: Hor => /Z.eqb_eq; lia.
-      * exact: (proj1 (Z.mod_divide _ _ Hm1) Hd).
-    + case=> [Hm Hd]; split.
-      * by apply/orP; case: Hm => Hm; [left | right]; apply/Z.eqb_eq; lia.
-      * by apply/Z.eqb_eq; apply (Z.mod_divide _ _ Hm1).
+    + case=> [/Z.eqb_eq -> /Z.eqb_eq ->]. split; [lia | exists 0; lia].
+    + case=> [Hm [k Hk]]. split; apply/Z.eqb_eq; lia.
+  - rewrite /divisible. apply: (iffP andP).
+    + case=> [/Z.eqb_eq Hd /Z.eqb_eq Hres]; split.
+      * exact: Hd.
+      * exact: (proj1 (Z.mod_divide _ _ Hm1nz) Hres).
+    + case=> [/Z.eqb_eq Hd Hres]; split.
+      * exact: Hd.
+      * apply/Z.eqb_eq. apply: (proj2 (Z.mod_divide _ _ Hm1nz) Hres).
 Qed.
 
 Lemma conv_equiv1 (a1 a2 : zcongruence) :
-  let (r1, m1) := a1 in
-  let (r2, m2) := a2 in
+  let (r1, m1) := `a1 in
+  let (r2, m2) := `a2 in
   cong_equiv a1 a2 ->
-  m1 = m2 \/ m1 = - m2.
-Proof. by move: a1 a2 => [r1 m1] [r2 m2] /cong_equiv_iff [H _]. Qed.
+  m1 = m2.
+Proof. by move: a1 a2 => [[r1 m1] Hm1] [[r2 m2] Hm2] /cong_equiv_iff [H _]. Qed.
 
 Lemma cong_join_compat_l a1 a2 : order a1 (cong_join a1 a2).
 Proof.
-  destruct a1 as [r1 m1], a2 as [r2 m2]. rewrite /cong_join /order. split.
+  move: a1 a2 => [[r1 m1] Hm1] [[r2 m2] Hm2].
+  rewrite /cong_join /order. split.
   - transitivity (Z.gcd m1 m2).
     + apply Z.gcd_divide_l.
     + apply Z.gcd_divide_l.
@@ -409,7 +428,8 @@ Qed.
 
 Lemma cong_join_compat_r a1 a2 : order a2 (cong_join a1 a2).
 Proof.
-  destruct a1 as [r1 m1], a2 as [r2 m2]. rewrite /cong_join /order. split.
+  move: a1 a2 => [[r1 m1] Hm1] [[r2 m2] Hm2].
+  rewrite /cong_join /order. split.
   - transitivity (Z.gcd m1 m2).
     + apply Z.gcd_divide_l.
     + apply Z.gcd_divide_r.
@@ -433,7 +453,7 @@ Definition cong_ajsl : abstract_join_semilattice Z :=
 (** Join is a true LUB: if a1 ⊑ c and a2 ⊑ c, then join(a1,a2) ⊑ c. *)
 Instance cong_join_is_lub : JoinIsLUB cong_ajsl.
 Proof.
-  move=> [r1 m1] [r2 m2] [rc mc]. rewrite /= /order.
+  move=> [[r1 m1] Hm1] [[r2 m2] Hm2] [[rc mc] Hmc]. rewrite /= /order.
   move=> [Hmc_m1 Hmc_r1] [Hmc_m2 Hmc_r2]. split.
   - apply Z.gcd_greatest.
     + apply Z.gcd_greatest; done.
@@ -597,33 +617,32 @@ Qed.
     Progression / unboundedness facts about γ(r, m), used by the
     comparison transfer functions ([cong_le], [cong_eqb]). *)
 
-(** Helper: every [r + k·|m|] lies in [γ(r, m)]. *)
-Lemma cong_in_progression r m k :
-  r + k * Z.abs m ∈ γ[cong_ad] (r, m).
+(** Helper: every [r + k·m] lies in [γ(r, m)] — with the modulus
+    non-negative no absolute value is needed. *)
+Lemma cong_in_progression r m k (Hm : 0 <= m) :
+  r + k * m ∈ γ[cong_ad] (mk_cong r m Hm).
 Proof.
-  unfold_set. exists (k * Z.sgn m).
-  have := Z.abs_sgn m. nia.
+  rewrite cong_gammaE. exists k. lia.
 Qed.
 
 (** When [m ≠ 0], [γ(r, m)] is unbounded above and below. *)
-Lemma cong_unbounded_above r m N :
-  m <> 0 -> exists z, z ∈ γ[cong_ad] (r, m) /\ N <= z.
+Lemma cong_unbounded_above r m N (Hm : 0 <= m) :
+  m <> 0 -> exists z, z ∈ γ[cong_ad] (mk_cong r m Hm) /\ N <= z.
 Proof.
-  move=> Hm.
+  move=> Hm0.
   pose k := Z.abs (N - r) + 1.
-  exists (r + k * Z.abs m). split; first exact: cong_in_progression.
-  have Hm_pos : 1 <= Z.abs m by case: (Z.abs_spec m); lia.
+  exists (r + k * m). split; first exact: cong_in_progression.
+  have Hm_pos : 1 <= m by lia.
   have Habs_ge : N - r <= Z.abs (N - r) by case: (Z.abs_spec (N - r)); lia.
   rewrite /k. nia.
 Qed.
 
-Lemma cong_unbounded_below r m N :
-  m <> 0 -> exists z, z ∈ γ[cong_ad] (r, m) /\ z <= N.
+Lemma cong_unbounded_below r m N (Hm : 0 <= m) :
+  m <> 0 -> exists z, z ∈ γ[cong_ad] (mk_cong r m Hm) /\ z <= N.
 Proof.
-  move=> Hm.
+  move=> Hm0.
   pose k := - (Z.abs (N - r) + 1).
-  exists (r + k * Z.abs m). split; first exact: cong_in_progression.
-  have Hm_pos : 1 <= Z.abs m by case: (Z.abs_spec m); lia.
+  exists (r + k * m). split; first exact: cong_in_progression.
   have Habs_ge : -(N - r) <= Z.abs (N - r) by case: (Z.abs_spec (N - r)); lia.
   rewrite /k. nia.
 Qed.

@@ -1,10 +1,15 @@
 
-type zcongruence = Z.t * Z.t
+type zcongruence = (Z.t * Z.t)
 
 (** val singleton : Z.t -> zcongruence **)
 
 let singleton k =
   (k, Z.zero)
+
+(** val top_cong : zcongruence **)
+
+let top_cong =
+  (Z.zero, Z.one)
 
 (** val is_singleton : zcongruence -> Z.t option **)
 
@@ -33,5 +38,4 @@ let equiv a b =
   let (r2, m2) = b in
   if Z.equal m1 Z.zero
   then (&&) (Z.equal m2 Z.zero) (Z.equal r1 r2)
-  else (&&) ((||) (Z.equal m1 m2) (Z.equal m1 (Z.neg m2)))
-         (Z.divisible (Z.sub r1 r2) m1)
+  else (&&) (Z.equal m1 m2) (Z.divisible (Z.sub r1 r2) m1)

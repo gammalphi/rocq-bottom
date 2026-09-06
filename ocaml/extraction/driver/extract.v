@@ -102,6 +102,14 @@ Extraction Inline
   ZIntervalBackwardOps.solve_leb_left  ZIntervalBackwardOps.solve_leb_right
   ZIntervalBackwardOps.solve_ltb_left  ZIntervalBackwardOps.solve_ltb_right.
 
+(** * ZCongruence
+
+    [mk_cong] is the carrier's smart constructor: it pairs a residue with a
+    modulus and the [0 <= m] invariant, which erases, so it extracts to the
+    pair constructor and nothing else. Inlining it keeps that plumbing out
+    of the emitted code and out of [ZCongruence.mli]. *)
+Extraction Inline ZCongruence.mk_cong.
+
 (** [Primitives.ones_nat] is an ordinary Rocq definition, not a realized
     primitive — it is [Z.pred (pow2_nat k)]. *)
 Extraction Inline Primitives.ones_nat.

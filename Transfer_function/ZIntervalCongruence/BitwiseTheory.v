@@ -175,8 +175,8 @@ Section Split_tools.
   (** What a congruence actually gives: every element has the same residue
       modulo any divisor of the modulus. This is the only use made of the
       congruence component, and the reason the odd part contributes nothing. *)
-  Lemma cong_mod_const (r m t x : Z) : 0 < t -> (t | m) ->
-    x ∈ γ[cong_ad] (r, m) -> x mod t = r mod t.
+  Lemma cong_mod_const (r m : Z) (Hm : 0 <= m) (t x : Z) : 0 < t -> (t | m) ->
+    x ∈ γ[cong_ad] (mk_cong r m Hm) -> x mod t = r mod t.
   Proof.
     move=> Ht Hdm Hx.
     have Hd : (t | x - r) by apply: (Z.divide_trans _ m) => //; move: Hx; unfold_set.
@@ -234,16 +234,16 @@ Section Lor_sound.
     binary_overapproximation rawzic rawzic rawzic lor_raw
       (collecting_binary_forward Z.lor).
   Proof.
-    move=> [i2 [r2 m2]] [i1 [r1 m1]] c0 [d2 [d1 [Hd2 [Hd1 Hc0]]]].
+    move=> [i2 [[r2 m2] Hm2ge]] [i1 [[r1 m1] Hm1ge]] c0 [d2 [d1 [Hd2 [Hd1 Hc0]]]].
     have [Hd2i Hd2c] := Hd2. have [Hd1i Hd1c] := Hd1.
     have Hk := lor_shift_nonneg m2 m1.
     have Ht := lor_shift_pos m2 m1.
     set t := (2 ^ lor_shift m2 m1) in Ht *.
     set c := Z.lor (r2 mod t) (r1 mod t).
     have Hm2 : d2 mod t = r2 mod t
-      by apply: (cong_mod_const r2 m2) => //; exact: lor_shift_divides_l.
+      by apply: (cong_mod_const r2 m2 Hm2ge) => //; exact: lor_shift_divides_l.
     have Hm1 : d1 mod t = r1 mod t
-      by apply: (cong_mod_const r1 m1) => //; exact: lor_shift_divides_r.
+      by apply: (cong_mod_const r1 m1 Hm1ge) => //; exact: lor_shift_divides_r.
     have Hsplit : Z.lor d2 d1 = t * Z.lor (d2 / t) (d1 / t) + c
       by rewrite /c -Hm2 -Hm1; exact: lor_split_shift.
     have Hval : c0 = t * Z.lor (d2 / t) (d1 / t) + c by rewrite -Hc0.
@@ -260,7 +260,8 @@ Section Lor_sound.
       by rewrite Hval; apply: itv_scale_sound.
     (* the low part is exactly [c], so the result is [c] modulo [t] *)
     have Hdiv : c0 - c = Z.lor (d2 / t) (d1 / t) * t by rewrite Hval; ring.
-    have Hcong : c0 ∈ γ[cong_ad] (c, t) by exists (Z.lor (d2 / t) (d1 / t)).
+    have Hcong : c0 ∈ γ[cong_ad] (mk_cong c t (pow2_nonneg (lor_shift m2 m1)))
+      by exists (Z.lor (d2 / t) (d1 / t)).
     by split.
   Qed.
 
@@ -278,7 +279,7 @@ Section Land_sound.
   Lemma cong_lnot_sound (cc : zcongruence) (x : Z) :
     x ∈ γ[cong_ad] cc -> Z.lnot x ∈ γ[cong_ad] (cong_lnot cc).
   Proof.
-    case: cc => [r m] Hx. move: Hx; unfold_set => -[z Hz].
+    case: cc => [[r m] Hm] Hx. move: Hx; unfold_set => -[z Hz].
     exists (- z). rewrite !Zlnot_alt. lia.
   Qed.
 
@@ -442,14 +443,15 @@ Section Aligned.
       [reduce] delivers — the operand *is* the affine image of the shifted
       interval. Both inclusions matter: [⊆] is soundness, [⊇] is what makes the
       abstraction of the shifted problem tight rather than merely sound. *)
-  Lemma gamma_aligned (i : interval) (r M : Z) :
+  Lemma gamma_aligned (i : interval) (r M : Z) (HMge : 0 <= M) :
     0 < M -> cong_bound_ok r M (fst i) -> cong_bound_ok r M (snd i) ->
-    γ[rawzic] (i, (r, M)) ⊆⊇ scale_set M (r mod M) (γ[itv] (itv_shiftr M i)).
+    γ[rawzic] (i, mk_cong r M HMge)
+      ⊆⊇ scale_set M (r mod M) (γ[itv] (itv_shiftr M i)).
   Proof.
     move=> HM Hlo Hhi.
     have Hrb : 0 <= r mod M < M by apply: Z.mod_pos_bound; lia.
     have Hmodof : forall v : Z, (M | v - r) -> v mod M = r mod M.
-    { move=> v Hv. apply: (cong_mod_const r M) => //. exact: Z.divide_refl. }
+    { move=> v Hv. apply: (cong_mod_const r M HMge) => //. exact: Z.divide_refl. }
     split=> z.
     - move=> [Hzi Hzc].
       have Hmod : z mod M = r mod M by apply: Hmodof; move: Hzc; unfold_set.
@@ -475,7 +477,8 @@ Section Aligned.
     cong_bound_ok r2 (2^k) (fst i2) -> cong_bound_ok r2 (2^k) (snd i2) ->
     cong_bound_ok r1 (2^k) (fst i1) -> cong_bound_ok r1 (2^k) (snd i1) ->
     collecting_binary_forward Z.lor
-      (γ[rawzic] (i2, (r2, 2^k))) (γ[rawzic] (i1, (r1, 2^k)))
+      (γ[rawzic] (i2, mk_cong r2 (2^k) (pow2_nonneg k)))
+      (γ[rawzic] (i1, mk_cong r1 (2^k) (pow2_nonneg k)))
     ⊆⊇ scale_set (2^k) (Z.lor (r2 mod 2^k) (r1 mod 2^k))
          (collecting_binary_forward Z.lor
             (γ[itv] (itv_shiftr (2^k) i2)) (γ[itv] (itv_shiftr (2^k) i1))).
@@ -484,8 +487,8 @@ Section Aligned.
     have HM : 0 < 2^k by apply: Z.pow_pos_nonneg; lia.
     have Hb2 : 0 <= r2 mod 2^k < 2^k by apply: Z.mod_pos_bound; lia.
     have Hb1 : 0 <= r1 mod 2^k < 2^k by apply: Z.mod_pos_bound; lia.
-    have [A2 B2] := gamma_aligned i2 r2 (2^k) HM H2l H2h.
-    have [A1 B1] := gamma_aligned i1 r1 (2^k) HM H1l H1h.
+    have [A2 B2] := gamma_aligned i2 r2 (2^k) (pow2_nonneg k) HM H2l H2h.
+    have [A1 B1] := gamma_aligned i1 r1 (2^k) (pow2_nonneg k) HM H1l H1h.
     split=> z.
     - unfold_set => -[x [y [Hx [Hy Hz]]]].
       move: (A2 x Hx); unfold_set => -[u [Hu Hxu]].
@@ -520,14 +523,18 @@ Section Aligned.
       operands relaxed to their common 2-power congruence. Discarding the odd
       part of the modulus is the only gap between this and true bestness, and it
       is deliberate — exploiting it needs enumeration (§6/§12 of the todo). *)
-  Theorem lor_raw_itv_alpha_gen (i2 i1 : interval) (r2 r1 m2 m1 : Z) :
+  Theorem lor_raw_itv_alpha_gen (i2 i1 : interval) (r2 r1 m2 m1 : Z)
+    (H2ge : 0 <= m2) (H1ge : 0 <= m1) :
     non_bottom i2 -> non_bottom i1 ->
     cong_bound_ok r2 m2 (fst i2) -> cong_bound_ok r2 m2 (snd i2) ->
     cong_bound_ok r1 m1 (fst i1) -> cong_bound_ok r1 m1 (snd i1) ->
-    IsAlpha (A:=itv) (fst (lor_raw (i2, (r2, m2)) (i1, (r1, m1))))
+    IsAlpha (A:=itv)
+      (fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)))
       (collecting_binary_forward Z.lor
-         (γ[rawzic] (i2, (r2, 2 ^ lor_shift m2 m1)))
-         (γ[rawzic] (i1, (r1, 2 ^ lor_shift m2 m1)))).
+         (γ[rawzic] (i2, mk_cong r2 (2 ^ lor_shift m2 m1)
+                           (pow2_nonneg (lor_shift m2 m1))))
+         (γ[rawzic] (i1, mk_cong r1 (2 ^ lor_shift m2 m1)
+                           (pow2_nonneg (lor_shift m2 m1))))).
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
     have Hk := lor_shift_nonneg m2 m1.
@@ -539,7 +546,7 @@ Section Aligned.
     have K1l := cong_bound_ok_divide r1 m1 _ _ D1 H1l.
     have K1h := cong_bound_ok_divide r1 m1 _ _ D1 H1h.
     set k := lor_shift m2 m1 in Hk HM K2l K2h K1l K1h *.
-    have Hraw : fst (lor_raw (i2, (r2, m2)) (i1, (r1, m1)))
+    have Hraw : fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge))
                 = itv_scale (2^k) (Z.lor (r2 mod 2^k) (r1 mod 2^k))
                     (interval_lor (itv_shiftr (2^k) i2) (itv_shiftr (2^k) i1))
       by [].
@@ -559,13 +566,16 @@ Section Aligned.
     0 <= k -> non_bottom i2 -> non_bottom i1 ->
     cong_bound_ok r2 (2^k) (fst i2) -> cong_bound_ok r2 (2^k) (snd i2) ->
     cong_bound_ok r1 (2^k) (fst i1) -> cong_bound_ok r1 (2^k) (snd i1) ->
-    IsAlpha (A:=itv) (fst (lor_raw (i2, (r2, 2^k)) (i1, (r1, 2^k))))
+    IsAlpha (A:=itv)
+      (fst (lor_raw (i2, mk_cong r2 (2^k) (pow2_nonneg k))
+                    (i1, mk_cong r1 (2^k) (pow2_nonneg k))))
       (collecting_binary_forward Z.lor
-         (γ[rawzic] (i2, (r2, 2^k))) (γ[rawzic] (i1, (r1, 2^k)))).
+         (γ[rawzic] (i2, mk_cong r2 (2^k) (pow2_nonneg k)))
+         (γ[rawzic] (i1, mk_cong r1 (2^k) (pow2_nonneg k)))).
   Proof.
     move=> Hk Hnb2 Hnb1 H2l H2h H1l H1h.
     have H := lor_raw_itv_alpha_gen i2 i1 r2 r1 (2^k) (2^k)
-                Hnb2 Hnb1 H2l H2h H1l H1h.
+                (pow2_nonneg k) (pow2_nonneg k) Hnb2 Hnb1 H2l H2h H1l H1h.
     by rewrite (lor_shift_pow2 k Hk) in H.
   Qed.
 
@@ -586,27 +596,31 @@ Section Aligned.
       genuinely widen. [([2,5], (3,4))] has [itv_shiftr 4 = [0,1]], which scales
       back to [[3,7]] — wider than [[2,5]] — because the floor division invents
       a high part the operand never had. *)
-  Corollary lor_raw_itv_refines (i2 i1 : interval) (r2 r1 m2 m1 : Z) :
+  Corollary lor_raw_itv_refines (i2 i1 : interval) (r2 r1 m2 m1 : Z)
+    (H2ge : 0 <= m2) (H1ge : 0 <= m1) :
     non_bottom i2 -> non_bottom i1 ->
     cong_bound_ok r2 m2 (fst i2) -> cong_bound_ok r2 m2 (snd i2) ->
     cong_bound_ok r1 m1 (fst i1) -> cong_bound_ok r1 m1 (snd i1) ->
     forall j : interval,
       (forall z, z ∈ collecting_binary_forward Z.lor (γ[itv] i2) (γ[itv] i1) ->
                  z ∈ γ[itv] j) ->
-      fst (lor_raw (i2, (r2, m2)) (i1, (r1, m1))) ⊑[itv] j.
+      fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)) ⊑[itv] j.
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h j Hj.
-    have Ha := lor_raw_itv_alpha_gen i2 i1 r2 r1 m2 m1 Hnb2 Hnb1 H2l H2h H1l H1h.
+    have Ha := lor_raw_itv_alpha_gen i2 i1 r2 r1 m2 m1 H2ge H1ge
+                 Hnb2 Hnb1 H2l H2h H1l H1h.
     apply: (proj1 (Ha j)).
     move=> z; unfold_set => -[x [y [[Hxi _] [[Hyi _] Hz]]]].
     apply: Hj. by exists x, y.
   Qed.
 
-  Corollary lor_raw_itv_refines_interval_lor (i2 i1 : interval) (r2 r1 m2 m1 : Z) :
+  Corollary lor_raw_itv_refines_interval_lor (i2 i1 : interval)
+    (r2 r1 m2 m1 : Z) (H2ge : 0 <= m2) (H1ge : 0 <= m1) :
     non_bottom i2 -> non_bottom i1 ->
     cong_bound_ok r2 m2 (fst i2) -> cong_bound_ok r2 m2 (snd i2) ->
     cong_bound_ok r1 m1 (fst i1) -> cong_bound_ok r1 m1 (snd i1) ->
-    fst (lor_raw (i2, (r2, m2)) (i1, (r1, m1))) ⊑[itv] interval_lor i2 i1.
+    fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge))
+      ⊑[itv] interval_lor i2 i1.
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
     apply: lor_raw_itv_refines => // z Hz.
@@ -633,7 +647,7 @@ End Aligned.
 Section Odd_not_best.
 
   Definition odd_operand : ZIntervalCongruence.t :=
-    ((WithTop.NotTop 1, WithTop.NotTop 4), (1, 3)).
+    ((WithTop.NotTop 1, WithTop.NotTop 4), mk_cong 1 3 ltac:(lia)).
 
   Lemma odd_operand_gamma (x : Z) :
     x ∈ γ[rawzic] odd_operand <-> x = 1 \/ x = 4.

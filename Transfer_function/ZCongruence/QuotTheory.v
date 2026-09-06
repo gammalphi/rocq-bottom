@@ -38,6 +38,7 @@ Require Import Stdlib.ZArith.Znumtheory.
 Require Import Stdlib.ZArith.Zquot.
 Require Import ZTheory.
 Require Import Primitives.
+Require Import ZCongruence.
 Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Open Scope Z_scope.
@@ -148,89 +149,82 @@ Proof.
   - rewrite (Hsgn_abs _ Hr1) (Hsgn_abs _ Hc). lia.
 Qed.
 
-(** Any c ∈ γ(r, m) nonzero is of the form [c = q*|m| + rm] for some
-    q ∈ ℤ, where [rm = r mod |m|] ∈ [0, |m|). *)
-Lemma gamma_elem_form c r m :
-  m <> 0 -> c ∈ γ[cong_ad] (r, m) ->
-  exists q : Z, c = q * Z.abs m + r mod Z.abs m.
+(** Any c ∈ γ(r, m) is of the form [c = q*m + rm] for some q ∈ ℤ,
+    where [rm = r mod m] ∈ [0, m). *)
+Lemma gamma_elem_form c r m (Hmge : 0 <= m) :
+  m <> 0 -> c ∈ γ[cong_ad] (mk_cong r m Hmge) ->
+  exists q : Z, c = q * m + r mod m.
 Proof.
   move=> Hm Hc.
-  unfold_set in Hc. case: Hc => [j Hj].
-  set am := Z.abs m.
-  have Ham : 0 < am by case: (Z.abs_spec m); lia.
-  set rm := r mod am.
-  have Hr_eq : r = r / am * am + rm.
-  { rewrite /rm. have := Z.div_mod r am (ltac:(lia) : am <> 0). lia. }
-  exists (r / am + j * Z.sgn m).
-  have Hm_abs := Z.abs_sgn m.
-  rewrite /am. rewrite /am in Hr_eq. nia.
+  unfold_set in Hc. case: Hc => [q Hq].
+  have Hr_eq : r = r / m * m + r mod m
+    by have := Z.div_mod r m (ltac:(lia) : m <> 0); lia.
+  exists (r / m + q). lia.
 Qed.
 
 (** [quot_gcd_compute] divides every [ar / |c|] for c ∈ γ(r2,m2), c ≠ 0,
     |c| ≤ ar (intermediate lemma). *)
-Lemma quot_gcd_compute_div_ar_abs r1 r2 m2 c (Hm2 : m2 <> 0) :
-  c ∈ γ[cong_ad] (r2, m2) -> c <> 0 ->
+Lemma quot_gcd_compute_div_ar_abs r1 r2 m2 c (Hm2ge : 0 <= m2) (Hm2p : 0 < m2) :
+  c ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge) -> c <> 0 ->
   Z.abs c <= Z.abs r1 ->
-  (quot_gcd_compute r1 r2 m2 Hm2 | Z.abs r1 / Z.abs c).
+  (quot_gcd_compute r1 r2 m2 Hm2p | Z.abs r1 / Z.abs c).
 Proof.
   move=> Hc Hnz Hbound.
   set ar := Z.abs r1.
-  set am := Z.abs m2.
-  set rm := r2 mod am.
-  have Ham : 0 < am by case: (Z.abs_spec m2); lia.
-  have Hrm_bd : 0 <= rm < am by exact: Z.mod_pos_bound.
-  have [q Hq] := gamma_elem_form c r2 m2 Hm2 Hc.
-  have Hc_form : c = q * am + rm by rewrite Hq.
+  set rm := r2 mod m2.
+  have Hrm_bd : 0 <= rm < m2 by exact: Z.mod_pos_bound.
+  have [q Hq] := gamma_elem_form c r2 m2 Hm2ge (ltac:(lia) : m2 <> 0) Hc.
+  have Hc_form : c = q * m2 + rm by rewrite Hq.
   have Hac_pos : 0 < Z.abs c by case: (Z.abs_spec c); lia.
-  rewrite /quot_gcd_compute -/ar -/am -/rm.
+  rewrite /quot_gcd_compute -/ar -/rm.
   rewrite /Primitives.mod_positive.
-  case: (Z.eq_dec (r2 mod am) 0) => Hrm_zero.
-  - (* rm = 0: |c| = |q|*am where q ≠ 0 (since c ≠ 0). *)
-    have Habs_c : Z.abs c = Z.abs q * am.
-    { rewrite Hc_form /rm Hrm_zero Z.add_0_r Z.abs_mul.
-      have -> : Z.abs am = am by apply: Z.abs_eq; lia. done. }
+  case: (Z.eq_dec (r2 mod m2) 0) => Hrm_zero.
+  - (* rm = 0: |c| = |q|*m2 where q ≠ 0 (since c ≠ 0). *)
+    have Habsm2 : Z.abs m2 = m2 by apply: Z.abs_eq; lia.
+    have Habs_c : Z.abs c = Z.abs q * m2.
+    { rewrite Hc_form /rm Hrm_zero Z.add_0_r Z.abs_mul Habsm2. done. }
     have Hq_nn : 0 < Z.abs q by case: (Z.abs_spec q); lia.
-    (* Pick index i such that am + i*am = |q|*am, i.e., i = |q| - 1. *)
+    (* Pick index i such that m2 + i*m2 = |q|*m2, i.e., i = |q| - 1. *)
     pose i := Z.to_nat (Z.abs q - 1).
-    have Hi_eq : am + Z.of_nat i * am = Z.abs c.
+    have Hi_eq : m2 + Z.of_nat i * m2 = Z.abs c.
     { rewrite Habs_c. rewrite /i Z2Nat.id; lia. }
-    have Hi_le : am + Z.of_nat i * am <= ar by rewrite Hi_eq.
-    have := quot_gcd_progression_div ar am am i _ _ Hi_le.
+    have Hi_le : m2 + Z.of_nat i * m2 <= ar by rewrite Hi_eq.
+    have := quot_gcd_progression_div ar m2 m2 i _ _ Hi_le.
     rewrite Hi_eq. done.
-  - (* rm ≠ 0: c is on pos-side (|c| = rm + k*am) or neg-side (|c| = (am-rm) + k*am). *)
+  - (* rm ≠ 0: c is on pos-side (|c| = rm + k*m2) or neg-side (|c| = (m2-rm) + k*m2). *)
     case: (Z_lt_le_dec 0 c) => Hc_sgn.
-    + (* c > 0: c = q*am + rm, q ≥ 0, and c = rm + q*am. *)
-      have Habs_c : Z.abs c = rm + q * am.
+    + (* c > 0: c = q*m2 + rm, q ≥ 0, and c = rm + q*m2. *)
+      have Habs_c : Z.abs c = rm + q * m2.
       { rewrite Hc_form /rm. case: (Z.abs_spec c); lia. }
       have Hq_nn : 0 <= q by nia.
       pose i := Z.to_nat q.
-      have Hi_eq : rm + Z.of_nat i * am = Z.abs c
+      have Hi_eq : rm + Z.of_nat i * m2 = Z.abs c
         by rewrite Habs_c /i Z2Nat.id; lia.
-      have Hi_le : rm + Z.of_nat i * am <= ar by rewrite Hi_eq.
-      have Hpos := quot_gcd_progression_div ar rm am i _ _ Hi_le.
+      have Hi_le : rm + Z.of_nat i * m2 <= ar by rewrite Hi_eq.
+      have Hpos := quot_gcd_progression_div ar rm m2 i _ _ Hi_le.
       rewrite Hi_eq in Hpos.
       apply: Z.divide_trans; first exact: Z.gcd_divide_l. exact: Hpos.
-    + (* c < 0: |c| = q' * am + (am - rm) for q' = -q - 1 ≥ 0. *)
+    + (* c < 0: |c| = q' * m2 + (m2 - rm) for q' = -q - 1 ≥ 0. *)
       have Hc_lt : c < 0 by lia.
       have Hq_neg : q <= -1.
       { case: (Z_lt_le_dec q 0); last by nia. lia. }
       pose q' := -q - 1.
       have Hq'_nn : 0 <= q' by rewrite /q'; lia.
-      have Habs_c : Z.abs c = (am - rm) + q' * am.
+      have Habs_c : Z.abs c = (m2 - rm) + q' * m2.
       { rewrite Hc_form /rm. case: (Z.abs_spec c); nia. }
       pose i := Z.to_nat q'.
-      have Hi_eq : (am - rm) + Z.of_nat i * am = Z.abs c
+      have Hi_eq : (m2 - rm) + Z.of_nat i * m2 = Z.abs c
         by rewrite Habs_c /i Z2Nat.id; lia.
-      have Hi_le : (am - rm) + Z.of_nat i * am <= ar by rewrite Hi_eq.
-      have Hneg := quot_gcd_progression_div ar (am - rm) am i _ _ Hi_le.
+      have Hi_le : (m2 - rm) + Z.of_nat i * m2 <= ar by rewrite Hi_eq.
+      have Hneg := quot_gcd_progression_div ar (m2 - rm) m2 i _ _ Hi_le.
       rewrite Hi_eq in Hneg.
       apply: Z.divide_trans; first exact: Z.gcd_divide_r. exact: Hneg.
 Qed.
 
 (** Sound direction: [quot_gcd_compute] divides every [Z.quot r1 c]. *)
-Lemma quot_gcd_compute_divides r1 r2 m2 c (Hm2 : m2 <> 0) :
-  c ∈ γ[cong_ad] (r2, m2) -> c <> 0 ->
-  (quot_gcd_compute r1 r2 m2 Hm2 | Z.quot r1 c).
+Lemma quot_gcd_compute_divides r1 r2 m2 c (Hm2ge : 0 <= m2) (Hm2p : 0 < m2) :
+  c ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge) -> c <> 0 ->
+  (quot_gcd_compute r1 r2 m2 Hm2p | Z.quot r1 c).
 Proof.
   move=> Hc Hnz.
   apply/Z.divide_abs_r. rewrite abs_quot //.
@@ -245,67 +239,71 @@ Qed.
 
 (** Optimality: any m' that divides every [Z.quot r1 c] divides
     [quot_gcd_compute r1 r2 m2]. *)
-Lemma quot_gcd_compute_optimal r1 r2 m2 (m' : Z) (Hm2 : m2 <> 0) :
-  (forall c, c ∈ γ[cong_ad] (r2, m2) -> c <> 0 -> (m' | Z.quot r1 c)) ->
-  (m' | quot_gcd_compute r1 r2 m2 Hm2).
+Lemma quot_gcd_compute_optimal r1 r2 m2 (m' : Z) (Hm2ge : 0 <= m2) (Hm2p : 0 < m2) :
+  (forall c, c ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge) ->
+             c <> 0 -> (m' | Z.quot r1 c)) ->
+  (m' | quot_gcd_compute r1 r2 m2 Hm2p).
 Proof.
   move=> Hall.
   set ar := Z.abs r1.
-  set am := Z.abs m2.
-  set rm := r2 mod am.
-  have Ham : 0 < am by case: (Z.abs_spec m2); lia.
-  have Hrm_bd : 0 <= rm < am by exact: Z.mod_pos_bound.
-  have Hsgn_mul : Z.sgn m2 * m2 = Z.abs m2 by have := Z.abs_sgn m2; nia.
+  set rm := r2 mod m2.
+  have Hrm_bd : 0 <= rm < m2 by exact: Z.mod_pos_bound.
   (* Convert: m' divides ar/|c| for each valid |c|. *)
-  have Hdiv_abs : forall c, c ∈ γ[cong_ad] (r2, m2) -> c <> 0 ->
+  have Hdiv_abs : forall c, c ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge) -> c <> 0 ->
     (m' | Z.abs r1 / Z.abs c).
   { move=> c Hc Hnz. rewrite -abs_quot //. apply/Z.divide_abs_r. exact: Hall. }
-  rewrite /quot_gcd_compute -/ar -/am -/rm.
+  rewrite /quot_gcd_compute -/ar -/rm.
   rewrite /Primitives.mod_positive.
-  case: (Z.eq_dec (r2 mod am) 0) => Hrm_zero.
-  - (* rm = 0: elements of γ are (i+1)*am for i ≥ 0. *)
-    apply: (quot_gcd_progression_optimal ar am am m' _ _).
+  case: (Z.eq_dec (r2 mod m2) 0) => Hrm_zero.
+  - (* rm = 0: elements of γ are (i+1)*m2 for i ≥ 0. *)
+    apply: (quot_gcd_progression_optimal ar m2 m2 m' _ _).
     move=> i Hd.
-    set d := am + Z.of_nat i * am.
+    set d := m2 + Z.of_nat i * m2.
     pose c := d.
-    have Hr2_eq : r2 = r2 / am * am.
-    { have := Z.div_mod r2 am (ltac:(lia) : am <> 0).
-      rewrite /rm in Hrm_zero. lia. }
-    have Hc_in : c ∈ γ[cong_ad] (r2, m2).
+    have Hr2_eq : r2 = r2 / m2 * m2
+      by have := Z.div_mod r2 m2 (ltac:(lia) : m2 <> 0); lia.
+    have Hc_in : c ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge).
     { unfold_set. rewrite /c /d.
-      exists ((Z.of_nat i + 1 - r2 / am) * Z.sgn m2).
-      have := Hsgn_mul. nia. }
+      exists (Z.of_nat i + 1 - r2 / m2). by rewrite {1}Hr2_eq; nia. }
     have Hc_ne : c <> 0.
     { rewrite /c /d. have := Z.of_nat i. nia. }
     have Habs : Z.abs c = d by rewrite /c /d; apply: Z.abs_eq; nia.
     have := Hdiv_abs c Hc_in Hc_ne. rewrite Habs. done.
   - (* rm ≠ 0: combine two progressions via Z.gcd_greatest. *)
-    have Hr2_eq : r2 = r2 / am * am + rm.
-    { have := Z.div_mod r2 am (ltac:(lia) : am <> 0). lia. }
+    have Hr2_eq : r2 = r2 / m2 * m2 + rm
+      by have := Z.div_mod r2 m2 (ltac:(lia) : m2 <> 0); lia.
     apply: Z.gcd_greatest.
-    + (* Positive side: |c| = rm + i·am for c = rm + i·am > 0. *)
-      apply: (quot_gcd_progression_optimal ar rm am m' _ _).
-      move=> i Hd. set d := rm + Z.of_nat i * am.
+    + (* Positive side: |c| = rm + i·m2 for c = rm + i·m2 > 0. *)
+      apply: (quot_gcd_progression_optimal ar rm m2 m' _ _).
+      move=> i Hd. set d := rm + Z.of_nat i * m2.
       pose c := d.
-      have Hc_in : c ∈ γ[cong_ad] (r2, m2).
+      have Hc_in : c ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge).
       { unfold_set. rewrite /c /d.
-        exists ((Z.of_nat i - r2 / am) * Z.sgn m2).
-        have := Hsgn_mul. nia. }
+        exists (Z.of_nat i - r2 / m2). by rewrite {1}Hr2_eq; nia. }
       have Hc_ne : c <> 0 by rewrite /c /d; nia.
       have Habs : Z.abs c = d by rewrite /c /d; apply: Z.abs_eq; nia.
       have := Hdiv_abs c Hc_in Hc_ne. rewrite Habs. done.
-    + (* Negative side: |c| = (am - rm) + i·am for c = -(d) < 0. *)
-      apply: (quot_gcd_progression_optimal ar (am - rm) am m' _ _).
-      move=> i Hd. set d := (am - rm) + Z.of_nat i * am.
+    + (* Negative side: |c| = (m2 - rm) + i·m2 for c = -(d) < 0. *)
+      apply: (quot_gcd_progression_optimal ar (m2 - rm) m2 m' _ _).
+      move=> i Hd. set d := (m2 - rm) + Z.of_nat i * m2.
       pose c := -d.
-      have Hc_in : c ∈ γ[cong_ad] (r2, m2).
+      have Hc_in : c ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge).
       { unfold_set. rewrite /c /d.
-        exists ((-(Z.of_nat i + 1) - r2 / am) * Z.sgn m2).
-        have := Hsgn_mul. nia. }
+        exists (-(Z.of_nat i + 1) - r2 / m2). by rewrite {1}Hr2_eq; nia. }
       have Hc_ne : c <> 0 by rewrite /c /d; nia.
       have Habs : Z.abs c = d.
       { rewrite /c Z.abs_opp. rewrite /d. apply: Z.abs_eq. nia. }
       have := Hdiv_abs c Hc_in Hc_ne. rewrite Habs. done.
+Qed.
+
+(** [(r2 | m1)] read off [cong_quot]'s const_divides guard. *)
+Lemma const_divides_modulus_div r1 m1 r2 (Hr2 : r2 <> 0)
+      (Hc : (m1 =? 0) || (divisible m1 r2 Hr2 && divisible r1 r2 Hr2) = true) :
+  (r2 | m1).
+Proof.
+  case: (Z.eqb_spec m1 0) => [->|Hm10]; first exact: Z.divide_0_r.
+  move: Hc => /orP [/Z.eqb_eq //|/andP [H _]].
+  exact (proj1 (Z.mod_divide m1 r2 Hr2) (proj1 (Z.eqb_eq (m1 mod r2) 0) H)).
 Qed.
 
 (** Identity used by [const_divides]: when [r2 ∣ m1] and ([m1 = 0] ∨ [r2 ∣ r1]),
@@ -331,11 +329,11 @@ Lemma cong_quot_sound:
     (collecting_quot).
 Proof.
   move=> a2 a1 c0 [c2 [c1 [Hc2_in_a2 [Hc1_in_a1 [Hc1_ne Hc0]]]]].
-  move: a2 a1 Hc2_in_a2 Hc1_in_a1 => [ra ma] [rb mb] Ha Hb.
-  rewrite /cong_quot.
-  have Htop (z : Z) : z ∈ γ[cong_ad] (0, 1).
+  move: a2 a1 Hc2_in_a2 Hc1_in_a1 => [[ra ma] Hma] [[rb mb] Hmb0] Ha Hb.
+  rewrite /cong_quot. cbn [proj1_sig proj2_sig].
+  have Htop (z : Z) : z ∈ γ[cong_ad] top_cong.
   { unfold_set. apply Z.divide_1_l. }
-  case: (Z.eq_dec mb 0) => Hmb.
+  case: (Z.eq_dec mb 0) => Hmbz.
   - (* mb = 0: divisor is a constant. *)
     case: (Z.eq_dec rb 0) => Hrb.
     + (* rb = 0: divisor is 0, no quotient. *)
@@ -355,26 +353,29 @@ Proof.
         simpl. move: Hc0 => <-. rewrite Hc2 Hc1_eq.
         rewrite /Primitives.quot_non_zero.
         rewrite (cong_quot_const_divides_eq _ _ _ _ Hrb Hdivs).
-        unfold_set. by exists k; lia.
+        unfold_set.
+        (* The emitted modulus is the magnitude of [ma ÷ rb], and
+           divisibility is blind to that — no divisibility fact needed. *)
+        have -> : ra ÷ rb + k * (ma ÷ rb) - ra ÷ rb = k * (ma ÷ rb) by lia.
+        rewrite /modulus_quot /Primitives.quot_non_zero.
+        apply/Z.divide_abs_l. by exists k.
   - (* mb ≠ 0: gcd case or top. *)
-    case Hma : (ma =? 0); last first.
+    case Hma_z : (ma =? 0); last first.
     + simpl. move: Hc0 => <-. exact: Htop.
-    + move/Z.eqb_eq: Hma => Hma.
+    + move/Z.eqb_eq: Hma_z => Hma_z.
       unfold_set in Ha. case: Ha => [k Hk].
       have Hc2 : c2 = ra by nia.
       simpl. move: Hc0 => <-. rewrite Hc2.
-      unfold_set.
-      have [j Hj] : (quot_gcd_compute ra rb mb Hmb | Z.quot ra c1)
-        by apply: quot_gcd_compute_divides.
-      exists j. rewrite Z.sub_0_r. exact: Hj.
+      unfold_set. rewrite Z.sub_0_r.
+      by apply: quot_gcd_compute_divides; [exact: Hb | exact: (fun h => Hc1_ne h)].
 Qed.
 
 (** ** Best-abstraction case lemmas for [cong_quot]. *)
 
-Lemma cong_quot_best_divisor_zero (r1 m1 : Z) :
+Lemma cong_quot_best_divisor_zero (r1 m1 : Z) (Hm1ge : 0 <= m1) :
   BestAbstraction (A:=WithBottom.ad cong_ad) WithBottom.Bot
     (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (0, 0))).
+       (γ[cong_ad] (mk_cong r1 m1 Hm1ge)) (γ[cong_ad] (singleton 0))).
 Proof.
   apply: WithBottom.BestAbstraction_Bot.
   move=> c [c2 [c1 [_ [Hc1 [Hne _]]]]].
@@ -384,15 +385,17 @@ Proof.
 Qed.
 
 (** D1 analogue for quot: dividend = {0} forces every quotient to be 0. *)
-Lemma cong_quot_exact_dividend_zero r2 m2 :
+Lemma cong_quot_exact_dividend_zero r2 m2 (Hm2ge : 0 <= m2) :
   m2 <> 0 ->
-  ExactlyRepresents (A:=cong_ad) (0, 0)
+  ExactlyRepresents (A:=cong_ad) (singleton 0)
     (collecting_quot
-       (γ[cong_ad] (0, 0)) (γ[cong_ad] (r2, m2))).
+       (γ[cong_ad] (singleton 0))
+       (γ[cong_ad] (mk_cong r2 m2 Hm2ge))).
 Proof.
   move=> Hm2.
   (* Witness a nonzero element of γ(r2, m2). *)
-  have [c1 [Hc1_in Hc1_ne]] : exists c, c ∈ γ[cong_ad] (r2, m2) /\ c <> 0.
+  have [c1 [Hc1_in Hc1_ne]] :
+    exists c, c ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge) /\ c <> 0.
   { case: (Z.eq_dec r2 0) => Hr2.
     - exists (r2 + m2). split; last by rewrite Hr2; lia.
       unfold_set. by exists 1; lia.
@@ -411,14 +414,16 @@ Proof.
     by apply/gamma_singleton.
 Qed.
 
-Lemma cong_quot_best_dividend_zero r2 m2 :
+Lemma cong_quot_best_dividend_zero r2 m2 (Hm2ge : 0 <= m2) :
   m2 <> 0 ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (0, 0))
+  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (singleton 0))
     (collecting_quot
-       (γ[cong_ad] (0, 0)) (γ[cong_ad] (r2, m2))).
+       (γ[cong_ad] (singleton 0))
+       (γ[cong_ad] (mk_cong r2 m2 Hm2ge))).
 Proof.
   move=> Hm2.
-  have [c1 [Hc1_in Hc1_ne]] : exists c, c ∈ γ[cong_ad] (r2, m2) /\ c <> 0.
+  have [c1 [Hc1_in Hc1_ne]] :
+    exists c, c ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge) /\ c <> 0.
   { case: (Z.eq_dec r2 0) => Hr2.
     - exists (r2 + m2). split; last by rewrite Hr2; lia.
       unfold_set. by exists 1; lia.
@@ -433,47 +438,63 @@ Proof.
     apply: exact_is_is_alpha. exact: cong_quot_exact_dividend_zero.
 Qed.
 
-(** const_divides exact case: [r2 | m1 ∧ (m1 = 0 ∨ r2 | r1)]. *)
-Lemma cong_quot_exact_const_divides r1 m1 r2 :
-  r2 <> 0 ->
-  (m1 = 0 \/ ((r2 | m1) /\ (r2 | r1))) ->
-  ExactlyRepresents (A:=cong_ad) (Z.quot r1 r2, Z.quot m1 r2)
+(** const_divides exact case: [r2 | m1 ∧ (m1 = 0 ∨ r2 | r1)]. [r2 | m1]
+    makes the quotient exact; the result modulus is its magnitude, which
+    is what respects the carrier invariant at a negative divisor.
+    [Z.divide_abs_l] drops the magnitude, leaving [Z.quot m1 r2] — the
+    vocabulary of [cong_quot_const_divides_eq]. *)
+Lemma cong_quot_exact_const_divides r1 m1 r2 (Hm1 : 0 <= m1) (Hdvd : (r2 | m1))
+      (Hr2 : r2 <> 0) :
+  (m1 = 0 \/ (r2 | r1)) ->
+  ExactlyRepresents (A:=cong_ad)
+    (mk_cong (quot_non_zero r1 r2 Hr2)
+             (Z.abs (Z.quot m1 r2)) (Z.abs_nonneg _))
     (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, 0))).
+       (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))).
 Proof.
-  move=> Hr2 Hdivs.
+  move=> Hdivs.
+  have Hbridge := fun z => Z.divide_abs_l (Z.quot m1 r2) z.
+  have Hdivs' : m1 = 0 \/ ((r2 | m1) /\ (r2 | r1)).
+  { case: Hdivs => [H | H]; [by left | right; split; [exact Hdvd | exact H]]. }
   split.
-  - (* γ(Z.quot r1 r2, Z.quot m1 r2) ⊆ S *)
-    move=> c Hc. unfold_set in Hc. case: Hc => [k Hk].
+  - (* γ(quot r1 r2, quot m1 r2) ⊆ S *)
+    move=> c Hc. unfold_set in Hc.
+    move: (proj1 (Hbridge _) Hc) => [k Hk].
     exists (r1 + k * m1), r2.
     split; [by exists k; lia|].
     split; [by exists 0; lia|]. split; first exact Hr2.
-    rewrite (cong_quot_const_divides_eq _ _ _ _ Hr2 Hdivs). lia.
+    rewrite /Primitives.quot_non_zero.
+    rewrite (cong_quot_const_divides_eq _ _ _ _ Hr2 Hdivs').
+    rewrite /Primitives.quot_non_zero in Hk. lia.
   - (* S ⊆ γ *)
     move=> c [c2 [c1 [Ha [Hb [Hne Hd]]]]].
     unfold_set in Ha. move/gamma_singleton in Hb.
     case: Ha => [k Hk].
     have Hc2_eq : c2 = r1 + k * m1 by lia.
     subst c. rewrite Hc2_eq Hb.
-    rewrite (cong_quot_const_divides_eq _ _ _ _ Hr2 Hdivs).
-    unfold_set. by exists k; lia.
+    rewrite /Primitives.quot_non_zero.
+    rewrite (cong_quot_const_divides_eq _ _ _ _ Hr2 Hdivs').
+    apply: (proj2 (Hbridge _)). by exists k; lia.
 Qed.
 
-Lemma cong_quot_best_const_divides r1 m1 r2 :
-  r2 <> 0 ->
-  (m1 = 0 \/ ((r2 | m1) /\ (r2 | r1))) ->
+Lemma cong_quot_best_const_divides r1 m1 r2 (Hm1 : 0 <= m1) (Hdvd : (r2 | m1))
+      (Hr2 : r2 <> 0) :
+  (m1 = 0 \/ (r2 | r1)) ->
   BestAbstraction (A:=WithBottom.ad cong_ad)
-    (WithBottom.NotBot (Z.quot r1 r2, Z.quot m1 r2))
+    (WithBottom.NotBot (mk_cong (quot_non_zero r1 r2 Hr2)
+                                (Z.abs (Z.quot m1 r2))
+                                (Z.abs_nonneg _)))
     (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, 0))).
+       (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))).
 Proof.
-  move=> Hr2 Hdivs.
+  move=> Hdivs.
   apply: WithBottom.BestAbstraction_NotBot.
   - (* witness: Z.quot r1 r2 ∈ S via (c2 := r1, c1 := r2 ≠ 0) *)
     exists (Z.quot r1 r2), r1, r2. split; [by exists 0; lia|].
     split; [by exists 0; lia|]. split; [exact Hr2 | reflexivity].
   - apply: is_alpha_is_best_abstraction.
-    apply: exact_is_is_alpha. exact: cong_quot_exact_const_divides.
+    apply: exact_is_is_alpha.
+    exact: (cong_quot_exact_const_divides r1 m1 r2 Hm1 Hdvd Hr2 Hdivs).
 Qed.
 
 (** [const_pos_nondivides] for quot, [m1 > 0] only.
@@ -485,11 +506,12 @@ Qed.
     sign, and the shifted base [r1' := r1 + K·m1] satisfies the nonneg
     condition. Since [γ(r1', m1) = γ(r1, m1)] (same congruence class),
     the witnesses come from the original set. *)
-Lemma cong_quot_best_const_pos_m1_pos r1 m1 r2 :
+Lemma cong_quot_best_const_pos_m1_pos r1 m1 r2 (Hm1ge : 0 <= m1) :
   0 < r2 -> 0 < m1 -> ~(r2 | m1) ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (0, 1))
+  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot top_cong)
     (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, 0))).
+       (γ[cong_ad] (mk_cong r1 m1 Hm1ge))
+       (γ[cong_ad] (singleton r2))).
 Proof.
   move=> Hr2 Hm1 Hnd.
   have Hr2_ne : r2 <> 0 by lia.
@@ -499,7 +521,7 @@ Proof.
     split; [by exists 0; lia|]. split; [exact Hr2_ne | reflexivity].
   - split.
     + move=> c _. unfold_set. exact: Z.divide_1_l.
-    + move=> [r' m'] HS.
+    + move=> [[r' m'] Hm'] HS.
       pose K := Z.abs r1.
       pose r1' := r1 + K * m1.
       have Habs : - Z.abs r1 <= r1 by case: (Z.abs_spec r1); lia.
@@ -509,7 +531,7 @@ Proof.
       have V_in : forall k, 0 <= k <= r2 -> (m' | (r1' + k*m1) / r2 - r').
       { move=> k Hk.
         have Hnonneg : 0 <= r1' + k*m1 by rewrite /r1' /K; nia.
-        have Hmem : Z.quot (r1' + k*m1) r2 ∈ γ[cong_ad] (r', m').
+        have Hmem : Z.quot (r1' + k*m1) r2 ∈ γ[cong_ad] (mk_cong r' m' Hm').
         { apply: HS. exists (r1' + k*m1), r2.
           split.
           - (* r1' + k*m1 = r1 + (K+k)*m1 ∈ γ(r1, m1) *)
@@ -523,33 +545,18 @@ Proof.
       apply: Z.divide_trans Hone _. exact: Z.divide_1_l.
 Qed.
 
-(** γ(r, m) = γ(r, -m): the congruence class is sign-insensitive in the step. *)
-Local Lemma cong_gamma_sym_m r m :
-  γ[cong_ad] (r, m) ⊆⊇ γ[cong_ad] (r, -m).
-Proof.
-  split; move=> c; unfold_set => [[k Hk]]; unfold_set;
-    exists (-k); lia.
-Qed.
-
-(** Full positive-divisor case: any m1 ≠ 0. Reduces [m1 < 0] to [m1 > 0]
-    via γ(r1, m1) = γ(r1, -m1). *)
-Lemma cong_quot_best_const_pos r1 m1 r2 :
+(** Full positive-divisor case: any m1 ≥ 0; [m1 = 0] would make [r2 | m1]
+    hold, so the non-divisibility hypothesis leaves only [m1 > 0]. *)
+Lemma cong_quot_best_const_pos r1 m1 r2 (Hm1 : 0 <= m1) :
   0 < r2 -> ~(r2 | m1) ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (0, 1))
+  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot top_cong)
     (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, 0))).
+       (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))).
 Proof.
   move=> Hr2 Hnd.
-  have Hm1_ne : m1 <> 0.
-  { move=> H. apply: Hnd. by exists 0; lia. }
-  case: (Z_lt_le_dec 0 m1) => Hm1_sgn.
-  - exact: cong_quot_best_const_pos_m1_pos.
-  - have Hmm1 : 0 < -m1 by lia.
-    have Hnd' : ~(r2 | -m1).
-    { move=> [k Hk]. apply: Hnd. by exists (-k); lia. }
-    apply: best_abstraction_equiv;
-      last (setoid_rewrite (cong_gamma_sym_m r1 m1) at 1; reflexivity).
-    exact: cong_quot_best_const_pos_m1_pos _ _ _ Hr2 Hmm1 Hnd'.
+  have Hm1_ne : m1 <> 0 by move=> H; apply: Hnd; exists 0; lia.
+  have Hm1p : 0 < m1 by lia.
+  exact: cong_quot_best_const_pos_m1_pos.
 Qed.
 
 (** Sign-correction: for [c < 0] with [r ∤ c], [Z.quot c r = Z.div c r + 1].
@@ -580,11 +587,12 @@ Qed.
     positive-dividend witnesses) and a reduced gap of q − 1 (at the
     sign-transition between c1 ≥ 0 and c1 < 0). Hence m' ∣ q and
     m' ∣ q − 1, forcing m' ∣ 1. *)
-Lemma cong_quot_best_const_divides_ndr1_m1_pos r1 m1 r2 :
+Lemma cong_quot_best_const_divides_ndr1_m1_pos r1 m1 r2 (Hm1ge : 0 <= m1) :
   0 < r2 -> 0 < m1 -> (r2 | m1) -> ~(r2 | r1) ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (0, 1))
+  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot top_cong)
     (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, 0))).
+       (γ[cong_ad] (mk_cong r1 m1 Hm1ge))
+       (γ[cong_ad] (singleton r2))).
 Proof.
   move=> Hr2 Hm1 Hr2_divs_m1 Hnd.
   have Hr2_ne : r2 <> 0 by lia.
@@ -596,7 +604,7 @@ Proof.
     split; [by exists 0; lia|]. split; [exact Hr2_ne | reflexivity].
   - split.
     + move=> c _. unfold_set. exact: Z.divide_1_l.
-    + move=> [r' m'] HS.
+    + move=> [[r' m'] Hm'] HS.
       (* Choose k_a such that c1_a := r1 + k_a*m1 ∈ [0, m1). *)
       pose k_a := -(r1 / m1).
       pose c1_a := r1 + k_a * m1.
@@ -609,10 +617,11 @@ Proof.
       have Hc1b_range : -m1 <= c1_b < 0 by rewrite /c1_b; lia.
       have Hc1c_range : m1 <= c1_c < 2*m1 by rewrite /c1_c; lia.
       (* Membership in γ(r1, m1) *)
-      have Ha_in : c1_a ∈ γ[cong_ad] (r1, m1) by unfold_set; exists k_a; lia.
-      have Hb_in : c1_b ∈ γ[cong_ad] (r1, m1).
+      have Ha_in : c1_a ∈ γ[cong_ad] (mk_cong r1 m1 Hm1ge)
+        by unfold_set; exists k_a; lia.
+      have Hb_in : c1_b ∈ γ[cong_ad] (mk_cong r1 m1 Hm1ge).
       { unfold_set. exists (k_a - 1). rewrite /c1_b /c1_a. lia. }
-      have Hc_in : c1_c ∈ γ[cong_ad] (r1, m1).
+      have Hc_in : c1_c ∈ γ[cong_ad] (mk_cong r1 m1 Hm1ge).
       { unfold_set. exists (k_a + 1). rewrite /c1_c /c1_a. lia. }
       (* r2 ∤ c1_b (same residue mod r2 as r1, which r2 ∤) *)
       have Hb_nd : ~(r2 | c1_b).
@@ -642,13 +651,13 @@ Proof.
         { apply: Hdiv_add. rewrite /c1_c. ring. }
         lia. }
       (* Feed HS *)
-      have Hma_in : Z.quot c1_a r2 ∈ γ[cong_ad] (r', m').
+      have Hma_in : Z.quot c1_a r2 ∈ γ[cong_ad] (mk_cong r' m' Hm').
       { apply: HS. exists c1_a, r2. split; [exact Ha_in|].
         split; [by exists 0; lia|]. split; [exact Hr2_ne | reflexivity]. }
-      have Hmb_in : Z.quot c1_b r2 ∈ γ[cong_ad] (r', m').
+      have Hmb_in : Z.quot c1_b r2 ∈ γ[cong_ad] (mk_cong r' m' Hm').
       { apply: HS. exists c1_b, r2. split; [exact Hb_in|].
         split; [by exists 0; lia|]. split; [exact Hr2_ne | reflexivity]. }
-      have Hmc_in : Z.quot c1_c r2 ∈ γ[cong_ad] (r', m').
+      have Hmc_in : Z.quot c1_c r2 ∈ γ[cong_ad] (mk_cong r' m' Hm').
       { apply: HS. exists c1_c, r2. split; [exact Hc_in|].
         split; [by exists 0; lia|]. split; [exact Hr2_ne | reflexivity]. }
       unfold_set in Hma_in. unfold_set in Hmb_in. unfold_set in Hmc_in.
@@ -671,32 +680,15 @@ Proof.
       apply: Z.divide_trans Hone _. exact: Z.divide_1_l.
 Qed.
 
-(** Any sign of [m1], for [0 < r2] and [r2 ∣ m1, r2 ∤ r1]. *)
-Lemma cong_quot_best_const_divides_ndr1_pos r1 m1 r2 :
-  0 < r2 -> m1 <> 0 -> (r2 | m1) -> ~(r2 | r1) ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (0, 1))
-    (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, 0))).
-Proof.
-  move=> Hr2 Hm1 Hdiv Hnd.
-  case: (Z_lt_le_dec 0 m1) => Hm1_sgn.
-  - exact: cong_quot_best_const_divides_ndr1_m1_pos.
-  - have Hmm1 : 0 < -m1 by lia.
-    have Hdiv' : (r2 | -m1) by case: Hdiv => [q ->]; exists (-q); lia.
-    apply: best_abstraction_equiv;
-      last (setoid_rewrite (cong_gamma_sym_m r1 m1) at 1; reflexivity).
-    exact: cong_quot_best_const_divides_ndr1_m1_pos _ _ _ Hr2 Hmm1 Hdiv' Hnd.
-Qed.
-
 (** [r2 < 0] sub-case, by reduction to positive [r2] via [Z.quot_opp_opp]
     and the [c1 ↔ -c1] bijection on γ. *)
-Lemma cong_quot_best_const_divides_ndr1_neg r1 m1 r2 :
-  r2 < 0 -> m1 <> 0 -> (r2 | m1) -> ~(r2 | r1) ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (0, 1))
+Lemma cong_quot_best_const_divides_ndr1_neg r1 m1 r2 (Hm1 : 0 <= m1) :
+  r2 < 0 -> 0 < m1 -> (r2 | m1) -> ~(r2 | r1) ->
+  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot top_cong)
     (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, 0))).
+       (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))).
 Proof.
-  move=> Hr2 Hm1 Hdiv Hnd.
+  move=> Hr2 Hm1p Hdiv Hnd.
   have Hr2_ne : r2 <> 0 by lia.
   have Hr2' : 0 < -r2 by lia.
   have Hdiv' : (-r2 | m1) by case: Hdiv => [k Hk]; exists (-k); lia.
@@ -704,10 +696,11 @@ Proof.
   { move=> [k Hk]. apply: Hnd. by exists k; lia. }
   have Hset :
     collecting_quot
-      (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, 0))
+      (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))
     ⊆⊇
     collecting_quot
-      (γ[cong_ad] (-r1, m1)) (γ[cong_ad] (-r2, 0)).
+      (γ[cong_ad] (mk_cong (-r1) m1 Hm1))
+      (γ[cong_ad] (singleton (-r2))).
   { split.
     - move=> c [c2 [c1 [Ha [Hb [Hne Hd]]]]].
       exists (-c2), (-c1).
@@ -730,7 +723,8 @@ Proof.
         rewrite -(Z.quot_opp_opp (-c2) (-c1) Hne').
         by rewrite !Z.opp_involutive. }
   apply: best_abstraction_equiv; last by symmetry; exact: Hset.
-  exact: cong_quot_best_const_divides_ndr1_pos _ _ _ Hr2' Hm1 Hdiv' Hnd'.
+  exact: (cong_quot_best_const_divides_ndr1_m1_pos (-r1) m1 (-r2) Hm1
+            Hr2' Hm1p Hdiv' Hnd').
 Qed.
 
 (** nonconstant_divisor for quot, [m1 > 0] sub-case.
@@ -740,29 +734,25 @@ Qed.
     Both intervals have length ≥ m1 so γ-membership is guaranteed;
     [Z.quot c1_a c2 = 1] (nonneg, in [c2, 2c2)), [Z.quot c1_b c2 = 0]
     (nonneg, in [0, c2)). So {0, 1} ⊆ partial quot set and m' ∣ 1. *)
-Lemma cong_quot_best_nonconstant_divisor_m1_pos r1 m1 r2 m2 :
+Lemma cong_quot_best_nonconstant_divisor_m1_pos r1 m1 r2 m2
+      (Hm1ge : 0 <= m1) (Hm2ge : 0 <= m2) :
   m2 <> 0 -> 0 < m1 ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (0, 1))
+  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot top_cong)
     (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, m2))).
+       (γ[cong_ad] (mk_cong r1 m1 Hm1ge))
+       (γ[cong_ad] (mk_cong r2 m2 Hm2ge))).
 Proof.
   move=> Hm2 Hm1.
   have Hm1_ne : m1 <> 0 by lia.
-  have Hm2_abs : 1 <= Z.abs m2.
-  { have := Z.abs_nonneg m2. case: (Z.abs_spec m2); lia. }
-  have Hsgn_mul : Z.sgn m2 * m2 = Z.abs m2.
-  { have := Z.abs_sgn m2. nia. }
   pose A := Z.abs r2 + m1 + 2.
   have HA : m1 + 2 <= A.
   { rewrite /A. have := Z.abs_nonneg r2. lia. }
-  pose c2 := r2 + A * Z.sgn m2 * m2.
-  have Hr2_abs : - Z.abs r2 <= r2 by case: (Z.abs_spec r2); lia.
-  have Hc2_eq : c2 = r2 + A * Z.abs m2.
-  { rewrite /c2. have := Hsgn_mul. nia. }
-  have Hc2_bounds : m1 + 2 <= c2 by rewrite Hc2_eq /A; nia.
+  pose c2 := r2 + A * m2.
+  have Hc2_bounds : m1 + 2 <= c2.
+  { rewrite /c2. have := Z.abs_nonneg r2. nia. }
   have Hc2_pos : 0 < c2 by lia.
-  have Hc2_in : c2 ∈ γ[cong_ad] (r2, m2)
-    by unfold_set; exists (A * Z.sgn m2); rewrite /c2; ring.
+  have Hc2_in : c2 ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge)
+    by unfold_set; exists A; rewrite /c2; ring.
   have Hc2_ne : c2 <> 0 by lia.
   (* c1_b := r1 mod m1, nonneg and < m1 ≤ c2. *)
   pose k_b := -(r1 / m1).
@@ -772,7 +762,7 @@ Proof.
     have := Z.div_mod r1 m1 Hm1_ne. lia. }
   have Hc1b_bounds : 0 <= c1_b < m1
     by rewrite Hc1b_eq; exact: Z.mod_pos_bound.
-  have Hc1b_in : c1_b ∈ γ[cong_ad] (r1, m1)
+  have Hc1b_in : c1_b ∈ γ[cong_ad] (mk_cong r1 m1 Hm1ge)
     by unfold_set; exists k_b; rewrite /c1_b; lia.
   (* c1_a := r1 + k_a*m1 with c2 ≤ c1_a < c2 + m1 < 2*c2. *)
   pose k_a := (c2 - r1 + m1 - 1) / m1.
@@ -783,7 +773,7 @@ Proof.
     have := Z.mod_pos_bound (c2 - r1 + m1 - 1) m1 Hm1. nia. }
   have Hc1a_ubound : c1_a < 2 * c2 by lia.
   have Hc1a_pos : 0 < c1_a by lia.
-  have Hc1a_in : c1_a ∈ γ[cong_ad] (r1, m1)
+  have Hc1a_in : c1_a ∈ γ[cong_ad] (mk_cong r1 m1 Hm1ge)
     by unfold_set; exists k_a; rewrite /c1_a; lia.
   apply: WithBottom.BestAbstraction_NotBot.
   - (* Non-empty: 0 ∈ partial set via Z.quot c1_b c2 = 0. *)
@@ -793,10 +783,11 @@ Proof.
     apply: Z.div_small. lia.
   - split.
     + move=> c _. unfold_set. exact: Z.divide_1_l.
-    + move=> [r' m'] HS.
+    + move=> [[r' m'] Hm'] HS.
       have H0_in : 0 ∈ collecting_binary_forward_partial
                          is_nonzero Z.quot
-                         (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, m2)).
+                         (γ[cong_ad] (mk_cong r1 m1 Hm1ge))
+                         (γ[cong_ad] (mk_cong r2 m2 Hm2ge)).
       { exists c1_b, c2.
         split; [exact Hc1b_in|].
         split; [exact Hc2_in|]. split; [exact Hc2_ne|].
@@ -804,7 +795,8 @@ Proof.
         apply: Z.div_small. lia. }
       have H1_in : 1 ∈ collecting_binary_forward_partial
                          is_nonzero Z.quot
-                         (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, m2)).
+                         (γ[cong_ad] (mk_cong r1 m1 Hm1ge))
+                         (γ[cong_ad] (mk_cong r2 m2 Hm2ge)).
       { exists c1_a, c2.
         split; [exact Hc1a_in|].
         split; [exact Hc2_in|]. split; [exact Hc2_ne|].
@@ -819,47 +811,41 @@ Proof.
       exact: H0'.
 Qed.
 
-(** Any sign of m1 (nonzero): reduce m1 < 0 to m1 > 0 via γ-symmetry. *)
-Lemma cong_quot_best_nonconstant_divisor_m1_nz (r1 m1 r2 m2 : Z) :
-  m2 <> 0 -> m1 <> 0 ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (0, 1))
+(** [m1 > 0] is the whole nonconstant-divisor case once moduli are
+    non-negative: no negative-[m1] branch is left to reduce. *)
+Lemma cong_quot_best_nonconstant_divisor_m1_nz (r1 m1 r2 m2 : Z)
+      (Hm1ge : 0 <= m1) (Hm2ge : 0 <= m2) :
+  m2 <> 0 -> 0 < m1 ->
+  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot top_cong)
     (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, m2))).
+       (γ[cong_ad] (mk_cong r1 m1 Hm1ge))
+       (γ[cong_ad] (mk_cong r2 m2 Hm2ge))).
 Proof.
   move=> Hm2 Hm1.
-  case: (Z_lt_le_dec 0 m1) => Hm1_sgn.
-  - exact: cong_quot_best_nonconstant_divisor_m1_pos.
-  - have Hmm1 : 0 < -m1 by lia.
-    apply: best_abstraction_equiv;
-      last (setoid_rewrite (cong_gamma_sym_m r1 m1) at 1; reflexivity).
-    exact: cong_quot_best_nonconstant_divisor_m1_pos _ _ _ _ Hm2 Hmm1.
+  exact: cong_quot_best_nonconstant_divisor_m1_pos.
 Qed.
 
 (** 0 is always in the partial quot set when m1 = 0 and m2 ≠ 0:
     pick any nonzero c2 ∈ γ(r2, m2) of magnitude greater than |r1|, and
     Z.quot r1 c2 = 0. *)
-Lemma zero_in_quot_set_m1_zero r1 r2 m2 :
-  m2 <> 0 ->
+Lemma zero_in_quot_set_m1_zero r1 r2 m2 (Hm2ge : 0 <= m2) (Hm2p : 0 < m2) :
   0 ∈ collecting_quot
-        (γ[cong_ad] (r1, 0)) (γ[cong_ad] (r2, m2)).
+        (γ[cong_ad] (singleton r1))
+        (γ[cong_ad] (mk_cong r2 m2 Hm2ge)).
 Proof.
-  move=> Hm2.
-  have Hm2_abs : 1 <= Z.abs m2.
-  { have := Z.abs_nonneg m2. case: (Z.abs_spec m2); lia. }
-  have Hsgn_mul : Z.sgn m2 * m2 = Z.abs m2 by have := Z.abs_sgn m2; nia.
+  move=> //.
   pose A := Z.abs r1 + Z.abs r2 + 1.
-  pose c2 := r2 + A * Z.sgn m2 * m2.
+  pose c2 := r2 + A * m2.
   have HA : 1 <= A.
   { rewrite /A. have := Z.abs_nonneg r1. have := Z.abs_nonneg r2. lia. }
-  have Hr2_abs : - Z.abs r2 <= r2 by case: (Z.abs_spec r2); lia.
-  have Hc2_eq : c2 = r2 + A * Z.abs m2 by rewrite /c2; nia.
-  have Hc2_bounds : Z.abs r1 + 1 <= c2 by rewrite Hc2_eq /A; nia.
+  have Hc2_bounds : Z.abs r1 + 1 <= c2.
+  { rewrite /c2. have := Z.abs_nonneg r1. have := Z.abs_nonneg r2. nia. }
   have Hr1_abs : Z.abs r1 >= 0 by have := Z.abs_nonneg r1; lia.
   have Hc1_abs : - Z.abs r1 <= r1 <= Z.abs r1 by case: (Z.abs_spec r1); lia.
   have Hc2_pos : 0 < c2 by lia.
   have Hc2_ne : c2 <> 0 by lia.
-  have Hc2_in : c2 ∈ γ[cong_ad] (r2, m2)
-    by unfold_set; exists (A * Z.sgn m2); rewrite /c2; ring.
+  have Hc2_in : c2 ∈ γ[cong_ad] (mk_cong r2 m2 Hm2ge)
+    by unfold_set; exists A; rewrite /c2; ring.
   exists r1, c2. split; [by exists 0; lia|].
   split; [exact Hc2_in|]. split; [exact Hc2_ne|].
   apply/Z.quot_small_iff => //.
@@ -869,13 +855,15 @@ Qed.
 
 (** Best abstraction for the m1 = 0 case (any r1), using the refined
     [cong_quot] result [(0, quot_gcd_compute r1 r2 m2)]. *)
-Lemma cong_quot_best_m1_zero r1 r2 m2 (Hm2 : m2 <> 0) :
+Lemma cong_quot_best_m1_zero r1 r2 m2 (Hm2ge : 0 <= m2) (Hm2p : 0 < m2) :
   BestAbstraction (A:=WithBottom.ad cong_ad)
-    (WithBottom.NotBot (0, quot_gcd_compute r1 r2 m2 Hm2))
+    (WithBottom.NotBot (mk_cong 0 (quot_gcd_compute r1 r2 m2 Hm2p)
+                                (quot_gcd_compute_nonneg r1 r2 m2 Hm2p)))
     (collecting_quot
-       (γ[cong_ad] (r1, 0)) (γ[cong_ad] (r2, m2))).
+       (γ[cong_ad] (singleton r1))
+       (γ[cong_ad] (mk_cong r2 m2 Hm2ge))).
 Proof.
-  set m := quot_gcd_compute r1 r2 m2 Hm2.
+  set m := quot_gcd_compute r1 r2 m2 Hm2p.
   split.
   - (* Overapproximates *)
     move=> c0 [c1 [c2 [Hc1 [Hc2 [Hne Hd]]]]].
@@ -885,13 +873,13 @@ Proof.
     have [j Hj] : (m | Z.quot c1 c2).
     { rewrite Hc1_eq. apply: quot_gcd_compute_divides => //. }
     by exists j; lia.
-  - move=> [|[r' m']] Ha'.
+  - move=> [|[ [r' m'] Hm' ]] Ha'.
     + (* a' = Bot: contradicted by 0 ∈ S *)
-      exfalso. have H0 := zero_in_quot_set_m1_zero r1 r2 m2 Hm2.
+      exfalso. have H0 := zero_in_quot_set_m1_zero r1 r2 m2 Hm2ge Hm2p.
       have := Ha' _ H0. by rewrite propset_elem_of_iff.
     + simpl. split.
       * (* m' | m *)
-        have H0 := zero_in_quot_set_m1_zero r1 r2 m2 Hm2.
+        have H0 := zero_in_quot_set_m1_zero r1 r2 m2 Hm2ge Hm2p.
         have := Ha' _ H0. unfold_set => [[j Hj]].
         (* Hj : 0 - r' = j * m'. So m' | r'. *)
         have Hmr' : (m' | r') by exists (-j); lia.
@@ -899,22 +887,23 @@ Proof.
         move=> c Hc_in Hc_nz.
         have Hin : Z.quot r1 c ∈
           collecting_quot
-            (γ[cong_ad] (r1, 0)) (γ[cong_ad] (r2, m2)).
+            (γ[cong_ad] (singleton r1))
+            (γ[cong_ad] (mk_cong r2 m2 Hm2ge)).
         { exists r1, c. split; [by exists 0; lia|].
           split; [exact Hc_in|]. split; [exact Hc_nz | reflexivity]. }
         have := Ha' _ Hin. unfold_set => [[j2 Hj2]].
         case: Hmr' => [l Hl].
         exists (j2 + l). lia.
       * (* m' | 0 - r' = -r' *)
-        have H0 := zero_in_quot_set_m1_zero r1 r2 m2 Hm2.
+        have H0 := zero_in_quot_set_m1_zero r1 r2 m2 Hm2ge Hm2p.
         have := Ha' _ H0. by unfold_set => [[j Hj]]; exists j; lia.
 Qed.
 
-Lemma cong_quot_best_const_neg r1 m1 r2 :
+Lemma cong_quot_best_const_neg r1 m1 r2 (Hm1 : 0 <= m1) :
   r2 < 0 -> ~(r2 | m1) ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (0, 1))
+  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot top_cong)
     (collecting_quot
-       (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, 0))).
+       (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))).
 Proof.
   move=> Hr2 Hnd.
   have Hr2_ne : r2 <> 0 by lia.
@@ -924,10 +913,10 @@ Proof.
   (* Build set equivalence: divisor r2 ↔ dividend-flip to -r2. *)
   have Hset :
     collecting_quot
-      (γ[cong_ad] (r1, m1)) (γ[cong_ad] (r2, 0))
+      (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))
     ⊆⊇
     collecting_quot
-      (γ[cong_ad] (-r1, m1)) (γ[cong_ad] (-r2, 0)).
+      (γ[cong_ad] (mk_cong (-r1) m1 Hm1)) (γ[cong_ad] (singleton (-r2))).
   { split.
     - move=> c [c2 [c1 [Ha [Hb [Hne Hd]]]]].
       exists (-c2), (-c1).
@@ -950,7 +939,7 @@ Proof.
         rewrite -(Z.quot_opp_opp (-c2) (-c1) Hne').
         by rewrite !Z.opp_involutive. }
   apply: best_abstraction_equiv; last by symmetry; exact: Hset.
-  exact: cong_quot_best_const_pos _ _ _ Hr2' Hnd'.
+  exact: (cong_quot_best_const_pos (-r1) m1 (-r2) Hm1 Hr2' Hnd').
 Qed.
 
 (** Aggregate: [cong_quot] is a best abstraction for [Z.quot] under
@@ -967,21 +956,27 @@ Lemma cong_quot_best :
     (collecting_quot).
 Proof.
   move=> a2 a1.
-  move: a2 a1 => [r1 m1] [r2 m2].
-  rewrite /cong_quot.
-  case: (Z.eq_dec m2 0) => Hm2.
-  - (* m2 = 0: constant divisor. *)
+  move: a2 a1 => [[r1 m1] Hm1ge] [[r2 m2] Hm2ge].
+  cbn [snd] in Hm1ge, Hm2ge.
+  rewrite /cong_quot. cbn [proj1_sig proj2_sig].
+  case: (Z.eq_dec m2 0) => Hm2z.
+  - (* m2 = 0: constant divisor. [Hm2ge] mentions [m2], so it is
+       generalised before the substitution. *)
+    move: Hm2ge. rewrite Hm2z => Hm2ge.
     case: (Z.eq_dec r2 0) => Hr2.
-    + move: Hr2 => ->. rewrite Hm2. exact: cong_quot_best_divisor_zero.
+    + move: Hr2 => ->. exact: (cong_quot_best_divisor_zero _ _ Hm1ge).
     + case Hcond : ((m1 =? 0) || (divisible m1 r2 Hr2 && divisible r1 r2 Hr2)).
       * (* const_divides *)
-        rewrite Hm2. apply: cong_quot_best_const_divides => //.
-        move: Hcond => /orP [/Z.eqb_eq ->|/andP [/Z.eqb_eq Hmm /Z.eqb_eq Hrm]].
-        -- by left.
-        -- right. split; by apply/Z.mod_divide.
+        have Hdvd : (r2 | m1) := const_divides_modulus_div r1 m1 r2 Hr2 Hcond.
+        have Hdivs : m1 = 0 \/ (r2 | r1).
+        { move: Hcond => /orP [/Z.eqb_eq ->|/andP [/Z.eqb_eq Hmm /Z.eqb_eq Hrm]].
+          -- by left.
+          -- right. by apply/Z.mod_divide. }
+        exact: (cong_quot_best_const_divides r1 m1 r2 Hm1ge Hdvd Hr2 Hdivs).
       * (* top: extract m1 ≠ 0 and NOT(r2|m1 ∧ r2|r1). *)
-        have Hm1 : m1 <> 0.
+        have Hm1nz : m1 <> 0.
         { move=> H. move: Hcond. by rewrite H /=. }
+        have Hm1p : 0 < m1 by lia.
         have Hcond2 : ~((r2 | m1) /\ (r2 | r1)).
         { move=> [Hd1 Hd2]. move: Hcond.
           have Hb1 : m1 mod r2 = 0 by apply/Z.mod_divide.
@@ -993,23 +988,27 @@ Proof.
            have Hnd : ~(r2 | m1).
            { move=> H. apply: Hmm. by apply/Z.mod_divide. }
            case: (Z_lt_le_dec 0 r2) => Hr2sgn.
-           ++ rewrite Hm2. exact: cong_quot_best_const_pos.
+           ++ exact: (cong_quot_best_const_pos _ _ _ Hm1ge).
            ++ have Hr2lt : r2 < 0 by lia.
-              rewrite Hm2. exact: cong_quot_best_const_neg.
-        -- (* r2 | m1 ∧ r2 ∤ r1 (must hold since const_divides failed): const_divides_ndr1 *)
+              exact: (cong_quot_best_const_neg _ _ _ Hm1ge).
+        -- (* r2 | m1 ∧ r2 ∤ r1: const_divides_ndr1 *)
            move/Z.eqb_eq: Hdiv_m1 => Hmm.
            have Hdiv_m1' : (r2 | m1) by apply/Z.mod_divide.
            have Hdiv_r1 : ~(r2 | r1).
            { move=> H. exact: Hcond2 (conj Hdiv_m1' H). }
            case: (Z_lt_le_dec 0 r2) => Hr2sgn.
-           ++ rewrite Hm2. exact: cong_quot_best_const_divides_ndr1_pos.
+           ++ exact: cong_quot_best_const_divides_ndr1_m1_pos.
            ++ have Hr2lt : r2 < 0 by lia.
-              rewrite Hm2. exact: cong_quot_best_const_divides_ndr1_neg.
-  - (* m2 ≠ 0: gcd case or top. *)
+              exact: (cong_quot_best_const_divides_ndr1_neg _ _ _ Hm1ge).
+  - (* m2 ≠ 0: gcd case or top. The [0 < m2] the gcd case needs is the
+       obligation [cong_quot] already carries, so it is left to unification. *)
     case Hm1 : (m1 =? 0).
-    + move/Z.eqb_eq: Hm1 => ->. exact: (cong_quot_best_m1_zero r1 r2 m2 Hm2).
-    + move/Z.eqb_neq: Hm1 => Hm1.
-      exact: cong_quot_best_nonconstant_divisor_m1_nz.
+    + move: Hm1ge. move/Z.eqb_eq: Hm1 => ->. move=> Hm1ge.
+      exact: (cong_quot_best_m1_zero r1 r2 m2 Hm2ge).
+    + move/Z.eqb_neq: Hm1 => Hm1nz.
+      have Hm1p : 0 < m1 by lia.
+      exact: (cong_quot_best_nonconstant_divisor_m1_nz r1 m1 r2 m2 Hm1ge Hm2ge
+                Hm2z Hm1p).
 Qed.
 
 (** * Constant divisor on a dividend set of definite sign.
@@ -1092,12 +1091,18 @@ Qed.
     has to divide [k] into an arbitrary bound, which is what
     [cong_alpha_modulus_divide] (ZCongruenceTheory.v) does, and through it
     [Z.gauss]. Only the pullback half has a caller today. *)
-Lemma cong_alpha_affine_iff (k a r m : Z) (S T : ℘ Z) :
+Lemma cong_alpha_affine_iff (k a r m M : Z) (Hmge : 0 <= m) (HMge : 0 <= M)
+      (HM : M = Z.abs k * m) (S T : ℘ Z) :
   k <> 0 ->
   (forall x, x ∈ S <-> exists y, y ∈ T /\ x = k * y + a) ->
-  (IsAlpha (A:=cong_ad) (k * r + a, k * m) S <-> IsAlpha (A:=cong_ad) (r, m) T).
+  (IsAlpha (A:=cong_ad) (mk_cong (k * r + a) M HMge) S <->
+   IsAlpha (A:=cong_ad) (mk_cong r m Hmge) T).
 Proof.
-  move=> Hk HST. split.
+  move=> Hk HST.
+  (* [M] and [k·m] are associates: every step below reads the modulus
+     through divisibility, so only the cofactor's sign changes with [k]'s. *)
+  have Habs_nz : Z.abs k <> 0 by case: (Z.abs_spec k); lia.
+  split.
   - (* pullback *)
     move=> Ha.
     apply/is_alpha_iff_best_abstraction; apply/best_abstraction_iff; split.
@@ -1105,42 +1110,67 @@ Proof.
       move=> y Hy.
       have HxS : k * y + a ∈ S by apply/HST; exists y.
       have [j Hj] := is_alpha_overapproximates _ _ Ha _ HxS.
-      by exists j; apply: (Z.mul_reg_l _ _ k Hk); lia.
+      case: (Z.abs_spec k) => [[_ Habs]|[_ Habs]]; rewrite Habs in HM;
+        [exists j | exists (-j)]; apply: (Z.mul_reg_l _ _ k Hk);
+        rewrite HM in Hj; lia.
     + (* optimality: multiply a bound on [T] into a bound on [S] *)
-      move=> [r' m'] Hover'.
-      have Hpull : S ⊆ γ[cong_ad] (k * r' + a, k * m').
+      move=> [[r' m'] Hm'] Hover'. cbn [snd] in Hm'.
+      have HMk' : 0 <= Z.abs k * m' by have := Z.abs_nonneg k; nia.
+      have Hpull : S ⊆ γ[cong_ad] (mk_cong (k * r' + a) (Z.abs k * m') HMk').
       { move=> x /HST [y [Hy ->]].
-        by have [j Hj] := Hover' y Hy; exists j; lia. }
+        have [j Hj] := Hover' y Hy.
+        have [Hkabs|Hkabs] : Z.abs k = k \/ Z.abs k = -k
+          by case: (Z.abs_spec k); lia.
+        - exists j. nia.
+        - exists (-j). nia. }
       have [[s Hs] [t Ht]] := proj1 (Ha _) Hpull.
-      by split; [exists s | exists t]; apply: (Z.mul_reg_l _ _ k Hk); lia.
+      split.
+      * exists s. apply: (Z.mul_reg_l _ _ (Z.abs k) Habs_nz). nia.
+      * have [Hkabs|Hkabs] : Z.abs k = k \/ Z.abs k = -k
+          by case: (Z.abs_spec k); lia.
+        -- exists t. apply: (Z.mul_reg_l _ _ k Hk). nia.
+        -- exists (-t). apply: (Z.mul_reg_l _ _ k Hk). nia.
   - (* forward *)
-    move=> Ha [r' m']. rewrite /order. split; last first.
+    move=> Ha [[r' m'] Hm']. cbn [snd] in Hm'. rewrite /order. split; last first.
     + (* over-approximation: shift a bound on [S] back through the map *)
       move=> [Hmod Hres] x /HST [y [Hy ->]].
       have [i Hi] := is_alpha_overapproximates _ _ Ha y Hy.  (* y - r = i·m *)
-      have [j Hj] := Hmod.                                   (* k·m = j·m' *)
+      have [j Hj] := Hmod.                                   (* M = j·m' *)
       have [l Hl] := Hres.                                   (* k·r + a - r' = l·m' *)
-      exists (i * j + l).
-      have Hik : k * (y - r) = k * (i * m) by rewrite Hi.
-      have Hij : i * (k * m) = i * (j * m') by rewrite Hj.
-      lia.
+      have [Hkabs|Hkabs] : Z.abs k = k \/ Z.abs k = -k
+        by case: (Z.abs_spec k); lia.
+      * exists (i * j + l).
+        have Hik : k * (y - r) = k * (i * m) by rewrite Hi.
+        have Hij : i * M = i * (j * m') by rewrite Hj.
+        nia.
+      * exists (- (i * j) + l).
+        have Hik : k * (y - r) = k * (i * m) by rewrite Hi.
+        have Hij : i * M = i * (j * m') by rewrite Hj.
+        nia.
     + (* optimality: divide [k] into the arbitrary bound (r', m') *)
       move=> Hsub.
-      apply: (alpha_non_empty_witness (r, m) T Ha) => -[b Hb].
+      apply: (alpha_non_empty_witness (mk_cong r m Hmge) T Ha) => -[b Hb].
       have HbS : k * b + a ∈ S by apply/HST; exists b.
       have [i Hi] : (m' | k * b + a - r') by move: (Hsub _ HbS).
       have Hmk : (m' | m * k).
-      { apply/(cong_alpha_modulus_divide r m b k m' T Ha Hb) => y Hy.
+      { apply/(cong_alpha_modulus_divide r m b k m' Hmge Hm' T Ha Hb) => y Hy.
         have HyS : k * y + a ∈ S by apply/HST; exists y.
         have [j Hj] : (m' | k * y + a - r') by move: (Hsub _ HyS).
         by exists (j - i); lia. }
       have [t Ht] := is_alpha_overapproximates _ _ Ha b Hb.   (* b - r = t·m *)
       have [l Hl] := Hmk.                                     (* m·k = l·m' *)
-      split; first by rewrite Z.mul_comm.
-      exists (i - t * l).
-      have Htk : k * (b - r) = k * (t * m) by rewrite Ht.
-      have Htl : t * (m * k) = t * (l * m') by rewrite Hl.
-      lia.
+      have [Hkabs|Hkabs] : Z.abs k = k \/ Z.abs k = -k
+        by case: (Z.abs_spec k); lia.
+      * split; first by exists l; rewrite HM Hkabs; lia.
+        exists (i - t * l).
+        have Htk : k * (b - r) = k * (t * m) by rewrite Ht.
+        have Htl : t * (m * k) = t * (l * m') by rewrite Hl.
+        lia.
+      * split; first by exists (-l); rewrite HM Hkabs; lia.
+        exists (i - t * l).
+        have Htk : k * (b - r) = k * (t * m) by rewrite Ht.
+        have Htl : t * (m * k) = t * (l * m') by rewrite Hl.
+        lia.
 Qed.
 
 (** The rule itself: a constant divisor [d] whose value divides the
@@ -1155,16 +1185,19 @@ Qed.
     is how it survives the sign change γ of a congruence always contains.
     Here the sign hypothesis does that job instead, and [d | r] is not
     needed. *)
-Lemma cong_quot_const_sign_alpha_complete (b m d : Z) (S2 S1 : ℘ Z) :
-  d <> 0 -> (d | m) ->
+Lemma cong_quot_const_sign_alpha_complete (b m d : Z) (Hmge : 0 <= m)
+      (Hd : d <> 0) (S2 S1 : ℘ Z) :
+  (d | m) ->
   b ∈ S2 ->
   (forall z, z ∈ S2 -> 0 <= z) \/ (forall z, z ∈ S2 -> z <= 0) ->
-  IsAlpha (A:=cong_ad) (b, m) S2 ->
+  IsAlpha (A:=cong_ad) (mk_cong b m Hmge) S2 ->
   (forall z, z ∈ S1 <-> z = d) ->
-  IsAlpha (A:=cong_ad) (Z.quot b d, Z.quot m d)
+  IsAlpha (A:=cong_ad)
+    (mk_cong (quot_non_zero b d Hd) (modulus_quot m d Hd)
+             (Z.abs_nonneg _))
     (collecting_quot S2 S1).
 Proof.
-  move=> Hd Hdm Hb Hsign Ha HS1.
+  move=> Hdm Hb Hsign Ha HS1.
   have [q Hq] := Hdm.
   have Hqd : Z.quot m d = q by rewrite Hq Z.quot_mul.
   set c := Z.quot b d.
@@ -1193,9 +1226,15 @@ Proof.
       have Hd'd : d' = d := proj1 (HS1 d') Hd'.
       have Hinv := Hshift x' Hx'.
       by rewrite -Heq Hd'd -Hinv. }
-  rewrite Hqd -/c.
-  apply/(cong_alpha_affine_iff d (b - d * c) c q S2 T Hd Hbij).
+  (* The emitted modulus is [±(m ÷ d)]; [|d|] times it is [m] whichever
+     sign [d] has, which is the form [cong_alpha_affine_iff] wants. *)
+  have HM : m = Z.abs d * modulus_quot m d Hd.
+  { rewrite /modulus_quot /Primitives.quot_non_zero Hqd.
+    case: (Z.ltb_spec d 0) => Hdlt.
+    - rewrite (Z.abs_neq d ltac:(lia)). nia.
+    - rewrite (Z.abs_eq d ltac:(lia)). nia. }
+  apply/(cong_alpha_affine_iff d (b - d * c) c (modulus_quot m d Hd) m
+           (Z.abs_nonneg _) Hmge HM S2 T Hd Hbij).
   have -> : d * c + (b - d * c) = b by lia.
-  have -> : d * q = m by lia.
   exact: Ha.
 Qed.

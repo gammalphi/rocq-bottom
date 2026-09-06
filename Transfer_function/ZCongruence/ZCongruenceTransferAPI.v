@@ -31,20 +31,20 @@ Open Scope Z_scope.
 
 Lemma cong_le_non_bottom (a b : zcongruence) : cong_le a b <> QBottom.
 Proof.
-  move: a b => [r1 m1] [r2 m2].
-  move: (gamma_non_empty (r1, m1)) => [ca Hca].
-  move: (gamma_non_empty (r2, m2)) => [cb Hcb].
+  move: a b => [[r1 m1] Hm1] [[r2 m2] Hm2].
+  move: (gamma_non_empty (mk_cong r1 m1 Hm1)) => [ca Hca].
+  move: (gamma_non_empty (mk_cong r2 m2 Hm2)) => [cb Hcb].
   apply/QuadrivalentTheory.non_bottom_non_empty. exists (Z.leb ca cb).
-  apply: (proj2 (cong_le_exact r1 m1 r2 m2)). by exists ca, cb.
+  apply: (proj2 (cong_le_exact r1 m1 r2 m2 Hm1 Hm2)). by exists ca, cb.
 Qed.
 
 Lemma cong_eqb_non_bottom (a b : zcongruence) : cong_eqb a b <> QBottom.
 Proof.
-  move: a b => [r1 m1] [r2 m2].
-  move: (gamma_non_empty (r1, m1)) => [ca Hca].
-  move: (gamma_non_empty (r2, m2)) => [cb Hcb].
+  move: a b => [[r1 m1] Hm1] [[r2 m2] Hm2].
+  move: (gamma_non_empty (mk_cong r1 m1 Hm1)) => [ca Hca].
+  move: (gamma_non_empty (mk_cong r2 m2 Hm2)) => [cb Hcb].
   apply/QuadrivalentTheory.non_bottom_non_empty. exists (Z.eqb ca cb).
-  apply: (proj2 (cong_eqb_exact r1 m1 r2 m2)). by exists ca, cb.
+  apply: (proj2 (cong_eqb_exact r1 m1 r2 m2 Hm1 Hm2)). by exists ca, cb.
 Qed.
 
 (** * Forward (abstract) transfer functions. *)

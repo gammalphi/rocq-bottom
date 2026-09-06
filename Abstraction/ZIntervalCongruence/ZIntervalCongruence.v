@@ -12,6 +12,8 @@
 
 From Stdlib Require Import ZArith Bool.
 Require Import AbstractionCombination ZInterval ZCongruence.
+(* [base] for the [`x] notation on [proj1_sig]. *)
+Require Import base.
 
 Open Scope Z_scope.
 
@@ -74,19 +76,21 @@ Definition snap_high (h : WithTop.with_top Z) (r m' : Z) : WithTop.with_top Z :=
     lift the singleton into the congruence. No emptiness test: when the
     snapped bounds cross, the pair [((l, h), _)] with [l > h] is already
     [is_bottom], which is a predicate on the interval alone. *)
-Definition build_snapped (l h : WithTop.with_top Z) (r m' : Z) : t :=
+Definition build_snapped (l h : WithTop.with_top Z) (r m' : Z)
+           (Hm' : 0 <= m') : t :=
   match l, h with
   | WithTop.NotTop lz, WithTop.NotTop hz =>
       if Z.eqb lz hz
         then singleton lz
-        else ((l, h), (r, m'))
-  | _, _ => ((l, h), (r, m'))
+        else ((l, h), ZCongruence.mk_cong r m' Hm')
+  | _, _ => ((l, h), ZCongruence.mk_cong r m' Hm')
   end.
 
 (** The [m ≠ 0] rule, shared by [reduce_ne] and [reduce]. [m'] is the
-    modulus already made positive by the caller. *)
-Definition reduce_snap (l h : WithTop.with_top Z) (r m' : Z) : t :=
-  build_snapped (snap_low l r m') (snap_high h r m') r m'.
+    modulus, non-negative by the carrier invariant. *)
+Definition reduce_snap (l h : WithTop.with_top Z) (r m' : Z)
+           (Hm' : 0 <= m') : t :=
+  build_snapped (snap_low l r m') (snap_high h r m') r m' Hm'.
 
 (** Reduction of a γ-non-empty argument. Neither of [reduce]'s emptiness
     tests is performed: both are provably dead here, and the total forward
@@ -100,9 +104,8 @@ Definition reduce_ne (p : t) : t :=
   let (l,h) := i in
   match ZCongruence.is_singleton c with
   | Some r => (ZInterval.singleton r, c)
-  | None => let (r, m) := c in
-      (* Note: [Z.abs] could be removed if congruence guaranteed m >= 0. *)
-      reduce_snap l h r (Z.abs m)
+  | None =>
+      let '(exist _ (r, m) Hm) := c in reduce_snap l h r m Hm
   end.
 
 (** Reduction of an arbitrary element. Only the [m = 0] branch differs from
@@ -114,7 +117,6 @@ Definition reduce (p : t) : t :=
   match ZCongruence.is_singleton c with
   | Some r =>
       if itv_gammab (l, h) r then (ZInterval.singleton r, c) else bottom
-  | None => let (r, m) := c in
-      (* Note: [Z.abs] could be removed if congruence guaranteed m >= 0. *)
-      reduce_snap l h r (Z.abs m)
+  | None =>
+      let '(exist _ (r, m) Hm) := c in reduce_snap l h r m Hm
   end.

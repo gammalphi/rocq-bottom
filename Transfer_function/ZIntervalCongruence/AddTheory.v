@@ -20,7 +20,7 @@ Require Import ssreflect ssrbool.
 Require Import
   base Abstraction AbstractLattice
   AbstractionCombination
-  ZInterval ZIntervalTheory ZCongruenceTheory
+  ZInterval ZIntervalTheory ZCongruence ZCongruenceTheory
   ZIntervalCongruenceTheory
   Transfer_function.ZInterval.ZIntervalOps
   Transfer_function.ZInterval.AddTheory
@@ -50,7 +50,7 @@ Qed.
 
 (** Best-abstraction split over the plain product, directly via
     [Conjunction.is_alpha_pair_iff] — no [CollapsedBottom] hops. *)
-Lemma prod_is_alpha_split (i : interval) (c : Z * Z) (S : ℘ Z) :
+Lemma prod_is_alpha_split (i : interval) (c : zcongruence) (S : ℘ Z) :
   IsAlpha (A:=rawzic) (i, c) S <->
   IsAlpha (A:=itv) i S /\ IsAlpha (A:=cong_ad) c S.
 Proof. exact: (Conjunction.is_alpha_pair_iff itv cong_ajsl i c S). Qed.
@@ -192,12 +192,12 @@ Definition quad_set : ℘ Z := {[ x | x = 0 \/ x = 3 \/ x = 8 \/ x = 11 ]}.
     also admits [1]: the interval contains [0] and [11] hence (by
     [itv_convex]) the whole of [[0,11] ∋ 1]; and the modulus divides both
     [3] and [8], hence [gcd 3 8 = 1], so the congruence class is all of ℤ. *)
-Lemma quad_enclosure_has_1 (i : interval) (c : Z * Z) :
+Lemma quad_enclosure_has_1 (i : interval) (c : zcongruence) :
   quad_set ⊆ γ[rawzic] (i, c) -> (1:Z) ∈ γ[rawzic] (i, c).
 Proof.
-  case: i => l h. case: c => r m. move=> Hsub.
+  case: i => l h. case: c => [[r m] Hm]. move=> Hsub.
   have mem : forall k : Z, k = 0 \/ k = 3 \/ k = 8 \/ k = 11 ->
-              k ∈ γ[rawzic] ((l, h), (r, m)).
+              k ∈ γ[rawzic] ((l, h), mk_cong r m Hm).
   { move=> k Hk. apply: Hsub. rewrite /quad_set. by apply/propset_elem_of_iff. }
   have [H0i  H0c]  := mem 0  (or_introl eq_refl).
   have [H3i  H3c]  := mem 3  (or_intror (or_introl eq_refl)).
@@ -245,10 +245,10 @@ Qed.
     each an exact (two-point) representation. *)
 Definition op08 : nbzic :=
   interval_cong_elt 0 8 0 8
-    ltac:(lia) ltac:(by exists 0) ltac:(by exists 1) ltac:(lia).
+    ltac:(lia) ltac:(lia) ltac:(by exists 0) ltac:(by exists 1) ltac:(lia).
 Definition op03 : nbzic :=
   interval_cong_elt 0 3 0 3
-    ltac:(lia) ltac:(by exists 0) ltac:(by exists 1) ltac:(lia).
+    ltac:(lia) ltac:(lia) ltac:(by exists 0) ltac:(by exists 1) ltac:(lia).
 
 (** The collecting sum of the two operands is exactly [{0,3,8,11}]:
     [γ op08 = {0,8}], [γ op03 = {0,3}], and their pairwise sums exhaust

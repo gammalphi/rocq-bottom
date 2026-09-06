@@ -23,6 +23,7 @@ Require Import Quadrivalent.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import Stdlib.ZArith.ZArith.
 Require Import Stdlib.ZArith.Znumtheory.
+Require Import ZCongruence.
 Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Open Scope Z_scope.
@@ -35,7 +36,7 @@ Lemma cong_add_sound:
     (collecting_binary_forward Z.add).
 Proof.
   overapproximation_proof.
-  move: a2 a1 Hc2_in_a2 Hc1_in_a1 => [ra ma] [rb mb] Ha Hb.
+  move: a2 a1 Hc2_in_a2 Hc1_in_a1 => [[ra ma] Hma] [[rb mb] Hmb] Ha Hb.
   unfold_set in *. move: Hc0 => <-.
   replace (c2 + c1 - (ra + rb)) with ((c2 - ra) + (c1 - rb)) by lia.
   apply Z.divide_add_r.
@@ -50,7 +51,7 @@ Lemma cong_add_gamma_complete:
   binary_underapproximation cong_ad cong_ad cong_ad cong_add
     (collecting_binary_forward Z.add).
 Proof.
-  move=> [ra ma] [rb mb] c Hc.
+  move=> [[ra ma] Hma] [[rb mb] Hmb] c Hc.
   unfold_set in Hc. move: Hc => [k Hk].
   move: (Zis_gcd_bezout _ _ _ (Zgcd_is_gcd ma mb)) => [u v Huv].
   unfold_set.
@@ -73,33 +74,33 @@ Qed.
     hypothesis on [S2], [S1] is needed: where witnesses are required the
     goal [order ...] is decidable, so we argue by contradiction and
     extract them via [alpha_non_empty] (see the first branch). *)
-Lemma cong_add_alpha_complete (c2 c1 : Z * Z) (S2 S1 : ℘ Z) :
+Lemma cong_add_alpha_complete (c2 c1 : zcongruence) (S2 S1 : ℘ Z) :
   binary_alpha_complete cong_ad cong_ad cong_ad cong_add
     (collecting_binary_forward Z.add) c2 c1 S2 S1.
 Proof.
   rewrite /binary_alpha_complete => Ha2 Ha1 a.
   split.
   - (* T ⊆ γ a  ->  cong_add c2 c1 ⊑ a *)
-    move: a => [r m] HT.
+    move: a => [[r m] Hm] HT.
     (* The goal is [¬¬]-stable, so we may assume concrete witnesses
        s2 ∈ S2, s1 ∈ S1 (extracted via alpha_non_empty_witness). *)
     apply: (alpha_non_empty_witness c2 S2 Ha2) => -[s2 Hs2].
     apply: (alpha_non_empty_witness c1 S1 Ha1) => -[s1 Hs1].
     (* Every x ∈ S2 lands in γ(r - s1, m), via x + s1 ∈ T ⊆ γ(r,m). *)
-    have HS2 : S2 ⊆ γ[cong_ad] (r - s1, m).
+    have HS2 : S2 ⊆ γ[cong_ad] (mk_cong (r - s1) m Hm).
     { move=> x Hx.
-      have Hxs1 : (x + s1) ∈ γ[cong_ad] (r, m) by apply HT; exists x, s1.
+      have Hxs1 : (x + s1) ∈ γ[cong_ad] (mk_cong r m Hm) by apply HT; exists x, s1.
       unfold_set in Hxs1. move: Hxs1 => [k Hk]. by exists k; lia. }
-    have HS1 : S1 ⊆ γ[cong_ad] (r - s2, m).
+    have HS1 : S1 ⊆ γ[cong_ad] (mk_cong (r - s2) m Hm).
     { move=> x Hx.
-      have Hs2x : (s2 + x) ∈ γ[cong_ad] (r, m) by apply HT; exists s2, x.
+      have Hs2x : (s2 + x) ∈ γ[cong_ad] (mk_cong r m Hm) by apply HT; exists s2, x.
       unfold_set in Hs2x. move: Hs2x => [k Hk]. by exists k; lia. }
-    have Hc2 := proj1 (Ha2 (r - s1, m)) HS2.
-    have Hc1 := proj1 (Ha1 (r - s2, m)) HS1.
-    have Hs2s1 : (s2 + s1) ∈ γ[cong_ad] (r, m) by apply HT; exists s2, s1.
+    have Hc2 := proj1 (Ha2 (mk_cong (r - s1) m Hm)) HS2.
+    have Hc1 := proj1 (Ha1 (mk_cong (r - s2) m Hm)) HS1.
+    have Hs2s1 : (s2 + s1) ∈ γ[cong_ad] (mk_cong r m Hm) by apply HT; exists s2, s1.
     unfold_set in Hs2s1. move: Hs2s1 => [ks Hks].
-    move: c2 c1 Ha2 Ha1 Hc2 Hc1 => [r2 m2] [r1 m1] _ _.
-    rewrite /order /cong_add. move=> [Hm2 Hr2] [Hm1 Hr1]. split.
+    move: c2 c1 Ha2 Ha1 Hc2 Hc1 => [[r2 m2] _p2] [[r1 m1] _p1] _ _.
+    rewrite /order /cong_add. cbn [sval proj1_sig]. move=> [Hm2 Hr2] [Hm1 Hr1]. split.
     + by apply Z.gcd_greatest.
     + replace (r2 + r1 - r)
         with ((r2 - (r - s1)) + (r1 - (r - s2)) - (s2 + s1 - r)) by lia.
@@ -122,7 +123,7 @@ Lemma cong_opp_sound:
   unary_overapproximation cong_ad cong_ad cong_opp (collecting_forward Z.opp).
 Proof.
   overapproximation_proof.
-  move: a1 Hc1_in_a1 => [r m] Hc.
+  move: a1 Hc1_in_a1 => [[r m] Hm] Hc.
   unfold_set in *. move: Hc0 => <-.
   move: Hc => [k Hk]. exists (-k). lia.
 Qed.
@@ -130,7 +131,7 @@ Qed.
 Lemma cong_opp_gamma_complete:
   unary_underapproximation cong_ad cong_ad cong_opp (collecting_forward Z.opp).
 Proof.
-  move=> [r m] c. unfold_set. move=> [k Hk].
+  move=> [[r m] Hm] c. unfold_set. move=> [k Hk].
   exists (-c). split; [|lia].
   exists (-k). lia.
 Qed.
@@ -143,7 +144,7 @@ Qed.
     had soundness and exactness only. *)
 
 Lemma cong_opp_involutive (a : cong_ad) : cong_opp (cong_opp a) = a.
-Proof. by case: a => r m; rewrite /cong_opp Z.opp_involutive. Qed.
+Proof. case: a => [[r m] Hm]. by rewrite /cong_opp /mk_cong /= Z.opp_involutive. Qed.
 
 (** [cong_ad] has [ExactOrder], so monotonicity needs no work on the
     representation — unlike [interval_opp_monotone], which does. *)

@@ -1,7 +1,9 @@
 
-type zcongruence = Z.t * Z.t
+type zcongruence = (Z.t * Z.t)
 
 val singleton : Z.t -> zcongruence
+
+val top_cong : zcongruence
 
 val is_singleton : zcongruence -> Z.t option
 

@@ -814,23 +814,24 @@ Lemma dividend_witness_spec (a2 : ZIntervalCongruence.t) (b z : Z) :
   ((forall y, y ∈ γ[collapsbot_rawzic] a2 -> 0 <= y)
    \/ (forall y, y ∈ γ[collapsbot_rawzic] a2 -> y <= 0)).
 Proof.
-  case: a2 => [[l h] [r m]] Hz.
+  case: a2 => [[l h] [[r m] Hmge]] Hz.
+  cbn [snd] in Hmge.
   have [Hzi Hzc] := Hz.
   rewrite /dividend_witness /=.
   case Hm : (m =? 0) => //.
   move/Z.eqb_neq: Hm => Hm.
-  have Hma : 0 < Z.abs m by lia.
-  have Hzc' : (Z.abs m | z - r) by apply/Z.divide_abs_l.
+  have Hma : 0 < m by lia.
+  have Hzc' : (m | z - r) by exact: Hzc.
   case Hnn : (itv_positive_or_zerob (l, h)).
   - (* non-negative dividend: snap the low bound up onto the progression *)
     move: Hnn Hzi Hz; rewrite /itv_positive_or_zerob /=.
     case: l => [|lz] //= /Z.leb_le Hlz Hzi Hz Heq.
-    have Hb : b = snap_low_z lz r (Z.abs m) by case: Heq.
+    have Hb : b = snap_low_z lz r m by case: Heq.
     have Hlow : lz <= b by rewrite Hb; exact: snap_low_z_ge.
     have Hzlow : lz <= z by move: Hzi; unfold_set; simpl; lia.
     have Hbz : b <= z by rewrite Hb; exact: snap_low_z_smallest.
     split.
-    + split; last by rewrite Hb; apply/Z.divide_abs_l; exact: snap_low_z_cong.
+    + split; last by rewrite Hb; exact: snap_low_z_cong.
       by move: Hzi; case: h {Hz Heq} => [|hz];
          unfold_set; simpl in *; repeat split=> //; lia.
     + by left => y [Hyi _]; move: Hyi; unfold_set; simpl; lia.
@@ -838,12 +839,12 @@ Proof.
     (* non-positive dividend: snap the high bound down *)
     clear Hnn; move: Hnp Hzi Hz; rewrite /itv_negative_or_zerob /=.
     case: h => [|hz] //= /Z.leb_le Hhz Hzi Hz Heq.
-    have Hb : b = snap_high_z hz r (Z.abs m) by case: Heq.
+    have Hb : b = snap_high_z hz r m by case: Heq.
     have Hhigh : b <= hz by rewrite Hb; exact: snap_high_z_le.
     have Hzhigh : z <= hz by move: Hzi; unfold_set; simpl; lia.
     have Hzb : z <= b by rewrite Hb; exact: snap_high_z_largest.
     split.
-    + split; last by rewrite Hb; apply/Z.divide_abs_l; exact: snap_high_z_cong.
+    + split; last by rewrite Hb; exact: snap_high_z_cong.
       by move: Hzi; case: l {Hz Heq} => [|lz];
          unfold_set; simpl in *; repeat split=> //; lia.
     + by right => y [Hyi _]; move: Hyi; unfold_set; simpl; lia.
@@ -885,26 +886,30 @@ Lemma quot_cong_unopt_best_const (a2 a1 : ZIntervalCongruence.t) (z2 z1 d b : Z)
   IsAlpha (A:=cong_ad) (snd a2) (γ[collapsbot_rawzic] a2) ->
   ZInterval.is_singleton (fst a1) = Some d ->
   dividend_witness a2 = Some b ->
-  d <> 0 -> snd (snd a2) mod d = 0 ->
+  d <> 0 -> snd (proj1_sig (snd a2)) mod d = 0 ->
   IsAlpha (A:=cong_ad) (quot_cong_unopt a2 a1)
     (collecting_quot (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
 Proof.
   move=> Hz2 Hz1 Ha2 Hsing Hwit Hd Hmod.
   have [Hbmem Hsign] := dividend_witness_spec a2 b z2 Hz2 Hwit.
   have HS1 := const_divisor_set a1 d z1 Hsing Hz1.
-  have Hdm : (d | snd (snd a2)) by apply/Z.mod_divide.
+  have Hdm : (d | snd (proj1_sig (snd a2))) by apply/Z.mod_divide.
   (* move the residue onto the member [b] *)
-  have Ha2' : IsAlpha (A:=cong_ad) (b, snd (snd a2)) (γ[collapsbot_rawzic] a2).
-  { move: Ha2; case: a2 Hbmem Hsign {Hwit Hdm Hz2 Hmod} => [i [r m]] Hbmem Hsign /= Ha2.
-    exact: cong_alpha_shift_rep r m b _ Ha2 Hbmem. }
-  have Hm0 : (snd (snd a2) mod d =? 0) = true by apply/Z.eqb_eq.
+  have Ha2' : IsAlpha (A:=cong_ad)
+                (mk_cong b (snd (proj1_sig (snd a2))) (proj2_sig (snd a2)))
+                (γ[collapsbot_rawzic] a2).
+  { move: Ha2; case: a2 Hbmem Hsign {Hwit Hdm Hz2 Hmod}
+      => [i [[r m] Hmge]] Hbmem Hsign /= Ha2.
+    exact: cong_alpha_shift_rep r m b Hmge _ Ha2 Hbmem. }
+  have Hm0 : (snd (proj1_sig (snd a2)) mod d =? 0) = true by apply/Z.eqb_eq.
   rewrite /quot_cong_unopt Hsing Hwit.
   case: (Z.eq_dec d 0) => [Hd0|Hd'].
   - by move: Hd; rewrite Hd0.
   - rewrite Hm0 /=.
-    exact: cong_quot_const_sign_alpha_complete b (snd (snd a2)) d
+    exact: cong_quot_const_sign_alpha_complete b (snd (proj1_sig (snd a2))) d
+             (proj2_sig (snd a2)) Hd'
              (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)
-             Hd Hdm Hbmem Hsign Ha2' HS1.
+             Hdm Hbmem Hsign Ha2' HS1.
 Qed.
 
 Lemma quot_raw_best_const (a2 a1 : ZIntervalCongruence.t) (z2 z1 d b : Z) :
@@ -913,7 +918,7 @@ Lemma quot_raw_best_const (a2 a1 : ZIntervalCongruence.t) (z2 z1 d b : Z) :
   IsAlpha (A:=cong_ad) (snd a2) (γ[collapsbot_rawzic] a2) ->
   ZInterval.is_singleton (fst a1) = Some d ->
   dividend_witness a2 = Some b ->
-  d <> 0 -> snd (snd a2) mod d = 0 ->
+  d <> 0 -> snd (proj1_sig (snd a2)) mod d = 0 ->
   IsAlpha (A:=collapsbot_rawzic) (quot_raw a2 a1)
     (collecting_quot (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
 Proof.
@@ -1000,23 +1005,28 @@ Proof.
     rewrite /quot_cong_unopt Hsing Hwit.
     case: (Z.eq_dec d 0) => [Hd0|Hd].
     exact: Hfallback.
-    case Hmod : (negb (snd (snd (rd_car x)) mod d =? 0)).
+    case Hmod : (negb (snd (proj1_sig (snd (rd_car x))) mod d =? 0)).
     exact: Hfallback.
-    have Hmod0 : snd (snd (rd_car x)) mod d = 0.
+    have Hmod0 : snd (proj1_sig (snd (rd_car x))) mod d = 0.
     apply/Z.eqb_eq.
-    move: Hmod; rewrite /negb; case: (snd (snd (rd_car x)) mod d =? 0) => //.
+    move: Hmod; rewrite /negb;
+      case: (snd (proj1_sig (snd (rd_car x))) mod d =? 0) => //.
     have [Hbmem Hsign] := dividend_witness_spec (rd_car x) b c2 Hc2 Hwit.
     have HS1 := const_divisor_set (rd_car y) d c1 Hsing Hc1.
-    have Hdm : (d | snd (snd (rd_car x))) by apply/Z.mod_divide.
-    have Ha2' : IsAlpha (A:=cong_ad) (b, snd (snd (rd_car x)))
+    have Hdm : (d | snd (proj1_sig (snd (rd_car x)))) by apply/Z.mod_divide.
+    have Ha2' : IsAlpha (A:=cong_ad)
+                  (mk_cong b (snd (proj1_sig (snd (rd_car x))))
+                             (proj2_sig (snd (rd_car x))))
                   (γ[collapsbot_rawzic] (rd_car x)).
       move: (nb_cong_alpha x); case: (rd_car x) Hbmem Hsign
-        {Hwit Hdm Hc2 Hmod0} => [i [r m]] Hbmem Hsign /= Ha2.
-      exact: cong_alpha_shift_rep r m b _ Ha2 Hbmem.
-    have Halpha := cong_quot_const_sign_alpha_complete b (snd (snd (rd_car x))) d
+        {Hwit Hdm Hc2 Hmod0} => [i [[r m] Hmge]] Hbmem Hsign /= Ha2.
+      exact: cong_alpha_shift_rep r m b Hmge _ Ha2 Hbmem.
+    have Halpha := cong_quot_const_sign_alpha_complete b
+                     (snd (proj1_sig (snd (rd_car x)))) d
+                     (proj2_sig (snd (rd_car x))) Hd
                      (γ[collapsbot_rawzic] (rd_car x))
                      (γ[collapsbot_rawzic] (rd_car y))
-                     Hd Hdm Hbmem Hsign Ha2' HS1.
+                     Hdm Hbmem Hsign Ha2' HS1.
     rewrite /Primitives.quot_non_zero.
     exact: (is_alpha_overapproximates _ _ Halpha c Hc).
 Qed.
@@ -1032,14 +1042,14 @@ Qed.
     the answer degrades to [[-10,10]]: an interval alone can only claim
     that the divisors nearest zero are ∓1. *)
 Example quot_itv_envelope_cong_sharpens :
-  quot_itv_envelope ((WithTop.NotTop 0, WithTop.NotTop 10), (0, 5))
-                    ((WithTop.NotTop (-3), WithTop.NotTop 3), (1, 4))
+  quot_itv_envelope ((WithTop.NotTop 0, WithTop.NotTop 10), mk_cong 0 5 ltac:(lia))
+                    ((WithTop.NotTop (-3), WithTop.NotTop 3), mk_cong 1 4 ltac:(lia))
   = (WithTop.NotTop (-3), WithTop.NotTop 10).
 Proof. by []. Qed.
 
 Example quot_itv_envelope_interval_only :
-  quot_itv_envelope ((WithTop.NotTop 0, WithTop.NotTop 10), (0, 5))
-                    ((WithTop.NotTop (-3), WithTop.NotTop 3), (0, 1))
+  quot_itv_envelope ((WithTop.NotTop 0, WithTop.NotTop 10), mk_cong 0 5 ltac:(lia))
+                    ((WithTop.NotTop (-3), WithTop.NotTop 3), mk_cong 0 1 Z.le_0_1)
   = (WithTop.NotTop (-10), WithTop.NotTop 10).
 Proof. by []. Qed.
 
@@ -1066,7 +1076,7 @@ Proof. by case: x => [a0 m]; exact: (maximally_reduced_prod_nonempty a0 m). Qed.
 Lemma quot_final_best_const (x y : nbzic) (d b : Z) :
   ZInterval.is_singleton (fst (rd_car y)) = Some d ->
   dividend_witness (rd_car x) = Some b ->
-  d <> 0 -> snd (snd (rd_car x)) mod d = 0 ->
+  d <> 0 -> snd (proj1_sig (snd (rd_car x))) mod d = 0 ->
   BestAbstraction (A:=zic) (quot_final x y)
     (collecting_quot (γ[nbzic] x) (γ[nbzic] y)).
 Proof.
