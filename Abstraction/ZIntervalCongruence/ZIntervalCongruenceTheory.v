@@ -985,13 +985,22 @@ Qed.
 (** Component projections of [γ]: a concrete value of the pair lies in each
     half. (Casing [a] into a pair makes the product γ reduce to its
     intersection form, which then destructs.) *)
+(** γ of the product, on a *variable* pair. [Conjunction.gammaE] says the
+    same thing, but only of an explicit [(i, c)]: the product γ is a
+    destructuring [let], so it stays stuck until the operand is cased — and
+    casing is what a caller usually cannot do, the operand being fixed in the
+    goal and in the other hypotheses. *)
+Lemma rawzic_gammaE (a : rawzic) (c : Z) :
+  c ∈ γ[rawzic] a <-> c ∈ γ[itv] (fst a) /\ c ∈ γ[cong_ad] (snd a).
+Proof. case: a => ia ca. exact: (Conjunction.gammaE itv cong_ajsl c ia ca). Qed.
+
 Lemma gamma_fst_itv (a : rawzic) (c : Z) :
   c ∈ γ[rawzic] a -> c ∈ γ[itv] (fst a).
-Proof. case: a => [ia ca] [Hi _]. exact: Hi. Qed.
+Proof. by move/rawzic_gammaE => [Hi _]. Qed.
 
 Lemma gamma_snd_cong (a : rawzic) (c : Z) :
   c ∈ γ[rawzic] a -> c ∈ γ[cong_ad] (snd a).
-Proof. case: a => [ia ca] [_ Hc]. exact: Hc. Qed.
+Proof. by move/rawzic_gammaE => [_ Hc]. Qed.
 
 (* The [Z.add] transfer function (add / add_sound / add_alpha_complete)
    lives in Transfer_function/ZIntervalCongruence/AddTheory.v. *)
