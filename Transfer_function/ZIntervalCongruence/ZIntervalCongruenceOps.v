@@ -3,7 +3,8 @@
    extracted 1:1 to OCaml. Their proofs are in the matching [*Theory.v]
    files of this directory.
 
-   STATUS: add (AddTheory), rem (RemTheory), quot (QuotTheory),
+   STATUS: add / sub (AddTheory), mul (MulTheory), rem (RemTheory),
+   quot (QuotTheory), eqb / leb / ltb (CompareTheory),
    lor / land (BitwiseTheory).
 
    [quot_cong_unopt] is named for the [interval_quot_unopt] convention:
@@ -16,7 +17,9 @@ Require Import
   Abstraction AbstractLattice
   AbstractionCombination
   ZInterval
+  Quadrivalent
   ZCongruence ZIntervalCongruence ZIntervalCongruenceTheory
+  Transfer_function.Quadrivalent.QuadrivalentOps  (* [abs_negb], for ltb *)
   Transfer_function.ZInterval.ZIntervalOps
   Transfer_function.ZInterval.BitwiseOps
   Transfer_function.ZCongruence.ZCongruenceOps.
@@ -44,6 +47,17 @@ Definition sub_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
   (interval_sub i2 i1, cong_sub c2 c1).
+
+(** * Z.mul transfer function (raw).
+
+    Again component-wise and again already maximally reduced, on the same
+    argument: [interval_mul] and [cong_mul] are both α-complete.
+    See [MulTheory.mul_raw_alpha_complete]. *)
+Definition mul_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
+  let (i2, c2) := a2 in
+  let (i1, c1) := a1 in
+  (interval_mul i2 i1, cong_mul c2 c1).
+
 (** * Z.lor and Z.land. See [BitwiseTheory.v].
 
     Component-wise is not an option here: a congruence has no bitwise transfer
