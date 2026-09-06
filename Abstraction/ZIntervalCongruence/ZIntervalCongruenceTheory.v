@@ -1449,6 +1449,13 @@ Proof.
   move=> [a' m'] Ha'. exact: (Hopt a' Ha').
 Qed.
 
+(** Every [nbzic] element is maximally reduced *as an [nbzic] element*, not
+    merely as the raw pair its carrier proof is about. [Subset] only removes
+    competitors, so [Subset.Transport.best] is the whole proof. *)
+Lemma nbzic_maximally_reduced (a : nbzic) :
+  MaximallyReduced (A:=nbzic) a.
+Proof. case: a => a Hma. exact: (Subset.Transport.best _ (exist _ a Hma) _ Hma). Qed.
+
 (** Each component of a [nbzic] element is the best abstraction of the
     pair's concretization: maximal reduction on the raw carrier, split by
     [rawzic_is_alpha_split]. This is the hypothesis the interval and
