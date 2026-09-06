@@ -125,3 +125,10 @@ Definition reduce_ne (p : t) : t :=
 Definition reduce (p : t) : t :=
   let (i, c) := p in
   let i' := itv_reduce_from_cong i c in (i', cong_reduce_from_itv c i').
+
+(** Reduction for a caller that has *proved* the cong → itv direction is
+    the identity on its argument, so only the itv → cong direction runs:
+    one compare instead of two [mod]s. The obligation is discharged
+    statically at the call site and erases; it is never tested. *)
+Definition reduce_ne_cong_only (p : t) : t :=
+  (fst p, cong_reduce_from_itv (snd p) (fst p)).

@@ -1312,6 +1312,31 @@ Qed.
 Definition reduce_nb (p : collapsbot_rawzic) (H : nonempty_pred p) : nbzic :=
   exist _ (reduce_ne p) (reduce_nonempty_maximally_reduced p H).
 
+(** [reduce_ne_cong_only] agrees with [reduce_ne] exactly when the expensive
+    direction was going to do nothing, which is the condition it exists to
+    exploit. *)
+Lemma reduce_ne_cong_only_eq (p : collapsbot_rawzic) :
+  itv_reduce_from_cong_ne (fst (p : ZIntervalCongruence.t))
+                          (snd (p : ZIntervalCongruence.t))
+  = fst (p : ZIntervalCongruence.t) ->
+  reduce_ne_cong_only p = reduce_ne p.
+Proof.
+  case: (p : ZIntervalCongruence.t) => i c /= H.
+  by rewrite /reduce_ne_cong_only /reduce_ne /= H.
+Qed.
+
+Lemma reduce_ne_cong_only_maximally_reduced (p : collapsbot_rawzic)
+      (Heq : reduce_ne_cong_only p = reduce_ne p) (H : nonempty_pred p) :
+  MaximallyReduced (A:=rawzic) (reduce_ne_cong_only p).
+Proof. rewrite Heq. exact: reduce_nonempty_maximally_reduced. Qed.
+
+(** The cheap landing. Same value as [reduce_nb], so its whole theory
+    transports along [Heq]; the saving is at run time, not in the
+    statements. *)
+Definition reduce_nb_cong_only (p : collapsbot_rawzic)
+    (Heq : reduce_ne_cong_only p = reduce_ne p) (H : nonempty_pred p) : nbzic :=
+  exist _ (reduce_ne_cong_only p) (reduce_ne_cong_only_maximally_reduced p Heq H).
+
 (** [reduce_nb p H] is the best abstraction of [γ p] on [nbzic].
     Stated on [γ[collapsbot_rawzic] p] rather than on an arbitrary set: a caller
     holding an [IsAlpha] for the raw result composes with

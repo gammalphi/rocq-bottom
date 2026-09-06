@@ -628,6 +628,46 @@ Section Aligned.
     exact: (interval_lor_sound i2 i1).
   Qed.
 
+
+  (** ** Obligations of [reduce_nb_cong_only].
+
+      It returns the cheap reduction and asks the caller to
+      prove the cong → itv direction was going to do nothing; these are
+      that proof for [lor] and [land]. [lor_raw] builds its interval with
+      [itv_scale t c] at exactly the modulus [t] and residue [c] it stores,
+      so both bounds sit on the class by construction — no hypothesis on
+      the operands, not even the reducedness the results above assume,
+      because the property is created rather than inherited. *)
+
+  Lemma bound_scale_reduced (t c : Z) (b : WithTop.with_top Z) :
+    bound_reduced c t (bound_scale t c b).
+  Proof. case: b => [|z] //=. by exists z; lia. Qed.
+
+  Theorem lor_raw_itv_reduce_id (a2 a1 : ZIntervalCongruence.t) :
+    itv_reduce_from_cong_ne (fst (lor_raw a2 a1)) (snd (lor_raw a2 a1))
+    = fst (lor_raw a2 a1).
+  Proof.
+    case: a2 => [i2 [[r2 m2] H2]]. case: a1 => [i1 [[r1 m1] H1]].
+    apply/(itv_reduce_from_cong_ne_id _ _ _ _ (lor_shift_pos m2 m1)).
+    by split; exact: bound_scale_reduced.
+  Qed.
+
+  (** [Z.lnot] shifts residue and bounds by the same involution, so being
+      on the class survives it. This is what carries the result to [land],
+      whose [lor] is wrapped in [zic_lnot] on both sides. *)
+  Lemma bound_reduced_lnot (r m : Z) (b : WithTop.with_top Z) :
+    bound_reduced r m b -> bound_reduced (Z.lnot r) m (bound_lnot b).
+  Proof. case: b => [|z] //= [k Hk]. exists (- k). rewrite /Z.lnot. lia. Qed.
+
+  Theorem land_raw_itv_reduce_id (a2 a1 : ZIntervalCongruence.t) :
+    itv_reduce_from_cong_ne (fst (land_raw a2 a1)) (snd (land_raw a2 a1))
+    = fst (land_raw a2 a1).
+  Proof.
+    case: a2 => [i2 [[r2 m2] H2]]. case: a1 => [i1 [[r1 m1] H1]].
+    apply/(itv_reduce_from_cong_ne_id _ _ _ _ (lor_shift_pos m2 m1)).
+    by split; exact: (bound_reduced_lnot _ _ _ (bound_scale_reduced _ _ _)).
+  Qed.
+
 End Aligned.
 
 (** * Not best in general, recorded.
