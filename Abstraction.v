@@ -989,6 +989,16 @@ Proof.
   apply reduction_preserves_gamma.
 Qed.
 
+(** A maximally reduced element needs no reduction: it is already the best
+    abstraction of its own concretization, and a [Reduction] can only move
+    down while preserving γ, so it cannot move at all up to [⊑⊒]. *)
+Lemma maximally_reduced_reduction_equiv `{A: abstract_domain C} (red : A -> A)
+  `{!Reduction red} (a : A) : MaximallyReduced a -> red a ⊑⊒[A] a.
+Proof.
+  move=> [_ Hopt]. split; first exact: reduction_refines.
+  apply: Hopt. apply: reduction_overapproximates. by to_set.
+Qed.
+
 (** An *maximal reduction* just returns the best abstraction.  *)
 Class MaximalReduction `{A: abstract_domain C} (red : A -> A) : Prop :=
   { maximal_reduction_is_reduction :: Reduction red;
@@ -998,12 +1008,8 @@ Class MaximalReduction `{A: abstract_domain C} (red : A -> A) : Prop :=
 Lemma maximal_reduction_idempotent `{A: abstract_domain C} (red : A -> A)
   `{!MaximalReduction red} (a : A) : red (red a) ⊑⊒[A] red a.
 Proof.
-  split.
-  - exact: reduction_refines.
-  - have H:= MaximallyReduced (red a).
-    { apply maximal_reduction_maximally_reduced.
-      apply reduction_preserves_gamma.
-    }
+  apply: maximally_reduced_reduction_equiv.
+  exact: maximal_reduction_maximally_reduced.
 Qed.
 
 (** The standard recipe for maximal reduction in abstract interpretation
