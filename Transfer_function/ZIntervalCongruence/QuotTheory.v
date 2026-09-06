@@ -359,7 +359,7 @@ Proof. exact: (proj1 (propset_equiv_iff _ _) (divisor_strictly_positive_half_gam
 
 (** The interval component of a half is the best interval abstraction of
     that half of the divisor's concretization: [reduce] is maximally
-    reduced, and [ajsl_is_alpha_split] projects the product statement onto
+    reduced, and [collapsbot_rawzic_is_alpha_split] projects the product statement onto
     the interval. This is the step a plain interval cannot take. *)
 Lemma divisor_strictly_negative_half_alpha (a1 : ZIntervalCongruence.t) (c1 : Z) :
   c1 ∈ γ[collapsbot_rawzic] a1 -> c1 < 0 ->
@@ -376,7 +376,7 @@ Proof.
       first exact: divisor_strictly_negative_half_gamma.
     apply/is_alpha_iff_best_abstraction; exact: reduce_maximally_reduced. }
   move: Halpha; case E : (divisor_strictly_negative_half a1) => [i c] Halpha.
-  by have [Hi _] := proj1 (ajsl_is_alpha_split i c _ Hne) Halpha.
+  by have [Hi _] := proj1 (collapsbot_rawzic_is_alpha_split i c _ Hne) Halpha.
 Qed.
 
 Lemma divisor_strictly_positive_half_alpha (a1 : ZIntervalCongruence.t) (c1 : Z) :
@@ -394,7 +394,7 @@ Proof.
       first exact: divisor_strictly_positive_half_gamma.
     apply/is_alpha_iff_best_abstraction; exact: reduce_maximally_reduced. }
   move: Halpha; case E : (divisor_strictly_positive_half a1) => [i c] Halpha.
-  by have [Hi _] := proj1 (ajsl_is_alpha_split i c _ Hne) Halpha.
+  by have [Hi _] := proj1 (collapsbot_rawzic_is_alpha_split i c _ Hne) Halpha.
 Qed.
 
 (** A [reduce]d element is γ-empty exactly when its interval component is:
@@ -928,7 +928,7 @@ Proof.
   have Hne : exists w, w ∈ collecting_quot
                            (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)
     by exists (Z.quot z2 d); exists z2, d.
-  apply/(ajsl_is_alpha_split (quot_itv_envelope a2 a1) (quot_cong_unopt a2 a1) _ Hne).
+  apply/(collapsbot_rawzic_is_alpha_split (quot_itv_envelope a2 a1) (quot_cong_unopt a2 a1) _ Hne).
   split.
   - exact: (quot_itv_envelope_alpha a2 a1 _ d (ex_intro _ z2 Hz2) Hitv Hdmem Hd).
   - exact: (quot_cong_unopt_best_const a2 a1 z2 z1 d b
@@ -1071,7 +1071,7 @@ Proof. by case: a => [[a0 p0] p]. Qed.
 
 (** Non-emptiness comes free from maximal reduction. *)
 Lemma nb_nonempty (x : nbzic) : exists z, z ∈ γ[collapsbot_rawzic] (rd_car x).
-Proof. by case: x => [a0 m]; exact: (maximally_reduced_prod_nonempty a0 m). Qed.
+Proof. by case: x => [a0 m]; exact: (rawzic_maximally_reduced_nonempty a0 m). Qed.
 
 Lemma quot_final_best_const (x y : nbzic) (d b : Z) :
   ZInterval.is_singleton (fst (rd_car y)) = Some d ->

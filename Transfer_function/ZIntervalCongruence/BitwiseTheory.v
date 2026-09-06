@@ -17,7 +17,7 @@
    of the split are independent under [Z.lor] for *all signs*
    ([lor_div_pow2] / [lor_mod_pow2]), so no sign analysis is needed here.
 
-   STATUS: lor, land: sound ([lor_raw_sound_prod], [land_raw_sound_prod]).
+   STATUS: lor, land: sound ([lor_raw_sound], [land_raw_sound]).
 
      On any *reduced* input, [lor_raw]'s interval component is the best interval
      abstraction of the collecting set over the operands relaxed to their common
@@ -230,7 +230,7 @@ End Split_tools.
 
 Section Lor_sound.
 
-  Lemma lor_raw_sound_prod :
+  Lemma lor_raw_sound :
     binary_overapproximation rawzic rawzic rawzic lor_raw
       (collecting_binary_forward Z.lor).
   Proof.
@@ -295,14 +295,14 @@ Section Land_sound.
     Z.land x y = Z.lnot (Z.lor (Z.lnot x) (Z.lnot y)).
   Proof. by rewrite -lnot_land Zlnot_involutive. Qed.
 
-  Lemma land_raw_sound_prod :
+  Lemma land_raw_sound :
     binary_overapproximation rawzic rawzic rawzic land_raw
       (collecting_binary_forward Z.land).
   Proof.
     move=> a2 a1 c0 [d2 [d1 [Hd2 [Hd1 Hc0]]]].
     have Hmem : Z.lor (Z.lnot d2) (Z.lnot d1)
                 ∈ γ[rawzic] (lor_raw (zic_lnot a2) (zic_lnot a1)).
-    { apply: (lor_raw_sound_prod (zic_lnot a2) (zic_lnot a1)).
+    { apply: (lor_raw_sound (zic_lnot a2) (zic_lnot a1)).
       exists (Z.lnot d2), (Z.lnot d1).
       split; first exact: zic_lnot_sound.
       split; first exact: zic_lnot_sound.

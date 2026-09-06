@@ -172,7 +172,7 @@ Proof.
   have Halpha : IsAlpha (A:=collapsbot_rawzic) (i2, c2)
                   (γ[collapsbot_rawzic] (i2, c2))
     := best_abstraction_is_is_alpha _ _ Hred.
-  have [Hi _] := proj1 (ajsl_is_alpha_split i2 c2 _ Hne2) Halpha.
+  have [Hi _] := proj1 (collapsbot_rawzic_is_alpha_split i2 c2 _ Hne2) Halpha.
   have Hbest : BestAbstraction (A:=itv) i2 (γ[collapsbot_rawzic] (i2, c2))
     := is_alpha_is_best_abstraction _ _ Hi.
   have Heq := rem_collecting_identity (i2, c2) a1 Hne1 Hnarrow.
@@ -262,7 +262,7 @@ Proof.
   have Halpha : IsAlpha (A:=collapsbot_rawzic) (i2, c2)
                   (γ[collapsbot_rawzic] (i2, c2))
     := best_abstraction_is_is_alpha _ _ Hred.
-  have [Hi _] := proj1 (ajsl_is_alpha_split i2 c2 _ Hne2) Halpha.
+  have [Hi _] := proj1 (collapsbot_rawzic_is_alpha_split i2 c2 _ Hne2) Halpha.
   have Hbest : BestAbstraction (A:=itv) i2 (γ[collapsbot_rawzic] (i2, c2))
     := is_alpha_is_best_abstraction _ _ Hi.
   apply: (best_abstraction_equiv (A:=itv) (itv_add_const (- (n * q)) i2)).

@@ -34,7 +34,7 @@
    via the α∘γ recipe ([reduce_best_abstraction], [reduce_zic_best]).
    Domains [zic] / [nbzic]: sound + JoinIsLUB, members
    characterised by [zic_pred] (MR, hence γ-non-empty by
-   [maximally_reduced_prod_nonempty], or [is_bottom]; emptiness decidable on [zic]
+   [rawzic_maximally_reduced_nonempty], or [is_bottom]; emptiness decidable on [zic]
    by [zic_gamma_emptyP]). [is_singleton]: sound. *)
 
 From Stdlib Require Import ZArith Lia.
@@ -1002,7 +1002,7 @@ Qed.
 (** ** [nbzic]: the maximally-reduced subset of [rawzic].
 
     Non-emptiness is not a layer of its own: maximal reduction already
-    forces a non-empty γ ([maximally_reduced_prod_nonempty]), so [nbzic]
+    forces a non-empty γ ([rawzic_maximally_reduced_nonempty]), so [nbzic]
     is a subset of [rawzic] directly. [nonempty_pred] survives as the
     γ-witness several proofs below need. *)
 
@@ -1023,7 +1023,7 @@ Definition nbzic : abstract_join_semilattice Z :=
 (** ** [zic]: the bottom-carrying reduced domain.
 
     Its members are exactly [zic_pred]: either maximally reduced (which
-    forces a γ-non-empty concretization, [maximally_reduced_prod_nonempty]), or
+    forces a γ-non-empty concretization, [rawzic_maximally_reduced_nonempty]), or
     [is_bottom] (an empty interval — the canonical sentinel). It is
     built (below) as [MaximallyReducedSubset.ajsl] over [canonbot_rawzic], the
     canonical-bottom product whose only accepted γ-empty
@@ -1068,7 +1068,7 @@ Global Instance nonempty_pred_stable (a : rawzic) : Stable (nonempty_pred a) :=
     ([itv_is_alpha_nonempty_witness]). This implies that
     [nbzic] elements can rely only on being maximally-reduced
     to be non-empty. *)
-Lemma maximally_reduced_prod_nonempty (a : rawzic) :
+Lemma rawzic_maximally_reduced_nonempty (a : rawzic) :
   MaximallyReduced (A:=rawzic) a -> nonempty_pred a.
 Proof.
   case: a => i c Hmr.
@@ -1087,7 +1087,7 @@ Qed.
     makes [is_bottomb] a complete emptiness test
     ([zic_gamma_emptyP]). The disjuncts are exclusive:
     [is_bottom] is γ-empty and maximal reduction forces non-empty
-    ([maximally_reduced_prod_nonempty]). *)
+    ([rawzic_maximally_reduced_nonempty]). *)
 Definition zic_pred (a : rawzic) : Prop :=
   MaximallyReduced (A:=rawzic) a \/ is_bottom a.
 
@@ -1124,7 +1124,7 @@ Proof. exact: CanonicalBottom.CanonicalBottom_JoinIsLUB. Qed.
     elements of [canonbot_rawzic] (the canonical-bottom product), so [JoinIsLUB]
     holds and every [is_bottom] element is the ⊑-minimum. Members are
     exactly [zic_pred]: a maximally-reduced product (γ-non-empty by
-    [maximally_reduced_prod_nonempty]), or an [is_bottom] sentinel. The carrier
+    [rawzic_maximally_reduced_nonempty]), or an [is_bottom] sentinel. The carrier
     extracts to a *flat* [interval × cong] (the [Subset] proofs are
     erased), with the single sentinel [bottom = ((1,0),(0,0))] and O(1)
     [is_bottomb]. The non-bottom counterpart is [nbzic]
@@ -1145,7 +1145,7 @@ Proof. move=> Hb. split; first by []. move=> a' _. by left. Qed.
 
     A [zic_pred] witness for [a] builds the nested [zic] element
     [a]: the [pred] of [canonbot_rawzic] holds (non-empty, supplied by
-    [maximally_reduced_prod_nonempty], or [is_bottomb]), and [a] is maximally reduced
+    [rawzic_maximally_reduced_nonempty], or [is_bottomb]), and [a] is maximally reduced
     in [canonbot_rawzic] (for a maximally-reduced [a] this is transported
     from [rawzic]; for an [is_bottom] [a] it is
     [canonbot_rawzic_is_bottomb_maximally_reduced]). This is the single
@@ -1154,7 +1154,7 @@ Proof. move=> Hb. split; first by []. move=> a' _. by left. Qed.
 Lemma zic_pred_cbot (a : rawzic) :
   zic_pred a -> CanonicalBottom.pred rawzic is_bottomb a.
 Proof.
-  case=> [Hmr | Hbot]; [by left; exact: maximally_reduced_prod_nonempty a Hmr
+  case=> [Hmr | Hbot]; [by left; exact: rawzic_maximally_reduced_nonempty a Hmr
                        | by right; exact/is_bottomP].
 Qed.
 

@@ -75,7 +75,7 @@ Qed.
 
     Core lemma, stated at the base [rawzic]; both [nbzic] and [zic]
     consume it. The non-emptiness hypotheses are exactly what
-    [add_raw_alpha_complete_prod] needs, so there are no bottom cases. *)
+    [add_raw_alpha_complete] needs, so there are no bottom cases. *)
 Lemma add_raw_preserves_maximally_reduced (a2 a1 : rawzic) :
   nonempty_pred a2 -> nonempty_pred a1 ->
   MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
@@ -88,7 +88,7 @@ Proof.
     by apply/is_alpha_iff_best_abstraction.
   apply: (is_alpha_maximally_reduced (A:=rawzic) (add_raw a2 a1)
             (collecting_binary_forward Z.add (γ[rawzic] a2) (γ[rawzic] a1))).
-  exact: (add_raw_alpha_complete_prod a2 a1 _ _ Ha2 Ha1 Hne1 Hne2).
+  exact: (add_raw_alpha_complete a2 a1 _ _ Ha2 Ha1 Hne1 Hne2).
 Qed.
 
 (** ** [add] on [nbzic].
