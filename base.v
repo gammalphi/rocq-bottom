@@ -90,6 +90,15 @@ Proof.
   apply: nnPQ => HPQ. exact: nq (HPQ p).
 Qed.
 
+(** [Stable] transports along logical equivalence. Stated as a lemma
+rather than a [Proper] instance: [Stable] is a class, so a rewrite under
+it would have to go through instance resolution anyway. *)
+Lemma stable_of_iff (P Q : Prop) : (P ↔ Q) → Stable Q → Stable P.
+Proof.
+  move=> [HPQ HQP] SQ nnP. apply: HQP. apply: SQ => nq.
+  apply: nnP => p. exact: nq (HPQ p).
+Qed.
+
 (** Stability is closed under bi-implication. *)
 Global Instance stable_iff (P Q : Prop) :
   Stable P → Stable Q → Stable (P ↔ Q).
