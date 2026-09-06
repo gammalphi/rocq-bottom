@@ -149,7 +149,28 @@ Hint Unfold strictly_negative_part strictly_positive_part
 
 (** * Collecting semantics.
 
-    The primitives in [Primitives.v] are partial: each requires a non-zero
+    [Z.sub] is [Z.add] against the negation, on the concrete side as on the
+    abstract one. Both [ZInterval] and [ZCongruence] derive their [sub] from
+    their [add] and [opp] and so need this identity; neither can see the
+    other's file, which is why it lives here.
+
+    Stated in the direction that lands on [Z.sub]: the caller has an
+    [IsAlpha] for the [add]/[opp] composite and wants it transported to
+    [Z.sub] by [is_alpha_set_equiv], whose first set is the source. *)
+Lemma collecting_sub_eq_add_opp (S2 S1 : ℘ Z) :
+  collecting_binary_forward Z.add S2 (collecting_forward Z.opp S1) ⊆⊇
+  collecting_binary_forward Z.sub S2 S1.
+Proof.
+  apply/propset_equiv_iff => z; split.
+  - move=> [c2 [co [Hc2 [[c1 [Hc1 <-]] <-]]]].
+    by exists c2, c1; split; [|split]; last lia.
+  - move=> [c2 [c1 [Hc2 [Hc1 <-]]]].
+    exists c2, (- c1); split; [|split]; last lia.
+    + exact: Hc2.
+    + by exists c1.
+Qed.
+
+(** The primitives in [Primitives.v] are partial: each requires a non-zero
     divisor.  Their forward collecting semantics are all the same generic
     [collecting_binary_forward_partial] instance: the "divisor is non-zero"
     predicate, the one that makes [Primitives.quot_non_zero] extraction sound;
