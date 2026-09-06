@@ -30,6 +30,7 @@ Require Import ZInterval.
 Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.ZIntervalOps.
 Require Import Transfer_function.ZInterval.OppTheory.
+Require Import ZTheory.
 Open Scope Z_scope.
 Generalizable All Variables.
 
@@ -233,6 +234,24 @@ Section Interval_sub.
     move=> i2 i1; split.
     - apply nb_interval_sub_gamma_complete.
     - apply non_bottom_lift_sound.
+  Qed.
+
+  (** α-completeness, by the same decomposition: [Z.opp] is a bijection and
+      so is α-complete unconditionally, and the negated set inherits
+      non-emptiness. *)
+  Lemma interval_sub_alpha_complete (i2 i1 : interval) (S2 S1 : ℘ Z) :
+    (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
+    binary_alpha_complete itv itv itv interval_sub
+      (collecting_binary_forward Z.sub) i2 i1 S2 S1.
+  Proof.
+    move=> Hex2 [c1 Hc1] Ha2 Ha1.
+    have Hopp := interval_opp_alpha_complete i1 S1 Ha1.
+    have Hexo : exists c, c ∈ collecting_forward Z.opp S1
+      by exists (- c1); exists c1.
+    apply: (is_alpha_set_equiv _ _ _ (collecting_sub_eq_add_opp S2 S1)).
+    rewrite interval_sub_eq_add_opp.
+    exact: (interval_add_alpha_complete i2 (interval_opp i1) S2 _
+              Hex2 Hexo Ha2 Hopp).
   Qed.
 
 End Interval_sub.
