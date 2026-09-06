@@ -1071,6 +1071,22 @@ Qed.
 Global Instance nonempty_pred_stable (a : rawzic) : Stable (nonempty_pred a) :=
   dec_stable (decP (nonempty_predP a)).
 
+(** The product's stability, assembled from the component leaves
+    ([itv_le_stable] / [itv_gamma_stable], [cong_le_stable] /
+    [cong_gamma_stable]). [Conjunction]'s order and γ are destructuring
+    [let]s, so the pairs have to be split before resolution sees the
+    conjunction. *)
+Global Instance rawzic_le_stable (a b : rawzic) : Stable (a ⊑[rawzic] b).
+Proof. case: a => i1 c1; case: b => i2 c2. exact _. Qed.
+
+Global Instance rawzic_gamma_stable (z : Z) (a : rawzic) :
+  Stable (z ∈ γ[rawzic] a).
+Proof. exact: (stable_of_iff _ _ (rawzic_gammaE a z)). Qed.
+
+Global Instance is_alpha_rawzic_stable (a : rawzic) (S : ℘ Z) :
+  Stable (IsAlpha (A:=rawzic) a S).
+Proof. rewrite /IsAlpha. exact _. Qed.
+
 (** Maximally-Reduced on the plain product forces a non-empty γ: the itv
     component is α of the pair's concretization
     ([Conjunction.is_alpha_pair_iff]), and ∅ has no interval abstraction
