@@ -21,10 +21,10 @@
 
      On any *reduced* input, [lor_raw]'s interval component is the best interval
      abstraction of the collecting set over the operands relaxed to their common
-     2-power congruence ([lor_raw_itv_alpha_gen]). Two consequences:
+     2-power congruence ([lor_raw_itv_best_gen]). Two consequences:
 
      - when both moduli are that power of two, the relaxation is the identity
-       and this is genuine bestness on the product's γ ([lor_raw_itv_alpha]) —
+       and this is genuine bestness on the product's γ ([lor_raw_itv_best]) —
        the analogue of [QuotTheory.quot_itv_envelope_alpha], though not
        provable the same way (see the comment on Section Aligned);
      - it never loses against the standard reduced product, or indeed against
@@ -523,12 +523,12 @@ Section Aligned.
       operands relaxed to their common 2-power congruence. Discarding the odd
       part of the modulus is the only gap between this and true bestness, and it
       is deliberate — exploiting it needs enumeration (§6/§12 of the todo). *)
-  Theorem lor_raw_itv_alpha_gen (i2 i1 : interval) (r2 r1 m2 m1 : Z)
+  Theorem lor_raw_itv_best_gen (i2 i1 : interval) (r2 r1 m2 m1 : Z)
     (H2ge : 0 <= m2) (H1ge : 0 <= m1) :
     non_bottom i2 -> non_bottom i1 ->
     cong_bound_ok r2 m2 (fst i2) -> cong_bound_ok r2 m2 (snd i2) ->
     cong_bound_ok r1 m1 (fst i1) -> cong_bound_ok r1 m1 (snd i1) ->
-    IsAlpha (A:=itv)
+    BestAbstraction (A:=itv)
       (fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)))
       (collecting_binary_forward Z.lor
          (γ[rawzic] (i2, mk_cong r2 (2 ^ lor_shift m2 m1)
@@ -537,6 +537,7 @@ Section Aligned.
                            (pow2_nonneg (lor_shift m2 m1))))).
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
+    apply/is_alpha_iff_best_abstraction.
     have Hk := lor_shift_nonneg m2 m1.
     have HM := lor_shift_pos m2 m1.
     have D2 := lor_shift_divides_l m2 m1.
@@ -560,13 +561,13 @@ Section Aligned.
   Qed.
 
   (** The aligned case: when the whole modulus is the [2^k], the relaxation is
-      the identity and the statement is genuine bestness on the product's γ.
-      This is the analogue of [QuotTheory.quot_itv_envelope_alpha]. *)
-  Corollary lor_raw_itv_alpha (i2 i1 : interval) (r2 r1 k : Z) :
+      the identity. This is the analogue of
+      [QuotTheory.quot_itv_envelope_alpha]. *)
+  Corollary lor_raw_itv_best (i2 i1 : interval) (r2 r1 k : Z) :
     0 <= k -> non_bottom i2 -> non_bottom i1 ->
     cong_bound_ok r2 (2^k) (fst i2) -> cong_bound_ok r2 (2^k) (snd i2) ->
     cong_bound_ok r1 (2^k) (fst i1) -> cong_bound_ok r1 (2^k) (snd i1) ->
-    IsAlpha (A:=itv)
+    BestAbstraction (A:=itv)
       (fst (lor_raw (i2, mk_cong r2 (2^k) (pow2_nonneg k))
                     (i1, mk_cong r1 (2^k) (pow2_nonneg k))))
       (collecting_binary_forward Z.lor
@@ -574,7 +575,7 @@ Section Aligned.
          (γ[rawzic] (i1, mk_cong r1 (2^k) (pow2_nonneg k)))).
   Proof.
     move=> Hk Hnb2 Hnb1 H2l H2h H1l H1h.
-    have H := lor_raw_itv_alpha_gen i2 i1 r2 r1 (2^k) (2^k)
+    have H := lor_raw_itv_best_gen i2 i1 r2 r1 (2^k) (2^k)
                 (pow2_nonneg k) (pow2_nonneg k) Hnb2 Hnb1 H2l H2h H1l H1h.
     by rewrite (lor_shift_pow2 k Hk) in H.
   Qed.
@@ -607,9 +608,9 @@ Section Aligned.
       fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)) ⊑[itv] j.
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h j Hj.
-    have Ha := lor_raw_itv_alpha_gen i2 i1 r2 r1 m2 m1 H2ge H1ge
+    have Ha := lor_raw_itv_best_gen i2 i1 r2 r1 m2 m1 H2ge H1ge
                  Hnb2 Hnb1 H2l H2h H1l H1h.
-    apply: (proj1 (Ha j)).
+    case: Ha => _ Hopt. apply: (Hopt j).
     move=> z; unfold_set => -[x [y [[Hxi _] [[Hyi _] Hz]]]].
     apply: Hj. by exists x, y.
   Qed.
@@ -633,7 +634,7 @@ End Aligned.
 
     Mirrors the [Lor_notions] section of [ZInterval/BitwiseTheory.v]: the
     negative result belongs next to the code, so that the alignment hypothesis
-    on [lor_raw_itv_alpha] is visibly necessary rather than an artefact of the
+    on [lor_raw_itv_best] is visibly necessary rather than an artefact of the
     proof.
 
     [γ ([1,4], 1 mod 3) = {1,4}], whose [Z.lor] image is [{1,4,5}] — best
