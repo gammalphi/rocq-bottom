@@ -309,8 +309,8 @@ Qed.
     extremal divisors of that sign, the one nearest zero included. *)
 
 Lemma divisor_strictly_negative_half_gamma (a1 : ZIntervalCongruence.t) :
-  γ[collapsbot_rawzic] (divisor_strictly_negative_half a1) ⊆⊇
-  {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z < 0 ]}.
+  γ[rawzic] (divisor_strictly_negative_half a1) ⊆⊇
+  {[ z | z ∈ γ[rawzic] a1 /\ z < 0 ]}.
 Proof.
   case: a1 => [i c]; rewrite /divisor_strictly_negative_half /=.
   move/propset_equiv_iff: (reduce_preserves_gamma
@@ -328,8 +328,8 @@ Proof.
 Qed.
 
 Lemma divisor_strictly_positive_half_gamma (a1 : ZIntervalCongruence.t) :
-  γ[collapsbot_rawzic] (divisor_strictly_positive_half a1) ⊆⊇
-  {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ 0 < z ]}.
+  γ[rawzic] (divisor_strictly_positive_half a1) ⊆⊇
+  {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}.
 Proof.
   case: a1 => [i c]; rewrite /divisor_strictly_positive_half /=.
   move/propset_equiv_iff: (reduce_preserves_gamma
@@ -348,53 +348,60 @@ Qed.
 
 (** Pointwise form, which is how the callers below use it. *)
 Lemma divisor_strictly_negative_half_mem (a1 : ZIntervalCongruence.t) (z : Z) :
-  z ∈ γ[collapsbot_rawzic] (divisor_strictly_negative_half a1) <->
-  z ∈ {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z < 0 ]}.
+  z ∈ γ[rawzic] (divisor_strictly_negative_half a1) <->
+  z ∈ {[ z | z ∈ γ[rawzic] a1 /\ z < 0 ]}.
 Proof. exact: (proj1 (propset_equiv_iff _ _) (divisor_strictly_negative_half_gamma a1) z). Qed.
 
 Lemma divisor_strictly_positive_half_mem (a1 : ZIntervalCongruence.t) (z : Z) :
-  z ∈ γ[collapsbot_rawzic] (divisor_strictly_positive_half a1) <->
-  z ∈ {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ 0 < z ]}.
+  z ∈ γ[rawzic] (divisor_strictly_positive_half a1) <->
+  z ∈ {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}.
 Proof. exact: (proj1 (propset_equiv_iff _ _) (divisor_strictly_positive_half_gamma a1) z). Qed.
 
 (** The interval component of a half is the best interval abstraction of
     that half of the divisor's concretization: [reduce] is maximally
-    reduced, and [collapsbot_rawzic_is_alpha_split] projects the product statement onto
-    the interval. This is the step a plain interval cannot take. *)
+    reduced, and [rawzic_is_alpha_split] projects the product statement onto
+    the interval. This is the step a plain interval cannot take.
+
+    [c1] is the γ-witness that carries [reduce]'s optimality off the
+    collapsed order onto [rawzic], where the split has no side condition. *)
 Lemma divisor_strictly_negative_half_alpha (a1 : ZIntervalCongruence.t) (c1 : Z) :
-  c1 ∈ γ[collapsbot_rawzic] a1 -> c1 < 0 ->
+  c1 ∈ γ[rawzic] a1 -> c1 < 0 ->
   IsAlpha (A:=itv) (fst (divisor_strictly_negative_half a1))
-    {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z < 0 ]}.
+    {[ z | z ∈ γ[rawzic] a1 /\ z < 0 ]}.
 Proof.
   move=> Hc1 Hneg.
-  have Hne : exists z, z ∈ {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z < 0 ]}
-    by exists c1; split.
-  have Halpha : IsAlpha (A:=collapsbot_rawzic) (divisor_strictly_negative_half a1)
-                  {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z < 0 ]}.
+  have Hne : exists z, z ∈ γ[rawzic] (divisor_strictly_negative_half a1)
+    by exists c1; apply/divisor_strictly_negative_half_mem; split.
+  have Halpha : IsAlpha (A:=rawzic) (divisor_strictly_negative_half a1)
+                  {[ z | z ∈ γ[rawzic] a1 /\ z < 0 ]}.
   { apply: (is_alpha_set_equiv _
-              (γ[collapsbot_rawzic] (divisor_strictly_negative_half a1)));
+              (γ[rawzic] (divisor_strictly_negative_half a1)));
       first exact: divisor_strictly_negative_half_gamma.
-    apply/is_alpha_iff_best_abstraction; exact: reduce_maximally_reduced. }
+    apply/is_alpha_iff_best_abstraction.
+    apply/(collapsbot_rawzic_maximally_reduced_nonempty _ Hne).
+    exact: reduce_maximally_reduced. }
   move: Halpha; case E : (divisor_strictly_negative_half a1) => [i c] Halpha.
-  by have [Hi _] := proj1 (collapsbot_rawzic_is_alpha_split i c _ Hne) Halpha.
+  by have [Hi _] := proj1 (rawzic_is_alpha_split i c _) Halpha.
 Qed.
 
 Lemma divisor_strictly_positive_half_alpha (a1 : ZIntervalCongruence.t) (c1 : Z) :
-  c1 ∈ γ[collapsbot_rawzic] a1 -> 0 < c1 ->
+  c1 ∈ γ[rawzic] a1 -> 0 < c1 ->
   IsAlpha (A:=itv) (fst (divisor_strictly_positive_half a1))
-    {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ 0 < z ]}.
+    {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}.
 Proof.
   move=> Hc1 Hpos.
-  have Hne : exists z, z ∈ {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ 0 < z ]}
-    by exists c1; split.
-  have Halpha : IsAlpha (A:=collapsbot_rawzic) (divisor_strictly_positive_half a1)
-                  {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ 0 < z ]}.
+  have Hne : exists z, z ∈ γ[rawzic] (divisor_strictly_positive_half a1)
+    by exists c1; apply/divisor_strictly_positive_half_mem; split.
+  have Halpha : IsAlpha (A:=rawzic) (divisor_strictly_positive_half a1)
+                  {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}.
   { apply: (is_alpha_set_equiv _
-              (γ[collapsbot_rawzic] (divisor_strictly_positive_half a1)));
+              (γ[rawzic] (divisor_strictly_positive_half a1)));
       first exact: divisor_strictly_positive_half_gamma.
-    apply/is_alpha_iff_best_abstraction; exact: reduce_maximally_reduced. }
+    apply/is_alpha_iff_best_abstraction.
+    apply/(collapsbot_rawzic_maximally_reduced_nonempty _ Hne).
+    exact: reduce_maximally_reduced. }
   move: Halpha; case E : (divisor_strictly_positive_half a1) => [i c] Halpha.
-  by have [Hi _] := proj1 (collapsbot_rawzic_is_alpha_split i c _ Hne) Halpha.
+  by have [Hi _] := proj1 (rawzic_is_alpha_split i c _) Halpha.
 Qed.
 
 (** A [reduce]d element is γ-empty exactly when its interval component is:
@@ -402,9 +409,9 @@ Qed.
     ([reduce_reduced_shape]), and [is_bottom] is a γ-empty interval. So the
     [non_bottomb] test in [quot_itv_envelope] decides whether that sign
     half of the divisor exists. *)
-Lemma reduced_non_bottomb_nonempty (p : collapsbot_rawzic) :
+Lemma reduced_non_bottomb_nonempty (p : rawzic) :
   non_bottomb (fst (reduce p)) = true ->
-  exists z, z ∈ γ[collapsbot_rawzic] (reduce p).
+  exists z, z ∈ γ[rawzic] (reduce p).
 Proof.
   move=> H.
   case: (reduced_shape_nonempty_or_bottom (reduce p) (reduce_reduced_shape p))
@@ -413,9 +420,9 @@ Proof.
   exact: (Hbot (elimT (non_bottombP i) H)).
 Qed.
 
-Lemma reduced_bottomb_empty (p : collapsbot_rawzic) (z : Z) :
+Lemma reduced_bottomb_empty (p : rawzic) (z : Z) :
   non_bottomb (fst (reduce p)) = false ->
-  z ∈ γ[collapsbot_rawzic] (reduce p) -> False.
+  z ∈ γ[rawzic] (reduce p) -> False.
 Proof.
   case: (reduce p) => [i c] /= H [Hi _].
   have Hnb : non_bottom i by apply/non_bottom_non_empty; exists z.
@@ -521,16 +528,16 @@ Proof. by move=> [H1 H2]; split. Qed.
 
 Lemma zic_divisor_snap_alpha (a1 : ZIntervalCongruence.t) :
   divisor_snap_alpha (zic_divisor_snap a1)
-    {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z <> 0 ]}.
+    {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]}.
 Proof.
-  set S1 := {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z <> 0 ]}.
+  set S1 := {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]}.
   have HN : {[ z | z ∈ S1 /\ z < 0 ]} ⊆⊇
-            {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z < 0 ]}.
+            {[ z | z ∈ γ[rawzic] a1 /\ z < 0 ]}.
   { split=> z Hz.
     - by move: Hz => [[Hg _] Hlt]; split.
     - by move: Hz => [Hg Hlt]; split; [split=> //; lia | ]. }
   have HP : {[ z | z ∈ S1 /\ 0 < z ]} ⊆⊇
-            {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ 0 < z ]}.
+            {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}.
   { split=> z Hz.
     - by move: Hz => [[Hg _] Hlt]; split.
     - by move: Hz => [Hg Hlt]; split; [split=> //; lia | ]. }
@@ -554,7 +561,7 @@ Proof.
   - (* no positive divisor: the non-zero part is the negative half *)
     have [zn Hzn] := reduced_non_bottomb_nonempty _ Hn.
     have [HznS Hznneg] := (divisor_strictly_negative_half_mem a1 zn).1 Hzn.
-    have Heq : S1 ⊆⊇ {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z < 0 ]}.
+    have Heq : S1 ⊆⊇ {[ z | z ∈ γ[rawzic] a1 /\ z < 0 ]}.
     { split=> z Hz.
       - move: Hz => [Hg Hnz]; split=> //.
         case: (Z.lt_total z 0) => [//|[Hz0|Hgt]]; first by exfalso; apply: Hnz.
@@ -567,7 +574,7 @@ Proof.
   - (* no negative divisor: symmetric *)
     have [zp Hzp] := reduced_non_bottomb_nonempty _ Hp.
     have [HzpS Hzppos] := (divisor_strictly_positive_half_mem a1 zp).1 Hzp.
-    have Heq : S1 ⊆⊇ {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ 0 < z ]}.
+    have Heq : S1 ⊆⊇ {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}.
     { split=> z Hz.
       - move: Hz => [Hg Hnz]; split=> //.
         case: (Z.lt_total z 0) => [Hlt|[Hz0|//]]; last by exfalso; apply: Hnz.
@@ -670,7 +677,7 @@ Qed.
     non-bottom, so [join_possibly_bottom] is the plain join the chain's crossing
     branch uses, and each half routes to the branch its sign names. *)
 Lemma quot_itv_envelope_unopt_eq (a2 a1 : ZIntervalCongruence.t) (d : Z) :
-  non_bottom (fst a2) -> d ∈ γ[collapsbot_rawzic] a1 -> d <> 0 ->
+  non_bottom (fst a2) -> d ∈ γ[rawzic] a1 -> d <> 0 ->
   quot_itv_envelope a2 a1 = interval_quot_unopt (fst a2) (zic_divisor_snap a1).
 Proof.
   move=> Hnb2 Hd Hdnz.
@@ -679,15 +686,15 @@ Proof.
   (* Each half, with the α and non-emptiness facts its branch needs. *)
   have HN : non_bottomb (fst (divisor_strictly_negative_half a1)) = true ->
       IsAlpha (A:=itv) (fst (divisor_strictly_negative_half a1))
-        {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z < 0 ]}
-      /\ exists c, c ∈ {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z < 0 ]}.
+        {[ z | z ∈ γ[rawzic] a1 /\ z < 0 ]}
+      /\ exists c, c ∈ {[ z | z ∈ γ[rawzic] a1 /\ z < 0 ]}.
   { move=> Hn; have [z Hz] := reduced_non_bottomb_nonempty _ Hn.
     have HzN := (divisor_strictly_negative_half_mem a1 z).1 Hz; have [HzS Hzn] := HzN.
     by split; [exact: (divisor_strictly_negative_half_alpha a1 z HzS Hzn) | exists z]. }
   have HP : non_bottomb (fst (divisor_strictly_positive_half a1)) = true ->
       IsAlpha (A:=itv) (fst (divisor_strictly_positive_half a1))
-        {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ 0 < z ]}
-      /\ exists c, c ∈ {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ 0 < z ]}.
+        {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}
+      /\ exists c, c ∈ {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}.
   { move=> Hp; have [z Hz] := reduced_non_bottomb_nonempty _ Hp.
     have HzP := (divisor_strictly_positive_half_mem a1 z).1 Hz; have [HzS Hzp] := HzP.
     by split; [exact: (divisor_strictly_positive_half_alpha a1 z HzS Hzp) | exists z]. }
@@ -744,9 +751,9 @@ Qed.
 
 Lemma quot_itv_envelope_alpha (a2 a1 : ZIntervalCongruence.t) (S2 : ℘ Z) (d : Z) :
   (exists c, c ∈ S2) -> IsAlpha (A:=itv) (fst a2) S2 ->
-  d ∈ γ[collapsbot_rawzic] a1 -> d <> 0 ->
+  d ∈ γ[rawzic] a1 -> d <> 0 ->
   IsAlpha (A:=itv) (quot_itv_envelope a2 a1)
-    (collecting_quot S2 (γ[collapsbot_rawzic] a1)).
+    (collecting_quot S2 (γ[rawzic] a1)).
 Proof.
   move=> Hex2 Ha2 Hd Hdnz.
   have [c2 Hc2] := Hex2.
@@ -755,12 +762,12 @@ Proof.
   (* The divisor's zero is dropped on both sides: the snap abstracts only the
      non-zero part ([zic_divisor_snap_alpha]), and [collecting_quot] never had
      the zero divisors to begin with ([collecting_quot_restrict_equiv]). *)
-  have Hzero : {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z <> 0 ]} ⊆⊇
-               {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z <> 0 ]} by split.
+  have Hzero : {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]} ⊆⊇
+               {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]} by split.
   apply: (is_alpha_set_equiv _ _ _
             (collecting_quot_restrict_equiv S2
-               {[ z | z ∈ γ[collapsbot_rawzic] a1 /\ z <> 0 ]}
-               (γ[collapsbot_rawzic] a1) Hzero)).
+               {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]}
+               (γ[rawzic] a1) Hzero)).
   apply: (interval_quot_unopt_alpha _ _ S2 _ _ Hnb2 Hex2 Ha2
             (zic_divisor_snap_alpha a1)).
   (* [SnapZero] would mean the divisor has no non-zero value, which [d] is. *)
@@ -808,11 +815,11 @@ Qed.
     sign the detector claims. Both come from [reduce]'s bound-reduction lemmas, so
     neither needs the operand to be maximally reduced — only non-empty. *)
 Lemma dividend_witness_spec (a2 : ZIntervalCongruence.t) (b z : Z) :
-  z ∈ γ[collapsbot_rawzic] a2 ->
+  z ∈ γ[rawzic] a2 ->
   dividend_witness a2 = Some b ->
-  b ∈ γ[collapsbot_rawzic] a2 /\
-  ((forall y, y ∈ γ[collapsbot_rawzic] a2 -> 0 <= y)
-   \/ (forall y, y ∈ γ[collapsbot_rawzic] a2 -> y <= 0)).
+  b ∈ γ[rawzic] a2 /\
+  ((forall y, y ∈ γ[rawzic] a2 -> 0 <= y)
+   \/ (forall y, y ∈ γ[rawzic] a2 -> y <= 0)).
 Proof.
   case: a2 => [[l h] [[r m] Hmge]] Hz.
   cbn [snd] in Hmge.
@@ -850,22 +857,12 @@ Proof.
     + by right => y [Hyi _]; move: Hyi; unfold_set; simpl; lia.
 Qed.
 
-(** Companion of [nb_itv_alpha]: the congruence half of maximal reduction. *)
-Lemma nb_cong_alpha (x : nbzic) :
-  IsAlpha (A:=cong_ad) (snd (rd_car x)) (γ[collapsbot_rawzic] (rd_car x)).
-Proof.
-  case: x => [[i c] m] /=.
-  have Ha : IsAlpha (A:=rawzic) (i, c) (γ[rawzic] (i, c))
-    by apply/is_alpha_iff_best_abstraction.
-  by have [_ Hc] := proj1 (Conjunction.is_alpha_pair_iff itv cong_ajsl i c _) Ha.
-Qed.
-
 (** A constant divisor set: [is_singleton] on the interval plus
     non-emptiness pins γ of the whole pair to [{d}]. *)
 Lemma const_divisor_set (a1 : ZIntervalCongruence.t) (d z : Z) :
   ZInterval.is_singleton (fst a1) = Some d ->
-  z ∈ γ[collapsbot_rawzic] a1 ->
-  forall y, y ∈ γ[collapsbot_rawzic] a1 <-> y = d.
+  z ∈ γ[rawzic] a1 ->
+  forall y, y ∈ γ[rawzic] a1 <-> y = d.
 Proof.
   case: a1 => [[l h] c] /= Hs Hz y.
   (* [is_singleton_spec] is ambiguous here: ZCongruence's shadows
@@ -882,13 +879,13 @@ Qed.
     definite sign, the congruence component is the *best* abstraction of
     the collecting quotient — the case [cong_quot] alone must answer ⊤ on. *)
 Lemma quot_cong_unopt_best_const (a2 a1 : ZIntervalCongruence.t) (z2 z1 d b : Z) :
-  z2 ∈ γ[collapsbot_rawzic] a2 -> z1 ∈ γ[collapsbot_rawzic] a1 ->
-  IsAlpha (A:=cong_ad) (snd a2) (γ[collapsbot_rawzic] a2) ->
+  z2 ∈ γ[rawzic] a2 -> z1 ∈ γ[rawzic] a1 ->
+  IsAlpha (A:=cong_ad) (snd a2) (γ[rawzic] a2) ->
   ZInterval.is_singleton (fst a1) = Some d ->
   dividend_witness a2 = Some b ->
   d <> 0 -> snd (proj1_sig (snd a2)) mod d = 0 ->
   IsAlpha (A:=cong_ad) (quot_cong_unopt a2 a1)
-    (collecting_quot (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
+    (collecting_quot (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
   move=> Hz2 Hz1 Ha2 Hsing Hwit Hd Hmod.
   have [Hbmem Hsign] := dividend_witness_spec a2 b z2 Hz2 Hwit.
@@ -897,7 +894,7 @@ Proof.
   (* move the residue onto the member [b] *)
   have Ha2' : IsAlpha (A:=cong_ad)
                 (mk_cong b (snd (proj1_sig (snd a2))) (proj2_sig (snd a2)))
-                (γ[collapsbot_rawzic] a2).
+                (γ[rawzic] a2).
   { move: Ha2; case: a2 Hbmem Hsign {Hwit Hdm Hz2 Hmod}
       => [i [[r m] Hmge]] Hbmem Hsign /= Ha2.
     exact: cong_alpha_shift_rep r m b Hmge _ Ha2 Hbmem. }
@@ -908,31 +905,32 @@ Proof.
   - rewrite Hm0 /=.
     exact: cong_quot_const_sign_alpha_complete b (snd (proj1_sig (snd a2))) d
              (proj2_sig (snd a2)) Hd'
-             (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)
+             (γ[rawzic] a2) (γ[rawzic] a1)
              Hdm Hbmem Hsign Ha2' HS1.
 Qed.
 
-Lemma quot_raw_best_const (a2 a1 : ZIntervalCongruence.t) (z2 z1 d b : Z) :
-  z2 ∈ γ[collapsbot_rawzic] a2 -> z1 ∈ γ[collapsbot_rawzic] a1 ->
-  IsAlpha (A:=itv) (fst a2) (γ[collapsbot_rawzic] a2) ->
-  IsAlpha (A:=cong_ad) (snd a2) (γ[collapsbot_rawzic] a2) ->
-  ZInterval.is_singleton (fst a1) = Some d ->
-  dividend_witness a2 = Some b ->
-  d <> 0 -> snd (proj1_sig (snd a2)) mod d = 0 ->
-  IsAlpha (A:=collapsbot_rawzic) (quot_raw a2 a1)
-    (collecting_quot (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)).
+(** Stated on [nbzic] operands: maximal reduction is their carrier proof, so
+    the two component α-hypotheses and the two γ-witnesses are supplied by
+    [nb_itv_alpha] / [nb_cong_alpha] / [nb_nonempty] rather than assumed. *)
+Lemma quot_raw_best_const (x y : nbzic) (d b : Z) :
+  ZInterval.is_singleton (fst (rd_car y)) = Some d ->
+  dividend_witness (rd_car x) = Some b ->
+  d <> 0 -> snd (proj1_sig (snd (rd_car x))) mod d = 0 ->
+  IsAlpha (A:=rawzic) (quot_raw (rd_car x) (rd_car y))
+    (collecting_quot (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
 Proof.
-  move=> Hz2 Hz1 Hitv Hcng Hsing Hwit Hd Hmod.
-  have HS1 := const_divisor_set a1 d z1 Hsing Hz1.
-  have Hdmem : d ∈ γ[collapsbot_rawzic] a1 by apply/HS1.
-  have Hne : exists w, w ∈ collecting_quot
-                           (γ[collapsbot_rawzic] a2) (γ[collapsbot_rawzic] a1)
-    by exists (Z.quot z2 d); exists z2, d.
-  apply/(collapsbot_rawzic_is_alpha_split (quot_itv_envelope a2 a1) (quot_cong_unopt a2 a1) _ Hne).
+  move=> Hsing Hwit Hd Hmod.
+  have [z2 Hz2] := nb_nonempty x.
+  have [z1 Hz1] := nb_nonempty y.
+  have HS1 := const_divisor_set (rd_car y) d z1 Hsing Hz1.
+  have Hdmem : d ∈ γ[rawzic] (rd_car y) by apply/HS1.
+  apply/(rawzic_is_alpha_split (quot_itv_envelope (rd_car x) (rd_car y))
+           (quot_cong_unopt (rd_car x) (rd_car y)) _).
   split.
-  - exact: (quot_itv_envelope_alpha a2 a1 _ d (ex_intro _ z2 Hz2) Hitv Hdmem Hd).
-  - exact: (quot_cong_unopt_best_const a2 a1 z2 z1 d b
-              Hz2 Hz1 Hcng Hsing Hwit Hd Hmod).
+  - exact: (quot_itv_envelope_alpha (rd_car x) (rd_car y) _ d
+              (ex_intro _ z2 Hz2) (nb_itv_alpha x) Hdmem Hd).
+  - exact: (quot_cong_unopt_best_const (rd_car x) (rd_car y) z2 z1 d b
+              Hz2 Hz1 (nb_cong_alpha x) Hsing Hwit Hd Hmod).
 Qed.
 
 (** * The product transfer function [quot_final].
@@ -944,32 +942,6 @@ Qed.
     sets this product concretizes to. Closing that second component — or
     showing that [reduce] closes it — is what "[quot] is best on
     interval × congruence" needs on top of what is proved here. *)
-
-(** Congruence projection of [γ], the companion of [gamma_fst_itv]. *)
-Lemma gamma_snd_cong (a : collapsbot_rawzic) (c : Z) :
-  c ∈ γ[collapsbot_rawzic] a -> c ∈ γ[cong_ad] (snd a).
-Proof. case: a => [ia ca] [_ Hc]. exact: Hc. Qed.
-
-(** γ of a [nbzic] is that of its raw carrier (holds by
-    reduction once the element is exposed as an [exist]). Same lemma as
-    [RemTheory.nb_gamma]; it is a domain-level fact and belongs in
-    [ZIntervalCongruenceTheory.v]. *)
-Lemma nb_gamma_car (a : nbzic) :
-  γ[nbzic] a = γ[collapsbot_rawzic] (rd_car a).
-Proof. by case: a => [a0 p]. Qed.
-
-(** A [nbzic] element is maximally reduced, so its interval
-    component is the best interval abstraction of the pair's
-    concretization. This is the hypothesis [quot_itv_envelope_alpha] asks
-    of the dividend, and it is free on this domain. *)
-Lemma nb_itv_alpha (x : nbzic) :
-  IsAlpha (A:=itv) (fst (rd_car x)) (γ[collapsbot_rawzic] (rd_car x)).
-Proof.
-  case: x => [[i c] m] /=.
-  have Ha : IsAlpha (A:=rawzic) (i, c) (γ[rawzic] (i, c))
-    by apply/is_alpha_iff_best_abstraction.
-  by have [Hi _] := proj1 (Conjunction.is_alpha_pair_iff itv cong_ajsl i c _) Ha.
-Qed.
 
 Lemma quot_final_sound (x y : nbzic) :
   Overapproximates (A:=zic) (quot_final x y)
@@ -983,7 +955,7 @@ Proof.
   apply: (Hsub c); split.
   - (* interval: soundness is the [Overapproximates] half of bestness *)
     have Hitv := quot_itv_envelope_alpha (rd_car x) (rd_car y)
-                   (γ[collapsbot_rawzic] (rd_car x)) c1 (ex_intro _ c2 Hc2)
+                   (γ[rawzic] (rd_car x)) c1 (ex_intro _ c2 Hc2)
                    (nb_itv_alpha x) Hc1 Hc1nz.
     exact: (is_alpha_overapproximates _ _ Hitv c Hc).
   - (* congruence: best where the constant-divisor rule fires, else
@@ -1017,15 +989,17 @@ Proof.
     have Ha2' : IsAlpha (A:=cong_ad)
                   (mk_cong b (snd (proj1_sig (snd (rd_car x))))
                              (proj2_sig (snd (rd_car x))))
-                  (γ[collapsbot_rawzic] (rd_car x)).
-      move: (nb_cong_alpha x); case: (rd_car x) Hbmem Hsign
+                  (γ[rawzic] (rd_car x)).
+      have Hcx : IsAlpha (A:=cong_ad) (snd (rd_car x)) (γ[rawzic] (rd_car x))
+        := nb_cong_alpha x.
+      move: Hcx; case: (rd_car x) Hbmem Hsign
         {Hwit Hdm Hc2 Hmod0} => [i [[r m] Hmge]] Hbmem Hsign /= Ha2.
       exact: cong_alpha_shift_rep r m b Hmge _ Ha2 Hbmem.
     have Halpha := cong_quot_const_sign_alpha_complete b
                      (snd (proj1_sig (snd (rd_car x)))) d
                      (proj2_sig (snd (rd_car x))) Hd
-                     (γ[collapsbot_rawzic] (rd_car x))
-                     (γ[collapsbot_rawzic] (rd_car y))
+                     (γ[rawzic] (rd_car x))
+                     (γ[rawzic] (rd_car y))
                      Hdm Hbmem Hsign Ha2' HS1.
     rewrite /Primitives.quot_non_zero.
     exact: (is_alpha_overapproximates _ _ Halpha c Hc).
@@ -1057,21 +1031,12 @@ Proof. by []. Qed.
 
     [quot_raw] is best for the collecting set, hence maximally reduced,
     so [reduce_zic] cannot lose anything — but the two live in
-    different domains ([collapsbot_rawzic] and [zic]) and the optimality has
+    different domains ([rawzic] and [zic]) and the optimality has
     to hop between them. It does so through the shared raw carrier: an
     over-approximating [zic] element *is* an over-approximating
-    [collapsbot_rawzic] element, [quot_raw]'s optimality applies there, and
+    [rawzic] element, [quot_raw]'s optimality applies there, and
     [sound_order] turns the resulting ⊑ into the γ-inclusion
     [reduce_zic_best] wants. *)
-
-(** γ of a [zic] is that of its raw carrier, as [nb_gamma_car] for the
-    non-bottom domain. *)
-Lemma zic_gamma_car (a : zic) : γ[zic] a = γ[collapsbot_rawzic] (zic_car a).
-Proof. by case: a => [[a0 p0] p]. Qed.
-
-(** Non-emptiness comes free from maximal reduction. *)
-Lemma nb_nonempty (x : nbzic) : exists z, z ∈ γ[collapsbot_rawzic] (rd_car x).
-Proof. by case: x => [a0 m]; exact: (rawzic_maximally_reduced_nonempty a0 m). Qed.
 
 Lemma quot_final_best_const (x y : nbzic) (d b : Z) :
   ZInterval.is_singleton (fst (rd_car y)) = Some d ->
@@ -1081,22 +1046,19 @@ Lemma quot_final_best_const (x y : nbzic) (d b : Z) :
     (collecting_quot (γ[nbzic] x) (γ[nbzic] y)).
 Proof.
   move=> Hsing Hwit Hd Hmod.
-  have [z2 Hz2] := nb_nonempty x.
-  have [z1 Hz1] := nb_nonempty y.
   rewrite !nb_gamma_car /quot_final.
-  have Hraw := quot_raw_best_const (rd_car x) (rd_car y) z2 z1 d b
-                 Hz2 Hz1 (nb_itv_alpha x) (nb_cong_alpha x) Hsing Hwit Hd Hmod.
+  have Hraw := quot_raw_best_const x y d b Hsing Hwit Hd Hmod.
   have [Hover Hopt] := proj1 (best_abstraction_iff _ _)
                          (reduce_zic_best (quot_raw (rd_car x) (rd_car y))).
   apply/best_abstraction_iff; split.
   - move=> c Hc; apply: Hover; exact: (is_alpha_overapproximates _ _ Hraw c Hc).
   - move=> a' Ha'.
-    have Hsub : collecting_quot (γ[collapsbot_rawzic] (rd_car x))
-                                (γ[collapsbot_rawzic] (rd_car y))
-                ⊆ γ[collapsbot_rawzic] (zic_car a').
+    have Hsub : collecting_quot (γ[rawzic] (rd_car x))
+                                (γ[rawzic] (rd_car y))
+                ⊆ γ[rawzic] (zic_car a').
     { move=> w Hw; rewrite -(zic_gamma_car a'); exact: Ha' w Hw. }
     have Hle := proj1 (Hraw (zic_car a')) Hsub.
-    have Hγ : γ[collapsbot_rawzic] (quot_raw (rd_car x) (rd_car y))
-              ⊆ γ[collapsbot_rawzic] (zic_car a') := sound_order _ _ Hle.
+    have Hγ : γ[rawzic] (quot_raw (rd_car x) (rd_car y))
+              ⊆ γ[rawzic] (zic_car a') := sound_order _ _ Hle.
     apply: Hopt => c Hc; rewrite (zic_gamma_car a'); exact: Hγ c Hc.
 Qed.
