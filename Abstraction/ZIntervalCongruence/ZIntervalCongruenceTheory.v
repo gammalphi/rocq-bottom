@@ -1507,6 +1507,69 @@ Lemma singleton_nb_gamma (k : Z) :
   γ[nbzic] (singleton_nb k) ⊆⊇ {[ x | x = k ]}.
 Proof. exact: singleton_gamma_eq k. Qed.
 
+(** ∅ has no best abstraction on [nbzic] — the fact the rest of this
+    section turns on. Every element over-approximates ∅ vacuously, so a
+    best abstraction of ∅ would have to be a ⊑-minimum of the domain, and
+    [nbzic] has no ⊑-minimum: given any [a], pick [z ∈ γ a]
+    ([rawzic_maximally_reduced_nonempty]); then [a] is not below
+    [singleton_nb (z + 1)], whose γ is [{z + 1}], because [a ⊑ b] forces
+    [γ a ⊆ γ b].
+
+    It is [singleton_nb] that does the work here, not
+    [rawzic_maximally_reduced_nonempty]: a domain whose elements are all
+    γ-non-empty can still have a ⊑-minimum — in a one-element domain, that
+    element is the minimum.
+
+    Stated as a refutation, like [cong_ad]'s [alpha_non_empty]: the
+    hypothesis yields a contradiction, never an element of [S]. *)
+Lemma nbzic_alpha_non_empty (a : nbzic) (S : ℘ Z) :
+  IsAlpha (A:=nbzic) a S -> (forall z, ~ (z ∈ S)) -> False.
+Proof.
+  move=> Ha Hnex.
+  case: a Ha => a Hma Ha.
+  have [z Hz] : nonempty_pred a := rawzic_maximally_reduced_nonempty a Hma.
+  have Hle : exist _ a Hma ⊑[nbzic] singleton_nb (z + 1).
+  { apply: (proj1 (Ha (singleton_nb (z + 1)))) => y Hy.
+    exfalso. exact: Hnex y Hy. }
+  have Hz' : z ∈ γ[nbzic] (exist _ a Hma) := Hz.
+  have Hin : z ∈ γ[nbzic] (singleton_nb (z + 1))
+    by apply: (sound_order (A:=nbzic) _ _ Hle).
+  have Heq := proj1 (singleton_nb_gamma (z + 1)) z Hin.
+  move: Heq => /propset_elem_of_iff. lia.
+Qed.
+
+(** [IsAlpha] on [nbzic] and on the raw product agree: neither domain
+    admits a best abstraction of the empty set, and on a non-empty set they
+    admit the same ones. No raw witness is left out — α of any set is
+    maximally reduced ([is_alpha_maximally_reduced]), hence already in
+    [nbzic]. *)
+Lemma is_alpha_nbzic_iff_is_alpha_rawzic (a : nbzic) (S : ℘ Z) :
+  IsAlpha (A:=nbzic) a S <-> IsAlpha (A:=rawzic) (`a) S.
+Proof.
+  split; last exact: Subset.Transport.is_alpha.
+  move=> Ha.
+  (* [⊑] and [γ] on [nbzic] are destructuring [let]s: they reduce only on an
+     explicit pair, so the operand is split once here and stays split. *)
+  case: a Ha => a Hma Ha b. split.
+  - move=> Hsub.
+    case: (nonempty_predP b) => [Hne|Hemp]; last first.
+    { exfalso. apply: (nbzic_alpha_non_empty (exist _ a Hma) S Ha) => z Hz.
+      exact: Hemp (ex_intro _ z (Hsub z Hz)). }
+    have Hbest : BestAbstraction (A:=rawzic) (reduce_ne b) (γ[rawzic] b)
+      by apply: best_abstraction_equiv;
+         [ exact: reduce_nonempty_maximally_reduced b Hne
+         | exact: reduce_ne_preserves_gamma b Hne ].
+    have Hstep : a ⊑[rawzic] reduce_ne b.
+    { apply: (proj1 (Ha (reduce_nb b Hne))) => y Hy.
+      exact: (proj2 (reduce_ne_preserves_gamma b Hne) y (Hsub y Hy)). }
+    apply: transitivity Hstep _.
+    exact: (best_abstraction_is_optimal (BestAbstraction:=Hbest) b (fun _ H => H)).
+  - move=> Hle y Hy.
+    have HSa : S ⊆ γ[rawzic] a
+      by apply: (proj2 (Ha (exist _ a Hma))); reflexivity.
+    exact: (ad_γ_order_preserving (A:=rawzic) _ _ Hle y (HSa y Hy)).
+Qed.
+
 (** ** Singleton detection.
 
     [is_singleton a = Some n] when the interval component of [a] is the
