@@ -848,13 +848,17 @@ Section Interval_mul.
 
   (** Closed-form variant: α-completeness for [interval_mul]. *)
   Lemma interval_mul_alpha_complete (i2 i1 : interval) (S2 S1 : propset Z) :
-    non_bottom i1 -> non_bottom i2 ->
-    (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
     binary_alpha_complete itv itv itv interval_mul
       (collecting_binary_forward Z.mul) i2 i1 S2 S1.
   Proof.
-    move=> Hnb1 Hnb2 Hex2 Hex1.
-    rewrite /binary_alpha_complete -(interval_mul_math_eq i2 i1 Hnb1 Hnb2) => Ha2 Ha1.
+    move=> Ha2 Ha1.
+    apply: (itv_is_alpha_nonempty_witness i2 S2 Ha2) => Hex2.
+    apply: (itv_is_alpha_nonempty_witness i1 S1 Ha1) => Hex1.
+    have Hnb2 : non_bottom i2
+      by move: Hex2 => [c Hc]; exact: non_bottom_of_alpha Ha2 Hc.
+    have Hnb1 : non_bottom i1
+      by move: Hex1 => [c Hc]; exact: non_bottom_of_alpha Ha1 Hc.
+    rewrite -(interval_mul_math_eq i2 i1 Hnb1 Hnb2).
     apply: (interval_mul_math_alpha_complete i2 i1 S2 S1); assumption.
   Qed.
 
@@ -869,11 +873,9 @@ Section Interval_mul.
     move=> Hnb1 Hnb2.
     have MR2 := non_bottom_MaximallyReduced _ Hnb2.
     have MR1 := non_bottom_MaximallyReduced _ Hnb1.
-    have /non_bottom_non_empty Hex2 := Hnb2.
-    have /non_bottom_non_empty Hex1 := Hnb1.
     exact: (binary_alpha_complete_to_best itv itv itv interval_mul
               _ _ _
-              (interval_mul_alpha_complete i2 i1 _ _ Hnb1 Hnb2 Hex2 Hex1)).
+              (interval_mul_alpha_complete i2 i1 _ _)).
   Qed.
 
   (** Negating both operands leaves the abstract product alone, exactly as it
@@ -886,10 +888,6 @@ Section Interval_mul.
     interval_mul (interval_opp i2) (interval_opp i1) = interval_mul i2 i1.
   Proof.
     move=> Hnb1 Hnb2.
-    have Hnb1' := interval_opp_preserves_non_bottom _ Hnb1.
-    have Hnb2' := interval_opp_preserves_non_bottom _ Hnb2.
-    have /non_bottom_non_empty Hex1 := Hnb1.
-    have /non_bottom_non_empty Hex2 := Hnb2.
     apply: (is_alpha_unique itv _ _
               (collecting_binary_forward Z.mul (γ[itv] i2) (γ[itv] i1))).
     - (* γ of a negated interval is the negated γ, so the negated operands
@@ -898,8 +896,7 @@ Section Interval_mul.
       apply: (is_alpha_set_equiv _ _ _
                 (collecting_mul_opp_both (γ[itv] i2) (γ[itv] i1))).
       apply: (interval_mul_alpha_complete (interval_opp i2) (interval_opp i1)
-                {[ z | -z ∈ γ[itv] i2 ]} {[ z | -z ∈ γ[itv] i1 ]}
-                Hnb1' Hnb2' (opp_nonempty _ Hex2) (opp_nonempty _ Hex1)).
+                {[ z | -z ∈ γ[itv] i2 ]} {[ z | -z ∈ γ[itv] i1 ]}).
       + exact: ((is_alpha_opp_iff i2 (γ[itv] i2)).1
                   (non_bottom_is_alpha_gamma _ Hnb2)).
       + exact: ((is_alpha_opp_iff i1 (γ[itv] i1)).1

@@ -792,17 +792,11 @@ Proof.
     move: Hnb1.
     rewrite Hhh /=.
     lia.
-  } have HexP : exists c, c ∈ P.
-  { move: Hex0 Hex1 => [a Ha] [b Hb].
-    exists (a * b).
-    rewrite /P.
-    unfold_set.
-    by exists a, b.
-  } have HexR : exists c, c ∈ γ[itv] s by apply/non_bottom_non_empty.
+  }
   have HP : IsAlpha (A:=itv) p P
-    by exact: (interval_mul_alpha_complete i0 _ S0 S1 Hnb1 Hnb0 Hex0 Hex1 Ha0 Ha1).
+    by exact: (interval_mul_alpha_complete i0 _ S0 S1 Ha0 Ha1).
   have HR : IsAlpha (A:=itv) s (γ[itv] s) by exact: non_bottom_is_alpha_gamma.
-  have HSum := interval_add_alpha_complete p s P (γ[itv] s) HexP HexR HP HR.
+  have HSum := interval_add_alpha_complete p s P (γ[itv] s) HP HR.
   have Hsub : T ⊆ collecting_binary_forward Z.add P (γ[itv] s).
   { move=> c2.
     rewrite /T => Hc2.

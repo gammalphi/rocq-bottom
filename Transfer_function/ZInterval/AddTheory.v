@@ -122,27 +122,35 @@ Qed.
     (subtraction), so optimality follows without needing the glb/lub
     to be attained in [S_i]. Inhabitance of both sets is needed to
     constrain the result when bounds are infinite or to use the
-    subtraction trick when bounds are finite. *)
+    subtraction trick when bounds are finite; it is not a hypothesis,
+    since [itv_is_alpha_nonempty_witness] gets it from the operand
+    α-hypotheses through the ¬¬-monad. *)
 
 (** Best abstraction for [interval_add] on abstract sets. Derived from the
     generic [Z_interval_lift2_alpha_complete]: casing the pair operands
     makes [interval_add] and [interval_lift2 Z.add] reduce to the same
     pair, so [apply:] can unify by conversion. *)
 Lemma interval_add_alpha_complete (i2 i1 : interval) (S2 S1 : ℘ Z) :
-  (exists c, c ∈ S2) ->
-  (exists c, c ∈ S1) ->
   binary_alpha_complete itv itv itv interval_add
     (collecting_binary_forward Z.add) i2 i1 S2 S1.
 Proof.
-  case: i2 => l2 h2; case: i1 => l1 h1.
-  apply: (Z_interval_lift2_alpha_complete Z.add).
-  - exact: Zadd_monotone_binop.
-  - exact: Zadd_order_reflecting_left.
-  - exact: Zadd_order_reflecting_right.
-  - move=> a b; exists (b - a); lia.
-  - move=> a b; exists (b - a); lia.
-  - move=> a b; exists (b - a); lia.
-  - move=> a b; exists (b - a); lia.
+  have Hlift : forall j2 j1 T2 T1,
+      (exists c, c ∈ T2) -> (exists c, c ∈ T1) ->
+      binary_alpha_complete itv itv itv interval_add
+        (collecting_binary_forward Z.add) j2 j1 T2 T1.
+  { move=> [l2 h2] [l1 h1] T2 T1.
+    apply: (Z_interval_lift2_alpha_complete Z.add).
+    - exact: Zadd_monotone_binop.
+    - exact: Zadd_order_reflecting_left.
+    - exact: Zadd_order_reflecting_right.
+    - move=> a b; exists (b - a); lia.
+    - move=> a b; exists (b - a); lia.
+    - move=> a b; exists (b - a); lia.
+    - move=> a b; exists (b - a); lia. }
+  move=> Ha2 Ha1.
+  apply: (itv_is_alpha_nonempty_witness i2 S2 Ha2) => Hne2.
+  apply: (itv_is_alpha_nonempty_witness i1 S1 Ha1) => Hne1.
+  exact: Hlift.
 Qed.
 
 End Interval_add.
@@ -173,10 +181,8 @@ Proof.
   move/best_abstraction_is_is_alpha => Ha.
   rewrite itv_add_const_eq_add_singleton.
   apply: is_alpha_is_best_abstraction.
-  apply: (itv_is_alpha_nonempty_witness i S Ha) => Hne.
-  apply: (interval_add_alpha_complete i (ZInterval.singleton K) S _ Hne).
-  - by exists K; unfold_set.
-  - exact: itv_singleton_is_alpha K.
+  exact: (interval_add_alpha_complete i (ZInterval.singleton K) S _
+            Ha (itv_singleton_is_alpha K)).
 Qed.
 
 End Interval_add_const.
@@ -237,21 +243,16 @@ Section Interval_sub.
   Qed.
 
   (** α-completeness, by the same decomposition: [Z.opp] is a bijection and
-      so is α-complete unconditionally, and the negated set inherits
-      non-emptiness. *)
+      so is α-complete unconditionally. *)
   Lemma interval_sub_alpha_complete (i2 i1 : interval) (S2 S1 : ℘ Z) :
-    (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
     binary_alpha_complete itv itv itv interval_sub
       (collecting_binary_forward Z.sub) i2 i1 S2 S1.
   Proof.
-    move=> Hex2 [c1 Hc1] Ha2 Ha1.
+    move=> Ha2 Ha1.
     have Hopp := interval_opp_alpha_complete i1 S1 Ha1.
-    have Hexo : exists c, c ∈ collecting_forward Z.opp S1
-      by exists (- c1); exists c1.
     apply: (is_alpha_set_equiv _ _ _ (collecting_sub_eq_add_opp S2 S1)).
     rewrite interval_sub_eq_add_opp.
-    exact: (interval_add_alpha_complete i2 (interval_opp i1) S2 _
-              Hex2 Hexo Ha2 Hopp).
+    exact: (interval_add_alpha_complete i2 (interval_opp i1) S2 _ Ha2 Hopp).
   Qed.
 
 End Interval_sub.
