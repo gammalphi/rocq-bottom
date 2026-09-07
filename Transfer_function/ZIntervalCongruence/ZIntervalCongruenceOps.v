@@ -3,7 +3,7 @@
    extracted 1:1 to OCaml. Their proofs are in the matching [*Theory.v]
    files of this directory.
 
-   STATUS: add / sub (AddTheory), mul (MulTheory), rem (RemTheory),
+   STATUS: add / sub / mul (ComponentwiseTheory), rem (RemTheory),
    quot (QuotTheory), eqb / leb / ltb (CompareTheory),
    lor / land (BitwiseTheory).
 
@@ -32,7 +32,7 @@ Open Scope Z_scope.
     Each component operation ([interval_add], [cong_add]) is itself
     α-complete, so the pair is already maximally reduced and no [reduce] is
     needed afterwards — [rawzic_is_alpha_split] is where that step is
-    explained, [AddTheory.add_raw_alpha_complete] where it is taken. *)
+    explained, [ComponentwiseTheory.add_raw_alpha_complete] where it is taken. *)
 Definition add_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
@@ -42,7 +42,7 @@ Definition add_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
 
     [add_raw]'s shape and [add_raw]'s justification: [interval_sub] and
     [cong_sub] are each α-complete, so the pair is already maximally
-    reduced. See [AddTheory.sub_raw_alpha_complete]. *)
+    reduced. See [ComponentwiseTheory.sub_raw_alpha_complete]. *)
 Definition sub_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
@@ -52,7 +52,7 @@ Definition sub_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
 
     Again component-wise and again already maximally reduced, on the same
     argument: [interval_mul] and [cong_mul] are both α-complete.
-    See [MulTheory.mul_raw_alpha_complete]. *)
+    See [ComponentwiseTheory.mul_raw_alpha_complete]. *)
 Definition mul_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in

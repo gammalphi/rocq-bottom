@@ -993,7 +993,7 @@ Lemma gamma_snd_cong (a : rawzic) (c : Z) :
 Proof. by move/rawzic_gammaE => [_ Hc]. Qed.
 
 (* The [Z.add] transfer function (add / add_sound / add_alpha_complete)
-   lives in Transfer_function/ZIntervalCongruence/AddTheory.v. *)
+   lives in Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v. *)
 
 (** * The subset layers. See the domain table at the top of this file.
 
