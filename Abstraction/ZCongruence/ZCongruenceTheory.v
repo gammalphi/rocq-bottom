@@ -679,3 +679,20 @@ Proof.
   have Habs_ge : -(N - r) <= Z.abs (N - r) by case: (Z.abs_spec (N - r)); lia.
   rewrite /k. nia.
 Qed.
+
+(** The class does not depend on the representative: moving [r] by a multiple
+    of [m] leaves γ where it was. *)
+Lemma cong_gamma_rep (r r' m : Z) (Hm Hm' : 0 <= m) :
+  (m | r - r') ->
+  γ[cong_ad] (mk_cong r m Hm) ⊆⊇ γ[cong_ad] (mk_cong r' m Hm').
+Proof.
+  move=> Hd. apply/propset_equiv_iff => z. split.
+  - move=> Hz. have Hz' : (m | z - r) := Hz.
+    have H := Z.divide_add_r _ _ _ Hz' Hd.
+    have Hg : (m | z - r') by replace (z - r') with ((z - r) + (r - r')) by lia.
+    exact: Hg.
+  - move=> Hz. have Hz' : (m | z - r') := Hz.
+    have H := Z.divide_sub_r _ _ _ Hz' Hd.
+    have Hg : (m | z - r) by replace (z - r) with ((z - r') - (r - r')) by lia.
+    exact: Hg.
+Qed.
