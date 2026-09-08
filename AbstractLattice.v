@@ -400,8 +400,10 @@ Module Type NONEMPTY_ABSTRACT_JOIN_SEMILATTICE.
 End NONEMPTY_ABSTRACT_JOIN_SEMILATTICE.
 
 (* [meet] returns a [possibly_empty]: two non-empty elements can have an empty
-   intersection. Congruences stop at the semilattice above, having no way to
-   represent that empty (see [Abstraction/ZCongruence/ZCongruenceAPI.v]). *)
+   intersection. A domain whose carrier cannot represent that empty supplies
+   [possibly_empty] by lifting it — congruences take [WithBottom] (see
+   [Abstraction/ZCongruence/ZCongruenceAPI.v]), where intervals already have
+   γ-empty elements of their own. *)
 Module Type NONEMPTY_ABSTRACT_LATTICE.
   Include NONEMPTY_ABSTRACT_JOIN_SEMILATTICE.
   Parameter meet : non_empty -> non_empty -> possibly_empty.
