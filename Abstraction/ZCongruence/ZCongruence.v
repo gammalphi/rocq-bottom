@@ -45,16 +45,6 @@ Definition cong_join (a1 a2 : zcongruence) : zcongruence :=
   let (r2, m2) := `a2 in
   mk_cong r1 (Z.gcd (Z.gcd m1 m2) (r1 - r2)) (Z.gcd_nonneg _ _).
 
-(** [is_included a b] decides [ZCongruenceTheory.order a b], i.e. γ(a) ⊆ γ(b)
-    ([cong_exact_order]): (mb | ma) ∧ (mb | ra - rb). *)
-Definition is_included (a b : zcongruence) : bool :=
-  let (ra, ma) := `a in
-  let (rb, mb) := `b in
-  match Z.eq_dec mb 0 with
-  | left _ => (ma =? 0) && (ra =? rb)
-  | right Hmb => divisible ma mb Hmb && divisible (ra - rb) mb Hmb
-  end.
-
 (** [gammab a z] decides membership in γ(a), i.e. [m | z - r]. The [m = 0]
     branch is the singleton class [{r}], where divisibility degenerates to
     equality. Named after [ZInterval.itv_gammab], whose reflection instance
@@ -64,6 +54,16 @@ Definition gammab (a : zcongruence) (z : Z) : bool :=
   match Z.eq_dec m 0 with
   | left _ => z =? r
   | right Hm => divisible (z - r) m Hm
+  end.
+
+(** [is_included a b] decides [ZCongruenceTheory.order a b], i.e. γ(a) ⊆ γ(b)
+    ([cong_exact_order]): (mb | ma) ∧ (mb | ra - rb). *)
+Definition is_included (a b : zcongruence) : bool :=
+  let (ra, ma) := `a in
+  let (rb, mb) := `b in
+  match Z.eq_dec mb 0 with
+  | left _ => (ma =? 0) && (ra =? rb)
+  | right Hmb => divisible ma mb Hmb && divisible (ra - rb) mb Hmb
   end.
 
 (** Equivalence (mutual inclusion). Thanks to the requirement that moduli are
