@@ -58,6 +58,43 @@ Definition mul_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i1, c1) := a1 in
   (interval_mul i2 i1, cong_mul c2 c1).
 
+(** * Comparisons. See [CompareTheory.v]. *)
+
+(** Asking each component separately loses precision here, unlike [leb]:
+    equality asks whether the two γ's *intersect*, which is a property of the
+    pair. [{0,30}] against [{10,15,20}] — intervals [[0,30]] and [[10,20]],
+    classes [30ℤ] and [5ℤ] — passes both component tests and is disjoint all
+    the same.
+
+    Only the reduction sees it. The CRT meet of the classes is [30ℤ] and the
+    interval meet is [[10,20]]; snapping those bounds onto [30ℤ] moves them to
+    [30] and [0], which cross, so the meet is empty. That third step is why
+    [ZIntervalCongruence.disjointb] has a reduction.
+
+    The remaining case analysis is the [false] half, and it needs no meet:
+    [false] is realisable unless both operands are points, and on a maximally
+    reduced pair "is a point" is [ZInterval.is_singleton] of the interval. *)
+Definition eqb_raw (a2 a1 : ZIntervalCongruence.t) : quadrivalent :=
+  if ZIntervalCongruence.disjointb a2 a1
+  then QFalse
+  else match ZInterval.is_singleton (fst a2), ZInterval.is_singleton (fst a1) with
+       | Some _, Some _ => QTrue
+       | _, _ => QTop
+       end.
+
+(** Comparing the intervals is enough. A comparison reads a set only through
+    its extremes, and on a maximally reduced pair the bounds *are* the
+    extremes, so [interval_leb] decides both booleans
+    ([CompareTheory.leb_raw_alpha_complete]). *)
+Definition leb_raw (a2 a1 : ZIntervalCongruence.t) : quadrivalent :=
+  interval_leb (fst a2) (fst a1).
+
+(** Swapped and negated, exactly as [interval_ltb] is built from
+    [interval_leb]: [Z.ltb a b = negb (Z.leb b a)]. Doing it here rather than
+    per component saves a [cong_lt], which does not exist. *)
+Definition ltb_raw (a2 a1 : ZIntervalCongruence.t) : quadrivalent :=
+  abs_negb (leb_raw a1 a2).
+
 (** * Z.lor and Z.land. See [BitwiseTheory.v].
 
     Component-wise is not an option here: a congruence has no bitwise transfer
