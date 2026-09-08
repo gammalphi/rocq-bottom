@@ -11,7 +11,7 @@
     TODO: bitvector types corresponding to [int], [Int64.t] etc.; and make sure
     we check all overflows. *)
 
-From Stdlib Require Import ZArith Lia ssreflect.
+From Stdlib Require Import ZArith Lia Znumtheory ssreflect.
 
 Open Scope Z_scope.
 
@@ -109,6 +109,93 @@ Definition crt_solution (m2 m1 r2 d M : Z) (HM : 0 < M) : Z :=
   let '(u, _, _) := Z.extgcd m2 m1 in mod_positive (r2 + m2 * u * d) M HM.
 
 Arguments crt_solution : simpl never.
+
+(** The class [crt_solution] denotes is exactly the intersection of the two
+    classes it solves: [z] is in it (modulo the lcm [M]) iff [z ≡ r2 (mod m2)]
+    and [z ≡ r1 (mod m1)]. The forward direction is the two congruences, which
+    hold because the modulo step moves the value by a common multiple; the
+    backward direction is [Z.lcm_least], the CRT content itself. *)
+Lemma crt_solution_iff (m2 m1 r1 r2 d M : Z) (HM : 0 < M) :
+  M = Z.lcm m2 m1 ->
+  r1 - r2 = d * Z.gcd m2 m1 ->
+  forall z, (M | z - crt_solution m2 m1 r2 d M HM) <->
+           (m2 | z - r2) /\ (m1 | z - r1).
+Proof.
+  move=> Hlcm Hd z. split.
+  - move=> [c Hc].
+    have H2R : (m2 | crt_solution m2 m1 r2 d M HM - r2).
+    { rewrite /crt_solution /mod_positive. case: (Z.extgcd m2 m1) => [[u v] g].
+      have [k Hk] : (m2 | M) by rewrite Hlcm; exact: Z.divide_lcm_l.
+      exists (u * d - k * ((r2 + m2 * u * d) / M)).
+      rewrite (Z.mod_eq _ _ (ltac:(lia) : M <> 0)) Hk. ring. }
+    have H1R : (m1 | crt_solution m2 m1 r2 d M HM - r1).
+    { rewrite /crt_solution /mod_positive.
+      case Hext: (Z.extgcd m2 m1) => [[u v] g].
+      have [Hbez Hg] := Z.extgcd_correct m2 m1 Hext. rewrite Hg in Hbez.
+      have [k Hk] : (m1 | M) by rewrite Hlcm; exact: Z.divide_lcm_r.
+      rewrite (Z.mod_eq _ _ (ltac:(lia) : M <> 0)).
+      move: ((r2 + m2 * u * d) / M) => q. exists (- v * d - k * q).
+      have Hx : m2 * u * d = (r1 - r2) - m1 * v * d by nia.
+      rewrite Hx Hk. ring. }
+    have [k2 Hk2] : (m2 | M) by rewrite Hlcm; exact: Z.divide_lcm_l.
+    have [k1 Hk1] : (m1 | M) by rewrite Hlcm; exact: Z.divide_lcm_r.
+    have Ha2 : (m2 | z - crt_solution m2 m1 r2 d M HM).
+    { exists (c * k2). rewrite Hc Hk2. ring. }
+    have Ha1 : (m1 | z - crt_solution m2 m1 r2 d M HM).
+    { exists (c * k1). rewrite Hc Hk1. ring. }
+    have Hs2 := Z.divide_add_r _ _ _ Ha2 H2R.
+    have Hs1 := Z.divide_add_r _ _ _ Ha1 H1R.
+    replace (z - crt_solution m2 m1 r2 d M HM + (crt_solution m2 m1 r2 d M HM - r2))
+       with (z - r2) in Hs2 by lia.
+    replace (z - crt_solution m2 m1 r2 d M HM + (crt_solution m2 m1 r2 d M HM - r1))
+       with (z - r1) in Hs1 by lia.
+    by split; [exact: Hs2 | exact: Hs1].
+  - move=> [Hz2 Hz1].
+    have H2R : (m2 | crt_solution m2 m1 r2 d M HM - r2).
+    { rewrite /crt_solution /mod_positive. case: (Z.extgcd m2 m1) => [[u v] g].
+      have [k Hk] : (m2 | M) by rewrite Hlcm; exact: Z.divide_lcm_l.
+      exists (u * d - k * ((r2 + m2 * u * d) / M)).
+      rewrite (Z.mod_eq _ _ (ltac:(lia) : M <> 0)) Hk. ring. }
+    have H1R : (m1 | crt_solution m2 m1 r2 d M HM - r1).
+    { rewrite /crt_solution /mod_positive.
+      case Hext: (Z.extgcd m2 m1) => [[u v] g].
+      have [Hbez Hg] := Z.extgcd_correct m2 m1 Hext. rewrite Hg in Hbez.
+      have [k Hk] : (m1 | M) by rewrite Hlcm; exact: Z.divide_lcm_r.
+      rewrite (Z.mod_eq _ _ (ltac:(lia) : M <> 0)).
+      move: ((r2 + m2 * u * d) / M) => q. exists (- v * d - k * q).
+      have Hx : m2 * u * d = (r1 - r2) - m1 * v * d by nia.
+      rewrite Hx Hk. ring. }
+    have Ha2 : (m2 | z - crt_solution m2 m1 r2 d M HM).
+    { have H := Z.divide_sub_r _ _ _ Hz2 H2R.
+      replace (z - r2 - (crt_solution m2 m1 r2 d M HM - r2)) with (z - crt_solution m2 m1 r2 d M HM) in H by lia.
+      exact: H. }
+    have Ha1 : (m1 | z - crt_solution m2 m1 r2 d M HM).
+    { have H := Z.divide_sub_r _ _ _ Hz1 H1R.
+      replace (z - r1 - (crt_solution m2 m1 r2 d M HM - r1)) with (z - crt_solution m2 m1 r2 d M HM) in H by lia.
+      exact: H. }
+    have H : (Z.lcm m2 m1 | z - crt_solution m2 m1 r2 d M HM) by apply: Z.lcm_least.
+    rewrite -Hlcm in H. exact: H.
+Qed.
+
+(** Why the extraction is determinate. Two Bézout coefficients differ by a
+    multiple of [m1/g], so [m2·u·d] moves by a multiple of both [m2] and [m1] —
+    hence of their lcm, which is exactly what the modulo step quotients out. *)
+Lemma crt_solution_unique (m2 m1 r2 d M u u' v v' : Z) :
+  M = Z.lcm m2 m1 ->
+  m2 * u + m1 * v = Z.gcd m2 m1 -> m2 * u' + m1 * v' = Z.gcd m2 m1 ->
+  (r2 + m2 * u * d) mod M = (r2 + m2 * u' * d) mod M.
+Proof.
+  move=> HM Hb Hb'.
+  have Heq : m2 * u - m2 * u' = m1 * (v' - v) by nia.
+  have [s Hs] : (M | m2 * u * d - m2 * u' * d).
+  { rewrite HM. apply: Z.lcm_least.
+    - by exists (u * d - u' * d); ring.
+    - exists ((v' - v) * d).
+      have -> : m2 * u * d - m2 * u' * d = (m2 * u - m2 * u') * d by ring.
+      rewrite Heq. ring. }
+  have -> : r2 + m2 * u * d = r2 + m2 * u' * d + s * M by lia.
+  by rewrite Z_mod_plus_full.
+Qed.
 
 (** Integer square root as the partial function it is in OCaml: the proof
     erases, so this extracts to zarith's [Z.sqrt] itself.  Rocq's [Z.sqrt] is
