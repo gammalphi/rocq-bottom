@@ -108,6 +108,36 @@ Proof.
 Qed.
 
 
+(** [abs_negb] is α-complete, which allows to transport abs_negb throug
+[IsAlpha]. *)
+Local Instance qv_exact_order : ExactOrder qv.
+Proof. move=> q1 q2. exact: qv_sqsubseteq_exact. Qed.
+
+Lemma abs_negb_involutive (q : quadrivalent) : abs_negb (abs_negb q) = q.
+Proof. by case: q. Qed.
+
+Lemma abs_negb_sound :
+  unary_overapproximation qv qv abs_negb (collecting_forward Concrete.negb).
+Proof. exact: (unary_exact_overapproximation qv qv abs_negb (collecting_forward Concrete.negb) abs_negb_exact). Qed.
+
+Lemma abs_negb_monotone (a b : quadrivalent) :
+  a ⊑[qv] b -> abs_negb a ⊑[qv] abs_negb b.
+Proof.
+  exact: (bijection_monotone_of_exact_order qv Concrete.negb Concrete.negb
+            abs_negb abs_negb Bool.negb_involutive abs_negb_involutive
+            abs_negb_sound abs_negb_sound a b).
+Qed.
+
+Lemma abs_negb_alpha_complete (q : quadrivalent) (S : ℘ bool) :
+  unary_alpha_complete qv qv abs_negb (collecting_forward Concrete.negb) q S.
+Proof.
+  exact: (bijection_alpha_complete qv Concrete.negb Concrete.negb
+            abs_negb abs_negb Bool.negb_involutive Bool.negb_involutive
+            abs_negb_involutive abs_negb_involutive
+            abs_negb_monotone abs_negb_monotone
+            abs_negb_sound abs_negb_sound q S).
+Qed.
+
 Lemma backward_abs_negb_exact: binary_exact qv qv qv backward_abs_negb
                                  (collecting_backward Concrete.negb).
 Proof.
