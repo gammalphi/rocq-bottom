@@ -112,6 +112,14 @@ Proof.
     + by move=> b _; case: b.
 Qed.
 
+Lemma cong_le_sound :
+  binary_overapproximation cong_ad cong_ad QuadrivalentTheory.qv cong_le
+    (collecting_binary_forward Z.leb).
+Proof.
+  move=> [[r1 m1] Hm1] [[r2 m2] Hm2].
+  exact: (proj2 (cong_le_exact r1 m1 r2 m2 Hm1 Hm2)).
+Qed.
+
 Lemma cong_le_best r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   BestAbstraction (A:=QuadrivalentTheory.qv)
     (cong_le (mk_cong r1 m1 Hm1) (mk_cong r2 m2 Hm2))
