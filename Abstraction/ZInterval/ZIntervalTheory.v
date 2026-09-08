@@ -1306,7 +1306,7 @@ Proof.
     exists k. exact: gamma_itv_singleton.
 Qed.
 
-Lemma is_singleton_None_two l h :
+Lemma not_singleton_two_witnesses l h :
   non_bottom (l, h) -> ZInterval.is_singleton (l, h) = None ->
   exists z1 z2, z1 ∈ γ[itv] (l, h) /\ z2 ∈ γ[itv] (l, h) /\ z1 <> z2.
 Proof.
@@ -1332,7 +1332,7 @@ Proof.
   case Hs: (ZInterval.is_singleton (l, h)) Hns => [y|] Hns.
   - exists y.  move/is_singleton_spec: Hs => Hs.
     split; by [apply Hs| congruence].
-  - have [z1 [z2 [Hz1 [Hz2 Hne]]]] := is_singleton_None_two _ _ Hnb Hs.
+  - have [z1 [z2 [Hz1 [Hz2 Hne]]]] := not_singleton_two_witnesses _ _ Hnb Hs.
     case: (Z.eq_dec z1 x) => [?|?]; [exists z2|exists z1]; split=> //.
     congruence.
 Qed.
@@ -1604,6 +1604,51 @@ Qed.
 (** [Z.le] is decidable, hence stable — needed to aim the two witnesses above
     at an arithmetic goal. *)
 Global Instance stable_Zle (a b : Z) : Stable (a <= b) := dec_stable (Z_le_dec a b).
+
+(** A set with a best abstraction reads its cardinality off the abstraction's
+    [is_singleton] result. If [IsAlpha i S] and [is_singleton i = Some x], then
+    the point [x] is attained in [S]; if [is_singleton i = None], then [S] has
+    two distinct elements. Both through a [Stable] continuation, as everything
+    extracted from leastness is. *)
+
+Lemma singleton_witness_alpha {G : Prop} `{Stable G}
+  (i : interval) (S : ℘ Z) (x : Z) :
+  IsAlpha (A:=itv) i S -> ZInterval.is_singleton i = Some x ->
+  (x ∈ S -> G) -> G.
+Proof.
+  move: i => [l h] Ha Hs Hk.
+  apply: (itv_is_alpha_nonempty_witness (l, h) S Ha) => Hex.
+  move: Hs. rewrite /ZInterval.is_singleton.
+  case: l Ha => [|l'] Ha //; case: h Ha => [|h'] Ha //.
+  case: (Z.eqb_spec l' h') Ha => [-> Ha|//] [Hx]. subst x.
+  apply: (itv_attained_high_witness (WithTop.NotTop h') (WithTop.NotTop h')
+            S Ha Hex) => Hh.
+  exact: Hk.
+Qed.
+
+Lemma not_singleton_two_witnesses_alpha {G : Prop} `{Stable G}
+  (i : interval) (S : ℘ Z) :
+  IsAlpha (A:=itv) i S -> ZInterval.is_singleton i = None ->
+  ((exists z1 z2, z1 ∈ S /\ z2 ∈ S /\ z1 <> z2) -> G) -> G.
+Proof.
+  move: i => [l h] Ha Hns Hk.
+  apply: (itv_is_alpha_nonempty_witness (l, h) S Ha) => Hex.
+  case: l Ha Hns => [|l'] Ha Hns.
+  - have [c Hc] := Hex.
+    move/Conjunction.is_alpha_pair_iff: Ha => [Hg _].
+    apply: (is_alpha_glbtop_top_witness S c Hg) => -[c' [Hc' Hlt]].
+    apply: Hk. by exists c, c'; do 2 (split=> //); lia.
+  - case: h Ha Hns => [|h'] Ha Hns.
+    + have [c Hc] := Hex.
+      move/Conjunction.is_alpha_pair_iff: Ha => [_ Hl].
+      apply: (is_alpha_lubtop_top_witness S c Hl) => -[c' [Hc' Hgt]].
+      apply: Hk. by exists c, c'; do 2 (split=> //); lia.
+    + move: Hns. rewrite /ZInterval.is_singleton.
+      case: (Z.eqb_spec l' h') => [//|Hne] _.
+      apply: (itv_attained_low_witness _ _ S Ha Hex) => /= Hl'.
+      apply: (itv_attained_high_witness _ _ S Ha Hex) => /= Hh'.
+      apply: Hk. by exists l', h'.
+Qed.
 
 (** * Meeting an interval with a covered set.
 
