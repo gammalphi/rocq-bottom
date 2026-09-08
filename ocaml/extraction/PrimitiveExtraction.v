@@ -166,6 +166,13 @@ Extract Inlined Constant mod_positive => "Z.erem".
 (** Divisibility test, total on both sides: [Z.divisible a b] is [b | a] with
     [b = 0] accepted, exactly [Z.modulo a b = 0]. *)
 Extract Inlined Constant divisible => "Z.divisible".
+(** CRT solution: the one extraction here that is an expression rather than a
+    name. zarith exposes the Bezout pair only through [Z.gcdext], whose triple
+    is ordered differently, and the coefficient must be reduced before it
+    denotes one value for determinacy (which works despites the Bezout pair
+    being unspecified). *)
+Extract Inlined Constant crt_solution =>
+  "(fun m2 m1 r2 d mm -> let (_, u, _) = Z.gcdext m2 m1 in Z.erem (Z.add r2 (Z.mul (Z.mul m2 u) d)) mm)".
 
 (** ** Bits
 

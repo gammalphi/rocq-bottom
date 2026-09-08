@@ -89,6 +89,27 @@ Definition divisible (a b : Z) (Hb : b <> 0) : bool := Z.eqb (Z.modulo a b) 0.
 
 Arguments divisible : simpl never.
 
+(** * CRT (Chinese Remainder Theorem) solution
+
+    [crt_solution m2 m1 r2 d M] is the representative in [[0,M)] of the class
+    solving [z ≡ r2 (mod m2)] and [z ≡ r1 (mod m1)], where [d = (r1-r2)/g] and
+    [M = lcm(m2,m1)]: [r2 + m2·u·d] reduced modulo [M], for [u] a Bézout
+    coefficient of [m2].
+
+    The modulo step is what makes the result *determinate*, and determinacy is
+    what the extraction requires. zarith exposes the Bézout pair only through
+    [Z.gcdext], which leaves [u] unspecified (GMP's [mpn_gcdext] changed its
+    choice between 4.3.0 and 4.3.1), so a primitive returning [u] itself would
+    not denote one value. But [u] is determined modulo [m1/g], hence [m2·u·d]
+    modulo [M]; the reduced value is the same for every pair
+    ([crt_solution_unique]), so the extracted expression is an equality the
+    proof can rely on. One extended Euclid replaces a gcd and a modular
+    inverse. *)
+Definition crt_solution (m2 m1 r2 d M : Z) (HM : 0 < M) : Z :=
+  let '(u, _, _) := Z.extgcd m2 m1 in mod_positive (r2 + m2 * u * d) M HM.
+
+Arguments crt_solution : simpl never.
+
 (** Integer square root as the partial function it is in OCaml: the proof
     erases, so this extracts to zarith's [Z.sqrt] itself.  Rocq's [Z.sqrt] is
     total on [Z] and returns [0] on a negative; zarith's [Z.sqrt] raises on a
