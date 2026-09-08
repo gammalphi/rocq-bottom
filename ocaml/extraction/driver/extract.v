@@ -197,5 +197,6 @@ Separate Extraction
   ZCongruenceTransferAPI.Forward
   ZIntervalCongruenceOps.add_raw ZIntervalCongruenceOps.lor_raw
   ZIntervalCongruenceOps.land_raw ZIntervalCongruenceOps.rem_raw
-  ZIntervalCongruenceOps.quot_raw.
+  ZIntervalCongruenceOps.quot_raw
+  ZIntervalCongruence.meet ZIntervalCongruence.disjointb.
 

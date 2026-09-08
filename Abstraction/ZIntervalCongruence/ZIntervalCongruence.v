@@ -132,3 +132,55 @@ Definition reduce (p : t) : t :=
     statically at the call site and erases; it is never tested. *)
 Definition reduce_ne_cong_only (p : t) : t :=
   (fst p, cong_reduce_from_itv (snd p) (fst p)).
+
+(** ** Meet.
+
+    γ of a pair is the intersection of the components' γ's, so the meet is
+    componentwise ([ZInterval.meet] and [ZCongruence.cong_meet]), followed by
+    a full [reduce], to find more bottom elements and tighten the result.
+    The operation is exact.
+
+    The tests run cheapest first, in [disjointb]'s order below: disjoint ranges
+    answer [bottom] before any [Z.gcd], and a fortiori before the [Z.gcdext]
+    that [cong_meet]'s general path spends on a CRT solution nothing would then
+    read. Sharing the order is also what makes [disjointb] this function's
+    bottom test by computation ([ZIntervalCongruenceTheory.disjointb_E]). *)
+Definition meet (a2 a1 : t) : t :=
+  let (i2, c2) := a2 in
+  let (i1, c1) := a1 in
+  let i := ZInterval.meet i2 i1 in
+  if non_bottomb i
+  then match ZCongruence.cong_meet c2 c1 with
+       | WithBottom.Bot => bottom
+       | WithBottom.NotBot c => reduce (i, c)
+       end
+  else bottom.
+
+(** [meet]'s bottom test, without computing the result for efficiency.
+
+    Mostly we avoid performing a cross-reduction between both components,
+    and use cheaper tests instead, in that order:
+
+    1. the intervals: [non_bottomb (meet i2 i1)] decides it outright whenever
+       the ranges do not overlap, without a [Z.gcd];
+    2. the classes, through [cong_meet], whose [WithBottom.Bot] is already the
+       "no common residue" answer;
+    3. only then, both bounds snapped onto the combined class.
+
+    Step 3 reuses [itv_reduce_from_cong] rather than snapping by hand: the
+    singleton class is a membership test there.
+
+    Nothing here depends on which representative [cong_meet] returns —
+    snapping a bound onto a class is invariant under moving the residue by a
+    multiple of the modulus — so unlike [meet], this needs no normalization.
+    [ZIntervalCongruenceTheory.disjointb_E] ties the two together. *)
+Definition disjointb (a2 a1 : t) : bool :=
+  let (i2, c2) := a2 in
+  let (i1, c1) := a1 in
+  let i := ZInterval.meet i2 i1 in
+  if non_bottomb i
+  then match ZCongruence.cong_meet c2 c1 with
+       | WithBottom.Bot => true
+       | WithBottom.NotBot c => negb (non_bottomb (itv_reduce_from_cong i c))
+       end
+  else true.

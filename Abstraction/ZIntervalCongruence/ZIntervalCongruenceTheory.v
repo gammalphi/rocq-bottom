@@ -1478,6 +1478,14 @@ Proof.
   by have [_ Hc] := proj1 (rawzic_is_alpha_split i c _) Ha.
 Qed.
 
+(** γ on the subset carrier, on a *variable* element. [Subset.gamma] is a
+    destructuring [let], so it stays stuck until the operand is cased, and
+    casing is what a caller with a fixed operand cannot do — the same reason
+    [rawzic_gammaE] exists. *)
+Lemma nbzic_gammaE (a : nbzic) (z : Z) :
+  z ∈ γ[nbzic] a <-> z ∈ γ[rawzic] (`a).
+Proof. by case: a. Qed.
+
 (** ** The point element [{k}], on [nbzic].
 
     Built directly rather than as [reduce_nb (singleton k) _]: [reduce] on a
@@ -1655,3 +1663,117 @@ Proof.
     simpl. unfold_set. simpl. lia.
 Qed.
 
+
+(** * The meet is exact, and decides emptiness.
+
+    Two facts, and the second is the point: after [reduce] the result is
+    [is_bottomb] exactly when the intersection is empty, which is what a
+    comparison against equality needs and what neither component can see
+    alone. *)
+
+Lemma meet_gamma (a2 a1 : rawzic) :
+  γ[rawzic] (meet a2 a1) ⊆⊇ γ[rawzic] a2 ∩ γ[rawzic] a1.
+Proof.
+  move: a2 a1 => [i2 c2] [i1 c1]. rewrite /meet.
+  (* The two [bottom] branches are one argument: the result is γ-empty, and a
+     common element contradicts whichever test produced it. *)
+  have Hbot : (forall z, z ∈ γ[rawzic] (i2, c2) -> z ∈ γ[rawzic] (i1, c1) -> False) ->
+      γ[rawzic] bottom ⊆⊇ γ[rawzic] (i2, c2) ∩ γ[rawzic] (i1, c1).
+  { move=> Hno. apply/propset_equiv_iff => z. split.
+    - move=> Hz. exfalso. exact: (proj1 bottom_gamma_empty z Hz).
+    - by move=> [H2 H1]; exfalso; apply: (Hno z). }
+  case Hnb: (ZInterval.non_bottomb (ZInterval.meet i2 i1)); last first.
+  { apply: Hbot => z /rawzic_gammaE [Hi2 _] /rawzic_gammaE [Hi1 _].
+    have Hne : ZInterval.non_bottomb (ZInterval.meet i2 i1)
+      by apply/ZIntervalTheory.non_bottombP; apply/non_bottom_non_empty;
+         exists z; apply/itv_meetE.
+    by rewrite Hnb in Hne. }
+  have Hc := ZCongruenceTheory.cong_meet_gammaE c2 c1.
+  case Hcm: (ZCongruence.cong_meet c2 c1) Hc => [|c] Hc.
+  { apply: Hbot => z /rawzic_gammaE [_ Hz2] /rawzic_gammaE [_ Hz1].
+    exact: (proj2 Hc z (conj Hz2 Hz1)). }
+  rewrite (reduce_preserves_gamma (ZInterval.meet i2 i1, c)).
+  apply/propset_equiv_iff => z. rewrite !rawzic_gammaE /=. split.
+  - move=> [/itv_meetE [Hi2 Hi1] Hz].
+    have [Hz2 Hz1] := proj1 Hc z Hz. by split; split.
+  - move=> [[Hi2 Hz2] [Hi1 Hz1]]. split; first by apply/itv_meetE.
+    exact: (proj2 Hc z (conj Hz2 Hz1)).
+Qed.
+
+(** [meet]'s output is a [reduce] or the canonical [bottom], so it is already
+    in the shape [zic] asks for. Everything below reads the meet through this
+    one case split rather than re-running [reduce_reduced_shape]. *)
+Lemma meet_zic_pred (a2 a1 : rawzic) : zic_pred (meet a2 a1).
+Proof.
+  move: a2 a1 => [i2 c2] [i1 c1]. rewrite /meet.
+  case: (ZInterval.non_bottomb _); last by right; exact: is_bottom_bottom.
+  case: (ZCongruence.cong_meet c2 c1) => [|c].
+  - right. exact: is_bottom_bottom.
+  - exact: reduce_zic_pred.
+Qed.
+
+(** A non-[is_bottomb] result is maximally reduced, and maximal reduction
+    forces a witness ([rawzic_maximally_reduced_nonempty]). *)
+Lemma meet_non_bottom_witness (a2 a1 : rawzic) :
+  is_bottomb (meet a2 a1) = false -> exists z, z ∈ γ[rawzic] (meet a2 a1).
+Proof.
+  move=> Hnb. case: (meet_zic_pred a2 a1) => [Hmr | Hbot].
+  - exact: rawzic_maximally_reduced_nonempty.
+  - by move/is_bottomP: Hbot; rewrite Hnb.
+Qed.
+
+(** ...and the converse: [is_bottomb] is γ-emptiness, so the two together
+    make [is_bottomb (meet a2 a1)] the decision procedure for "no common
+    element". *)
+Lemma meet_bottom_empty (a2 a1 : rawzic) (z : Z) :
+  is_bottomb (meet a2 a1) = true -> ~ (z ∈ γ[rawzic] a2 /\ z ∈ γ[rawzic] a1).
+Proof.
+  move=> Hb Hz.
+  have Hin : z ∈ γ[rawzic] (meet a2 a1) := proj2 (meet_gamma a2 a1) z Hz.
+  have Hbot : is_bottom (meet a2 a1) by apply/is_bottomP; rewrite Hb.
+  exact: (proj1 (is_bottom_gamma_empty _ Hbot) z Hin).
+Qed.
+
+(** [disjointb] is [meet]'s bottom test, computed without the meet. One
+    algorithm, so the two optimality results below are stated once and read
+    through this equation; the interval-first test is sound because reducing a
+    γ-empty interval leaves it γ-empty, which [reduced_shape_nonempty_or_bottom]
+    already says. *)
+Lemma disjointb_E (a2 a1 : rawzic) :
+  is_bottomb (meet a2 a1) = disjointb a2 a1.
+Proof.
+  move: a2 a1 => [i2 c2] [i1 c1]. rewrite /meet /disjointb.
+  case: (ZInterval.non_bottomb (ZInterval.meet i2 i1)) => //.
+  by case: (ZCongruence.cong_meet c2 c1).
+Qed.
+
+
+(** ...and the same two facts read through [disjointb], which is what the
+    comparisons actually call. *)
+Lemma disjointb_empty (a2 a1 : rawzic) (z : Z) :
+  disjointb a2 a1 = true -> ~ (z ∈ γ[rawzic] a2 /\ z ∈ γ[rawzic] a1).
+Proof. rewrite -disjointb_E. exact: meet_bottom_empty. Qed.
+
+Lemma disjointb_witness (a2 a1 : rawzic) :
+  disjointb a2 a1 = false ->
+  exists z, z ∈ γ[rawzic] a2 /\ z ∈ γ[rawzic] a1.
+Proof.
+  rewrite -disjointb_E => Hb.
+  have [z Hz] := meet_non_bottom_witness a2 a1 Hb.
+  exists z. exact: (proj1 (meet_gamma a2 a1) z Hz).
+Qed.
+
+
+(** ** The meet on the typed carriers.
+
+    The [NONEMPTY_ABSTRACT_LATTICE] shape, [non_empty -> non_empty ->
+    possibly_empty]. Where the congruences have no bottom in their carrier and
+    lift it with [WithBottom] ([ZCongruenceAPI]), [zic] *is* the
+    possibly-empty carrier: [meet_zic_pred] is the membership proof the result
+    owes, and no wrapper is needed. *)
+Definition meet_zic (a2 a1 : nbzic) : zic :=
+  zic_of_pred (meet (nb_car a2) (nb_car a1)) (meet_zic_pred _ _).
+
+Lemma meet_zic_gamma (a2 a1 : nbzic) :
+  γ[zic] (meet_zic a2 a1) ⊆⊇ γ[nbzic] a2 ∩ γ[nbzic] a1.
+Proof. rewrite zic_gamma_car !nb_gamma_car. exact: meet_gamma. Qed.
