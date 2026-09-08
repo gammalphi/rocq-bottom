@@ -246,3 +246,10 @@ Proof.
   move: q1 q2.
   solve_with_autoreflect.
 Qed.
+
+(** Meet absorption: the ⊑-smaller answer *is* the meet, not merely γ-equal to
+    it, so a component's answer can be dropped from the executable code rather
+    than computed and thrown away. Leibniz equality because the four values are
+    a diamond with one representation of each ([qv_antisym]). *)
+Lemma qv_meet_id (q1 q2 : quadrivalent) : q1 ⊑ q2 -> meet q1 q2 = q1.
+Proof. by case: q1; case: q2. Qed.
