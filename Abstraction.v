@@ -1313,6 +1313,14 @@ Proof.
   - move=> [c [Hc Heq]]. exists c. split=> //. exact: HS' _ Hc.
 Qed.
 
+(** [collecting_forward] is monotone under [⊆]. *)
+Lemma collecting_forward_mono {C1 C0: Type} (f: C1 -> C0) (S S' : propset C1) :
+  S ⊆ S' -> collecting_forward f S ⊆ collecting_forward f S'.
+Proof.
+  move=> Hsub z. unfold_set => Hc. unfold_set in Hc.
+  move: Hc => [c [Hc <-]]. exists c. split=> //. exact: Hsub _ Hc.
+Qed.
+
 
 (** [collecting_binary_forward] distributes over [∪] in either argument.
     Used to discharge the [fC] distributivity hypothesis of
@@ -1975,14 +1983,21 @@ Section AbstractBijection.
     exact: preimage_collecting_forward.
   Qed.
 
+  (** On an [ExactOrder] domain, exactness makes [fA] best: the least
+      abstraction of the image. *)
+  Lemma bijection_best `{!ExactOrder A} : unary_best A A fA (collecting_forward f).
+  Proof using Hf Hf' HfA Hsound Hsound'.
+    move=> a. apply: is_alpha_is_best_abstraction. apply: exact_is_is_alpha.
+    exact: (bijection_exact a).
+  Qed.
+
   (** ** Transport of the order, and of α.
 
       These are what make the negated sign cases of [mul] and [quot] cost
       a transport instead of a second proof. *)
 
-  (* BISECT-START *)
   (** [fA] reflects the order as well as preserving it. *)
-  Lemma fA_order_iso (a b : A) : fA a ⊑[A] fA b <-> a ⊑[A] b.
+  Lemma bijection_order_iso (a b : A) : fA a ⊑[A] fA b <-> a ⊑[A] b.
   Proof using HfA Hmono Hmono'.
     split=> H; last exact: Hmono.
     by move: (Hmono' _ _ H); rewrite !HfA.
@@ -2005,11 +2020,11 @@ Section AbstractBijection.
       transport lemmas above to [IsAlpha]'s definition, rather than by
       rewriting under it: reindexing the universally quantified
       competitor by [b = fA (fAinv b)] turns the γ side into
-      [bijection_subset_iff] and the ⊑ side into [fA_order_iso], so no
+      [bijection_subset_iff] and the ⊑ side into [bijection_order_iso], so no
       abstract element is ever taken apart.
 
       Written with explicit [proj1]/[proj2] applications on purpose.  The
-      same proof by [rewrite bijection_subset_iff fA_order_iso] is a
+      same proof by [rewrite bijection_subset_iff bijection_order_iso] is a
       setoid rewrite under [<->], and at this point in the file there are
       enough morphism instances in scope that it does not terminate. *)
   Lemma is_alpha_bijection_iff (a : A) (S : propset C) :
@@ -2020,11 +2035,11 @@ Section AbstractBijection.
       rewrite -Hb; split.
       + move/(proj1 (bijection_subset_iff (fAinv b) S)) => Hs.
         exact: Hmono _ _ (proj1 (Ha (fAinv b)) Hs).
-      + move/(proj1 (fA_order_iso a (fAinv b))) => Hle.
+      + move/(proj1 (bijection_order_iso a (fAinv b))) => Hle.
         exact: (proj2 (bijection_subset_iff (fAinv b) S) (proj2 (Ha (fAinv b)) Hle)).
     - split.
       + move/(proj2 (bijection_subset_iff b S)) => Hs.
-        exact: (proj1 (fA_order_iso a b) (proj1 (Ha (fA b)) Hs)).
+        exact: (proj1 (bijection_order_iso a b) (proj1 (Ha (fA b)) Hs)).
       + move=> Hle.
         exact: (proj1 (bijection_subset_iff b S) (proj2 (Ha (fA b)) (Hmono _ _ Hle))).
   Qed.
