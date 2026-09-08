@@ -51,23 +51,23 @@ Note that the results extend beyond the algorithms, as Rocq bottom also contains
 We have the best operators for interval abstraction of unbounded integers, for all the common C-like operators, both forward and backward. Most algorithms have an O(1) complexity (where the complexity is measured in number of bignum operations), but some require a scan (that we bound to limit the time spent in one transfer function); in every case we tried to make the algorithm efficient (e.g., early exit for scans, and O(1) tests to avoid the scan, whenever possible). The complexity and best result we could prove is in details:
 
 
-| Operation       | Forward                | Backward                  |
-|-----------------+------------------------+---------------------------|
-| =const=           | O(1), exact            | —                         |
-| =add=             | O(1), exact,α-complete | O(1), exact               |
-| =sub=             | O(1), exact,α-complete | O(1), exact               |
-| =mul(unfueled)=   | O(1), α-complete       | O(√(magnitude)) best      |
-| =quot=            | O(1), best             | O(1), best                |
-| =rem(unfueled)=   | O(cardinal dividend)   | O(cardinal dividend),best |
-| =land=, =lor=, =lxor= | O(W), best             | O(W), best                |
-| =shiftl=, =shiftr=  | O(1), best (if fits)   | O(1), best (if fits)      |
-| =eqb=             | O(1), exact            | O(1), best                |
-| =leb=, =ltb=        | O(1), exact            | O(1), exact               |
+| Operation       | Forward                    | Backward                   |
+|-----------------+----------------------------+----------------------------|
+| =const=           | O(1), exact                | —                          |
+| =add=             | O(1), exact,α-complete     | O(1), exact                |
+| =sub=             | O(1), exact,α-complete     | O(1), exact                |
+| =mul(unfueled)=   | O(1), α-complete           | O(√(magnitude)) best       |
+| =quot=            | O(1), best                 | O(1), best                 |
+| =rem(unfueled)=   | O(cardinal dividend)       | O(cardinal dividend),best  |
+| =land=, =lor=, =lxor= | O(W), best                 | O(W), best                 |
+| =shiftl=, =shiftr=  | O(1), α-complete (if fits) | O(1), α-complete (if fits) |
+| =eqb=             | O(1), exact                | O(1), best                 |
+| =leb=, =ltb=        | O(1), exact,α-complete     | O(1), exact,α-complete     |
 
 - For operation that are not O(1) or O(W), the given complexity is the worst-case complexity to obtain the best result. If we give insufficient fuel, then the result is sound, but may not be best. Scanning is unescapable as some of these algorithms can be used to factorize integers.
    Note that the scan is a worst case: there are O(1) detectors that return early if we are not in a complicated case, plus early exit during the scan that often activates.  Thus in general, the algorithm should not be too costly.
 - The W in O(W) for the bitwise operations refers to the bitwidth: e.g. for a 64 bit number, there is a scan requiring 64 steps.
-- The shiftl and shiftr have an "if fits" note: indeed left shifting can build huge numbers, so we cap the number it can build to avoid an out-of-memory error. If the limit is reached, the algorithm is sound and not best.
+- The shiftl and shiftr have an "if fits" note: indeed left shifting can build huge numbers, so we cap the number it can build to avoid an out-of-memory error. If the limit is reached, the algorithm is sound and neither best nor α-complete.
 
 The extracted interface is clean in =Transfer_function/ZInterval/API.v= (=ocaml/tf_zinterval/API.mli= for the OCaml extraction), and is ready to be used.
 
@@ -91,9 +91,20 @@ We have defined a reduced product of the interval × congruence domain, where a 
 | Operation | Forward                                                       |
 |-----------+---------------------------------------------------------------|
 | =add=       | O(1), best (α-complete); not γ-exact                          |
+| =sub=, =mul=  | O(1), best (α-complete)                                       |
 | =quot=      | O(1), sound; interval component best on every nonzero divisor |
 | =rem=       | O(1), sound; interval component best on three detected cases  |
 | =lor=, =land= | O(W), sound; interval component best on aligned moduli        |
+| =eqb=       | O(1), best; provably not α-complete                           |
+| =leb=, =ltb=  | O(1), best (α-complete)                                       |
+
+The comparisons (=eqb=, =leb=, =ltb=) leave the domain — their result is a
+quadrivalent — so they carry no reduction question. =leb= and =ltb= read the
+interval component alone (α-complete, hence best); =eqb= is best through the
+domain's own meet, and best is its ceiling because equality asks whether two γ's
+*intersect*, which no component can certify (a set with a hole abstracts to one
+without it). =sub= and =mul= are best by the same componentwise argument as
+=add=.
 
 *** Known bits
 
@@ -122,6 +133,7 @@ We sometimes prove that the theorem we have cannot be strengthened, i.e. that th
 | known-bits =add= is neither exact nor α-complete    | =kb_add_not_exact=, =kb_add_not_alpha_complete=                                       |
 | no backward refinement on intervals is α-complete | =backward_add_not_alpha_complete=, =backward_quot_divisor_not_alpha_complete=         |
 | interval×congruence =add= cannot be exact           | =add_reduced_not_gamma_exact=                                                       |
+| interval×congruence =eqb= cannot be α-complete       | =eqb_raw_no_alpha_complete=                                                          |
 | backward =eqb= is not exact                         | =backward_interval_eqb_not_exact=                                                   |
 
 ** Organization
