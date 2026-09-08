@@ -4,9 +4,13 @@
 
 (library
  (name rocqbottom_zcongruence)
- (libraries zarith)
+ ; abstractioncombination for [WithBottom.with_bottom], the result type of
+ ; [meet]: two classes can fail to intersect and the carrier has no bottom.
+ ; The -open matches the generated `open AbstractionCombination`, as in
+ ; ../tf_zcongruence/dune.
+ (libraries zarith rocqbottom_abstractioncombination)
  (modules ZCongruence ZCongruenceAPI)
- (flags (:standard -w -a)))
+ (flags (:standard -w -a -open Rocqbottom_abstractioncombination)))
 
 ; Extraction writes into _build; this copies our modules into the source
 ; tree on every build. 

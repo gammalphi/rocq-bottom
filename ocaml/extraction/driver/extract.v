@@ -184,11 +184,11 @@ Separate Extraction
   ZIntervalBackwardOps.impl_backward_interval_leb
   ZIntervalBackwardOps.impl_backward_interval_ltb
   (* ZCongruenceAPI: the congruence abstraction as a
-     NONEMPTY_ABSTRACT_JOIN_SEMILATTICE. . *)
+     NONEMPTY_ABSTRACT_LATTICE. *)
   ZCongruenceAPI.non_empty ZCongruenceAPI.possibly_empty
   ZCongruenceAPI.singleton ZCongruenceAPI.is_included
   ZCongruenceAPI.is_non_empty ZCongruenceAPI.to_non_empty
-  ZCongruenceAPI.equiv ZCongruenceAPI.join
+  ZCongruenceAPI.equiv ZCongruenceAPI.join ZCongruenceAPI.meet
 
   (* ZCongruence / ZIntervalCongruence raw ops. *)
   ZCongruenceOps.cong_add ZCongruenceOps.cong_opp ZCongruenceOps.cong_sub
