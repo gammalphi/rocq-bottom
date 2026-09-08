@@ -1798,6 +1798,11 @@ Section Unary.
   Definition unary_underapproximation  := unary_spec Underapproximates.
   Definition unary_exact := unary_spec ExactlyRepresents.
 
+  Lemma unary_exact_overapproximation : unary_exact -> unary_overapproximation.
+  Proof.
+    move=> H a. apply: Exactly_represents_overapproximates. exact: (H a).
+  Qed.
+
 End Unary.
 
 (* best means something only if we have an abstract order. *)
