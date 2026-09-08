@@ -214,6 +214,11 @@ Proof.
     rewrite !propset_elem_of_iff; move=> [H1 H2]; split; auto.
 Qed.
 
+(** [∩] is commutative up to [⊆⊇] — stated because the [Comm] instance
+    stdpp declares is on its own [≡], not on this equivalence. *)
+Lemma propset_intersection_comm {C:Type} (A B : propset C) : A ∩ B ⊆⊇ B ∩ A.
+Proof. split=> c; rewrite !propset_elem_of_iff; by move=> [H1 H2]. Qed.
+
 Global Instance propset_union_proper {C:Type}:
   Proper ((⊆⊇) ==> (⊆⊇) ==> (⊆⊇)) (@propset_union C).
 Proof.
