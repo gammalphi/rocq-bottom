@@ -98,27 +98,30 @@ Qed.
 
 (** ** abs_negb *)
 
-Lemma abs_negb_exact: unary_exact qv qv abs_negb
-                        (collecting_forward Concrete.negb).
+(** [abs_negb] is sound: negating a point of the input lands in the output. *)
+Lemma abs_negb_sound :
+  unary_overapproximation qv qv abs_negb (collecting_forward Concrete.negb).
 Proof.
-  move=> q1.
-  rewrite /ExactlyRepresents. unfold_set.
-  move: q1.
+  move=> q1. rewrite /Overapproximates. unfold_set. move: q1.
   solve_with_autoreflect.
 Qed.
 
+(** [abs_negb] is an involution, so soundness makes it exact
+    ([sound_involutive_exact]). *)
+Lemma abs_negb_involutive (q : quadrivalent) : abs_negb (abs_negb q) = q.
+Proof. by case: q. Qed.
+
+Lemma abs_negb_exact: unary_exact qv qv abs_negb
+                        (collecting_forward Concrete.negb).
+Proof.
+  exact: (sound_involutive_exact qv Concrete.negb abs_negb
+            Bool.negb_involutive abs_negb_involutive abs_negb_sound).
+Qed.
 
 (** [abs_negb] is α-complete, which allows to transport abs_negb throug
 [IsAlpha]. *)
 Local Instance qv_exact_order : ExactOrder qv.
 Proof. move=> q1 q2. exact: qv_sqsubseteq_exact. Qed.
-
-Lemma abs_negb_involutive (q : quadrivalent) : abs_negb (abs_negb q) = q.
-Proof. by case: q. Qed.
-
-Lemma abs_negb_sound :
-  unary_overapproximation qv qv abs_negb (collecting_forward Concrete.negb).
-Proof. exact: (unary_exact_overapproximation qv qv abs_negb (collecting_forward Concrete.negb) abs_negb_exact). Qed.
 
 Lemma abs_negb_monotone (a b : quadrivalent) :
   a ⊑[qv] b -> abs_negb a ⊑[qv] abs_negb b.
