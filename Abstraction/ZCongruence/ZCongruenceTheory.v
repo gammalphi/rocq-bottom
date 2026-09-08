@@ -1,5 +1,6 @@
 (* STATUS: the congruence domain  (r, m) ↦ { z | m | z - r }.
    order : exact (ExactOrder)          join : least upper bound (cong_ajsl, cong_join_is_lub)
+   meet  : exact (cong_meet, cong_meet_gammaE) -- a class or empty, by CRT
 
    All transfer functions now live in Transfer_function/Congruence/; what is
    left here is the abstraction itself plus the shared γ / carry / α helpers
@@ -695,4 +696,114 @@ Proof.
     have H := Z.divide_sub_r _ _ _ Hz' Hd.
     have Hg : (m | z - r) by replace (z - r) with ((z - r') - (r - r')) by lia.
     exact: Hg.
+Qed.
+
+(** * The meet is exact. *)
+
+(** Divisibility of a difference is symmetric in the two terms. *)
+Lemma cong_divide_sub_sym (m a b : Z) : (m | a - b) -> (m | b - a).
+Proof. move=> [k Hk]. exists (-k). lia. Qed.
+
+(** When one operand is below the other it already *is* the intersection.
+    Five of [cong_meet]'s six [Some] branches are this lemma: the
+    zero-modulus membership tests and the two [g = m] shortcuts each say
+    exactly [order]. *)
+Lemma cong_meet_of_order (a2 a1 : zcongruence) :
+  order a2 a1 -> γ[cong_ad] a2 ⊆⊇ γ[cong_ad] a2 ∩ γ[cong_ad] a1.
+Proof.
+  move=> Ho. apply/propset_equiv_iff => z. split; last by case.
+  move=> Hz. split; [exact: Hz | exact: (sound_order (A := cong_ad) _ _ Ho z Hz)].
+Qed.
+
+(** Dually, all four [Bot] branches: a common element makes [gcd m2 m1]
+    divide [r1 - r2], and the zero moduli need no separate argument since
+    [Z.gcd] degenerates to the other modulus there. Stated with [∅] on the
+    left, the side [γ[WithBottom.ad cong_ad] Bot] reduces to. *)
+Lemma cong_meet_empty (r2 m2 r1 m1 : Z) (Hm2 : 0 <= m2) (Hm1 : 0 <= m1) :
+  ~ (Z.gcd m2 m1 | r1 - r2) ->
+  ∅ ⊆⊇ γ[cong_ad] (mk_cong r2 m2 Hm2) ∩ γ[cong_ad] (mk_cong r1 m1 Hm1).
+Proof.
+  move=> Hnd. apply/propset_equiv_iff => z. split; first by [].
+  move=> [H2 H1]. exfalso. apply: Hnd.
+  have Hg2 : (Z.gcd m2 m1 | z - r2) by transitivity m2; [exact: Z.gcd_divide_l|].
+  have Hg1 : (Z.gcd m2 m1 | z - r1) by transitivity m1; [exact: Z.gcd_divide_r|].
+  have H := Z.divide_sub_r _ _ _ Hg2 Hg1.
+  by replace (r1 - r2) with (z - r2 - (z - r1)) by lia.
+Qed.
+
+(** cong_meet is exact. *)
+Lemma cong_meet_gammaE (c2 c1 : zcongruence) :
+  γ[WithBottom.ad cong_ad] (cong_meet c2 c1)
+    ⊆⊇ γ[cong_ad] c2 ∩ γ[cong_ad] c1.
+Proof.
+  move: c2 c1 => [[r2 m2] Hm2] [[r1 m1] Hm1].
+  rewrite /cong_meet. cbn [proj1_sig]. cbv zeta.
+  case: (Z.eq_dec m2 0) => [Hz2|Hz2]; case: (Z.eq_dec m1 0) => [Hz1|Hz1].
+  - (* both operands singletons *)
+    subst m2 m1. case: (Z.eqb_spec r2 r1) => [->|Hne].
+    + apply: cong_meet_of_order.
+      by split; [|rewrite Z.sub_diag]; exact: Z.divide_0_r.
+    + apply: cong_meet_empty. rewrite Z.gcd_0_l Z.abs_0.
+      by move=> /Z.divide_0_l ?; apply: Hne; lia.
+  - (* left singleton: a membership test *)
+    subst m2. case Hdv: (gammab (mk_cong r1 m1 Hm1) r2) / (cong_gammaP (mk_cong r1 m1 Hm1) r2) => [Hin|Hnotin].
+    + apply: cong_meet_of_order. split; first exact: Z.divide_0_r.
+      exact: (proj1 (cong_gammaE r1 m1 Hm1 r2) Hin).
+    + apply: cong_meet_empty => Hd. apply: Hnotin.
+      apply/(cong_gammaE r1 m1 Hm1 r2). apply: cong_divide_sub_sym.
+      by move: Hd; rewrite Z.gcd_0_l Z.abs_eq.
+  - (* right singleton, symmetrically *)
+    subst m1. case Hdv: (gammab (mk_cong r2 m2 Hm2) r1) / (cong_gammaP (mk_cong r2 m2 Hm2) r1) => [Hin|Hnotin].
+    + rewrite propset_intersection_comm. apply: cong_meet_of_order.
+      split; first exact: Z.divide_0_r.
+      exact: (proj1 (cong_gammaE r2 m2 Hm2 r1) Hin).
+    + apply: cong_meet_empty => Hd. apply: Hnotin.
+      apply/(cong_gammaE r2 m2 Hm2 r1).
+      by move: Hd; rewrite Z.gcd_0_r Z.abs_eq.
+  - (* the general case: CRT through the modular inverse *)
+    have Hgnz : Z.gcd m2 m1 <> 0 := cong_gcd_non_zero m2 m1 Hz2.
+    have Hgpos : 0 < Z.gcd m2 m1 by have := Z.gcd_nonneg m2 m1; lia.
+    case Hdv: (divisible (r1 - r2) (Z.gcd m2 m1) (cong_gcd_non_zero m2 m1 Hz2)); last first.
+    { apply: cong_meet_empty => Hd.
+      move: Hdv. rewrite /divisible. by move/Z.mod_divide: Hd => ->. }
+    have Hdvd : (Z.gcd m2 m1 | r1 - r2)
+      by apply: (proj1 (Z.mod_divide _ _ (cong_gcd_non_zero m2 m1 Hz2)));
+         move: Hdv; rewrite /divisible => /Z.eqb_eq.
+    (* [g = m1] is [m1 | m2] and [g = m2] is [m2 | m1]: one operand is below
+       the other, and the shortcut is exact for that reason. *)
+    case Hn1: (Z.eqb (Z.gcd m2 m1) m1).
+    { move/Z.eqb_eq in Hn1. apply: cong_meet_of_order. split.
+      - rewrite -Hn1. exact: Z.gcd_divide_l.
+      - rewrite -Hn1. exact: cong_divide_sub_sym Hdvd. }
+    case Hk1: (Z.eqb (Z.gcd m2 m1) m2).
+    { move/Z.eqb_eq in Hk1. rewrite propset_intersection_comm.
+      apply: cong_meet_of_order. split.
+      - rewrite -Hk1. exact: Z.gcd_divide_r.
+      - by rewrite -Hk1. }
+    (* otherwise the general formula: the modulus is the lcm, and
+       [crt_solution] meets both congruences *)
+    have Hnpos := cong_cofactor_pos m2 m1 Hm1 Hz1 (cong_gcd_non_zero m2 m1 Hz2).
+    have Hm2' : 0 <= m2 by cbn [snd] in Hm2.
+    have HMnn : 0 <= m2 * (m1 / Z.gcd m2 m1) by rewrite /fdiv_non_zero in Hnpos; nia.
+    have Hlcm : m2 * fdiv_non_zero m1 (Z.gcd m2 m1) (cong_gcd_non_zero m2 m1 Hz2)
+                = Z.lcm m2 m1
+      by rewrite /Z.lcm /fdiv_non_zero Z.abs_eq.
+    set n := fdiv_non_zero m1 (Z.gcd m2 m1) (cong_gcd_non_zero m2 m1 Hz2).
+    set d := fdiv_non_zero (r1 - r2) (Z.gcd m2 m1) (cong_gcd_non_zero m2 m1 Hz2).
+    set M := m2 * n.
+    have HM : 0 < M by rewrite /M; exact: (cong_meet_modulus_pos m2 m1 Hm2 Hz2 Hm1 Hz1 (cong_gcd_non_zero m2 m1 Hz2)).
+    have HlcmM : M = Z.lcm m2 m1 by rewrite /M; exact: Hlcm.
+    have HdM : r1 - r2 = d * Z.gcd m2 m1.
+    { rewrite /d. have [k Hk] := Hdvd.
+      have -> : fdiv_non_zero (r1 - r2) (Z.gcd m2 m1) (cong_gcd_non_zero m2 m1 Hz2) = k
+        by rewrite /fdiv_non_zero Hk; exact: (Z.div_mul _ _ (cong_gcd_non_zero m2 m1 Hz2)).
+      exact: Hk. }
+    apply/propset_equiv_iff => z. split.
+    * move=> Hz. rewrite cong_gammaE in Hz.
+      have Hcr := proj1 (crt_solution_iff m2 m1 r1 r2 d M HM HlcmM HdM z) Hz.
+      by split; apply cong_gammaE; [exact: (proj1 Hcr) | exact: (proj2 Hcr)].
+    * move=> [H2 H1]. apply cong_gammaE.
+      apply: (proj2 (crt_solution_iff m2 m1 r1 r2 d M HM HlcmM HdM z)).
+      by split; [exact: (proj2 (cong_gammaE r2 m2 Hm2 z) H2)
+                | exact: (proj2 (cong_gammaE r1 m1 Hm1 z) H1)].
 Qed.
