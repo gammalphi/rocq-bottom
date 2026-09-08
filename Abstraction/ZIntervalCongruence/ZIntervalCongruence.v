@@ -53,10 +53,18 @@ Definition equiv (a2 a1 : t) : bool :=
   let (i1, c1) := a1 in
   ZInterval.equiv i2 i1 && ZCongruence.equiv c2 c1.
 
-(** A failed singleton test is exactly a positive modulus, the carrier's
-    [0 <= m] doing the rest. Load-bearing: it is what discharges
-    [Primitives.mod_positive]'s obligation below, whose only guard against a
-    zero modulus is that test. *)
+(** The componentwise join, spelled out rather than read off [rawzic]'s
+    [ajsl_join] field: for cleaned extraction. Its agreement
+    with the field is [ZIntervalCongruenceTheory.join_E].
+
+    No reduction: it is a no-op here. The interval bounds are attained in
+    the operands' γ, hence in the join's, and the joined class has two of
+    its own points there whenever the operands differ. *)
+Definition join (a2 a1 : t) : t :=
+  let (i2, c2) := a2 in
+  let (i1, c1) := a1 in
+  (ZInterval.join i2 i1, ZCongruence.cong_join c2 c1).
+
 (** A failed singleton test is exactly a positive modulus, the carrier's [0 <= m]
     doing the rest. This is what discharges [Primitives.mod_positive]'s
     obligation below, whose only guard against a zero modulus is that test. *)

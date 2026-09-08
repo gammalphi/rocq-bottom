@@ -1227,6 +1227,25 @@ Proof. by case: a => [a0 p]. Qed.
 Lemma nb_nonempty (x : nbzic) : exists z, z ∈ γ[rawzic] (nb_car x).
 Proof. by case: x => [a0 m]; exact: (rawzic_maximally_reduced_nonempty a0 m). Qed.
 
+(** ** The join, as a plain function.
+
+    [ZIntervalCongruence.join] is [rawzic]'s [ajsl_join] field spelled out;
+    [join_E] is the agreement, and [join_maximally_reduced] transports
+    [MaximallyReducedSubset.join_closed] across it, which is what lets the
+    export layer build an [nbzic] without naming the field — extraction keeps
+    a record projection as one. *)
+Lemma join_E (a2 a1 : rawzic) :
+  ZIntervalCongruence.join a2 a1 = a2 ⊔[rawzic] a1.
+Proof. by case: a2 => i2 c2; case: a1 => i1 c1. Qed.
+
+Lemma join_maximally_reduced (a2 a1 : rawzic) :
+  MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
+  MaximallyReduced (A:=rawzic) (ZIntervalCongruence.join a2 a1).
+Proof.
+  move=> H2 H1. rewrite join_E.
+  exact: (MaximallyReducedSubset.join_closed rawzic a2 a1 H2 H1).
+Qed.
+
 (** [is_bottomb] decides emptiness on [zic]: sound by
     [is_bottomb_gamma_empty], complete by [CanonicalBottom.pred_empty_is_bot]
     — the carrier admits no γ-empty element other than the [is_bottomb]
