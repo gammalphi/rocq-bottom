@@ -332,19 +332,23 @@ Definition quot_cong (g2 g1 : zcongruence) : zcongruence :=
     [cong_quot] already handles exactly). *)
 Definition dividend_witness (a2 : ZIntervalCongruence.t) : option Z :=
   let '(i, c) := a2 in
-  let '(r, m) := `c in
-  if m =? 0 then None
-  else if itv_positive_or_zerob i then
-    match fst i with
-    | WithTop.NotTop lz => Some (low_bound_reduce_z lz r m)
-    | WithTop.Top => None
-    end
-  else if itv_negative_or_zerob i then
-    match snd i with
-    | WithTop.NotTop hz => Some (high_bound_reduce_z hz r m)
-    | WithTop.Top => None
-    end
-  else None.
+  let '(exist _ (r, m) Hmge) := c in
+  match Sumbool.sumbool_of_bool (m =? 0) with
+  | left _ => None
+  | right Hnz =>
+      let Hm := ZIntervalCongruence.modulus_pos m Hmge Hnz in
+      if itv_positive_or_zerob i then
+        match fst i with
+        | WithTop.NotTop lz => Some (low_bound_reduce_z lz r m Hm)
+        | WithTop.Top => None
+        end
+      else if itv_negative_or_zerob i then
+        match snd i with
+        | WithTop.NotTop hz => Some (high_bound_reduce_z hz r m Hm)
+        | WithTop.Top => None
+        end
+      else None
+  end.
 
 (** Result congruence on the product, unoptimized: an explicit dispatch,
     written for provability. When the divisor is a nonzero constant [d]

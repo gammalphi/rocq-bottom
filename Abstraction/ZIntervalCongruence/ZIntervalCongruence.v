@@ -11,7 +11,7 @@
    forms are definitionally equal, so [ZIntervalCongruenceTheory.v] needs
    no bridging lemmas. *)
 
-From Stdlib Require Import ZArith Bool.
+From Stdlib Require Import ZArith Bool Lia.
 Require Import AbstractionCombination ZInterval ZCongruence.
 (* [base] for the [`x] notation on [proj1_sig]. *)
 Require Import base.
@@ -53,27 +53,49 @@ Definition equiv (a2 a1 : t) : bool :=
   let (i1, c1) := a1 in
   ZInterval.equiv i2 i1 && ZCongruence.equiv c2 c1.
 
+(** A failed singleton test is exactly a positive modulus, the carrier's
+    [0 <= m] doing the rest. Load-bearing: it is what discharges
+    [Primitives.mod_positive]'s obligation below, whose only guard against a
+    zero modulus is that test. *)
+(** A failed singleton test is exactly a positive modulus, the carrier's [0 <= m]
+    doing the rest. This is what discharges [Primitives.mod_positive]'s
+    obligation below, whose only guard against a zero modulus is that test. *)
+Lemma modulus_pos (m : Z) : 0 <= m -> Z.eqb m 0 = false -> 0 < m.
+Proof. intros Hge Hnz. apply Z.eqb_neq in Hnz. lia. Qed.
+
 (** ** Bound reduction.
 
     For [m' > 0], the smallest [k ≥ lz] with [k ≡ r (mod m')] is
     [lz + (r - lz) mod m']; the largest [k ≤ hz] with [k ≡ r (mod m')]
-    is [hz - (hz - r) mod m']. *)
+    is [hz - (hz - r) mod m'].
 
-Definition low_bound_reduce_z (lz r m' : Z) : Z := lz + (r - lz) mod m'.
-Definition high_bound_reduce_z (hz r m' : Z) : Z := hz - (hz - r) mod m'.
+    The [0 < m'] side condition is in the type, not tested at run time: it is
+    what [Primitives.mod_positive] wants, and the two callers below establish
+    it once, from the zero-modulus test they already perform. That test is
+    dispatched through [Sumbool.sumbool_of_bool] so that the branch *carries*
+    its equation without a dependent [match] on the boolean: the match stays
+    non-dependent, which is what keeps [case:] usable in the proofs, and the
+    sumbool is inlined away at extraction. *)
+
+Definition low_bound_reduce_z (lz r m' : Z) (Hm : 0 < m') : Z :=
+  lz + Primitives.mod_positive (r - lz) m' Hm.
+Definition high_bound_reduce_z (hz r m' : Z) (Hm : 0 < m') : Z :=
+  hz - Primitives.mod_positive (hz - r) m' Hm.
 
 (** ** WithTop-lifted bound reduction. *)
 
-Definition low_bound_reduce (l : WithTop.with_top Z) (r m' : Z) : WithTop.with_top Z :=
+Definition low_bound_reduce (l : WithTop.with_top Z) (r m' : Z) (Hm : 0 < m')
+  : WithTop.with_top Z :=
   match l with
   | WithTop.Top => WithTop.Top
-  | WithTop.NotTop lz => WithTop.NotTop (low_bound_reduce_z lz r m')
+  | WithTop.NotTop lz => WithTop.NotTop (low_bound_reduce_z lz r m' Hm)
   end.
 
-Definition high_bound_reduce (h : WithTop.with_top Z) (r m' : Z) : WithTop.with_top Z :=
+Definition high_bound_reduce (h : WithTop.with_top Z) (r m' : Z) (Hm : 0 < m')
+  : WithTop.with_top Z :=
   match h with
   | WithTop.Top => WithTop.Top
-  | WithTop.NotTop hz => WithTop.NotTop (high_bound_reduce_z hz r m')
+  | WithTop.NotTop hz => WithTop.NotTop (high_bound_reduce_z hz r m' Hm)
   end.
 
 (** ** Reduction.
@@ -105,11 +127,12 @@ Definition high_bound_reduce (h : WithTop.with_top Z) (r m' : Z) : WithTop.with_
     stronger than [nb_interval]. *)
 Definition itv_reduce_from_cong_ne (i : interval) (c : zcongruence) : interval :=
   let (l, h) := i in
-  match ZCongruence.is_singleton c with
-  | Some r => ZInterval.singleton r
-  | None =>
-      let '(exist _ (r, m) _) := c in
-      (low_bound_reduce l r m, high_bound_reduce h r m)
+  let '(exist _ (r, m) Hmge) := c in
+  match Sumbool.sumbool_of_bool (Z.eqb m 0) with
+  | left _ => ZInterval.singleton r
+  | right Hnz =>
+      (low_bound_reduce l r m (modulus_pos m Hmge Hnz),
+       high_bound_reduce h r m (modulus_pos m Hmge Hnz))
   end.
 
 (** The cong → itv direction on an arbitrary element. Only the singleton
@@ -117,11 +140,13 @@ Definition itv_reduce_from_cong_ne (i : interval) (c : zcongruence) : interval :
     pins the value to [r], so emptiness is a membership test. *)
 Definition itv_reduce_from_cong (i : interval) (c : zcongruence) : interval :=
   let (l, h) := i in
-  match ZCongruence.is_singleton c with
-  | Some r => if itv_gammab (l, h) r then ZInterval.singleton r else ZInterval.bottom
-  | None =>
-      let '(exist _ (r, m) _) := c in
-      (low_bound_reduce l r m, high_bound_reduce h r m)
+  let '(exist _ (r, m) Hmge) := c in
+  match Sumbool.sumbool_of_bool (Z.eqb m 0) with
+  | left _ =>
+      if itv_gammab (l, h) r then ZInterval.singleton r else ZInterval.bottom
+  | right Hnz =>
+      (low_bound_reduce l r m (modulus_pos m Hmge Hnz),
+       high_bound_reduce h r m (modulus_pos m Hmge Hnz))
   end.
 
 (** The itv → cong direction. No emptiness test: when the reduced bounds

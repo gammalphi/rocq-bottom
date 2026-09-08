@@ -825,15 +825,16 @@ Proof.
   cbn [snd] in Hmge.
   have [Hzi Hzc] := Hz.
   rewrite /dividend_witness /=.
-  case Hm : (m =? 0) => //.
-  move/Z.eqb_neq: Hm => Hm.
-  have Hma : 0 < m by lia.
+  case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm //.
+  (* The bound reduction carries its own [0 < m]; name it, so the equations
+     [case: Heq] produces below have a term to match on. *)
+  set Hma := (ZIntervalCongruence.modulus_pos m Hmge Hm). clearbody Hma.
   have Hzc' : (m | z - r) by exact: Hzc.
   case Hnn : (itv_positive_or_zerob (l, h)).
   - (* non-negative dividend: reduce the low bound up onto the progression *)
     move: Hnn Hzi Hz; rewrite /itv_positive_or_zerob /=.
     case: l => [|lz] //= /Z.leb_le Hlz Hzi Hz Heq.
-    have Hb : b = low_bound_reduce_z lz r m by case: Heq.
+    have Hb : b = low_bound_reduce_z lz r m Hma by case: Heq.
     have Hlow : lz <= b by rewrite Hb; exact: low_bound_reduce_z_ge.
     have Hzlow : lz <= z by move: Hzi; unfold_set; simpl; lia.
     have Hbz : b <= z by rewrite Hb; exact: low_bound_reduce_z_smallest.
@@ -846,7 +847,7 @@ Proof.
     (* non-positive dividend: reduce the high bound down *)
     clear Hnn; move: Hnp Hzi Hz; rewrite /itv_negative_or_zerob /=.
     case: h => [|hz] //= /Z.leb_le Hhz Hzi Hz Heq.
-    have Hb : b = high_bound_reduce_z hz r m by case: Heq.
+    have Hb : b = high_bound_reduce_z hz r m Hma by case: Heq.
     have Hhigh : b <= hz by rewrite Hb; exact: high_bound_reduce_z_le.
     have Hzhigh : z <= hz by move: Hzi; unfold_set; simpl; lia.
     have Hzb : z <= b by rewrite Hb; exact: high_bound_reduce_z_largest.

@@ -127,39 +127,43 @@ Qed.
     range. These are the per-component facts the γ-preservation proof
     and the [reduced_shape] membership lemmas both rest on. *)
 
-Lemma low_bound_reduce_z_ge lz r m' : 0 < m' -> lz <= low_bound_reduce_z lz r m'.
+Lemma low_bound_reduce_z_ge lz r m' (Hm : 0 < m') :
+  lz <= low_bound_reduce_z lz r m' Hm.
 Proof.
-  move=> Hm. rewrite /low_bound_reduce_z.
+  rewrite /low_bound_reduce_z /Primitives.mod_positive.
   have Hb := Z.mod_pos_bound (r - lz) m' Hm.
   lia.
 Qed.
 
-Lemma high_bound_reduce_z_le hz r m' : 0 < m' -> high_bound_reduce_z hz r m' <= hz.
+Lemma high_bound_reduce_z_le hz r m' (Hm : 0 < m') :
+  high_bound_reduce_z hz r m' Hm <= hz.
 Proof.
-  move=> Hm. rewrite /high_bound_reduce_z.
+  rewrite /high_bound_reduce_z /Primitives.mod_positive.
   have Hb := Z.mod_pos_bound (hz - r) m' Hm.
   lia.
 Qed.
 
-Lemma low_bound_reduce_z_cong lz r m' : 0 < m' -> (m' | low_bound_reduce_z lz r m' - r).
+Lemma low_bound_reduce_z_cong lz r m' (Hm : 0 < m') :
+  (m' | low_bound_reduce_z lz r m' Hm - r).
 Proof.
-  move=> Hm. rewrite /low_bound_reduce_z.
+  rewrite /low_bound_reduce_z /Primitives.mod_positive.
   have Heq := Z.mod_eq (r - lz) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   exists (- ((r - lz) / m')). lia.
 Qed.
 
-Lemma high_bound_reduce_z_cong hz r m' : 0 < m' -> (m' | high_bound_reduce_z hz r m' - r).
+Lemma high_bound_reduce_z_cong hz r m' (Hm : 0 < m') :
+  (m' | high_bound_reduce_z hz r m' Hm - r).
 Proof.
-  move=> Hm. rewrite /high_bound_reduce_z.
+  rewrite /high_bound_reduce_z /Primitives.mod_positive.
   have Heq := Z.mod_eq (hz - r) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   exists ((hz - r) / m'). lia.
 Qed.
 
-Lemma low_bound_reduce_z_smallest lz r m' z :
-  0 < m' -> lz <= z -> (m' | z - r) -> low_bound_reduce_z lz r m' <= z.
+Lemma low_bound_reduce_z_smallest lz r m' z (Hm : 0 < m') :
+  lz <= z -> (m' | z - r) -> low_bound_reduce_z lz r m' Hm <= z.
 Proof.
-  move=> Hm Hge [k Hk].
-  rewrite /low_bound_reduce_z.
+  move=> Hge [k Hk].
+  rewrite /low_bound_reduce_z /Primitives.mod_positive.
   have Hb := Z.mod_pos_bound (r - lz) m' Hm.
   have Heq := Z.mod_eq (r - lz) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   set q := (r - lz) / m' in Heq.
@@ -169,11 +173,11 @@ Proof.
   nia.
 Qed.
 
-Lemma high_bound_reduce_z_largest hz r m' z :
-  0 < m' -> z <= hz -> (m' | z - r) -> z <= high_bound_reduce_z hz r m' .
+Lemma high_bound_reduce_z_largest hz r m' z (Hm : 0 < m') :
+  z <= hz -> (m' | z - r) -> z <= high_bound_reduce_z hz r m' Hm.
 Proof.
-  move=> Hm Hle [k Hk].
-  rewrite /high_bound_reduce_z.
+  move=> Hle [k Hk].
+  rewrite /high_bound_reduce_z /Primitives.mod_positive.
   have Hb := Z.mod_pos_bound (hz - r) m' Hm.
   have Heq := Z.mod_eq (hz - r) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   set q := (hz - r) / m' in Heq.
@@ -311,42 +315,42 @@ Proof.
 Qed.
 
 (** Per-component "bound reduction preserves γ on the cong-class slice". *)
-Lemma gamma_glbtop_low_bound_reduce_iff (l : WithTop.with_top Z) (r m' x : Z) :
-  0 < m' -> (m' | x - r) ->
-  x ∈ γ[glbtop] (low_bound_reduce l r m') <-> x ∈ γ[glbtop] l.
+Lemma gamma_glbtop_low_bound_reduce_iff (l : WithTop.with_top Z) (r m' x : Z)
+  (Hm : 0 < m') :
+  (m' | x - r) ->
+  x ∈ γ[glbtop] (low_bound_reduce l r m' Hm) <-> x ∈ γ[glbtop] l.
 Proof.
-  move=> Hm Hd. case: l => [|lz] //=.
+  move=> Hd. case: l => [|lz] //=.
   rewrite /low_bound_reduce. split=> Hge.
   - have Hlb := low_bound_reduce_z_ge lz r m' Hm.
-    have Hge' : low_bound_reduce_z lz r m' <= x by exact: Hge.
+    have Hge' : low_bound_reduce_z lz r m' Hm <= x by exact: Hge.
     apply propset_elem_of_iff. lia.
   - apply: low_bound_reduce_z_smallest => //.
 Qed.
 
-Lemma gamma_lubtop_high_bound_reduce_iff (h : WithTop.with_top Z) (r m' x : Z) :
-  0 < m' -> (m' | x - r) ->
-  x ∈ γ[lubtop] (high_bound_reduce h r m') <-> x ∈ γ[lubtop] h.
+Lemma gamma_lubtop_high_bound_reduce_iff (h : WithTop.with_top Z) (r m' x : Z)
+  (Hm : 0 < m') :
+  (m' | x - r) ->
+  x ∈ γ[lubtop] (high_bound_reduce h r m' Hm) <-> x ∈ γ[lubtop] h.
 Proof.
-  move=> Hm Hd. case: h => [|hz] //=.
+  move=> Hd. case: h => [|hz] //=.
   rewrite /high_bound_reduce. split=> Hle.
   - have Hub := high_bound_reduce_z_le hz r m' Hm.
-    have Hle' : x <= high_bound_reduce_z hz r m' by exact: Hle.
+    have Hle' : x <= high_bound_reduce_z hz r m' Hm by exact: Hle.
     apply propset_elem_of_iff. lia.
   - apply: high_bound_reduce_z_largest => //.
 Qed.
 
 (** The reduced pair γ-equals γ p on the four non-bottom branches. *)
 Lemma gamma_pair_bounds_reduced_eq
-  (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m)
+  (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (Hm' : 0 < m)
   (l' h' : WithTop.with_top Z) :
-  m <> 0 ->
-  low_bound_reduce (fst i) r m = l' ->
-  high_bound_reduce (snd i) r m = h' ->
+  low_bound_reduce (fst i) r m Hm' = l' ->
+  high_bound_reduce (snd i) r m Hm' = h' ->
   γ[collapsbot_rawzic] ((l', h'), ZCongruence.mk_cong r m Hm)
     ⊆⊇ γ[collapsbot_rawzic] (i, ZCongruence.mk_cong r m Hm).
 Proof.
-  move=> Hmnz Esl Esh.
-  have Hm' : 0 < m by lia.
+  move=> Esl Esh.
   apply propset_equiv_iff => x. split.
   - move=> [Hxi Hxc].
     have Hxc_m : (m | x - r) by exact Hxc.
@@ -373,14 +377,12 @@ Qed.
 (** When [m ≠ 0] and the reduced bounds collapse to the same value
     [l'z], the conjunction γ collapses to [{l'z}]. *)
 Lemma gamma_pair_reduce_collapse
-  (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (l'z : Z) :
-  m <> 0 ->
-  low_bound_reduce (fst i) r m = WithTop.NotTop l'z ->
-  high_bound_reduce (snd i) r m = WithTop.NotTop l'z ->
+  (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (Hm' : 0 < m) (l'z : Z) :
+  low_bound_reduce (fst i) r m Hm' = WithTop.NotTop l'z ->
+  high_bound_reduce (snd i) r m Hm' = WithTop.NotTop l'z ->
   γ[collapsbot_rawzic] (i, ZCongruence.mk_cong r m Hm) ⊆⊇ {[ x | x = l'z ]}.
 Proof.
-  move=> Hmnz Esl Esh.
-  have Hm' : 0 < m by lia.
+  move=> Esl Esh.
   case: i Esl Esh => ll hh /= Esl Esh.
   case: ll Esl => [|lz] // Esl.
   case: hh Esh => [|hz] // Esh.
@@ -404,15 +406,13 @@ Qed.
 (** When [m ≠ 0] and the reduced bounds cross (h'z < l'z), no element
     of the original interval can be congruent to [r] modulo [|m|]. *)
 Lemma gamma_pair_empty_of_reduce_disjoint
-  (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (l'z h'z : Z) :
-  m <> 0 ->
-  low_bound_reduce (fst i) r m = WithTop.NotTop l'z ->
-  high_bound_reduce (snd i) r m = WithTop.NotTop h'z ->
+  (i : ZInterval.interval) (r m : Z) (Hm : 0 <= m) (Hm' : 0 < m) (l'z h'z : Z) :
+  low_bound_reduce (fst i) r m Hm' = WithTop.NotTop l'z ->
+  high_bound_reduce (snd i) r m Hm' = WithTop.NotTop h'z ->
   h'z < l'z ->
   γ[collapsbot_rawzic] (i, ZCongruence.mk_cong r m Hm) ⊆⊇ ∅.
 Proof.
-  move=> Hmnz Esl Esh Hlt.
-  have Hm' : 0 < m by lia.
+  move=> Esl Esh Hlt.
   case: i Esl Esh => ll hh /= Esl Esh.
   case: ll Esl => [|lz] // Esl.
   case: hh Esh => [|hz] // Esh.
@@ -449,9 +449,8 @@ Lemma reduce_preserves_gamma (p : collapsbot_rawzic) :
   γ[collapsbot_rawzic] (reduce p) ⊆⊇ γ[collapsbot_rawzic] p.
 Proof.
   case: (p : ZIntervalCongruence.t) => [[l h] [[r m] Hm]].
-  rewrite /reduce /itv_reduce_from_cong /ZCongruence.is_singleton.
-  cbn [proj1_sig proj2_sig].
-  case_eq (Z.eqb m 0) => Hm0.
+  rewrite /reduce /itv_reduce_from_cong.
+  case: (Sumbool.sumbool_of_bool (Z.eqb m 0)) => Hm0.
   - case_eq (ZInterval.itv_gammab (l, h) r) => Hmem.
     + (* B2: singleton {r} in [l,h]. *)
       move: Hm. move/Z.eqb_eq: Hm0 => -> Hm.
@@ -471,15 +470,18 @@ Proof.
       apply: gamma_empty_of_empty Hgp.
       apply: is_bottom_gamma_empty.
       by rewrite /is_bottom /ZInterval.bottom /ZInterval.non_bottom /=; lia.
-  - move/Z.eqb_neq: Hm0 => Hmne.
+  - (* The bound reduction carries its [0 < m] proof; name it before [Hm0] is
+       consumed, so the [case_eq]es below have a term to match on. *)
+    set Hpos := (ZIntervalCongruence.modulus_pos m Hm Hm0).
+    clearbody Hpos.
     rewrite /cong_reduce_from_itv.
-    case_eq (low_bound_reduce l r m) => [|l'z] El'.
+    case_eq (low_bound_reduce l r m Hpos) => [|l'z] El'.
     { (* B4d-1/2: [Top] lower bound; the reduced pair is returned directly. *)
-      case_eq (high_bound_reduce h r m) => [|h'z] Eh';
-        exact: gamma_pair_bounds_reduced_eq (l, h) r m Hm _ _ Hmne El' Eh'. }
-    case_eq (high_bound_reduce h r m) => [|h'z] Eh'.
+      case_eq (high_bound_reduce h r m Hpos) => [|h'z] Eh';
+        exact: gamma_pair_bounds_reduced_eq (l, h) r m Hm Hpos _ _ El' Eh'. }
+    case_eq (high_bound_reduce h r m Hpos) => [|h'z] Eh'.
     { (* B4d-3: [Top] upper bound, likewise. *)
-      exact: gamma_pair_bounds_reduced_eq (l, h) r m Hm _ _ Hmne El' Eh'. }
+      exact: gamma_pair_bounds_reduced_eq (l, h) r m Hm Hpos _ _ El' Eh'. }
     (* Both bounds finite. Crossed bounds need no case of their own:
        [gamma_pair_bounds_reduced_eq] is unconditional, and both sides are
        then ∅. *)
@@ -489,9 +491,9 @@ Proof.
       transitivity ({[ x | x = l'z ]} : propset Z).
       * exact: singleton_gamma_eq.
       * symmetry.
-        exact: gamma_pair_reduce_collapse (l, h) r m Hm l'z Hmne El' Eh'.
+        exact: gamma_pair_reduce_collapse (l, h) r m Hm Hpos l'z El' Eh'.
     + (* B4c: reduced range, crossed or not *)
-      exact: gamma_pair_bounds_reduced_eq (l, h) r m Hm _ _ Hmne El' Eh'.
+      exact: gamma_pair_bounds_reduced_eq (l, h) r m Hm Hpos _ _ El' Eh'.
 Qed.
 
 (** ** Structural shape of [reduce]'s output.
@@ -519,12 +521,13 @@ Definition bound_reduced (r m : Z) (b : WithTop.with_top Z) : Prop :=
     [mod]s, and the converse is what says a caller genuinely has to pay
     them. *)
 
-Lemma low_bound_reduce_id (l : WithTop.with_top Z) (r m : Z) :
-  0 < m -> (low_bound_reduce l r m = l <-> bound_reduced r m l).
+Lemma low_bound_reduce_id (l : WithTop.with_top Z) (r m : Z) (Hm : 0 < m) :
+  low_bound_reduce l r m Hm = l <-> bound_reduced r m l.
 Proof.
-  move=> Hm. have Hm0 : m <> 0 by lia.
+  have Hm0 : m <> 0 by lia.
   case: l => [|lz]; first by split.
-  rewrite /low_bound_reduce /bound_reduced /low_bound_reduce_z. split.
+  rewrite /low_bound_reduce /bound_reduced /low_bound_reduce_z
+          /Primitives.mod_positive. split.
   - move=> [] Hlz.
     have Hmod : (r - lz) mod m = 0 by lia.
     have [k Hk] := proj1 (Z.mod_divide (r - lz) m Hm0) Hmod.
@@ -534,12 +537,13 @@ Proof.
     by rewrite (proj2 (Z.mod_divide (r - lz) m Hm0) Hd) Z.add_0_r.
 Qed.
 
-Lemma high_bound_reduce_id (h : WithTop.with_top Z) (r m : Z) :
-  0 < m -> (high_bound_reduce h r m = h <-> bound_reduced r m h).
+Lemma high_bound_reduce_id (h : WithTop.with_top Z) (r m : Z) (Hm : 0 < m) :
+  high_bound_reduce h r m Hm = h <-> bound_reduced r m h.
 Proof.
-  move=> Hm. have Hm0 : m <> 0 by lia.
+  have Hm0 : m <> 0 by lia.
   case: h => [|hz]; first by split.
-  rewrite /high_bound_reduce /bound_reduced /high_bound_reduce_z. split.
+  rewrite /high_bound_reduce /bound_reduced /high_bound_reduce_z
+          /Primitives.mod_positive. split.
   - move=> [] Hhz.
     have Hmod : (hz - r) mod m = 0 by lia.
     exact: (proj1 (Z.mod_divide (hz - r) m Hm0) Hmod).
@@ -552,21 +556,21 @@ Qed.
     and [(Top, NotTop r)] is [bound_reduced] on both bounds without being
     a fixpoint. *)
 Lemma itv_reduce_from_cong_ne_id (i : ZInterval.interval) (r m : Z)
-      (Hmge : 0 <= m) :
-  0 < m ->
-  (itv_reduce_from_cong_ne i (ZCongruence.mk_cong r m Hmge) = i
-   <-> bound_reduced r m (fst i) /\ bound_reduced r m (snd i)).
+      (Hmge : 0 <= m) (Hm : 0 < m) :
+  itv_reduce_from_cong_ne i (ZCongruence.mk_cong r m Hmge) = i
+  <-> bound_reduced r m (fst i) /\ bound_reduced r m (snd i).
 Proof.
-  move=> Hm. case: i => l h.
-  rewrite /itv_reduce_from_cong_ne /ZCongruence.is_singleton /=.
-  have -> : (m =? 0) = false by apply/Z.eqb_neq; lia.
+  case: i => l h.
+  rewrite /itv_reduce_from_cong_ne /ZCongruence.mk_cong /=.
+  case: (Sumbool.sumbool_of_bool (Z.eqb m 0)) => Hm0.
+  { by move/Z.eqb_eq: Hm0 => Hm0; lia. }
   split.
   - move=> [] Hl Hh. split.
-    + exact: (proj1 (low_bound_reduce_id l r m Hm) Hl).
-    + exact: (proj1 (high_bound_reduce_id h r m Hm) Hh).
+    + exact: (proj1 (low_bound_reduce_id l r m _) Hl).
+    + exact: (proj1 (high_bound_reduce_id h r m _) Hh).
   - move=> [Hl Hh].
-    by rewrite (proj2 (low_bound_reduce_id l r m Hm) Hl)
-               (proj2 (high_bound_reduce_id h r m Hm) Hh).
+    by rewrite (proj2 (low_bound_reduce_id l r m _) Hl)
+               (proj2 (high_bound_reduce_id h r m _) Hh).
 Qed.
 
 
@@ -869,9 +873,8 @@ Lemma reduce_reduced_shape (p : collapsbot_rawzic) :
 Proof.
   case: (p : ZIntervalCongruence.t) => [[l h] [[r m] Hm]].
   cbn [snd] in Hm.
-  rewrite /reduce /itv_reduce_from_cong /ZCongruence.is_singleton.
-  cbn [proj1_sig proj2_sig].
-  case_eq (Z.eqb m 0) => Hm0.
+  rewrite /reduce /itv_reduce_from_cong.
+  case: (Sumbool.sumbool_of_bool (Z.eqb m 0)) => Hm0.
   - case_eq (ZInterval.itv_gammab (l, h) r) => Hmem.
     + rewrite cong_reduce_from_itv_singleton.
       apply: RS_singleton. by rewrite /ZCongruence.is_singleton /=.
@@ -880,11 +883,11 @@ Proof.
          reads the interval only. *)
       apply: RS_bottom.
       by rewrite /is_bottom /ZInterval.bottom /ZInterval.non_bottom /=; lia.
-  - move/Z.eqb_neq: Hm0 => Hmne.
-    have Hm' : 0 < m by lia.
+  - set Hm' := (ZIntervalCongruence.modulus_pos m Hm Hm0).
+    clearbody Hm'.
     rewrite /cong_reduce_from_itv.
-    case_eq (low_bound_reduce l r m) => [|l'z] El';
-    case_eq (high_bound_reduce h r m) => [|h'z] Eh'.
+    case_eq (low_bound_reduce l r m Hm') => [|l'z] El';
+    case_eq (high_bound_reduce h r m Hm') => [|h'z] Eh'.
     + apply: RS_interval; [exact Hm' | by [] | by [] | by []].
     + have Hh'z_cong : (m | h'z - r).
       { move: Eh'. rewrite /high_bound_reduce. case: h => [|hz] //=.
@@ -1373,10 +1376,8 @@ Lemma reduce_ne_eq_reduce (p : collapsbot_rawzic) :
   nonempty_pred p -> reduce_ne p = reduce p.
 Proof.
   case: (p : ZIntervalCongruence.t) => [[l h] [[r m] Hm]] [c [Hci Hcc]].
-  rewrite /reduce_ne /reduce /itv_reduce_from_cong_ne /itv_reduce_from_cong
-          /ZCongruence.is_singleton.
-  cbn [proj1_sig proj2_sig].
-  case_eq (Z.eqb m 0) => Hm0 //.
+  rewrite /reduce_ne /reduce /itv_reduce_from_cong_ne /itv_reduce_from_cong.
+  case: (Sumbool.sumbool_of_bool (Z.eqb m 0)) => Hm0 //.
   (* The congruence pins [c] to [r], so [r] is the witness in [l, h]. *)
   have Hcr : c = r.
   { apply/(proj1 (is_singleton_spec
