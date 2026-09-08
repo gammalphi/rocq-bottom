@@ -12,11 +12,6 @@ let singleton k =
 let top_cong =
   (Z.zero, Z.one)
 
-(** val is_singleton : zcongruence -> Z.t option **)
-
-let is_singleton = function
-| (r, m) -> if Z.equal m Z.zero then Some r else None
-
 (** val cong_join : zcongruence -> zcongruence -> zcongruence **)
 
 let cong_join a1 a2 =

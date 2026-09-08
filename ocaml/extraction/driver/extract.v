@@ -41,7 +41,8 @@ From RocqBottom Require Import Transfer_function.ZInterval.ZIntervalTransferAPI.
 From RocqBottom Require Import ZCongruence ZCongruenceTheory ZCongruenceAPI.
 From RocqBottom Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 From RocqBottom Require Import Transfer_function.ZCongruence.ZCongruenceTransferAPI.
-From RocqBottom Require Import ZIntervalCongruence ZIntervalCongruenceOps.
+From RocqBottom Require Import ZIntervalCongruence ZIntervalCongruenceTheory
+  ZIntervalCongruenceAPI ZIntervalCongruenceOps.
 
 
 (** * Generic inlining
@@ -113,6 +114,10 @@ Extraction Inline ZCongruence.mk_cong.
 (** [Primitives.ones_nat] is an ordinary Rocq definition, not a realized
     primitive — it is [Z.pred (pow2_nat k)]. *)
 Extraction Inline Primitives.ones_nat.
+
+(** [sumbool_of_bool] carries [ZIntervalCongruenceAPI.to_non_empty]'s branch
+    equation, which erases; inlining it leaves a plain [if]. *)
+Extraction Inline Sumbool.sumbool_of_bool.
 
 (** Better extraction of constants: this avoids huge chains of + 1. *)
 Extract Inlined Constant BackwardMulOps.mul_snap_fuel => "8192".
@@ -198,5 +203,14 @@ Separate Extraction
   ZIntervalCongruenceOps.add_raw ZIntervalCongruenceOps.lor_raw
   ZIntervalCongruenceOps.land_raw ZIntervalCongruenceOps.rem_raw
   ZIntervalCongruenceOps.quot_raw
-  ZIntervalCongruence.meet ZIntervalCongruence.disjointb.
+  ZIntervalCongruence.meet ZIntervalCongruence.disjointb
+
+  (* ZIntervalCongruenceAPI: the reduced product as a
+     NONEMPTY_ABSTRACT_LATTICE. Members one by one, as for the two component
+     domains. *)
+  ZIntervalCongruenceAPI.non_empty ZIntervalCongruenceAPI.possibly_empty
+  ZIntervalCongruenceAPI.singleton ZIntervalCongruenceAPI.is_included
+  ZIntervalCongruenceAPI.is_non_empty ZIntervalCongruenceAPI.to_non_empty
+  ZIntervalCongruenceAPI.equiv ZIntervalCongruenceAPI.join
+  ZIntervalCongruenceAPI.meet.
 

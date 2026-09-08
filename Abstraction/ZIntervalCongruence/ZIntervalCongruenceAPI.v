@@ -19,27 +19,41 @@ Require Import Abstraction AbstractLattice AbstractionCombination
 Open Scope Z_scope.
 
 Definition concr : Type := Z.
-Definition non_empty : Type := nbzic.
-Definition possibly_empty : Type := zic.
+
+(** The two carriers, written as [sig]s over the *concrete*
+    [ZIntervalCongruence.t] rather than as [nbzic] / [zic], to which they are
+    definitionally equal. The difference is invisible to Rocq and decisive for
+    extraction: otherwise we would have [Obj.t] and [Obj.magic] everywhere. *)
+Definition non_empty : Type :=
+  { a : ZIntervalCongruence.t | MaximallyReducedSubset.pred rawzic a }.
+Definition possibly_empty : Type :=
+  { a : { a : ZIntervalCongruence.t
+        | CanonicalBottom.pred rawzic is_bottomb a }
+  | MaximallyReducedSubset.pred canonbot_rawzic a }.
 
 Definition gamma_ne (x : non_empty) : propset concr := γ[nbzic] x.
 Definition gamma_pe (x : possibly_empty) : propset concr := γ[zic] x.
 
-Definition singleton (k : concr) : non_empty := singleton_nb k.
+Definition singleton (k : concr) : non_empty :=
+  exist _ (ZIntervalCongruence.singleton k)
+          (singleton_nonempty_maximally_reduced k).
 
 Definition is_included (a b : non_empty) : bool :=
-  ZIntervalCongruence.is_included (nb_car a) (nb_car b).
+  ZIntervalCongruence.is_included (`a) (`b).
 
-Definition is_non_empty (x : possibly_empty) : bool := ~~ is_bottomb (zic_car x).
+Definition is_non_empty (x : possibly_empty) : bool := ~~ is_bottomb (` (`x)).
 
-(* [zic_project] wants the negated bottom test as a proof, so the branch has to
+(* The [Some] branch needs the negated bottom test as a proof, so it has to
    keep the equation that produced it; [sumbool_of_bool] is the plain-match way
    to have it, and unlike a dependent [match] on the boolean it needs no
    generalization to case-split on below. *)
 Definition to_non_empty (x : possibly_empty) : option non_empty :=
-  match Sumbool.sumbool_of_bool (is_bottomb (zic_car x)) with
+  match Sumbool.sumbool_of_bool (is_bottomb (` (`x))) with
   | left _ => None
-  | right H => Some (zic_project x (negbT H))
+  | right H =>
+      Some (exist _ (` (`x))
+              (canonbot_rawzic_maximally_reduced_nonempty
+                 (`x) (zic_project_nonempty x (negbT H)) (proj2_sig x)))
   end.
 
 (* Everything the laws need about [to_non_empty], proved once: the two carriers
@@ -49,9 +63,7 @@ Lemma to_non_emptyP x :
   else is_bottomb (zic_car x).
 Proof.
   rewrite /to_non_empty.
-  case: (Sumbool.sumbool_of_bool (is_bottomb (zic_car x))) => H.
-  - by rewrite H.
-  - exact: zic_project_car.
+  by case: (Sumbool.sumbool_of_bool (is_bottomb (` (`x)))) => H; rewrite ?H.
 Qed.
 
 Lemma to_non_empty_none : forall x, to_non_empty x = None -> gamma_pe x ⊆⊇ ∅.
@@ -71,6 +83,13 @@ Lemma singleton_sound : forall k, (k ∈ gamma_ne (singleton k)).
 Proof. move=> k. exact: (proj2 (singleton_nb_gamma k) k erefl). Qed.
 
 Definition equiv (a b : non_empty) : bool :=
-  ZIntervalCongruence.equiv (nb_car a) (nb_car b).
-Definition join (a b : non_empty) : non_empty := a ⊔[nbzic] b.
-Definition meet (a b : non_empty) : possibly_empty := meet_zic a b.
+  ZIntervalCongruence.equiv (`a) (`b).
+
+Definition join (a b : non_empty) : non_empty :=
+  exist _ (ZIntervalCongruence.join (`a) (`b))
+          (join_maximally_reduced _ _ (proj2_sig a) (proj2_sig b)).
+
+Definition meet (a b : non_empty) : possibly_empty :=
+  let m := ZIntervalCongruence.meet (`a) (`b) in
+  let H := meet_zic_pred (`a) (`b) in
+  exist _ (exist _ m (zic_pred_cbot m H)) (zic_pred_maximally_reduced m H).

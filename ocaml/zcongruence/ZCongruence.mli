@@ -6,8 +6,6 @@ val singleton : Z.t -> zcongruence
 
 val top_cong : zcongruence
 
-val is_singleton : zcongruence -> Z.t option
-
 val cong_join : zcongruence -> zcongruence -> zcongruence
 
 val gammab : zcongruence -> Z.t -> bool

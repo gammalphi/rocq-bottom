@@ -22,5 +22,6 @@
                     BackwardShiftOps BitwiseOps
                     ZCongruence ZCongruenceAPI
                     ZCongruenceOps ZCongruenceTransferAPI
-                    ZIntervalCongruence ZIntervalCongruenceOps
+                    ZIntervalCongruence ZIntervalCongruenceAPI
+                    ZIntervalCongruenceOps
  ))
