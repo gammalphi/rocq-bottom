@@ -5,7 +5,7 @@
    Both carriers already exist in the theory, and neither is a lifting: [nbzic]
    is the maximally-reduced subset and [zic] the same plus the single
    [is_bottom] sentinel, so [meet] lands in [zic] as it stands
-   ([meet_zic]) and the emptiness test is [is_bottomb], one comparison.
+   ([meet_zic_pred]) and the emptiness test is [is_bottomb], one comparison.
 
    Unlike the two component domains, [to_non_empty]'s [None] is *exactly*
    γ-emptiness rather than merely implying it: [zic_gamma_emptyP] is a
@@ -46,7 +46,11 @@ Definition is_non_empty (x : possibly_empty) : bool := ~~ is_bottomb (` (`x)).
 (* The [Some] branch needs the negated bottom test as a proof, so it has to
    keep the equation that produced it; [sumbool_of_bool] is the plain-match way
    to have it, and unlike a dependent [match] on the boolean it needs no
-   generalization to case-split on below. *)
+   generalization to case-split on below.
+
+   Written as a term rather than by tactics: an ssreflect [have] leaves an
+   [ssr_have_upoly] in the body, and that constant blocks the beta-reduction
+   [to_non_emptyP] is otherwise proved by conversion. *)
 Definition to_non_empty (x : possibly_empty) : option non_empty :=
   match Sumbool.sumbool_of_bool (is_bottomb (` (`x))) with
   | left _ => None
@@ -93,3 +97,9 @@ Definition meet (a b : non_empty) : possibly_empty :=
   let m := ZIntervalCongruence.meet (`a) (`b) in
   let H := meet_zic_pred (`a) (`b) in
   exist _ (exist _ m (zic_pred_cbot m H)) (zic_pred_maximally_reduced m H).
+
+(** The meet is γ-exact. [NONEMPTY_ABSTRACT_LATTICE] states no law for it, so
+    this is stated here rather than being owed. *)
+Lemma meet_gamma_exact (a b : non_empty) :
+  gamma_pe (meet a b) ⊆⊇ gamma_ne a ∩ gamma_ne b.
+Proof. rewrite /gamma_pe /gamma_ne zic_gamma_car !nb_gamma_car. exact: meet_gamma. Qed.

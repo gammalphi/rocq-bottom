@@ -215,7 +215,7 @@ Qed.
       [bottom] and [is_bottomb] decides emptiness in O(1)
       ([zic_gamma_emptyP]).
 
-    [zic_inject] / [zic_project] translate between [nbzic] and [zic].
+    [nb_car] / [zic_car] read the raw carrier out of either.
 
     [collapsbot_rawzic] is off to the side: it is the domain [reduce]'s
     theory runs on. It is an [ad] and not an [ajsl] because
@@ -1156,7 +1156,7 @@ Proof. exact: CanonicalBottom.CanonicalBottom_JoinIsLUB. Qed.
     extracts to a *flat* [interval × cong] (the [Subset] proofs are
     erased), with the single sentinel [bottom = ((1,0),(0,0))] and O(1)
     [is_bottomb]. The non-bottom counterpart is [nbzic]
-    (above); [zic_inject] / [zic_project] translate between them. *)
+    (above); both expose the same raw carrier, through [zic_car] / [nb_car]. *)
 Definition zic : abstract_join_semilattice Z :=
   MaximallyReducedSubset.ajsl canonbot_rawzic.
 
@@ -1204,11 +1204,14 @@ Definition zic_of_pred (a : rawzic) (H : zic_pred a) : zic :=
 Definition bottom_zic : zic :=
   zic_of_pred bottom (or_intror is_bottom_bottom).
 
-(** ** Translating between [nbzic] and [zic].
+(** ** The raw carrier under [nbzic] and [zic].
 
     Both domains share the same raw [rawzic] carrier (all [Subset]
-    layers erase at extraction); these accessors and the
-    [zic_inject]/[zic_project] pair are the bridge. *)
+    layers erase at extraction); these accessors are what reaches it, and the
+    lemmas below are what a caller converting between the two needs. The
+    conversions themselves are built at their use sites: a wrapper typed on
+    [nbzic] / [zic] cannot be referenced from code that is extracted, since
+    those are domain *records* coerced to their carrier field. *)
 
 (** Raw [rawzic] carrier of a [zic] / [nbzic] element. *)
 Definition zic_car (z : zic) : rawzic := proj1_sig (proj1_sig z).
@@ -1279,24 +1282,10 @@ Proof.
   have [He _] := is_bottomb_gamma_empty a Hb. exact: (He c Hc).
 Qed.
 
-(** [zic_inject]: view a non-bottom element as a (possibly-bottom) [zic]
-    element. γ is unchanged. *)
-Definition zic_inject (x : nbzic) : zic.
-Proof.
-  case: x => [a m].
-  exact: (zic_of_pred a (or_introl m)).
-Defined.
-
-Lemma zic_inject_gamma (x : nbzic) :
-  γ[zic] (zic_inject x) ⊆⊇ γ[nbzic] x.
-Proof. case: x => [a m]. reflexivity. Qed.
-
-(** [zic_project]: recover the non-bottom element from a [zic] element
-    known not to be [is_bottomb]. γ is unchanged.
-
-    Written as a term rather than by tactics: an ssreflect [have] leaves an
-    [ssr_have_upoly] in the body, and that constant blocks the beta-reduction
-    [zic_project_car] is otherwise proved by conversion. *)
+(** Non-emptiness of a [zic] element that fails the bottom test: the
+    obligation for recovering it as an [nbzic]. The recovery itself is built
+    where it is used ([ZIntervalCongruenceAPI.to_non_empty]) — a wrapper typed
+    on [nbzic] cannot be referenced from code that is extracted. *)
 Lemma zic_project_nonempty (z : zic) (Hnb : ~~ is_bottomb (zic_car z)) :
   nonempty_pred (zic_car z).
 Proof.
@@ -1304,19 +1293,6 @@ Proof.
             (zic_car z) (proj2_sig (proj1_sig z))).
   by move/negbTE: Hnb => ->.
 Qed.
-
-Definition zic_project (z : zic) (Hnb : ~~ is_bottomb (zic_car z)) : nbzic :=
-  exist _ (zic_car z)
-    (canonbot_rawzic_maximally_reduced_nonempty
-       (proj1_sig z) (zic_project_nonempty z Hnb) (proj2_sig z)).
-
-Lemma zic_project_car (z : zic) (Hnb : ~~ is_bottomb (zic_car z)) :
-  nb_car (zic_project z Hnb) = zic_car z.
-Proof. by []. Qed.
-
-Lemma zic_project_gamma (z : zic) (Hnb : ~~ is_bottomb (zic_car z)) :
-  γ[nbzic] (zic_project z Hnb) ⊆⊇ γ[zic] z.
-Proof. rewrite nb_gamma_car zic_gamma_car zic_project_car. reflexivity. Qed.
 
 (** ** Landing a raw result into [zic] via [reduce].
 
@@ -1798,16 +1774,3 @@ Proof.
 Qed.
 
 
-(** ** The meet on the typed carriers.
-
-    The [NONEMPTY_ABSTRACT_LATTICE] shape, [non_empty -> non_empty ->
-    possibly_empty]. Where the congruences have no bottom in their carrier and
-    lift it with [WithBottom] ([ZCongruenceAPI]), [zic] *is* the
-    possibly-empty carrier: [meet_zic_pred] is the membership proof the result
-    owes, and no wrapper is needed. *)
-Definition meet_zic (a2 a1 : nbzic) : zic :=
-  zic_of_pred (meet (nb_car a2) (nb_car a1)) (meet_zic_pred _ _).
-
-Lemma meet_zic_gamma (a2 a1 : nbzic) :
-  γ[zic] (meet_zic a2 a1) ⊆⊇ γ[nbzic] a2 ∩ γ[nbzic] a1.
-Proof. rewrite zic_gamma_car !nb_gamma_car. exact: meet_gamma. Qed.
