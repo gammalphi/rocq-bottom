@@ -37,6 +37,22 @@ Definition is_bottomb (p : t) : bool :=
 Definition singleton (k : Z) : t :=
   (ZInterval.singleton k, ZCongruence.singleton k).
 
+(** ** Order and equivalence, componentwise.
+
+    Sound on any pair, and complete on maximally reduced ones: there each
+    component *is* that component's α of the pair's γ
+    ([Conjunction.is_alpha_pair_iff]), and α is monotone, so a γ-inclusion
+    descends to both components. *)
+Definition is_included (a2 a1 : t) : bool :=
+  let (i2, c2) := a2 in
+  let (i1, c1) := a1 in
+  ZInterval.is_included i2 i1 && ZCongruence.is_included c2 c1.
+
+Definition equiv (a2 a1 : t) : bool :=
+  let (i2, c2) := a2 in
+  let (i1, c1) := a1 in
+  ZInterval.equiv i2 i1 && ZCongruence.equiv c2 c1.
+
 (** ** Bound reduction.
 
     For [m' > 0], the smallest [k ≥ lz] with [k ≡ r (mod m')] is

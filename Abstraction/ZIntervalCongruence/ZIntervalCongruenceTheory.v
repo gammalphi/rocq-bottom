@@ -1270,17 +1270,31 @@ Lemma zic_inject_gamma (x : nbzic) :
 Proof. case: x => [a m]. reflexivity. Qed.
 
 (** [zic_project]: recover the non-bottom element from a [zic] element
-    known not to be [is_bottomb]. γ is unchanged. *)
-Definition zic_project (z : zic) (Hnb : ~~ is_bottomb (zic_car z)) : nbzic.
+    known not to be [is_bottomb]. γ is unchanged.
+
+    Written as a term rather than by tactics: an ssreflect [have] leaves an
+    [ssr_have_upoly] in the body, and that constant blocks the beta-reduction
+    [zic_project_car] is otherwise proved by conversion. *)
+Lemma zic_project_nonempty (z : zic) (Hnb : ~~ is_bottomb (zic_car z)) :
+  nonempty_pred (zic_car z).
 Proof.
-  have Hne : nonempty_pred (zic_car z).
-  { apply: (CanonicalBottom.pred_not_bot_nonempty rawzic is_bottomb
-             (zic_car z) (proj2_sig (proj1_sig z))).
-    by move/negbTE: Hnb => ->. }
-  refine (exist _ (zic_car z) _).
-  exact: (canonbot_rawzic_maximally_reduced_nonempty
-            (proj1_sig z) Hne (proj2_sig z)).
-Defined.
+  apply: (CanonicalBottom.pred_not_bot_nonempty rawzic is_bottomb
+            (zic_car z) (proj2_sig (proj1_sig z))).
+  by move/negbTE: Hnb => ->.
+Qed.
+
+Definition zic_project (z : zic) (Hnb : ~~ is_bottomb (zic_car z)) : nbzic :=
+  exist _ (zic_car z)
+    (canonbot_rawzic_maximally_reduced_nonempty
+       (proj1_sig z) (zic_project_nonempty z Hnb) (proj2_sig z)).
+
+Lemma zic_project_car (z : zic) (Hnb : ~~ is_bottomb (zic_car z)) :
+  nb_car (zic_project z Hnb) = zic_car z.
+Proof. by []. Qed.
+
+Lemma zic_project_gamma (z : zic) (Hnb : ~~ is_bottomb (zic_car z)) :
+  γ[nbzic] (zic_project z Hnb) ⊆⊇ γ[zic] z.
+Proof. rewrite nb_gamma_car zic_gamma_car zic_project_car. reflexivity. Qed.
 
 (** ** Landing a raw result into [zic] via [reduce].
 
