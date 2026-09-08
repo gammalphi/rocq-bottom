@@ -336,8 +336,8 @@ Program Definition interval_quot (i2 : interval) (i1 : nb_interval) : interval :
 
 (** * Z.leb. See [LeTheory.v]. *)
 
-(** Whether Z.leb c1 c2 = true is possible: need c1 ≤ c2,
-    i.e. the lower bound of i1 ≤ the upper bound of i2. *)
+(** Whether [Z.leb c2 c1 = true] is possible for [c2 ∈ γ i2], [c1 ∈ γ i1]:
+    need some [c2 ≤ c1], i.e. the lower bound of [i2] ≤ the upper bound of [i1].  *)
 Definition may_be_true_leb (l2 h1 : WithTop.with_top Z) : bool :=
   match l2, h1 with
   | WithTop.Top, _ => true
@@ -345,8 +345,8 @@ Definition may_be_true_leb (l2 h1 : WithTop.with_top Z) : bool :=
   | WithTop.NotTop l2', WithTop.NotTop h1' => Z.leb l2' h1'
   end.
 
-(** Whether Z.leb c1 c2 = false is possible: need c2 < c1,
-    i.e. the upper bound of i1 > the lower bound of i2. *)
+(** Whether [Z.leb c2 c1 = false] is possible: need some [c1 < c2],
+    i.e. the lower bound of [i1] < the upper bound of [i2]. *)
 Definition may_be_false_leb (h2 l1 : WithTop.with_top Z) : bool :=
   match h2, l1 with
   | WithTop.Top, _ => true
