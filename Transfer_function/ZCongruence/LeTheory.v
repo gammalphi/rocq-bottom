@@ -129,3 +129,65 @@ Proof.
   apply: is_alpha_is_best_abstraction.
   apply: exact_is_is_alpha. exact: cong_le_exact.
 Qed.
+
+(** * Exact for γ, but not α-complete.
+
+    [cong_le_exact] is about the operands' *own* concretizations. On an
+    arbitrary abstracted set it fails, and it has to: a congruence class is
+    unbounded in both directions, so [cong_le] answers [QTop] as soon as one
+    modulus is non-zero — while the set it abstracts may well be finite and
+    ordered. [{0,10}] against [{20}] is the smallest instance.
+
+    This is what makes the congruence half of the product comparison
+    ([Transfer_function/ZIntervalCongruence/CompareTheory.v]) a *sound*
+    partner rather than a second decision: the interval half is α-complete
+    and the meet keeps it. *)
+Section LeNotAlphaComplete.
+
+Definition le_S2 : ℘ Z := {[ x | x = 0 \/ x = 10 ]}.
+Definition le_S1 : ℘ Z := {[ x | x = 20 ]}.
+
+Let c2 : zcongruence := mk_cong 0 10 ltac:(lia).
+Let c1 : zcongruence := ZCongruence.singleton 20.
+
+(** [{0,10}] and its class [10ℤ] have the same congruence abstractions: a
+    class containing [0] and [10] has a modulus dividing [10]. *)
+Lemma le_S2_is_alpha : IsAlpha (A:=cong_ad) c2 le_S2.
+Proof.
+  apply/(is_alpha_same_abstraction (A:=cong_ad) c2 (γ[cong_ad] c2) le_S2).
+  - move=> z /propset_elem_of_iff [->|->]; rewrite /c2; [by exists 0 | by exists 1].
+  - move=> b Hb z Hz.
+    have H0 : (0:Z) ∈ γ[cong_ad] b by apply: Hb; apply/propset_elem_of_iff; left.
+    have H10 : (10:Z) ∈ γ[cong_ad] b by apply: Hb; apply/propset_elem_of_iff; right.
+    move: Hz. rewrite /c2 => -[k Hk]. clear Hb.
+    move: b H0 H10 => [[rb mb] Hmb] [i Hi] [j Hj].
+    have Hg : (mb | z - rb).
+    { have H10' : 10 = (j - i) * mb by nia.
+      exists (i + k * (j - i)).
+      have -> : (i + k * (j - i)) * mb = i * mb + k * ((j - i) * mb) by ring.
+      rewrite -H10'. lia. }
+    exact: Hg.
+  - apply/is_alpha_iff_best_abstraction.
+    exact: (proj2 (exact_order_is_all_maximally_reduced cong_ad) cong_exact_order c2).
+Qed.
+
+Lemma cong_le_no_alpha_complete :
+  ~ (forall (a2 a1 : zcongruence) (S2 S1 : ℘ Z),
+       binary_alpha_complete cong_ad cong_ad QuadrivalentTheory.qv cong_le
+         (collecting_binary_forward Z.leb) a2 a1 S2 S1).
+Proof.
+  move=> Hac.
+  have Ha1 : IsAlpha (A:=cong_ad) c1 le_S1.
+  { apply: exact_is_is_alpha. rewrite /ExactlyRepresents /le_S1 /c1.
+    apply/propset_equiv_iff => z. rewrite gamma_singleton.
+    by rewrite propset_elem_of_iff. }
+  have Halpha := Hac c2 c1 le_S2 le_S1 le_S2_is_alpha Ha1.
+  have Hsub : collecting_binary_forward Z.leb le_S2 le_S1
+                ⊆ γ[QuadrivalentTheory.qv] QTrue.
+  { move=> b [d2 [d1 [/propset_elem_of_iff Hd2 [/propset_elem_of_iff Hd1 <-]]]].
+    apply/QuadrivalentTheory.in_QTrue_iff. apply/Z.leb_le. lia. }
+  have Hle := proj1 (Halpha QTrue) Hsub.
+  by move: Hle; rewrite /c2 /c1; vm_compute.
+Qed.
+
+End LeNotAlphaComplete.
