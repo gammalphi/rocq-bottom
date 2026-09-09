@@ -127,6 +127,28 @@ Definition cong_shiftl_at (c2 : zcongruence) (k m1 : Z)
           (shiftl_positive_or_zero (Z.gcd m2 (r2 * ones_capped m1 Hm1)) k Hk)
           (shiftl_positive_or_zero_nonneg _ k Hk (Z.gcd_nonneg _ _)).
 
+(** The [m1] cap: at [m1 = 1] the rule above reads [(r2·2^k, 2^k·gcd(m2, r2))],
+    since [2^1 − 1 = 1]. It is sound at *any* count modulus — [1] divides
+    every one ([cong_shiftl_at_sound]) — so it is what a caller answers when
+    the count's modulus is out of range, instead of ⊤. Spelled out rather
+    than [cong_shiftl_at c2 k 1]: that would rebuild [2^1 − 1] through
+    [ones_capped] at run time, and the literal [1] is no constant under the
+    [positive] extraction. *)
+Definition cong_shiftl_at_coarse (c2 : zcongruence) (k : Z)
+    (Hk : 0 <= k <= shiftl_alloc_limit) : zcongruence :=
+  let (r2, m2) := `c2 in
+  mk_cong (shiftl_positive_or_zero r2 k Hk)
+          (shiftl_positive_or_zero (Z.gcd m2 r2) k Hk)
+          (shiftl_positive_or_zero_nonneg _ k Hk (Z.gcd_nonneg _ _)).
+
+(** The [k] cap: past [shiftl_alloc_limit] no [2^k] can be computed, but
+    [gcd(r2, m2)] divides every point of the class and survives every
+    non-negative shift, so [(0, gcd(r2, m2))] holds the image with no shift
+    at all. ⊤ only when that gcd is 1. *)
+Definition cong_shiftl_gcd (c2 : zcongruence) : zcongruence :=
+  let (r2, m2) := `c2 in
+  mk_cong 0 (Z.gcd r2 m2) (Z.gcd_nonneg _ _).
+
 (** γ(r2, m2) shifted right by the single count [k], exact when [2^k]
     divides [m2]: the division is then affine on the class,
     [⌊(r2 + m2·t)/2^k⌋ = ⌊r2/2^k⌋ + (m2/2^k)·t]. [2^k] dividing [r2] is

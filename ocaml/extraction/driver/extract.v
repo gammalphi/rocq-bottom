@@ -110,6 +110,7 @@ Extraction Inline
     pair constructor and nothing else. Inlining it keeps that plumbing out
     of the emitted code and out of [ZCongruence.mli]. *)
 Extraction Inline ZCongruence.mk_cong.
+Extraction Inline ZCongruenceOps.cong_shiftl_gcd.
 
 (** [Primitives.ones_nat] is an ordinary Rocq definition, not a realized
     primitive — it is [Z.pred (pow2_nat k)]. *)

@@ -34,6 +34,13 @@ let cong_shiftl_at c2 k m1 =
       (Z.mul r2 (Z.pred ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1))))
     k))
 
+(** val cong_shiftl_at_coarse : zcongruence -> Z.t -> zcongruence **)
+
+let cong_shiftl_at_coarse c2 k =
+  let (r2, m2) = c2 in
+  (((fun x n -> Z.shift_left x (Z.to_int n)) r2 k),
+  ((fun x n -> Z.shift_left x (Z.to_int n)) (Z.gcd m2 r2) k))
+
 (** val cong_shiftr_at : zcongruence -> Z.t -> zcongruence **)
 
 let cong_shiftr_at c2 k =
