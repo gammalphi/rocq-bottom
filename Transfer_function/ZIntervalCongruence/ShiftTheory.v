@@ -4,10 +4,17 @@
    congruence half, which is *not* componentwise — it reads an extreme of
    the count set off the count's interval — and the raw pair.
 
+   That bound is the count set's extreme only because the operand is
+   maximally reduced, [nbzic] being the only entry point, so the hypothesis
+   is free. [shiftl] carries it, needing the bound to lie *on the class*;
+   [shiftr] does not, needing only that the bounds bound.
+
    STATUS: shiftl: sound ([shiftl_raw_sound]); α-complete wherever the
      operation's own guard fires ([shiftl_raw_alpha_complete]), hence best on
      the product ([shiftl_reduced_best]) — the congruence half is exact for
-     every operand ([cong_shiftl_at_alpha_complete]).
+     every operand ([cong_shiftl_at_alpha_complete]). Outside the guard it
+     degrades rather than tops, soundly only
+     ([cong_shiftl_at_coarse_sound], [cong_shiftl_gcd_sound]).
    shiftr: sound ([shiftr_raw_sound]), and exact in the two regimes
      [cong_shiftr_at] covers. No α-complete rule exists at all
      ([shiftr_no_alpha_complete]), so it ships *at* the reduced-product
@@ -94,6 +101,61 @@ Proof.
     apply: Z.mul_divide_mono_l. apply: pow2_ones_divide => //; lia.
 Qed.
 
+(** The [m1] cap, at the carrier: [ones_capped 1] is 1, so the rule at
+    [m1 = 1] and [cong_shiftl_at_coarse] are the same pair. *)
+Lemma cong_shiftl_at_coarse_E (c2 : zcongruence) (k : Z)
+      (Hk : 0 <= k <= shiftl_alloc_limit) :
+  ` (cong_shiftl_at_coarse c2 k Hk)
+  = (fst (`c2) * 2 ^ k, Z.gcd (snd (`c2)) (fst (`c2)) * 2 ^ k).
+Proof.
+  case: c2 => [[r2 m2] Hm2].
+  rewrite /cong_shiftl_at_coarse /Primitives.shiftl_positive_or_zero /=.
+  have Hr : Z.shiftl r2 k = r2 * 2 ^ k by apply: Z.shiftl_mul_pow2; lia.
+  have Hg : Z.shiftl (Z.gcd m2 r2) k = Z.gcd m2 r2 * 2 ^ k
+    by apply: Z.shiftl_mul_pow2; lia.
+  by rewrite Hr Hg.
+Qed.
+
+(** Sound at *every* count modulus, [1] dividing all of them, so the count
+    contributes nothing beyond [k <= s]. *)
+Lemma cong_shiftl_at_coarse_sound (c2 : zcongruence) (k : Z)
+      (Hk : 0 <= k <= shiftl_alloc_limit) (x s : Z) :
+  x ∈ γ[cong_ad] c2 -> k <= s ->
+  Z.shiftl x s ∈ γ[cong_ad] (cong_shiftl_at_coarse c2 k Hk).
+Proof.
+  case: c2 => [[r2 m2] Hm2] Hx Hks.
+  move: Hx => /cong_gammaE Hxr. apply/cong_gammaE.
+  rewrite /Primitives.shiftl_positive_or_zero.
+  have Hgs : Z.shiftl (Z.gcd m2 r2) k = Z.gcd m2 r2 * 2 ^ k
+    by apply: Z.shiftl_mul_pow2; lia.
+  have Hrs : Z.shiftl r2 k = r2 * 2 ^ k by apply: Z.shiftl_mul_pow2; lia.
+  have Hxs : Z.shiftl x s = x * 2 ^ s by apply: Z.shiftl_mul_pow2; lia.
+  rewrite Hgs Hrs Hxs.
+  have Hsplit : x * 2 ^ s - r2 * 2 ^ k
+                = ((x - r2) * 2 ^ (s - k) + r2 * (2 ^ (s - k) - 1)) * 2 ^ k.
+  { have Hpow := Z.pow_add_r 2 (s - k) k ltac:(lia) ltac:(lia).
+    have Hsk : s - k + k = s by lia.
+    rewrite Hsk in Hpow. rewrite Hpow. ring. }
+  rewrite Hsplit. apply: Z.mul_divide_mono_r. apply: Z.divide_add_r.
+  - apply: Z.divide_mul_l. apply: (Z.divide_trans _ m2) => //.
+    exact: Z.gcd_divide_l.
+  - apply: Z.divide_mul_l. exact: Z.gcd_divide_r.
+Qed.
+
+(** The [k] cap: [gcd(r2, m2)] divides every class point, and a
+    non-negative shift multiplies by a power of two, which cannot lose a
+    divisor. No count fact beyond [0 <= s]. *)
+Lemma cong_shiftl_gcd_sound (c2 : zcongruence) (x s : Z) :
+  x ∈ γ[cong_ad] c2 -> 0 <= s ->
+  Z.shiftl x s ∈ γ[cong_ad] (cong_shiftl_gcd c2).
+Proof.
+  case: c2 => [[r2 m2] Hm2] /cong_gammaE Hx Hs. apply/cong_gammaE => /=.
+  rewrite Z.sub_0_r Z.shiftl_mul_pow2 //. apply: Z.divide_mul_l.
+  have -> : x = r2 + (x - r2) by ring.
+  apply: Z.divide_add_r; first exact: Z.gcd_divide_l.
+  apply: (Z.divide_trans _ m2); [exact: Z.gcd_divide_r | exact: Hx].
+Qed.
+
 (** [cong_shiftr_at]'s guard, read as divisibility: the round trip through
     the two shifts returns [m2] exactly when [2^k] divides it. *)
 Lemma cong_shiftr_guard (m2 k : Z) (Hk : 0 <= k <= shiftl_alloc_limit) :
@@ -177,43 +239,37 @@ Section Count_witness.
 Lemma count_min_witness_lower (a1 : rawzic) (k s : Z) :
   count_min_witness a1 = Some k -> s ∈ γ[rawzic] a1 -> k <= s.
 Proof.
-  case: a1 => [i [[r m] Hmge]]. rewrite /count_min_witness.
-  case: (Sumbool.sumbool_of_bool (m =? 0)) => [Hm0|Hnz].
-  - move=> [<-] /rawzic_gammaE [_ Hc].
-    move: Hm0 => /Z.eqb_eq Hm0. move: Hc => /= /cong_gammaE.
-    rewrite Hm0 => /Z.divide_0_l. lia.
-  - case Ei: (fst i) => [|lz] // [<-] /rawzic_gammaE [Hi Hc].
-    apply: low_bound_reduce_z_smallest; first exact: (itv_low_bound _ _ _ Hi Ei).
-    by move: Hc => /= /cong_gammaE.
+  case: a1 => [i c]. rewrite /count_min_witness.
+  case Ei: (fst i) => [|lz] // [<-] /rawzic_gammaE [Hi _].
+  exact: (itv_low_bound _ _ _ Hi Ei).
 Qed.
 
+(** The one place the operand's reducedness is spent: the bound is on the
+    class only because an unattained bound would not be best
+    ([maximally_reduced_low_member]). The goal is a decidable divisibility,
+    so the witness's ¬¬ costs nothing. *)
 Lemma count_min_witness_cong (a1 : rawzic) (k s : Z) :
+  MaximallyReduced (A:=rawzic) a1 ->
   count_min_witness a1 = Some k -> s ∈ γ[rawzic] a1 ->
   (snd (` (snd a1)) | s - k).
 Proof.
-  case: a1 => [i [[r m] Hmge]]. rewrite /count_min_witness.
-  case: (Sumbool.sumbool_of_bool (m =? 0)) => [Hm0|Hnz].
-  - move=> [<-] /rawzic_gammaE [_ Hc]. by move: Hc => /= /cong_gammaE.
-  - case Ei: (fst i) => [|lz] // [<-] /rawzic_gammaE [_ Hc].
-    move: Hc => /= /cong_gammaE Hc.
-    have H := low_bound_reduce_z_cong lz r m (modulus_pos m Hmge Hnz).
-    have -> : s - low_bound_reduce_z lz r m (modulus_pos m Hmge Hnz)
-              = (s - r) - (low_bound_reduce_z lz r m (modulus_pos m Hmge Hnz) - r)
-      by ring.
-    exact: Z.divide_sub_r.
+  move=> Hmr Hw Hs.
+  have Hl : fst (fst a1) = WithTop.NotTop k
+    by move: Hw; rewrite /count_min_witness; case: (fst (fst a1)) => // lz [->].
+  apply: (dec_stable (Zdivide_dec (snd (` (snd a1))) (s - k))) => Hng.
+  apply: (maximally_reduced_low_member a1 k Hmr Hl) => Hk. apply: Hng.
+  move: (gamma_snd_cong a1 k Hk) (gamma_snd_cong a1 s Hs).
+  case: a1 {Hmr Hl Hk Hs Hw} => [i [[r m] Hmge]] /= /cong_gammaE Hkc /cong_gammaE Hsc.
+  have -> : s - k = (s - r) - (k - r) by ring.
+  exact: Z.divide_sub_r.
 Qed.
 
 Lemma count_max_witness_upper (a1 : rawzic) (h s : Z) :
   count_max_witness a1 = Some h -> s ∈ γ[rawzic] a1 -> s <= h.
 Proof.
-  case: a1 => [i [[r m] Hmge]]. rewrite /count_max_witness.
-  case: (Sumbool.sumbool_of_bool (m =? 0)) => [Hm0|Hnz].
-  - move=> [<-] /rawzic_gammaE [_ Hc].
-    move: Hm0 => /Z.eqb_eq Hm0. move: Hc => /= /cong_gammaE.
-    rewrite Hm0 => /Z.divide_0_l. lia.
-  - case Ei: (snd i) => [|hz] // [<-] /rawzic_gammaE [Hi Hc].
-    apply: high_bound_reduce_z_largest; first exact: (itv_high_bound _ _ _ Hi Ei).
-    by move: Hc => /= /cong_gammaE.
+  case: a1 => [i c]. rewrite /count_max_witness.
+  case Ei: (snd i) => [|hz] // [<-] /rawzic_gammaE [Hi _].
+  exact: (itv_high_bound _ _ _ Hi Ei).
 Qed.
 
 End Count_witness.
@@ -223,16 +279,22 @@ End Count_witness.
 Section Raw_sound.
 
 Lemma shiftl_cong_sound (a2 a1 : rawzic) (x s : Z) :
+  MaximallyReduced (A:=rawzic) a1 ->
   x ∈ γ[rawzic] a2 -> s ∈ γ[rawzic] a1 ->
   Z.shiftl x s ∈ γ[cong_ad] (shiftl_cong a2 a1).
 Proof.
-  move=> Hx Hs. rewrite /shiftl_cong.
+  move=> Hmr Hx Hs. rewrite /shiftl_cong.
   case Ek: (count_min_witness a1) => [k|]; last exact: cong_gamma_top.
-  case: (Sumbool.sumbool_of_bool _) => [Hk|_]; last exact: cong_gamma_top.
-  apply: cong_shiftl_at_sound.
-  - exact: gamma_snd_cong.
-  - exact: (count_min_witness_lower a1 k s Ek Hs).
-  - exact: (count_min_witness_cong a1 k s Ek Hs).
+  have Hks := count_min_witness_lower a1 k s Ek Hs.
+  case: (Sumbool.sumbool_of_bool _) => [Hk|_].
+  - case: (Sumbool.sumbool_of_bool _) => [Hm|_].
+    + apply: cong_shiftl_at_sound;
+        [exact: gamma_snd_cong | exact: Hks
+        | exact: (count_min_witness_cong a1 k s Hmr Ek Hs)].
+    + apply: cong_shiftl_at_coarse_sound; [exact: gamma_snd_cong | exact: Hks].
+  - case E0: (0 <=? k); last exact: cong_gamma_top.
+    apply: cong_shiftl_gcd_sound; first exact: gamma_snd_cong.
+    move: E0 => /Z.leb_le. lia.
 Qed.
 
 Lemma shiftr_cong_sound (a2 a1 : rawzic) (x s : Z) :
@@ -254,16 +316,21 @@ Proof.
     lia.
 Qed.
 
-Lemma shiftl_raw_sound :
-  binary_overapproximation rawzic rawzic rawzic shiftl_raw
-    (collecting_binary_forward Z.shiftl).
+(** Not a [binary_overapproximation]: the count operand must be maximally
+    reduced, which every caller's is, [nbzic] being the only entry point.
+    [shiftr] needs no such thing — it reads both bounds but no class fact. *)
+Lemma shiftl_raw_sound (a2 a1 : rawzic) (c0 : Z) :
+  MaximallyReduced (A:=rawzic) a1 ->
+  c0 ∈ collecting_binary_forward Z.shiftl (γ[rawzic] a2) (γ[rawzic] a1) ->
+  c0 ∈ γ[rawzic] (shiftl_raw a2 a1).
 Proof.
-  move=> a2 a1 c0 [d2 [d1 [Hd2 [Hd1 Hc0]]]].
+  move=> Hmr [d2 [d1 [Hd2 [Hd1 Hc0]]]].
   apply/rawzic_gammaE. split.
   - rewrite -Hc0. apply: (interval_shiftl_capped_sound (fst a2) (fst a1)).
     exists d2, d1. by split; [exact: gamma_fst_itv | split; [exact: gamma_fst_itv|]].
   - rewrite -Hc0. exact: shiftl_cong_sound.
 Qed.
+
 
 Lemma shiftr_raw_sound :
   binary_overapproximation rawzic rawzic rawzic shiftr_raw
@@ -445,33 +512,22 @@ Proof.
 Qed.
 
 (** The count's minimum is *attained*: on an α-abstracted operand the
-    witness is a member of the count set, not merely a lower bound. This is
-    where the interval's low bound has to be reached, so it goes through
-    [itv_attained_low_witness] and the goal must be ¬¬-stable. *)
+    witness is a member of the count set, not merely a lower bound. The
+    bound is the witness now, so this is [itv_attained_low_witness] on the
+    interval component, and the goal must be ¬¬-stable. *)
 Lemma count_min_witness_member {G : Prop} `{Stable G}
       (a1 : rawzic) (S1 : ℘ Z) (k : Z) :
   IsAlpha (A:=rawzic) a1 S1 -> count_min_witness a1 = Some k ->
   (k ∈ S1 -> G) -> G.
 Proof.
-  case: a1 => [i [[r m] Hmge]] Ha Hw Hk.
-  have [Hi Hc] := proj1 (rawzic_is_alpha_split i _ S1) Ha.
+  case: a1 => [[l h] c] Ha Hw Hk.
+  have [Hi Hc] := proj1 (rawzic_is_alpha_split (l, h) c S1) Ha.
   apply: (alpha_non_empty_witness _ S1 Hc) => Hne.
-  move: Hw. rewrite /count_min_witness.
-  case: (Sumbool.sumbool_of_bool (m =? 0)) => [Hm0|Hnz].
-  - case=> Hrk. subst k. apply: Hk. case: Hne => [z Hz].
-    have := is_alpha_overapproximates _ _ Hc z Hz.
-    move=> /= /cong_gammaE. move: Hm0 => /Z.eqb_eq -> /Z.divide_0_l Hzr.
-    by have -> : r = z by lia.
-  - case Ei: (fst i) => [|lz] // [Hlk]. subst k.
-    clear Ha. case: i Hi Ei => [l h] Hi Ei.
-    apply: (BoundAbstraction.itv_attained_low_witness l h S1) => //.
-    move: Ei => /= ->. rewrite /BoundAbstraction.attained => Hlz. apply: Hk.
-    have Hcl := is_alpha_overapproximates _ _ Hc lz Hlz.
-    move: Hcl => /= /cong_gammaE Hcl.
-    have Hge := low_bound_reduce_z_ge lz r m (modulus_pos m Hmge Hnz).
-    have Hsm := low_bound_reduce_z_smallest lz r m lz (modulus_pos m Hmge Hnz)
-                  (Z.le_refl lz) Hcl.
-    by have -> : low_bound_reduce_z lz r m (modulus_pos m Hmge Hnz) = lz by lia.
+  apply: (BoundAbstraction.itv_attained_low_witness l h S1 Hi Hne) => Hat.
+  apply: Hk. move: Hat Hw. clear Ha Hi Hne.
+  rewrite /count_min_witness /BoundAbstraction.attained.
+  case: l => [|lz]; first by move=> _ [].
+  by move=> Hlz [<-].
 Qed.
 
 (** The congruence half is α-complete exactly where its guard fires. *)
@@ -491,10 +547,12 @@ Proof.
   have [_ Hc2] := proj1 (rawzic_is_alpha_split i2 c2 S2) Ha2.
   have [_ Hc1] := proj1 (rawzic_is_alpha_split i1 c1 S1) Ha1.
   rewrite /shiftl_cong Hw.
-  have Hg : ((0 <=? k) && (k <=? shiftl_alloc_limit)
-             && (snd (` (snd (i1, c1))) <=? shiftl_alloc_limit)) = true
-    by apply/andP; split; [apply/andP; split |]; apply/Z.leb_le; lia.
-  case: (Sumbool.sumbool_of_bool _) => [Hg'|Hg']; last by rewrite Hg in Hg'.
+  have Hgk : ((0 <=? k) && (k <=? shiftl_alloc_limit)) = true
+    by apply/andP; split; apply/Z.leb_le; lia.
+  have Hgm : (snd (` (snd (i1, c1))) <=? shiftl_alloc_limit) = true
+    by apply/Z.leb_le; lia.
+  case: (Sumbool.sumbool_of_bool _) => [Hk'|Hk']; last by rewrite Hgk in Hk'.
+  case: (Sumbool.sumbool_of_bool _) => [Hm'|Hm']; last by rewrite Hgm in Hm'.
   exact: (cong_shiftl_at_alpha_complete (snd (i2, c2)) (snd (i1, c1)) S2 S1 k
             _ _ Hc2 Hc1 Hk1 Hlow).
 Qed.
@@ -537,11 +595,15 @@ End Raw_alpha.
 
 Section Typed.
 
+(** By hand rather than through [NonEmpty.nonempty_lift_binary_sound],
+    which wants soundness on all of [rawzic]: shift a witness of each
+    operand and the image is inhabited. *)
 Lemma shiftl_raw_nonempty (a2 a1 : rawzic) :
+  MaximallyReduced (A:=rawzic) a1 ->
   nonempty_pred a2 -> nonempty_pred a1 -> nonempty_pred (shiftl_raw a2 a1).
 Proof.
-  exact: (NonEmpty.nonempty_lift_binary_sound rawzic nonempty_pred
-            (fun a => iff_refl _) shiftl_raw Z.shiftl (Hsound:=shiftl_raw_sound)).
+  move=> Hmr [c2 Hc2] [c1 Hc1]. exists (Z.shiftl c2 c1).
+  apply: (shiftl_raw_sound a2 a1 _ Hmr). by exists c2, c1.
 Qed.
 
 Lemma shiftr_raw_nonempty (a2 a1 : rawzic) :
@@ -553,7 +615,8 @@ Qed.
 
 Definition shiftl_reduced (x y : nbzic) : nbzic :=
   reduce_nb (shiftl_raw (rd_car x) (rd_car y))
-    (shiftl_raw_nonempty _ _ (nb_nonempty x) (nb_nonempty y)).
+    (shiftl_raw_nonempty _ _ (nb_maximally_reduced y)
+       (nb_nonempty x) (nb_nonempty y)).
 
 Definition shiftr_reduced (x y : nbzic) : nbzic :=
   reduce_nb (shiftr_raw (rd_car x) (rd_car y))
@@ -586,7 +649,8 @@ Proof.
                  Hw Hk Hm1 Hbl Hbh (nbzic_rawzic_alpha x) (nbzic_rawzic_alpha y).
   have [Hover Hopt] := proj1 (best_abstraction_iff _ _)
                          (reduce_nb_best (shiftl_raw (rd_car x) (rd_car y))
-                            (shiftl_raw_nonempty _ _ (nb_nonempty x) (nb_nonempty y))).
+                            (shiftl_raw_nonempty _ _ (nb_maximally_reduced y)
+                               (nb_nonempty x) (nb_nonempty y))).
   apply/best_abstraction_iff; split.
   - move=> c Hc. apply: Hover. exact: (is_alpha_overapproximates _ _ Hraw c Hc).
   - move=> a' Ha'.
