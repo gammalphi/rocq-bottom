@@ -207,6 +207,7 @@ Separate Extraction
   ZIntervalCongruenceOps.add_raw ZIntervalCongruenceOps.lor_raw
   ZIntervalCongruenceOps.land_raw ZIntervalCongruenceOps.rem_raw
   ZIntervalCongruenceOps.quot_raw
+  ZIntervalCongruenceOps.shiftl_raw ZIntervalCongruenceOps.shiftr_raw
   ZIntervalCongruence.meet ZIntervalCongruence.disjointb
 
   (* ZIntervalCongruenceAPI: the reduced product as a

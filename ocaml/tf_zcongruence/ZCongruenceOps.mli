@@ -10,6 +10,10 @@ val cong_sub : zcongruence -> zcongruence -> zcongruence
 
 val cong_mul : zcongruence -> zcongruence -> zcongruence
 
+val cong_shiftl_at : zcongruence -> Z.t -> Z.t -> zcongruence
+
+val cong_shiftr_at : zcongruence -> Z.t -> zcongruence
+
 val modulus_quot : Z.t -> Z.t -> Z.t
 
 val cong_div :

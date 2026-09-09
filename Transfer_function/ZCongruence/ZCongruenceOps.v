@@ -4,7 +4,9 @@
    files of this directory.
 
    STATUS: add, opp, sub (AddTheory), mul (MulTheory), div (DivTheory),
-   quot (QuotTheory), le (LeTheory), eqb (EqbTheory). *)
+   quot (QuotTheory), shiftl, shiftr
+   (Transfer_function/ZIntervalCongruence/ShiftTheory), le (LeTheory),
+   eqb (EqbTheory). *)
 
 From Stdlib Require Import ZArith Bool Lia.
 Require Import Primitives.
@@ -53,6 +55,94 @@ Definition cong_mul (a1 a2 : zcongruence) : zcongruence :=
   let (r2, m2) := `a2 in
   mk_cong (r1 * r2) (Z.gcd (Z.gcd (r1 * m2) (r2 * m1)) (m1 * m2))
     (Z.gcd_nonneg _ _).
+
+(** * Z.shiftl / Z.shiftr. See
+    [Transfer_function/ZIntervalCongruence/ShiftTheory.v].
+
+    The count arrives as data — the minimum [k] of the count set (its
+    maximum, for a right shift) and its modulus [m1] — rather than as a
+    congruence, because those are interval facts: the product layer reads
+    them off the count operand and passes them here. Both are capped by the
+    caller at [shiftl_alloc_limit], which is what makes the shifts
+    runnable. *)
+
+(** The right shift's limit is the larger of the two, so one hypothesis
+    serves both directions. *)
+Lemma shift_count_to_int (k : Z) (Hk : 0 <= k <= shiftl_alloc_limit) :
+  0 <= k <= z_to_int_limit.
+Proof. pose proof shiftl_alloc_limit_le_z_to_int. lia. Qed.
+
+Lemma shiftl_positive_or_zero_nonneg (x k : Z)
+      (Hk : 0 <= k <= shiftl_alloc_limit) :
+  0 <= x -> 0 <= shiftl_positive_or_zero x k Hk.
+Proof. unfold shiftl_positive_or_zero. apply Z.shiftl_nonneg. Qed.
+
+Lemma shiftr_positive_or_zero_nonneg (x k : Z)
+      (Hk : 0 <= k <= z_to_int_limit) :
+  0 <= x -> 0 <= shiftr_positive_or_zero x k Hk.
+Proof. unfold shiftr_positive_or_zero. apply Z.shiftr_nonneg. Qed.
+
+(** γ(r2, m2) shifted left by a count set [S1] of minimum [k] and modulus [m1]:
+
+      (r2·2^k,  2^k · gcd(m2, r2·(2^m1 − 1)))
+
+    and that is the best image for every operand. If the count is a singleton
+    ([m1 = 0]), then [gcd(m2, 0) = m2] and we recover [(r2·2^k, m2·2^k)],
+    which is exact in this class.
+
+    The general case splits the operand's variation from the count's. For a
+    generic point [x·2^s] of the image with base point [r2·2^k]:
+
+      ∀ x ∈ γ(r2, m2), ∀ s ∈ S1,
+        x·2^s − r2·2^k  =  2^k · [ (x − r2)·2^(s−k)  +  r2·(2^(s−k) − 1) ]
+
+    Each summand ranges over a class through 0, so [cong_add]'s rule closes
+    the bracket: [γ(0,a) + γ(0,b) = γ(0, gcd(a,b))] by Bezout. The first
+    summand stays in γ(0, m2): [m2 | x − r2], and multiplying by a power of
+    two preserves a divisor. The second stays in γ(0, r2·(2^m1 − 1)) — the
+    only place the count enters, [m1 | s − k] giving
+    [2^m1 − 1 | 2^(s−k) − 1] ([pow2_ones_divide]), since modulo [2^m1 − 1]
+    doubling [m1] times is the identity. The [2^k] outside scales the result
+    to the stored modulus [2^k · gcd(m2, r2·(2^m1 − 1))]. And [2^m1 − 1] is
+    [gcd {2^(s−k) − 1 | s ∈ S1}], which is what makes that modulus best and
+    not merely sound.
+
+    [cong_add] is not *called*: its operand would need a [Z.abs] to keep the
+    modulus non-negative, where [Z.gcd] already is, and the [2^k] would cost
+    a [cong_mul] against a singleton — three gcds where two shifts do.
+
+    At [m1 = 2], [2^m1 − 1] is 3, so γ(1,6) shifted by {0,2} is
+    [(1, gcd(6, 3))] = [(1,3)]: the class survives modulo 3 because 2^2 ≡ 1
+    there. γ(1,3) is best but not exact: it contains 10, while the original
+    image does not.
+
+    [k] must be non-negative and attained; the modulus may be any divisor
+    of the count's ([cong_shiftl_at_sound]), which is what lets the caller
+    cap it. *)
+Definition cong_shiftl_at (c2 : zcongruence) (k m1 : Z)
+    (Hk : 0 <= k <= shiftl_alloc_limit) (Hm1 : 0 <= m1 <= shiftl_alloc_limit)
+  : zcongruence :=
+  let (r2, m2) := `c2 in
+  mk_cong (shiftl_positive_or_zero r2 k Hk)
+          (shiftl_positive_or_zero (Z.gcd m2 (r2 * ones_capped m1 Hm1)) k Hk)
+          (shiftl_positive_or_zero_nonneg _ k Hk (Z.gcd_nonneg _ _)).
+
+(** γ(r2, m2) shifted right by the single count [k], exact when [2^k]
+    divides [m2]: the division is then affine on the class,
+    [⌊(r2 + m2·t)/2^k⌋ = ⌊r2/2^k⌋ + (m2/2^k)·t]. [2^k] dividing [r2] is
+    *not* needed. Otherwise ⊤, which is best on a full class — the class
+    points then step by both [⌊m2/2^k⌋] and [⌈m2/2^k⌉], whose gcd is 1.
+
+    The divisibility test is the round trip rather than a [mod]: two shifts
+    and a compare, against a division. *)
+Definition cong_shiftr_at (c2 : zcongruence) (k : Z)
+    (Hk : 0 <= k <= shiftl_alloc_limit) : zcongruence :=
+  let '(exist _ (r2, m2) Hm2) := c2 in
+  let mk := shiftr_positive_or_zero m2 k (shift_count_to_int k Hk) in
+  if Z.eqb (shiftl_positive_or_zero mk k Hk) m2
+  then mk_cong (shiftr_positive_or_zero r2 k (shift_count_to_int k Hk)) mk
+               (shiftr_positive_or_zero_nonneg m2 k (shift_count_to_int k Hk) Hm2)
+  else top_cong.
 
 (** * Z.div (floor division). See [DivTheory.v]. *)
 

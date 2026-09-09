@@ -24,6 +24,25 @@ let cong_mul a1 a2 =
   let (r2, m2) = a2 in
   ((Z.mul r1 r2), (Z.gcd (Z.gcd (Z.mul r1 m2) (Z.mul r2 m1)) (Z.mul m1 m2)))
 
+(** val cong_shiftl_at : zcongruence -> Z.t -> Z.t -> zcongruence **)
+
+let cong_shiftl_at c2 k m1 =
+  let (r2, m2) = c2 in
+  (((fun x n -> Z.shift_left x (Z.to_int n)) r2 k),
+  ((fun x n -> Z.shift_left x (Z.to_int n))
+    (Z.gcd m2
+      (Z.mul r2 (Z.pred ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1))))
+    k))
+
+(** val cong_shiftr_at : zcongruence -> Z.t -> zcongruence **)
+
+let cong_shiftr_at c2 k =
+  let (r2, m2) = c2 in
+  let mk = (fun x n -> Z.shift_right x (Z.to_int n)) m2 k in
+  if Z.equal ((fun x n -> Z.shift_left x (Z.to_int n)) mk k) m2
+  then (((fun x n -> Z.shift_right x (Z.to_int n)) r2 k), mk)
+  else top_cong
+
 (** val modulus_quot : Z.t -> Z.t -> Z.t **)
 
 let modulus_quot m d =
