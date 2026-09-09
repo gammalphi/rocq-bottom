@@ -105,6 +105,75 @@ Proof.
     have -> : 2 ^ b = (2 ^ a) ^ q by rewrite Hq Z.mul_comm Z.pow_mul_r.
     exact: pow_sub_1_divide.
 Qed.
+
+(** One period cancelled: [2^(e+r) − 1 = 2^r·(2^e − 1) + (2^r − 1)], so a
+    [d] dividing the first two divides the third. *)
+Lemma pow2_ones_sub (d e r : Z) : 0 <= e -> 0 <= r ->
+  (d | 2 ^ e - 1) -> (d | 2 ^ (e + r) - 1) -> (d | 2 ^ r - 1).
+Proof.
+  move=> He Hr He1 Her.
+  have Hsplit : 2 ^ r - 1 = (2 ^ (e + r) - 1) - 2 ^ r * (2 ^ e - 1).
+  { have H := Z.pow_add_r 2 e r He Hr. rewrite H. ring. }
+  rewrite Hsplit. apply: Z.divide_sub_r => //. exact: Z.divide_mul_r.
+Qed.
+
+Lemma pow2_ones_quot (d e : Z) : 0 <= e -> (d | 2 ^ e - 1) ->
+  forall q, 0 <= q -> forall r, 0 <= r ->
+  (d | 2 ^ (q * e + r) - 1) -> (d | 2 ^ r - 1).
+Proof.
+  move=> He Hde. apply: natlike_ind => [r Hr|q Hq IH r Hr H].
+  - by rewrite Z.mul_0_l Z.add_0_l.
+  - apply: (IH r Hr). apply: (pow2_ones_sub d e (q * e + r)) => //; first lia.
+    by have -> : e + (q * e + r) = Z.succ q * e + r by lia.
+Qed.
+
+(** Only the remainder survives: [d] divides [2^A − 1] and [2^e − 1] only
+    if it divides [2^(A mod e) − 1]. *)
+Lemma pow2_ones_mod (d e A : Z) : 0 < e -> 0 <= A ->
+  (d | 2 ^ e - 1) -> (d | 2 ^ A - 1) -> (d | 2 ^ (A mod e) - 1).
+Proof.
+  move=> He HA Hde HdA.
+  have Hbound := Z.mod_pos_bound A e He.
+  have Hq : 0 <= A / e by apply: Z_div_nonneg_nonneg; lia.
+  apply: (pow2_ones_quot d e ltac:(lia) Hde (A / e) Hq); first lia.
+  have -> : A / e * e + A mod e = A by rewrite Z.mul_comm -Z_div_mod_eq_full.
+  exact: HdA.
+Qed.
+
+(** The exponents [d] divides through are the multiples of one of them.
+    [E = {e | d | 2^e − 1}] is closed under subtraction ([pow2_ones_mod]),
+    so a remainder below the least positive element of [E] is itself in [E]
+    and hence zero. One positive element has to be supplied: [E] may be
+    [{0}], and nothing bounds a search that would discover it. *)
+Lemma pow2_ones_least (d a : Z) : 0 < a -> (d | 2 ^ a - 1) ->
+  exists e, 0 < e /\ (d | 2 ^ e - 1)
+            /\ forall f, 0 <= f -> (d | 2 ^ f - 1) -> (e | f).
+Proof.
+  move=> Ha Hda.
+  set P := fun n : nat => (0 < n)%nat /\ (d | 2 ^ Z.of_nat n - 1).
+  have Hdec : forall n : nat, P n \/ ~ P n.
+  { move=> n. case: (Zdivide_dec d (2 ^ Z.of_nat n - 1)) => Hd.
+    - case: (Nat.eq_dec n 0) => [->|Hn]; last by left; split => //; lia.
+      right. by move=> [Hlt _]; lia.
+    - right. by move=> [_ Hc]. }
+  have Hinh : exists n : nat, P n.
+  { exists (Z.to_nat a). split; first lia.
+    rewrite Z2Nat.id; [lia | exact: Hda]. }
+  have [n0 [[[Hn0 Hdn0] Hmin] _]] :=
+    dec_inh_nat_subset_has_unique_least_element P Hdec Hinh.
+  exists (Z.of_nat n0). split; first lia. split; first exact: Hdn0.
+  move=> f Hf Hdf.
+  have He : 0 < Z.of_nat n0 by lia.
+  have Hr := pow2_ones_mod d (Z.of_nat n0) f He Hf Hdn0 Hdf.
+  have Hbound := Z.mod_pos_bound f (Z.of_nat n0) He.
+  have Hzero : f mod Z.of_nat n0 = 0.
+  { case: (Z.eq_dec (f mod Z.of_nat n0) 0) => // Hne.
+    have Hin : P (Z.to_nat (f mod Z.of_nat n0)).
+    { split; first lia. rewrite Z2Nat.id; [lia | exact: Hr]. }
+    have := Hmin _ Hin. lia. }
+  by apply/Z.mod_divide; [lia | exact: Hzero].
+Qed.
+
 (** * Divisibility and gcd. *)
 
 (** Cancelling a known factor against an unknown modulus: [m] divides
