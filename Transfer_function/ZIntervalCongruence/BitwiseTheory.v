@@ -104,30 +104,27 @@ Section Two_adic.
   (** [cbn [v2_fuel]] rather than [simpl]: plain [simpl] also unfolds
       [Z.even m] into a match on [m], after which [case: (Z.even m)] no longer
       finds anything to abstract and both branches keep the [if]. *)
-  Lemma v2_fuel_nonneg (n : nat) : forall m : Z, 0 <= v2_fuel n m.
-  Proof.
-    elim: n => [|k IH] m; cbn [v2_fuel]; first lia.
-    have := IH (m / 2). case: (Z.even m); lia.
-  Qed.
+  Lemma v2_fuel_nonneg (n : nat) : forall m : Z, 0 <= Z.of_nat (v2_fuel n m).
+  Proof. move=> m. exact: Nat2Z.is_nonneg. Qed.
 
-  Lemma v2_fuel_divides (n : nat) : forall m, 0 <= m -> (2 ^ v2_fuel n m | m).
+  Lemma v2_fuel_divides (n : nat) : forall m, 0 <= m -> (pow2_nat (v2_fuel n m) | m).
   Proof.
     elim: n => [|k IH] m Hm; cbn [v2_fuel];
-      first by rewrite Z.pow_0_r; exact: Z.divide_1_l.
-    case E: (Z.even m); last by rewrite Z.pow_0_r; exact: Z.divide_1_l.
+      first by rewrite /pow2_nat Z.pow_0_r; exact: Z.divide_1_l.
+    case E: (Z.even m); last by rewrite /pow2_nat Z.pow_0_r; exact: Z.divide_1_l.
     have Hmod : m mod 2 = 0.
     { have [q Hq] : Z.Even m by apply/Z.even_spec.
       have -> : m = q * 2 by lia.
       by rewrite Z.mod_mul. }
-    have Hhalf : 2 * (m / 2) = m by have := Z.div_mod m 2 ltac:(lia); lia.
-    have Hnn : 0 <= m / 2 by lia.
-    have He := v2_fuel_nonneg k (m / 2).
-    have [z Hz] := IH (m / 2) Hnn.
-    have HP : 2 ^ (1 + v2_fuel k (m / 2)) = 2 * 2 ^ v2_fuel k (m / 2)
-      by rewrite Z.add_comm; apply: pow2_succ; lia.
+    have Hhalf : 2 * Z.div2 m = m.
+    { have := Z.div_mod m 2 ltac:(lia). rewrite Z.div2_div. lia. }
+    have Hnn : 0 <= Z.div2 m by lia.
+    have [z Hz] := IH (Z.div2 m) Hnn.
+    have HP : pow2_nat (S (v2_fuel k (Z.div2 m))) = 2 * pow2_nat (v2_fuel k (Z.div2 m))
+      by rewrite pow2_nat_S.
     exists z. rewrite HP.
-    have -> : z * (2 * 2 ^ v2_fuel k (m / 2))
-              = 2 * (z * 2 ^ v2_fuel k (m / 2)) by ring.
+    have -> : z * (2 * pow2_nat (v2_fuel k (Z.div2 m)))
+              = 2 * (z * pow2_nat (v2_fuel k (Z.div2 m))) by ring.
     rewrite -Hz. lia.
   Qed.
 
@@ -144,22 +141,17 @@ Section Two_adic.
     - by rewrite (Z.log2_nonpos _ H).
   Qed.
 
-  Lemma lor_shift_nonneg (m2 m1 : Z) : 0 <= lor_shift m2 m1.
-  Proof. rewrite lor_shift_E. exact: v2_fuel_nonneg. Qed.
+  Lemma lor_shift_pos (m2 m1 : Z) : 0 < pow2_nat (lor_shift m2 m1).
+  Proof. exact: pow2_nat_pos. Qed.
 
-  Lemma lor_shift_pos (m2 m1 : Z) : 0 < 2 ^ lor_shift m2 m1.
-  Proof.
-    apply: Z.pow_pos_nonneg; first lia. exact: lor_shift_nonneg.
-  Qed.
-
-  Lemma lor_shift_divides_l (m2 m1 : Z) : (2 ^ lor_shift m2 m1 | m2).
+  Lemma lor_shift_divides_l (m2 m1 : Z) : (pow2_nat (lor_shift m2 m1) | m2).
   Proof.
     rewrite lor_shift_E.
     apply: (Z.divide_trans _ (Z.gcd m2 m1) _);
       [apply: v2_fuel_divides; exact: Z.gcd_nonneg | exact: Z.gcd_divide_l].
   Qed.
 
-  Lemma lor_shift_divides_r (m2 m1 : Z) : (2 ^ lor_shift m2 m1 | m1).
+  Lemma lor_shift_divides_r (m2 m1 : Z) : (pow2_nat (lor_shift m2 m1) | m1).
   Proof.
     rewrite lor_shift_E.
     apply: (Z.divide_trans _ (Z.gcd m2 m1) _);
@@ -236,16 +228,16 @@ Section Lor_sound.
   Proof.
     move=> [i2 [[r2 m2] Hm2ge]] [i1 [[r1 m1] Hm1ge]] c0 [d2 [d1 [Hd2 [Hd1 Hc0]]]].
     have [Hd2i Hd2c] := Hd2. have [Hd1i Hd1c] := Hd1.
-    have Hk := lor_shift_nonneg m2 m1.
+    have Hk : 0 <= Z.of_nat (lor_shift m2 m1) := Nat2Z.is_nonneg _.
     have Ht := lor_shift_pos m2 m1.
-    set t := (2 ^ lor_shift m2 m1) in Ht *.
+    set t := pow2_nat (lor_shift m2 m1) in Ht *.
     set c := Z.lor (r2 mod t) (r1 mod t).
     have Hm2 : d2 mod t = r2 mod t
       by apply: (cong_mod_const r2 m2 Hm2ge) => //; exact: lor_shift_divides_l.
     have Hm1 : d1 mod t = r1 mod t
       by apply: (cong_mod_const r1 m1 Hm1ge) => //; exact: lor_shift_divides_r.
     have Hsplit : Z.lor d2 d1 = t * Z.lor (d2 / t) (d1 / t) + c
-      by rewrite /c -Hm2 -Hm1; exact: lor_split_shift.
+      by rewrite /c -Hm2 -Hm1; exact: (lor_split_shift (Z.of_nat (lor_shift m2 m1)) d2 d1 Hk).
     have Hval : c0 = t * Z.lor (d2 / t) (d1 / t) + c by rewrite -Hc0.
     (* the shifted high halves land in the shifted intervals *)
     have Hhigh : Z.lor (d2 / t) (d1 / t)
@@ -260,7 +252,7 @@ Section Lor_sound.
       by rewrite Hval; apply: itv_scale_sound.
     (* the low part is exactly [c], so the result is [c] modulo [t] *)
     have Hdiv : c0 - c = Z.lor (d2 / t) (d1 / t) * t by rewrite Hval; ring.
-    have Hcong : c0 ∈ γ[cong_ad] (mk_cong c t (pow2_nonneg (lor_shift m2 m1)))
+    have Hcong : c0 ∈ γ[cong_ad] (mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1)))
       by exists (Z.lor (d2 / t) (d1 / t)).
     by split.
   Qed.
@@ -403,7 +395,7 @@ End Affine.
 Section Aligned.
 
   Lemma v2_fuel_pow2 (n : nat) : forall k, 0 <= k -> k < Z.of_nat n ->
-    v2_fuel n (2^k) = k.
+    Z.of_nat (v2_fuel n (2^k)) = k.
   Proof.
     elim: n => [|n IH] k Hk Hlt; first by move: Hlt => /=; lia.
     cbn [v2_fuel].
@@ -412,21 +404,23 @@ Section Aligned.
     { have := pow2_succ (k-1) ltac:(lia).
       have -> : k - 1 + 1 = k by lia. lia. }
     have Hev : Z.even (2^k) = true by apply/Z.even_spec; exists (2^(k-1)); lia.
-    have Hhalf : 2^k / 2 = 2^(k-1).
+    have Hhalf : Z.div2 (2^k) = 2^(k-1).
     { have -> : 2^k = 2^(k-1) * 2 by lia.
-      by rewrite Z.div_mul. }
-    have HIH : v2_fuel n (2^(k-1)) = k - 1.
+      by rewrite Z.div2_div Z.div_mul. }
+    have HIH : Z.of_nat (v2_fuel n (2^(k-1))) = k - 1.
     { apply: IH; first lia. move: Hlt. rewrite Nat2Z.inj_succ. lia. }
-    rewrite Hev Hhalf HIH. lia.
+    rewrite Hev Hhalf. rewrite Nat2Z.inj_succ. lia.
   Qed.
 
-  Lemma lor_shift_pow2 (k : Z) : 0 <= k -> lor_shift (2^k) (2^k) = k.
+  Lemma lor_shift_pow2 (k : Z) : 0 <= k -> lor_shift (2^k) (2^k) = Z.to_nat k.
   Proof.
     move=> Hk. rewrite lor_shift_E.
     have Hnn : 0 <= 2^k by apply: Z.pow_nonneg; lia.
     have Hg : Z.gcd (2^k) (2^k) = 2^k by rewrite Z.gcd_diag Z.abs_eq.
     rewrite Hg Z.log2_pow2 //.
-    apply: v2_fuel_pow2 => //. rewrite Z2Nat.id; lia.
+    have Hv : Z.of_nat (v2_fuel (Z.to_nat (k + 1)) (2^k)) = k.
+    { apply: (v2_fuel_pow2 (Z.to_nat (k + 1)) k Hk). rewrite Z2Nat.id; lia. }
+    exact: (Nat2Z.inj _ _ (eq_trans Hv (eq_sym (Z2Nat.id k Hk)))).
   Qed.
 
   Lemma div_mod_affine (M u rr : Z) : 0 < M -> 0 <= rr < M ->
@@ -531,14 +525,14 @@ Section Aligned.
     BestAbstraction (A:=itv)
       (fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)))
       (collecting_binary_forward Z.lor
-         (γ[rawzic] (i2, mk_cong r2 (2 ^ lor_shift m2 m1)
-                           (pow2_nonneg (lor_shift m2 m1))))
-         (γ[rawzic] (i1, mk_cong r1 (2 ^ lor_shift m2 m1)
-                           (pow2_nonneg (lor_shift m2 m1))))).
+         (γ[rawzic] (i2, mk_cong r2 (pow2_nat (lor_shift m2 m1))
+                           (pow2_nat_nonneg (lor_shift m2 m1))))
+         (γ[rawzic] (i1, mk_cong r1 (pow2_nat (lor_shift m2 m1))
+                           (pow2_nat_nonneg (lor_shift m2 m1))))).
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
     apply/is_alpha_iff_best_abstraction.
-    have Hk := lor_shift_nonneg m2 m1.
+    have Hk : 0 <= Z.of_nat (lor_shift m2 m1) := Nat2Z.is_nonneg _.
     have HM := lor_shift_pos m2 m1.
     have D2 := lor_shift_divides_l m2 m1.
     have D1 := lor_shift_divides_r m2 m1.
@@ -546,11 +540,11 @@ Section Aligned.
     have K2h := bound_reduced_divide r2 m2 _ _ D2 H2h.
     have K1l := bound_reduced_divide r1 m1 _ _ D1 H1l.
     have K1h := bound_reduced_divide r1 m1 _ _ D1 H1h.
-    set k := lor_shift m2 m1 in Hk HM K2l K2h K1l K1h *.
+    set k := Z.of_nat (lor_shift m2 m1) in Hk HM K2l K2h K1l K1h *.
     have Hraw : fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge))
                 = itv_scale (2^k) (Z.lor (r2 mod 2^k) (r1 mod 2^k))
                     (interval_lor (itv_shiftr (2^k) i2) (itv_shiftr (2^k) i1))
-      by [].
+      by rewrite /k /pow2_nat.
     have Hbase := interval_lor_alpha _ _ (nb_itv_shiftr (2^k) i2 HM Hnb2)
                                         (nb_itv_shiftr (2^k) i1 HM Hnb1).
     have Hscaled :=
@@ -563,21 +557,24 @@ Section Aligned.
   (** The aligned case: when the whole modulus is the [2^k], the relaxation is
       the identity. This is the analogue of
       [QuotTheory.quot_itv_envelope_alpha]. *)
-  Corollary lor_raw_itv_best (i2 i1 : interval) (r2 r1 k : Z) :
-    0 <= k -> non_bottom i2 -> non_bottom i1 ->
-    bound_reduced r2 (2^k) (fst i2) -> bound_reduced r2 (2^k) (snd i2) ->
-    bound_reduced r1 (2^k) (fst i1) -> bound_reduced r1 (2^k) (snd i1) ->
+  Corollary lor_raw_itv_best (i2 i1 : interval) (r2 r1 : Z) (n : nat) :
+    non_bottom i2 -> non_bottom i1 ->
+    bound_reduced r2 (pow2_nat n) (fst i2) -> bound_reduced r2 (pow2_nat n) (snd i2) ->
+    bound_reduced r1 (pow2_nat n) (fst i1) -> bound_reduced r1 (pow2_nat n) (snd i1) ->
     BestAbstraction (A:=itv)
-      (fst (lor_raw (i2, mk_cong r2 (2^k) (pow2_nonneg k))
-                    (i1, mk_cong r1 (2^k) (pow2_nonneg k))))
+      (fst (lor_raw (i2, mk_cong r2 (pow2_nat n) (pow2_nat_nonneg n))
+                    (i1, mk_cong r1 (pow2_nat n) (pow2_nat_nonneg n))))
       (collecting_binary_forward Z.lor
-         (γ[rawzic] (i2, mk_cong r2 (2^k) (pow2_nonneg k)))
-         (γ[rawzic] (i1, mk_cong r1 (2^k) (pow2_nonneg k)))).
+         (γ[rawzic] (i2, mk_cong r2 (pow2_nat n) (pow2_nat_nonneg n)))
+         (γ[rawzic] (i1, mk_cong r1 (pow2_nat n) (pow2_nat_nonneg n)))).
   Proof.
-    move=> Hk Hnb2 Hnb1 H2l H2h H1l H1h.
-    have H := lor_raw_itv_best_gen i2 i1 r2 r1 (2^k) (2^k)
-                (pow2_nonneg k) (pow2_nonneg k) Hnb2 Hnb1 H2l H2h H1l H1h.
-    by rewrite (lor_shift_pow2 k Hk) in H.
+    move=> Hnb2 Hnb1 H2l H2h H1l H1h.
+    have H := lor_raw_itv_best_gen i2 i1 r2 r1 (pow2_nat n) (pow2_nat n)
+                (pow2_nat_nonneg n) (pow2_nat_nonneg n) Hnb2 Hnb1 H2l H2h H1l H1h.
+    rewrite /pow2_nat in H.
+    rewrite (lor_shift_pow2 (Z.of_nat n) (Nat2Z.is_nonneg n)) in H.
+    rewrite Nat2Z.id in H.
+    exact: H.
   Qed.
 
   (** ** No precision loss against the standard reduced product.

@@ -19,6 +19,7 @@ Require Import
   ZInterval
   Quadrivalent
   ZCongruence ZIntervalCongruence ZIntervalCongruenceTheory
+  ZTheory
   Transfer_function.Quadrivalent.QuadrivalentOps  (* [abs_negb], for ltb *)
   Transfer_function.ZInterval.ZIntervalOps
   Transfer_function.ZInterval.BitwiseOps
@@ -118,14 +119,15 @@ Definition ltb_raw (a2 a1 : ZIntervalCongruence.t) : quadrivalent :=
 
 (** 2-adic valuation, by fuel. Only [2^(lor_shift m2 m1) | m2, m1] is needed
     for soundness, so under-approximating the valuation is safe; maximality is
-    what buys precision. *)
-Fixpoint v2_fuel (n : nat) (m : Z) : Z :=
+    what buys precision. The result is a [nat] so that [lor_shift] can feed
+    [pow2_nat] (a [Z] exponent would need [Z.pow], which is not extracted). *)
+Fixpoint v2_fuel (n : nat) (m : Z) : nat :=
   match n with
   | O => 0
-  | S k => if Z.even m then 1 + v2_fuel k (m / 2) else 0
+  | S k => if Z.even m then S (v2_fuel k (Z.div2 m)) else 0
   end.
 
-Definition lor_shift (m2 m1 : Z) : Z :=
+Definition lor_shift (m2 m1 : Z) : nat :=
   let g := Z.gcd m2 m1 in
   match Z_lt_le_dec 0 g with
   | left H => v2_fuel (S (log2_nat_positive g H)) g
@@ -156,7 +158,7 @@ Definition itv_scale (t c : Z) (i : interval) : interval :=
   (bound_scale t c (fst i), bound_scale t c (snd i)).
 
 (** The result modulus is a power of two, so the carrier invariant costs
-    nothing: [Z.pow] is [0] at a negative exponent and positive otherwise. *)
+    nothing: [pow2_nat] is positive for every [nat] exponent. *)
 Lemma pow2_nonneg (e : Z) : 0 <= 2 ^ e.
 Proof. apply Z.pow_nonneg. easy. Qed.
 
@@ -165,10 +167,10 @@ Definition lor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i1, c1) := a1 in
   let (r2, m2) := `c2 in
   let (r1, m1) := `c1 in
-  let t := 2 ^ lor_shift m2 m1 in
+  let t := pow2_nat (lor_shift m2 m1) in
   let c := Z.lor (r2 mod t) (r1 mod t) in
   (itv_scale t c (interval_lor (itv_shiftr t i2) (itv_shiftr t i1)),
-   mk_cong c t (pow2_nonneg (lor_shift m2 m1))).
+   mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1))).
 
 (** [Z.lnot] is [-x-1], so it maps the class of [r] to the class of [lnot r]
     with the modulus unchanged — exact, like [interval_lnot]. That makes the

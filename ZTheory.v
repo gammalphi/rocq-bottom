@@ -56,6 +56,14 @@ Proof. by rewrite /pow2_nat pow2_of_nat_div2. Qed.
 Lemma pow2_nat_pos (k : nat) : 0 < pow2_nat k.
 Proof. rewrite /pow2_nat. apply: Z.pow_pos_nonneg; lia. Qed.
 
+Lemma pow2_nat_nonneg (k : nat) : 0 <= pow2_nat k.
+Proof. have := pow2_nat_pos k. lia. Qed.
+
+Lemma pow2_nat_to_nat (k : Z) : 0 <= k -> pow2_nat (Z.to_nat k) = 2 ^ k.
+Proof.
+  move=> Hk. rewrite /pow2_nat. rewrite Z2Nat.id //.
+Qed.
+
 Lemma pow2_nat_succ (p : nat) : pow2_nat (p + 1) = 2 * pow2_nat p.
 Proof. rewrite /pow2_nat. rewrite Nat2Z.inj_add. rewrite pow2_succ; lia. Qed.
 
