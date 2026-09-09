@@ -75,6 +75,15 @@ Proof.
     rewrite /pow2_nat. rewrite (pow2_S W'). by rewrite /pow2_nat.
 Qed.
 
+(** Right shift by a [nat] count is floor division by the corresponding power
+    of two — the fast path [bound_shiftr] uses, since its divisor is always a
+    [pow2_nat]. *)
+Lemma shiftr_nat_div (x : Z) (k : nat) : shiftr_nat x k = x / pow2_nat k.
+Proof.
+  rewrite /shiftr_nat /pow2_nat.
+  exact: (Z.shiftr_div_pow2 x (Z.of_nat k) (Nat2Z.is_nonneg k)).
+Qed.
+
 (** A value that fits in a [2^n] window has no bit at or above [n]. *)
 Lemma bits_above_window (n x i : Z) :
   0 <= n -> 0 <= x < 2^n -> n <= i -> Z.testbit x i = false.
