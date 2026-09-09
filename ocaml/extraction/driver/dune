@@ -23,5 +23,5 @@
                     ZCongruence ZCongruenceAPI
                     ZCongruenceOps ZCongruenceTransferAPI
                     ZIntervalCongruence ZIntervalCongruenceAPI
-                    ZIntervalCongruenceOps
+                    ZIntervalCongruenceOps ZIntervalCongruenceTransferAPI
  ))

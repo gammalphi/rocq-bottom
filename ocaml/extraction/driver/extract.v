@@ -43,6 +43,8 @@ From RocqBottom Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 From RocqBottom Require Import Transfer_function.ZCongruence.ZCongruenceTransferAPI.
 From RocqBottom Require Import ZIntervalCongruence ZIntervalCongruenceTheory
   ZIntervalCongruenceAPI ZIntervalCongruenceOps.
+From RocqBottom Require Import
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceTransferAPI.
 
 
 (** * Generic inlining
@@ -85,6 +87,8 @@ Extraction Inline
   ZInterval.bound_succ ZInterval.bound_pred
   ZInterval.bound_equal
   ZInterval.glb_gammab ZInterval.lub_gammab.
+
+
 
 (** The solve-set interface of the backward transfer functions. Inlining
     [impl_backward_itv_solve] and the [solve_*] it is applied to turns each
@@ -210,6 +214,7 @@ Separate Extraction
   ZIntervalCongruenceOps.quot_raw
   ZIntervalCongruenceOps.shiftl_raw ZIntervalCongruenceOps.shiftr_raw
   ZIntervalCongruence.meet ZIntervalCongruence.disjointb
+  ZIntervalCongruenceTransferAPI.Forward
 
   (* ZIntervalCongruenceAPI: the reduced product as a
      NONEMPTY_ABSTRACT_LATTICE. Members one by one, as for the two component

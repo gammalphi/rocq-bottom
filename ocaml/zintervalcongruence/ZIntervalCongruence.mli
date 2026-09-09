@@ -26,11 +26,17 @@ val low_bound_reduce :
 val high_bound_reduce :
   Z.t WithTop.with_top -> Z.t -> Z.t -> Z.t WithTop.with_top
 
+val itv_reduce_from_cong_ne : interval -> zcongruence -> interval
+
 val itv_reduce_from_cong : interval -> zcongruence -> interval
 
 val cong_reduce_from_itv : zcongruence -> interval -> zcongruence
 
+val reduce_ne : t -> t
+
 val reduce : t -> t
+
+val reduce_ne_cong_only : t -> t
 
 val meet : t -> t -> t
 

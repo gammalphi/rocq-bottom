@@ -1,0 +1,87 @@
+open AbstractionCombination
+open BitwiseOps
+open Quadrivalent
+open QuadrivalentOps
+open ZCongruence
+open ZCongruenceOps
+open ZInterval
+open ZIntervalCongruence
+open ZIntervalOps
+
+val add_raw : t -> t -> t
+
+val sub_raw : t -> t -> t
+
+val mul_raw : t -> t -> t
+
+val eqb_raw : t -> t -> quadrivalent
+
+val leb_raw : t -> t -> quadrivalent
+
+val ltb_raw : t -> t -> quadrivalent
+
+val v2_fuel : int -> Z.t -> int
+
+val lor_shift : Z.t -> Z.t -> int
+
+val bound_shiftr : int -> Z.t WithTop.with_top -> Z.t WithTop.with_top
+
+val bound_scale : Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top
+
+val itv_shiftr : int -> interval -> interval
+
+val itv_scale : Z.t -> Z.t -> interval -> interval
+
+val lor_raw : t -> t -> t
+
+val cong_lnot : zcongruence -> zcongruence
+
+val zic_lnot : t -> t
+
+val land_raw : t -> t -> t
+
+val const_block : t -> t -> (Z.t * Z.t) option
+
+val narrow_divb : t -> t -> bool
+
+val itv_positive_or_zerob : interval -> bool
+
+val itv_negative_or_zerob : interval -> bool
+
+val const_residue : t -> t -> Z.t option
+
+val rem_itv_envelope : t -> t -> interval
+
+val divisor_trivialb_nb : t -> bool
+
+val rem_cong : zcongruence -> zcongruence -> zcongruence
+
+val rem_raw : t -> t -> t
+
+val interval_quot_tot : interval -> interval -> interval
+
+val divisor_strictly_negative_half : t -> t
+
+val divisor_strictly_positive_half : t -> t
+
+val quot_itv_envelope : t -> t -> interval
+
+val quot_cong : zcongruence -> zcongruence -> zcongruence
+
+val dividend_witness : t -> Z.t option
+
+val quot_cong_unopt : t -> t -> zcongruence
+
+val quot_raw : t -> t -> t
+
+val count_min_witness : t -> Z.t option
+
+val count_max_witness : t -> Z.t option
+
+val shiftl_cong : t -> t -> zcongruence
+
+val shiftr_cong : t -> t -> zcongruence
+
+val shiftl_raw : t -> t -> t
+
+val shiftr_raw : t -> t -> t

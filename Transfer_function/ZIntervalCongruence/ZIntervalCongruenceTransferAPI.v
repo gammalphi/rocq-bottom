@@ -1,0 +1,256 @@
+(** * ZIntervalCongruenceTransferAPI.v - Export layer for the ZIntervalCongruence
+    reduced product.
+
+   The forward half of the interval × congruence transfer functions, packaged on
+   the two user-facing carriers of [ZIntervalCongruenceTheory.v]:
+
+   - [nbzic] — γ-non-empty and maximally reduced, both carried in
+     the type. Total operations take and return it.
+   - [zic] — the same, or the single [is_bottom] sentinel. The partial
+     operations ([quot], [rem]) return it, so a divisor of [{0}] is
+     reported once, testable in O(1) with [is_bottomb].
+
+   Like in [Transfer_function/ZInterval/ZIntervalTransferAPI.v]: costs are counts
+   of zarith operations, [W] is the bit width of the widest finite bound, [op a
+   b] is [a] <op> [b], and precision is one of _exact_, α-_complete_, _best_, or
+   best under a stated condition.
+
+   The carriers are [ZIntervalCongruenceAPI.non_empty] / [possibly_empty], the
+   plain [sig]s over [ZIntervalCongruence.t] — definitionally [nbzic] / [zic],
+   but erasing to the raw pair instead of [Obj.t]. Each operation is built from
+   the raw op plus the proof that it preserves maximal reduction (or, for the
+   partial ops, the [zic] membership proof), never from a wrapper typed on
+   [nbzic].
+
+   Unlike [nb_interval], whose invariant [l <= h] a client can re-establish with
+   one comparison, neither predicate is recoverable from the value — maximal
+   reduction is a fact about how the value was produced.
+
+   STATUS. Implemented below: [const], [add], [sub], [mul], [land], [lor],
+   [shiftl], [shiftr], [quot], [rem], [eqb], [leb], [ltb]. Not yet written,
+   though the component transfer functions exist: [times]. Not written and with
+   no congruence component yet: [lxor]. The backward direction is entirely
+   absent. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
+   [APICheck.v] pin the domain to [NONEMPTY_ABSTRACT_LATTICE]. *)
+
+From Stdlib Require Import ZArith.
+From Stdlib Require Import ssreflect ssrbool.
+Require Import Abstraction AbstractLattice AbstractionCombination Quadrivalent
+  ZInterval ZCongruence ZIntervalCongruence ZIntervalCongruenceTheory
+  ZIntervalCongruenceAPI.
+Require Import Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
+(* Building a [nbzic] means supplying the non-emptiness and maximal-reduction
+   proofs, and the theory is what discharges them. *)
+Require Import Transfer_function.ZIntervalCongruence.ComponentwiseTheory.
+Require Import Transfer_function.ZIntervalCongruence.CompareTheory.
+Require Import Transfer_function.ZIntervalCongruence.BitwiseTheory.
+Require Import Transfer_function.ZIntervalCongruence.ShiftTheory.
+Require Import Transfer_function.ZIntervalCongruence.QuotTheory.
+Require Import Transfer_function.ZIntervalCongruence.RemTheory.
+
+Open Scope Z_scope.
+
+(** * Non-emptiness preservation.
+
+    One shape: a total function applied to non-empty operand sets has a
+    non-empty image, and a sound over-approximation of that image is therefore
+    non-empty. The generic step is [NonEmpty.nonempty_lift_binary_sound]; only
+    the soundness lemma changes. Some functions, like [add] does not appear
+    here: [add_raw] is already maximally reduced
+    ([add_raw_preserves_maximally_reduced]), so it lands in [nbzic] without
+    passing through [reduce]. *)
+
+Lemma lor_raw_nonempty (a2 a1 : rawzic) :
+  nonempty_pred a2 -> nonempty_pred a1 -> nonempty_pred (lor_raw a2 a1).
+Proof.
+  exact: (NonEmpty.nonempty_lift_binary_sound rawzic nonempty_pred
+            (fun a => iff_refl _) lor_raw Z.lor (Hsound:=lor_raw_sound)).
+Qed.
+
+Lemma land_raw_nonempty (a2 a1 : rawzic) :
+  nonempty_pred a2 -> nonempty_pred a1 -> nonempty_pred (land_raw a2 a1).
+Proof.
+  exact: (NonEmpty.nonempty_lift_binary_sound rawzic nonempty_pred
+            (fun a => iff_refl _) land_raw Z.land (Hsound:=land_raw_sound)).
+Qed.
+
+(** * Forward (abstract) transfer functions. *)
+
+(** The [possibly_empty] landing for the partial ops: [reduce] the raw
+    result and package it with the [zic_pred] membership proof, inlined
+    rather than through [reduce_zic] (which builds the [zic] record and
+    would extract to [Obj.magic]). *)
+Definition reduce_pe (p : ZIntervalCongruence.t) : possibly_empty :=
+  let H := reduce_zic_pred p in
+  exist _ (exist _ (reduce p) (zic_pred_cbot (reduce p) H))
+          (zic_pred_maximally_reduced (reduce p) H).
+
+(** The bottom sentinel, packaged as a [possibly_empty]. *)
+Definition bottom_pe : possibly_empty :=
+  exist _ (exist _ bottom (zic_pred_cbot bottom (or_intror is_bottom_bottom)))
+          (zic_pred_maximally_reduced bottom (or_intror is_bottom_bottom)).
+
+Module Forward.
+
+  (** The point element [{k}]. O(1), exact ([singleton_nb_gamma]). *)
+  Definition const (k : Z) : non_empty :=
+    exist _ (ZIntervalCongruence.singleton k)
+            (singleton_nonempty_maximally_reduced k).
+
+  (** O(1), α-complete and best ([add_reduced_alpha_complete],
+      [add_reduced_best]); provably not γ-exact ([add_reduced_not_gamma_exact]). *)
+  Definition add (a b : non_empty) : non_empty :=
+    exist _ (add_raw (`a) (`b))
+            (add_raw_preserves_maximally_reduced (`a) (`b)
+               (proj2_sig a) (proj2_sig b)).
+
+  (** O(1), α-complete and best ([sub_reduced_alpha_complete],
+      [sub_reduced_best]). *)
+  Definition sub (a b : non_empty) : non_empty :=
+    exist _ (sub_raw (`a) (`b))
+            (sub_raw_preserves_maximally_reduced (`a) (`b)
+               (proj2_sig a) (proj2_sig b)).
+
+  (** O(1), α-complete and best ([mul_reduced_alpha_complete],
+      [mul_reduced_best]); neither component is γ-exact
+      ([cong_mul_not_gamma_exact]). *)
+  Definition mul (a b : non_empty) : non_empty :=
+    exist _ (mul_raw (`a) (`b))
+            (mul_raw_preserves_maximally_reduced (`a) (`b)
+               (proj2_sig a) (proj2_sig b)).
+
+  (** [Z.lor] / [Z.land], with negative integers read as prefixed by
+      infinitely many ones. O(W) for the bit scan, plus one [Z.gcd] of
+      the moduli and O(log m) halvings for its 2-adic valuation.
+
+      The two components are used *jointly* rather than side by side: a
+      congruence has no bitwise transfer function worth the name, so the
+      congruence component alone would answer ⊤. Instead the common
+      2-power part [2^k] of the moduli fixes the low [k] bits of both
+      operands, the split at that bit is exact for [Z.lor], and the high
+      halves go through [interval_lor] — see [ZIntervalCongruenceOps.v].
+      [land] is the De Morgan conjugate, [Z.lnot] being exact on both
+      components.
+
+      Sound ([lor_raw_sound], [land_raw_sound]). The raw result is *not*
+      maximally reduced in general ([lor_raw_not_best_odd]), so these land
+      through [reduce_ne_cong_only], which leaves γ unchanged
+      ([reduce_preserves_gamma]) and is best ([reduce_nb_best]). Half that
+      reduction is a no-op: the raw bounds are [t*z + c], already on the
+      stored class, so the cong → itv direction is the identity
+      ([lor_raw_itv_reduce_id], [land_raw_itv_reduce_id]) and only the itv →
+      cong direction runs. Unequal 2-adic valuations are where this stops
+      being best: [{0,8} | {8,10}] returns [[8,14]] where the exact answer
+      is [[8,10]]. *)
+  Definition lor (a b : non_empty) : non_empty :=
+    exist _ (reduce_ne_cong_only (lor_raw (`a) (`b)))
+            (reduce_ne_cong_only_maximally_reduced (lor_raw (`a) (`b))
+               (reduce_ne_cong_only_eq _ (lor_raw_itv_reduce_id (`a) (`b)))
+               (lor_raw_nonempty _ _ (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
+                                        (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
+
+  Definition land (a b : non_empty) : non_empty :=
+    exist _ (reduce_ne_cong_only (land_raw (`a) (`b)))
+            (reduce_ne_cong_only_maximally_reduced (land_raw (`a) (`b))
+               (reduce_ne_cong_only_eq _ (land_raw_itv_reduce_id (`a) (`b)))
+               (land_raw_nonempty _ _ (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
+                                        (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
+
+  (** [Z.shiftl] / [Z.shiftr] as Rocq defines them — total, a negative count
+      shifting the other way; a client whose source language leaves that
+      undefined meets the count with [(NotTop 0, Top)] first. O(1): the
+      two-corner formula on the interval side, one [Z.gcd], one multiply and
+      three shifts on the congruence side.
+
+      The congruence half is *not* componentwise. It needs an extreme of the
+      count *set* — its minimum for a left shift, its maximum for a right one
+      — which is an interval fact, read off by [count_min_witness] /
+      [count_max_witness]. With it, the left rule is exact for every operand;
+      the right shift has no such formula — flooring is not affine — and is
+      exact only for a singleton count or a class containing zero, both under
+      [2^k] dividing the modulus ([shiftr_no_alpha_complete]).
+
+      Sound ([shiftl_raw_sound], [shiftr_raw_sound]), and [shiftl] is
+      α-complete wherever it fits ([shiftl_raw_alpha_complete]), hence
+      best ([shiftl_reduced_best]). *)
+  Definition shiftl (a b : non_empty) : non_empty :=
+    exist _ (reduce_ne (shiftl_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (shiftl_raw (`a) (`b))
+               (shiftl_raw_nonempty _ _ (proj2_sig b)
+                  (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
+                  (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
+
+  Definition shiftr (a b : non_empty) : non_empty :=
+    exist _ (reduce_ne (shiftr_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (shiftr_raw (`a) (`b))
+               (shiftr_raw_nonempty _ _ (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
+                                        (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
+
+  (** [Z.quot], truncated toward zero (C99 division). A constant number
+      of divisions — two meets, two [reduce]s for the divisor's sign
+      halves, two interval divisions, a final [reduce] — plus one [Z.gcd]
+      on the fallback congruence path ([cong_quot]); the constant-divisor
+      path takes two [Z.quot]s instead.
+
+      The divisor is split by sign and each half [reduce]d, which is what
+      the congruence buys over a plain interval: the half's bounds are
+      then the extremal divisors of that sign, the one nearest zero
+      included, where an interval could only ever claim ∓1.
+
+      Partial: a divisor of exactly [{0}] leaves both halves empty, the
+      envelope is the bottom interval, and the result is the [possibly_empty]
+      sentinel — no separate guard. Sound ([quot_final_sound]); best when
+      the divisor is a nonzero constant dividing the dividend's modulus
+      and the dividend has a definite sign ([quot_final_best_const]). *)
+  Definition quot (a b : non_empty) : possibly_empty :=
+    reduce_pe (quot_raw (`a) (`b)).
+
+  (** [Z.rem], the truncated remainder matching [quot]. A constant number
+      of divisions, plus the two [Z.gcd]s of the result congruence.
+
+      Sound on every input ([rem_final_sound]), and bottom exactly when
+      the divisor is [{0}] ([rem_final_empty]). The interval component is
+      best in three cases and ⊤ otherwise: a constant divisor whose
+      [Z.quot] block the dividend does not leave
+      ([rem_itv_envelope_const_block_best]), a dividend narrower than the
+      smallest divisor magnitude ([rem_itv_envelope_narrow_best]), and a
+      constant divisor dividing the dividend's modulus, which pins the
+      residue to a point ([rem_itv_envelope_const_residue_best]). The
+      last of these is the congruence earning its keep; the interval
+      domain alone cannot reach it. *)
+  Definition rem (a b : non_empty) : possibly_empty :=
+    if divisor_trivialb_nb (`b)
+    then bottom_pe
+    else reduce_pe (rem_raw (`a) (`b)). (* TODO: We can use reduce instead of reduce_pe here.  *)
+
+  (** The three comparisons. The result is a [quadrivalent], so nothing is
+      reduced; [nb_quadrivalent] holds because non-empty operands realise at
+      least one boolean.
+
+      [leb] and [ltb] are O(1), α-complete, hence best
+      ([leb_raw_alpha_complete], [ltb_raw_alpha_complete]).
+
+      [eqb] is O(1) and best, and provably not α-complete
+      ([eqb_raw_no_alpha_complete]).
+
+      [ltb] is [leb] swapped and negated, mirroring [interval_ltb]; that saves a
+      [cong_lt], which does not exist. *)
+  Definition eqb (a b : non_empty) : nb_quadrivalent :=
+    exist _ (eqb_raw (`a) (`b))
+            (cmp_raw_non_bottom _ _ eqb_raw_sound _ _
+               (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
+               (rawzic_maximally_reduced_nonempty _ (proj2_sig b))).
+
+  Definition leb (a b : non_empty) : nb_quadrivalent :=
+    exist _ (leb_raw (`a) (`b))
+            (cmp_raw_non_bottom _ _ leb_raw_sound _ _
+               (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
+               (rawzic_maximally_reduced_nonempty _ (proj2_sig b))).
+
+  Definition ltb (a b : non_empty) : nb_quadrivalent :=
+    exist _ (ltb_raw (`a) (`b))
+            (cmp_raw_non_bottom _ _ ltb_raw_sound _ _
+               (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
+               (rawzic_maximally_reduced_nonempty _ (proj2_sig b))).
+
+End Forward.

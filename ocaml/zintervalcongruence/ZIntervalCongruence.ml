@@ -63,6 +63,15 @@ let high_bound_reduce h r m' =
   | WithTop.Top -> WithTop.Top
   | WithTop.NotTop hz -> WithTop.NotTop (high_bound_reduce_z hz r m')
 
+(** val itv_reduce_from_cong_ne : interval -> zcongruence -> interval **)
+
+let itv_reduce_from_cong_ne i c =
+  let (l, h) = i in
+  let (r, m) = c in
+  if Z.equal m Z.zero
+  then ZInterval.singleton r
+  else ((low_bound_reduce l r m), (high_bound_reduce h r m))
+
 (** val itv_reduce_from_cong : interval -> zcongruence -> interval **)
 
 let itv_reduce_from_cong i c =
@@ -84,11 +93,22 @@ let cong_reduce_from_itv c = function
       | WithTop.NotTop hz ->
         if Z.equal lz hz then ZCongruence.singleton lz else c))
 
+(** val reduce_ne : t -> t **)
+
+let reduce_ne = function
+| (i, c) ->
+  let i' = itv_reduce_from_cong_ne i c in (i', (cong_reduce_from_itv c i'))
+
 (** val reduce : t -> t **)
 
 let reduce = function
 | (i, c) ->
   let i' = itv_reduce_from_cong i c in (i', (cong_reduce_from_itv c i'))
+
+(** val reduce_ne_cong_only : t -> t **)
+
+let reduce_ne_cong_only p =
+  ((fst p), (cong_reduce_from_itv (snd p) (fst p)))
 
 (** val meet : t -> t -> t **)
 
