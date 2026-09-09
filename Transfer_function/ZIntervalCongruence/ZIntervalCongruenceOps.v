@@ -139,10 +139,10 @@ Definition lor_shift (m2 m1 : Z) : nat :=
     [1] there — which is what [Z.to_nat (Z.log2 0 + 1)] was giving anyway.
     [lor_shift_E] in [BitwiseTheory.v] states it that way. *)
 
-Definition bound_shiftr (t : Z) (Ht : 0 < t) (b : WithTop.with_top Z) : WithTop.with_top Z :=
+Definition bound_shiftr (k : nat) (b : WithTop.with_top Z) : WithTop.with_top Z :=
   match b with
   | WithTop.Top => WithTop.Top
-  | WithTop.NotTop z => WithTop.NotTop (fdiv_non_zero z t (not_eq_sym (Z.lt_neq 0 t Ht)))
+  | WithTop.NotTop z => WithTop.NotTop (shiftr_nat z k)
   end.
 
 Definition bound_scale (t c : Z) (b : WithTop.with_top Z) : WithTop.with_top Z :=
@@ -151,8 +151,8 @@ Definition bound_scale (t c : Z) (b : WithTop.with_top Z) : WithTop.with_top Z :
   | WithTop.NotTop z => WithTop.NotTop (t * z + c)
   end.
 
-Definition itv_shiftr (t : Z) (Ht : 0 < t) (i : interval) : interval :=
-  (bound_shiftr t Ht (fst i), bound_shiftr t Ht (snd i)).
+Definition itv_shiftr (k : nat) (i : interval) : interval :=
+  (bound_shiftr k (fst i), bound_shiftr k (snd i)).
 
 Definition itv_scale (t c : Z) (i : interval) : interval :=
   (bound_scale t c (fst i), bound_scale t c (snd i)).
@@ -170,8 +170,8 @@ Definition lor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let t := pow2_nat (lor_shift m2 m1) in
   let c := Z.lor (mod_positive r2 t (pow2_nat_pos (lor_shift m2 m1)))
                  (mod_positive r1 t (pow2_nat_pos (lor_shift m2 m1))) in
-  (itv_scale t c (interval_lor (itv_shiftr t (pow2_nat_pos (lor_shift m2 m1)) i2)
-                               (itv_shiftr t (pow2_nat_pos (lor_shift m2 m1)) i1)),
+  (itv_scale t c (interval_lor (itv_shiftr (lor_shift m2 m1) i2)
+                               (itv_shiftr (lor_shift m2 m1) i1)),
    mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1))).
 
 (** [Z.lnot] is [-x-1], so it maps the class of [r] to the class of [lnot r]

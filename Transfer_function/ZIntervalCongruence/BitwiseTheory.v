@@ -187,20 +187,26 @@ Section Split_tools.
     rewrite (lor_div_pow2 k x y Hk) (lor_mod_pow2 k x y Hk). lia.
   Qed.
 
-  Lemma itv_shiftr_sound (t : Z) (Ht : 0 < t) (i : interval) (x : Z) :
-    x ∈ γ[itv] i -> x / t ∈ γ[itv] (itv_shiftr t Ht i).
+  Lemma itv_shiftr_sound (k : nat) (i : interval) (x : Z) :
+    x ∈ γ[itv] i -> x / pow2_nat k ∈ γ[itv] (itv_shiftr k i).
   Proof.
-    move=> Hx. rewrite /itv_shiftr /bound_shiftr /fdiv_non_zero.
+    move=> Hx. rewrite /itv_shiftr /bound_shiftr.
     case: i Hx => [[|l] [|h]] Hx /=.
     - by unfold_set.
     - have Hh := gamma_itv_high WithTop.Top h x Hx.
-      have := Z.div_le_mono _ _ _ Ht Hh. unfold_set; simpl; lia.
+      have Hp : 0 < pow2_nat k := pow2_nat_pos k.
+      rewrite !shiftr_nat_div.
+      have := Z.div_le_mono _ _ _ Hp Hh. unfold_set; simpl; lia.
     - have Hl := gamma_itv_low l WithTop.Top x Hx.
-      have := Z.div_le_mono _ _ _ Ht Hl. unfold_set; simpl; lia.
+      have Hp : 0 < pow2_nat k := pow2_nat_pos k.
+      rewrite !shiftr_nat_div.
+      have := Z.div_le_mono _ _ _ Hp Hl. unfold_set; simpl; lia.
     - have Hl := gamma_itv_low l (WithTop.NotTop h) x Hx.
       have Hh := gamma_itv_high (WithTop.NotTop l) h x Hx.
-      have := Z.div_le_mono _ _ _ Ht Hl.
-      have := Z.div_le_mono _ _ _ Ht Hh. unfold_set; simpl; lia.
+      have Hp : 0 < pow2_nat k := pow2_nat_pos k.
+      rewrite !shiftr_nat_div.
+      have := Z.div_le_mono _ _ _ Hp Hl.
+      have := Z.div_le_mono _ _ _ Hp Hh. unfold_set; simpl; lia.
   Qed.
 
   Lemma itv_scale_sound (t c : Z) (i : interval) (z : Z) :
@@ -242,14 +248,17 @@ Section Lor_sound.
     have Hval : c0 = t * Z.lor (d2 / t) (d1 / t) + c by rewrite -Hc0.
     (* the shifted high halves land in the shifted intervals *)
     have Hhigh : Z.lor (d2 / t) (d1 / t)
-                 ∈ γ[itv] (interval_lor (itv_shiftr t Ht i2) (itv_shiftr t Ht i1)).
-    { apply: (interval_lor_sound (itv_shiftr t Ht i2) (itv_shiftr t Ht i1)).
+                 ∈ γ[itv] (interval_lor (itv_shiftr (lor_shift m2 m1) i2)
+                                        (itv_shiftr (lor_shift m2 m1) i1)).
+    { apply: (interval_lor_sound (itv_shiftr (lor_shift m2 m1) i2)
+                                 (itv_shiftr (lor_shift m2 m1) i1)).
       exists (d2 / t), (d1 / t).
       split; first exact: itv_shiftr_sound.
       split; first exact: itv_shiftr_sound.
       done. }
     have Hitv : c0 ∈ γ[itv]
-        (itv_scale t c (interval_lor (itv_shiftr t Ht i2) (itv_shiftr t Ht i1)))
+        (itv_scale t c (interval_lor (itv_shiftr (lor_shift m2 m1) i2)
+                                     (itv_shiftr (lor_shift m2 m1) i1)))
       by rewrite Hval; apply: itv_scale_sound.
     (* the low part is exactly [c], so the result is [c] modulo [t] *)
     have Hdiv : c0 - c = Z.lor (d2 / t) (d1 / t) * t by rewrite Hval; ring.
@@ -438,12 +447,15 @@ Section Aligned.
       [reduce] delivers — the operand *is* the affine image of the shifted
       interval. Both inclusions matter: [⊆] is soundness, [⊇] is what makes the
       abstraction of the shifted problem tight rather than merely sound. *)
-  Lemma gamma_aligned (i : interval) (r M : Z) (HMge : 0 <= M) (HM : 0 < M) :
-    bound_reduced r M (fst i) -> bound_reduced r M (snd i) ->
-    γ[rawzic] (i, mk_cong r M HMge)
-      ⊆⊇ scale_set M (r mod M) (γ[itv] (itv_shiftr M HM i)).
+  Lemma gamma_aligned (i : interval) (r : Z) (k : nat) :
+    bound_reduced r (pow2_nat k) (fst i) -> bound_reduced r (pow2_nat k) (snd i) ->
+    γ[rawzic] (i, mk_cong r (pow2_nat k) (pow2_nat_nonneg k))
+      ⊆⊇ scale_set (pow2_nat k) (r mod pow2_nat k) (γ[itv] (itv_shiftr k i)).
   Proof.
     move=> Hlo Hhi.
+    set M := pow2_nat k.
+    have HM : 0 < M by rewrite /M; exact: pow2_nat_pos.
+    have HMge : 0 <= M by rewrite /M; exact: pow2_nat_nonneg.
     have Hrb : 0 <= r mod M < M by apply: Z.mod_pos_bound; lia.
     have Hmodof : forall v : Z, (M | v - r) -> v mod M = r mod M.
     { move=> v Hv. apply: (cong_mod_const r M HMge) => //. exact: Z.divide_refl. }
@@ -455,57 +467,64 @@ Section Aligned.
     - unfold_set => -[w [Hw Hz]].
       have Hr := Z.div_mod r M ltac:(lia).
       split; last by exists (w - r / M); lia.
-      move: Hlo Hhi Hw. rewrite /bound_reduced /itv_shiftr /bound_shiftr /fdiv_non_zero.
+      move: Hlo Hhi Hw. rewrite /bound_reduced /itv_shiftr /bound_shiftr.
       case: i => [[|l] [|h]] /= Hlo Hhi Hw.
       + by unfold_set.
       + have Hhm := Hmodof h Hhi. have := Z.div_mod h M ltac:(lia).
-        move: Hw; unfold_set; simpl => -[_ Hwh]. unfold_set; simpl; nia.
+        move: Hw; rewrite !shiftr_nat_div -/M; unfold_set; simpl => -[_ Hwh].
+        unfold_set; simpl; nia.
       + have Hlm := Hmodof l Hlo. have := Z.div_mod l M ltac:(lia).
-        move: Hw; unfold_set; simpl => -[Hwl _]. unfold_set; simpl; nia.
+        move: Hw; rewrite !shiftr_nat_div -/M; unfold_set; simpl => -[Hwl _].
+        unfold_set; simpl; nia.
       + have Hlm := Hmodof l Hlo. have Hhm := Hmodof h Hhi.
         have := Z.div_mod l M ltac:(lia). have := Z.div_mod h M ltac:(lia).
-        move: Hw; unfold_set; simpl => -[Hwl Hwh]. unfold_set; simpl; nia.
+        move: Hw; rewrite !shiftr_nat_div -/M; unfold_set; simpl => -[Hwl Hwh].
+        unfold_set; simpl; nia.
   Qed.
 
-  Lemma collecting_aligned (i2 i1 : interval) (r2 r1 k : Z) (HM : 0 < 2^k) :
-    0 <= k ->
-    bound_reduced r2 (2^k) (fst i2) -> bound_reduced r2 (2^k) (snd i2) ->
-    bound_reduced r1 (2^k) (fst i1) -> bound_reduced r1 (2^k) (snd i1) ->
+  Lemma collecting_aligned (i2 i1 : interval) (r2 r1 : Z) (k : nat) :
+    bound_reduced r2 (pow2_nat k) (fst i2) -> bound_reduced r2 (pow2_nat k) (snd i2) ->
+    bound_reduced r1 (pow2_nat k) (fst i1) -> bound_reduced r1 (pow2_nat k) (snd i1) ->
     collecting_binary_forward Z.lor
-      (γ[rawzic] (i2, mk_cong r2 (2^k) (pow2_nonneg k)))
-      (γ[rawzic] (i1, mk_cong r1 (2^k) (pow2_nonneg k)))
-    ⊆⊇ scale_set (2^k) (Z.lor (r2 mod 2^k) (r1 mod 2^k))
+      (γ[rawzic] (i2, mk_cong r2 (pow2_nat k) (pow2_nat_nonneg k)))
+      (γ[rawzic] (i1, mk_cong r1 (pow2_nat k) (pow2_nat_nonneg k)))
+    ⊆⊇ scale_set (pow2_nat k) (Z.lor (r2 mod pow2_nat k) (r1 mod pow2_nat k))
          (collecting_binary_forward Z.lor
-            (γ[itv] (itv_shiftr (2^k) HM i2)) (γ[itv] (itv_shiftr (2^k) HM i1))).
+            (γ[itv] (itv_shiftr k i2)) (γ[itv] (itv_shiftr k i1))).
   Proof.
-    move=> Hk H2l H2h H1l H1h.
-    have Hb2 : 0 <= r2 mod 2^k < 2^k by apply: Z.mod_pos_bound; lia.
-    have Hb1 : 0 <= r1 mod 2^k < 2^k by apply: Z.mod_pos_bound; lia.
-    have [A2 B2] := gamma_aligned i2 r2 (2^k) (pow2_nonneg k) HM H2l H2h.
-    have [A1 B1] := gamma_aligned i1 r1 (2^k) (pow2_nonneg k) HM H1l H1h.
+    move=> H2l H2h H1l H1h.
+    set M := pow2_nat k.
+    have HM : 0 < M by rewrite /M; exact: pow2_nat_pos.
+    have Hb2 : 0 <= r2 mod M < M by apply: Z.mod_pos_bound; lia.
+    have Hb1 : 0 <= r1 mod M < M by apply: Z.mod_pos_bound; lia.
+    have [A2 B2] := gamma_aligned i2 r2 k H2l H2h.
+    have [A1 B1] := gamma_aligned i1 r1 k H1l H1h.
     split=> z.
     - unfold_set => -[x [y [Hx [Hy Hz]]]].
       move: (A2 x Hx); unfold_set => -[u [Hu Hxu]].
       move: (A1 y Hy); unfold_set => -[v [Hv Hyv]].
-      have [Hxd Hxm] := div_mod_affine (2^k) u (r2 mod 2^k) HM Hb2.
-      have [Hyd Hym] := div_mod_affine (2^k) v (r1 mod 2^k) HM Hb1.
+      have [Hxd Hxm] := div_mod_affine M u (r2 mod M) HM Hb2.
+      have [Hyd Hym] := div_mod_affine M v (r1 mod M) HM Hb1.
       rewrite -Hxu in Hxd Hxm. rewrite -Hyv in Hyd Hym.
       exists (Z.lor u v). split; first by exists u, v.
-      rewrite -Hz (lor_split_shift k x y Hk) Hxd Hxm Hyd Hym. reflexivity.
+      rewrite -Hz (lor_split_shift (Z.of_nat k) x y (Nat2Z.is_nonneg k))
+              Hxd Hxm Hyd Hym. reflexivity.
     - unfold_set => -[w [[u [v [Hu [Hv Hw]]]] Hz]].
-      exists (2^k * u + r2 mod 2^k), (2^k * v + r1 mod 2^k).
+      exists (M * u + r2 mod M), (M * v + r1 mod M).
       split; first by apply: B2; unfold_set; exists u.
       split; first by apply: B1; unfold_set; exists v.
-      have [Hxd Hxm] := div_mod_affine (2^k) u (r2 mod 2^k) HM Hb2.
-      have [Hyd Hym] := div_mod_affine (2^k) v (r1 mod 2^k) HM Hb1.
-      rewrite (lor_split_shift k _ _ Hk) Hxd Hxm Hyd Hym Hw. lia.
+      have [Hxd Hxm] := div_mod_affine M u (r2 mod M) HM Hb2.
+      have [Hyd Hym] := div_mod_affine M v (r1 mod M) HM Hb1.
+      rewrite /M /pow2_nat in Hxd Hxm Hyd Hym *.
+      rewrite (lor_split_shift (Z.of_nat k) _ _ (Nat2Z.is_nonneg k)).
+      rewrite Hxd Hxm Hyd Hym Hw -Hz. lia.
   Qed.
 
-  Lemma nb_itv_shiftr (M : Z) (HM : 0 < M) (i : interval) :
-    non_bottom i -> non_bottom (itv_shiftr M HM i).
+  Lemma nb_itv_shiftr (k : nat) (i : interval) :
+    non_bottom i -> non_bottom (itv_shiftr k i).
   Proof.
-    rewrite /itv_shiftr /bound_shiftr /fdiv_non_zero. case: i => [[|l] [|h]] //= Hnb.
-    exact: Z.div_le_mono.
+    rewrite /itv_shiftr /bound_shiftr. case: i => [[|l] [|h]] //= Hnb.
+    rewrite !shiftr_nat_div. exact: (Z.div_le_mono _ _ _ (pow2_nat_pos k)).
   Qed.
 
   Lemma bound_reduced_divide (r m t : Z) (b : WithTop.with_top Z) :
@@ -543,13 +562,14 @@ Section Aligned.
     set k := Z.of_nat (lor_shift m2 m1) in Hk HM K2l K2h K1l K1h *.
     have Hraw : fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge))
                 = itv_scale (2^k) (Z.lor (r2 mod 2^k) (r1 mod 2^k))
-                    (interval_lor (itv_shiftr (2^k) HM i2) (itv_shiftr (2^k) HM i1))
+                    (interval_lor (itv_shiftr (lor_shift m2 m1) i2)
+                                  (itv_shiftr (lor_shift m2 m1) i1))
       by rewrite /k /pow2_nat.
-    have Hbase := interval_lor_alpha _ _ (nb_itv_shiftr (2^k) HM i2 Hnb2)
-                                        (nb_itv_shiftr (2^k) HM i1 Hnb1).
+    have Hbase := interval_lor_alpha _ _ (nb_itv_shiftr (lor_shift m2 m1) i2 Hnb2)
+                                        (nb_itv_shiftr (lor_shift m2 m1) i1 Hnb1).
     have Hscaled :=
       itv_scale_alpha (2^k) (Z.lor (r2 mod 2^k) (r1 mod 2^k)) _ _ HM Hbase.
-    have [Hfwd Hbwd] := collecting_aligned i2 i1 r2 r1 k HM Hk K2l K2h K1l K1h.
+    have [Hfwd Hbwd] := collecting_aligned i2 i1 r2 r1 (lor_shift m2 m1) K2l K2h K1l K1h.
     rewrite Hraw.
     exact: (is_alpha_set_equiv _ _ _ (conj Hbwd Hfwd) Hscaled).
   Qed.
