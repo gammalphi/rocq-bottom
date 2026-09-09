@@ -260,6 +260,15 @@ Proof. lia. Qed.
 Arguments shiftl_positive_or_zero : simpl never.
 Arguments shiftr_positive_or_zero : simpl never.
 
+(** Right shift by a [nat] count. The count is a [nat] so it extracts to an
+    [int] and is non-negative by construction — zarith's [Z.shift_right]
+    raises on a negative count, and a right shift never allocates, so no cap
+    is needed. This is the fast floor division by a power of two:
+    [Z.shiftr x (Z.of_nat k) = x / 2^(Z.of_nat k) = x / pow2_nat k]. *)
+Definition shiftr_nat (x : Z) (k : nat) : Z := Z.shiftr x (Z.of_nat k).
+
+Arguments shiftr_nat : simpl never.
+
 (** [Z.ones] with its precondition in the type: [Z.ones] is [-1] below [0],
     and is not extracted. The [nat]-exponent sibling is [ones_nat]. *)
 Definition ones_capped (m : Z) (Hm : 0 <= m <= shiftl_alloc_limit) : Z :=

@@ -202,6 +202,10 @@ Extract Inlined Constant shiftl_alloc_limit => "(Z.of_int 65536)".
 Extract Inlined Constant z_to_int_limit => "(Z.of_int max_int)".
 Extract Inlined Constant shiftl_positive_or_zero => "(fun x n -> Z.shift_left x (Z.to_int n))".
 Extract Inlined Constant shiftr_positive_or_zero => "(fun x n -> Z.shift_right x (Z.to_int n))".
+(** [shiftr_nat] is the [nat]-count right shift: the count is an [int] by
+    construction and non-negative, so it maps straight to zarith's
+    [Z.shift_right]. *)
+Extract Inlined Constant shiftr_nat => "(fun x k -> Z.shift_right x k)".
 (** [Z.div2] is the arithmetic shift, i.e. floor: [div2 (-1) = -1]. *)
 Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)".
 Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
