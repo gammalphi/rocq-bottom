@@ -812,50 +812,38 @@ Proof.
 Qed.
 
 (** The witness is a member of the dividend *set*, and the set has the
-    sign the detector claims. Both come from [reduce]'s bound-reduction lemmas, so
-    neither needs the operand to be maximally reduced — only non-empty. *)
+    sign the detector claims. The membership is where the operand's maximal
+    reduction is spent: the bound is on the class and attained precisely
+    because an unattained bound would not be best
+    ([maximally_reduced_low_member]). The sign needs nothing. *)
 Lemma dividend_witness_spec (a2 : ZIntervalCongruence.t) (b z : Z) :
+  MaximallyReduced (A:=rawzic) a2 ->
   z ∈ γ[rawzic] a2 ->
   dividend_witness a2 = Some b ->
   b ∈ γ[rawzic] a2 /\
   ((forall y, y ∈ γ[rawzic] a2 -> 0 <= y)
    \/ (forall y, y ∈ γ[rawzic] a2 -> y <= 0)).
 Proof.
-  case: a2 => [[l h] [[r m] Hmge]] Hz.
-  cbn [snd] in Hmge.
-  have [Hzi Hzc] := Hz.
-  rewrite /dividend_witness /=.
-  case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm //.
-  (* The bound reduction carries its own [0 < m]; name it, so the equations
-     [case: Heq] produces below have a term to match on. *)
-  set Hma := (ZIntervalCongruence.modulus_pos m Hmge Hm). clearbody Hma.
-  have Hzc' : (m | z - r) by exact: Hzc.
-  case Hnn : (itv_positive_or_zerob (l, h)).
-  - (* non-negative dividend: reduce the low bound up onto the progression *)
-    move: Hnn Hzi Hz; rewrite /itv_positive_or_zerob /=.
-    case: l => [|lz] //= /Z.leb_le Hlz Hzi Hz Heq.
-    have Hb : b = low_bound_reduce_z lz r m Hma by case: Heq.
-    have Hlow : lz <= b by rewrite Hb; exact: low_bound_reduce_z_ge.
-    have Hzlow : lz <= z by move: Hzi; unfold_set; simpl; lia.
-    have Hbz : b <= z by rewrite Hb; exact: low_bound_reduce_z_smallest.
-    split.
-    + split; last by rewrite Hb; exact: low_bound_reduce_z_cong.
-      by move: Hzi; case: h {Hz Heq} => [|hz];
-         unfold_set; simpl in *; repeat split=> //; lia.
-    + by left => y [Hyi _]; move: Hyi; unfold_set; simpl; lia.
-  - case Hnp : (itv_negative_or_zerob (l, h)) => //.
-    (* non-positive dividend: reduce the high bound down *)
-    clear Hnn; move: Hnp Hzi Hz; rewrite /itv_negative_or_zerob /=.
-    case: h => [|hz] //= /Z.leb_le Hhz Hzi Hz Heq.
-    have Hb : b = high_bound_reduce_z hz r m Hma by case: Heq.
-    have Hhigh : b <= hz by rewrite Hb; exact: high_bound_reduce_z_le.
-    have Hzhigh : z <= hz by move: Hzi; unfold_set; simpl; lia.
-    have Hzb : z <= b by rewrite Hb; exact: high_bound_reduce_z_largest.
-    split.
-    + split; last by rewrite Hb; exact: high_bound_reduce_z_cong.
-      by move: Hzi; case: l {Hz Heq} => [|lz];
-         unfold_set; simpl in *; repeat split=> //; lia.
-    + by right => y [Hyi _]; move: Hyi; unfold_set; simpl; lia.
+  move=> Hmr Hz Hw.
+  (* Read the witness as a bound equation plus the sign the detector fired
+     on. γ stays folded throughout: unfolding it loses the [Stable]
+     instance [maximally_reduced_low_member] resolves against. *)
+  have Hcase :
+    (fst (fst a2) = WithTop.NotTop b /\ itv_positive_or_zerob (fst a2))
+    \/ (snd (fst a2) = WithTop.NotTop b /\ itv_negative_or_zerob (fst a2)).
+  { move: Hw. case: a2 {Hmr Hz} => [[l h] c]. rewrite /dividend_witness.
+    case: (Z.eqb (snd (`c)) 0) => //.
+    case Hnn : (itv_positive_or_zerob (l, h)).
+    - case: l Hnn => [|lz] //= Hnn [<-]. by left.
+    - case Hnp : (itv_negative_or_zerob (l, h)) => //.
+      clear Hnn. case: h Hnp => [|hz] //= Hnp [<-]. by right. }
+  case: Hcase => [[Hb Hsign]|[Hb Hsign]].
+  - split; first by apply: (maximally_reduced_low_member _ b Hmr Hb).
+    by left => y Hy; apply: (itv_positive_or_zerob_mem _ _ Hsign);
+       exact: gamma_fst_itv.
+  - split; first by apply: (maximally_reduced_high_member _ b Hmr Hb).
+    by right => y Hy; apply: (itv_negative_or_zerob_mem _ _ Hsign);
+       exact: gamma_fst_itv.
 Qed.
 
 (** A constant divisor set: [is_singleton] on the interval plus
@@ -880,6 +868,7 @@ Qed.
     definite sign, the congruence component is the *best* abstraction of
     the collecting quotient — the case [cong_quot] alone must answer ⊤ on. *)
 Lemma quot_cong_unopt_best_const (a2 a1 : ZIntervalCongruence.t) (z2 z1 d b : Z) :
+  MaximallyReduced (A:=rawzic) a2 ->
   z2 ∈ γ[rawzic] a2 -> z1 ∈ γ[rawzic] a1 ->
   IsAlpha (A:=cong_ad) (snd a2) (γ[rawzic] a2) ->
   ZInterval.is_singleton (fst a1) = Some d ->
@@ -888,15 +877,15 @@ Lemma quot_cong_unopt_best_const (a2 a1 : ZIntervalCongruence.t) (z2 z1 d b : Z)
   IsAlpha (A:=cong_ad) (quot_cong_unopt a2 a1)
     (collecting_quot (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> Hz2 Hz1 Ha2 Hsing Hwit Hd Hmod.
-  have [Hbmem Hsign] := dividend_witness_spec a2 b z2 Hz2 Hwit.
+  move=> Hmr Hz2 Hz1 Ha2 Hsing Hwit Hd Hmod.
+  have [Hbmem Hsign] := dividend_witness_spec a2 b z2 Hmr Hz2 Hwit.
   have HS1 := const_divisor_set a1 d z1 Hsing Hz1.
   have Hdm : (d | snd (proj1_sig (snd a2))) by apply/Z.mod_divide.
   (* move the residue onto the member [b] *)
   have Ha2' : IsAlpha (A:=cong_ad)
                 (mk_cong b (snd (proj1_sig (snd a2))) (proj2_sig (snd a2)))
                 (γ[rawzic] a2).
-  { move: Ha2; case: a2 Hbmem Hsign {Hwit Hdm Hz2 Hmod}
+  { move: Ha2; case: a2 Hbmem Hsign {Hwit Hdm Hz2 Hmod Hmr}
       => [i [[r m] Hmge]] Hbmem Hsign /= Ha2.
     exact: cong_alpha_shift_rep r m b Hmge _ Ha2 Hbmem. }
   have Hm0 : (snd (proj1_sig (snd a2)) mod d =? 0) = true by apply/Z.eqb_eq.
@@ -931,6 +920,7 @@ Proof.
   - exact: (quot_itv_envelope_alpha (rd_car x) (rd_car y) _ d
               (ex_intro _ z2 Hz2) (nb_itv_alpha x) Hdmem Hd).
   - exact: (quot_cong_unopt_best_const (rd_car x) (rd_car y) z2 z1 d b
+              (nb_maximally_reduced x)
               Hz2 Hz1 (nb_cong_alpha x) Hsing Hwit Hd Hmod).
 Qed.
 
@@ -984,7 +974,8 @@ Proof.
     apply/Z.eqb_eq.
     move: Hmod; rewrite /negb;
       case: (snd (proj1_sig (snd (rd_car x))) mod d =? 0) => //.
-    have [Hbmem Hsign] := dividend_witness_spec (rd_car x) b c2 Hc2 Hwit.
+    have [Hbmem Hsign] := dividend_witness_spec (rd_car x) b c2
+                            (nb_maximally_reduced x) Hc2 Hwit.
     have HS1 := const_divisor_set (rd_car y) d c1 Hsing Hc1.
     have Hdm : (d | snd (proj1_sig (snd (rd_car x)))) by apply/Z.mod_divide.
     have Ha2' : IsAlpha (A:=cong_ad)

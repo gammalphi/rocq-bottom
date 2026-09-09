@@ -359,33 +359,30 @@ Definition quot_cong (g2 g1 : zcongruence) : zcongruence :=
     [cong_quot_const_sign_alpha_complete] reads the result's residue at a
     *member* of the dividend set. The stored representative will not do:
     residues are not normalised, so γ(-3,4) and γ(1,4) are the same set
-    while [Z.quot (-3) 2] is odd and [Z.quot 1 2] is even. Reducing the
-    interval's near-zero bound onto the congruence ([reduce]'s own
-    [low_bound_reduce_z] / [high_bound_reduce_z]) produces a member, and does so from
-    non-emptiness alone — no appeal to the operand being reduced.
+    while [Z.quot (-3) 2] is odd and [Z.quot 1 2] is even. The interval's
+    near-zero bound is such a member, on a *maximally reduced* operand —
+    which every caller has, [nbzic] being the only entry point
+    ([maximally_reduced_low_member] / [_high_member]). Reading it is what
+    the snap [reduce] would perform costs nothing to establish: it is
+    already done.
 
     [None] when the dividend crosses zero (the rule is then false: see
     [cong_quot_best]) or when its congruence is constant (which
     [cong_quot] already handles exactly). *)
 Definition dividend_witness (a2 : ZIntervalCongruence.t) : option Z :=
   let '(i, c) := a2 in
-  let '(exist _ (r, m) Hmge) := c in
-  match Sumbool.sumbool_of_bool (m =? 0) with
-  | left _ => None
-  | right Hnz =>
-      let Hm := ZIntervalCongruence.modulus_pos m Hmge Hnz in
-      if itv_positive_or_zerob i then
-        match fst i with
-        | WithTop.NotTop lz => Some (low_bound_reduce_z lz r m Hm)
-        | WithTop.Top => None
-        end
-      else if itv_negative_or_zerob i then
-        match snd i with
-        | WithTop.NotTop hz => Some (high_bound_reduce_z hz r m Hm)
-        | WithTop.Top => None
-        end
-      else None
-  end.
+  if Z.eqb (snd (`c)) 0 then None
+  else if itv_positive_or_zerob i then
+    match fst i with
+    | WithTop.NotTop lz => Some lz
+    | WithTop.Top => None
+    end
+  else if itv_negative_or_zerob i then
+    match snd i with
+    | WithTop.NotTop hz => Some hz
+    | WithTop.Top => None
+    end
+  else None.
 
 (** Result congruence on the product, unoptimized: an explicit dispatch,
     written for provability. When the divisor is a nonzero constant [d]
