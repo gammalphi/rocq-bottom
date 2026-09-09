@@ -259,3 +259,20 @@ Proof. lia. Qed.
 
 Arguments shiftl_positive_or_zero : simpl never.
 Arguments shiftr_positive_or_zero : simpl never.
+
+(** [Z.ones] with its precondition in the type: [Z.ones] is [-1] below [0],
+    and is not extracted. The [nat]-exponent sibling is [ones_nat]. *)
+Definition ones_capped (m : Z) (Hm : 0 <= m <= shiftl_alloc_limit) : Z :=
+  Z.pred (shiftl_positive_or_zero 1 m Hm).
+
+Lemma ones_capped_ones (m : Z) (Hm : 0 <= m <= shiftl_alloc_limit) :
+  ones_capped m Hm = Z.ones m.
+Proof.
+  rewrite /ones_capped /shiftl_positive_or_zero Z.ones_equiv.
+  have H : Z.shiftl 1 m = 2 ^ m by rewrite Z.shiftl_mul_pow2; lia.
+  by rewrite H.
+Qed.
+
+Lemma ones_capped_E (m : Z) (Hm : 0 <= m <= shiftl_alloc_limit) :
+  ones_capped m Hm = 2 ^ m - 1.
+Proof. rewrite ones_capped_ones Z.ones_equiv. lia. Qed.

@@ -115,6 +115,10 @@ Extraction Inline ZCongruence.mk_cong.
     primitive — it is [Z.pred (pow2_nat k)]. *)
 Extraction Inline Primitives.ones_nat.
 
+(** [Primitives.ones_capped] likewise: [Z.pred (shiftl_positive_or_zero 1 m)],
+    whose shift *is* realized. *)
+Extraction Inline Primitives.ones_capped.
+
 (** [sumbool_of_bool] carries [ZIntervalCongruenceAPI.to_non_empty]'s branch
     equation, which erases; inlining it leaves a plain [if]. *)
 Extraction Inline Sumbool.sumbool_of_bool.
