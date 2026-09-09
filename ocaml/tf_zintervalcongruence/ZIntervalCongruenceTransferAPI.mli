@@ -21,6 +21,8 @@ module Forward :
 
   val coq_land : non_empty -> non_empty -> non_empty
 
+  val coq_lxor : non_empty -> non_empty -> non_empty
+
   val shiftl : non_empty -> non_empty -> non_empty
 
   val shiftr : non_empty -> non_empty -> non_empty

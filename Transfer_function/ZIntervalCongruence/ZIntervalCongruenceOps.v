@@ -5,7 +5,7 @@
 
    STATUS: add / sub / mul (ComponentwiseTheory), rem (RemTheory),
    quot (QuotTheory), eqb / leb / ltb (CompareTheory),
-   lor / land (BitwiseTheory), shiftl / shiftr (ShiftTheory).
+   lor / land / lxor (BitwiseTheory), shiftl / shiftr (ShiftTheory).
 
    [quot_cong_unopt] is named for the [interval_quot_unopt] convention:
    an explicit dispatch written for provability, to be replaced later by
@@ -185,6 +185,22 @@ Definition zic_lnot (a : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
 
 Definition land_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   zic_lnot (lor_raw (zic_lnot a2) (zic_lnot a1)).
+
+(** [Z.lxor] gets nothing from De Morgan — it is not [Z.lnot] of anything built
+    from itself — but it splits at a power of two exactly as [Z.lor] does
+    ([lxor_div_pow2] / [lxor_mod_pow2]), so the same change of variables
+    applies verbatim with [interval_lxor] in the middle. *)
+Definition lxor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
+  let (i2, c2) := a2 in
+  let (i1, c1) := a1 in
+  let (r2, m2) := `c2 in
+  let (r1, m1) := `c1 in
+  let t := pow2_nat (lor_shift m2 m1) in
+  let c := Z.lxor (mod_positive r2 t (pow2_nat_pos (lor_shift m2 m1)))
+                  (mod_positive r1 t (pow2_nat_pos (lor_shift m2 m1))) in
+  (itv_scale t c (interval_lxor (itv_shiftr (lor_shift m2 m1) i2)
+                                (itv_shiftr (lor_shift m2 m1) i1)),
+   mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1))).
 
 (** * Z.rem. See [RemTheory.v]. *)
 

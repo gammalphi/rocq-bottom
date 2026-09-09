@@ -117,6 +117,20 @@ let zic_lnot = function
 let land_raw a2 a1 =
   zic_lnot (lor_raw (zic_lnot a2) (zic_lnot a1))
 
+(** val lxor_raw : t -> t -> t **)
+
+let lxor_raw a2 a1 =
+  let (i2, c2) = a2 in
+  let (i1, c1) = a1 in
+  let (r2, m2) = c2 in
+  let (r1, m1) = c1 in
+  let t0 = (fun k -> Z.shift_left Z.one k) (lor_shift m2 m1) in
+  let c = Z.logxor (Z.erem r2 t0) (Z.erem r1 t0) in
+  ((itv_scale t0 c
+     (interval_lxor (itv_shiftr (lor_shift m2 m1) i2)
+       (itv_shiftr (lor_shift m2 m1) i1))),
+  (c, t0))
+
 (** val const_block : t -> t -> (Z.t * Z.t) option **)
 
 let const_block a2 a1 =

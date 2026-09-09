@@ -27,10 +27,9 @@
    reduction is a fact about how the value was produced.
 
    STATUS. Implemented below: [const], [add], [sub], [mul], [land], [lor],
-   [shiftl], [shiftr], [quot], [rem], [eqb], [leb], [ltb]. Not yet written,
-   though the component transfer functions exist: [times]. Not written and with
-   no congruence component yet: [lxor]. The backward direction is entirely
-   absent. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
+   [lxor], [shiftl], [shiftr], [quot], [rem], [eqb], [leb], [ltb]. Not yet
+   written, though the component transfer functions exist: [times]. The
+   backward direction is entirely absent. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
    [APICheck.v] pin the domain to [NONEMPTY_ABSTRACT_LATTICE]. *)
 
 From Stdlib Require Import ZArith.
@@ -72,6 +71,13 @@ Lemma land_raw_nonempty (a2 a1 : rawzic) :
 Proof.
   exact: (NonEmpty.nonempty_lift_binary_sound rawzic nonempty_pred
             (fun a => iff_refl _) land_raw Z.land (Hsound:=land_raw_sound)).
+Qed.
+
+Lemma lxor_raw_nonempty (a2 a1 : rawzic) :
+  nonempty_pred a2 -> nonempty_pred a1 -> nonempty_pred (lxor_raw a2 a1).
+Proof.
+  exact: (NonEmpty.nonempty_lift_binary_sound rawzic nonempty_pred
+            (fun a => iff_refl _) lxor_raw Z.lxor (Hsound:=lxor_raw_sound)).
 Qed.
 
 (** * Forward (abstract) transfer functions. *)
@@ -154,6 +160,27 @@ Module Forward.
             (reduce_ne_cong_only_maximally_reduced (land_raw (`a) (`b))
                (reduce_ne_cong_only_eq _ (land_raw_itv_reduce_id (`a) (`b)))
                (land_raw_nonempty _ _ (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
+                                        (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
+
+  (** [Z.lxor] takes the same route and none of [Z.land]'s: De Morgan gives it
+      nothing, since [x ^ y] is not [Z.lnot] of anything built from itself. But
+      it splits at a power of two exactly as [Z.lor] does, so it is the same
+      change of variables with [interval_lxor] in the middle — one instance of
+      the generic [bitop_raw_sound] / [bitop_raw_itv_best_gen], not a separate
+      development.
+
+      Sound ([lxor_raw_sound]), best on the interval component when both moduli
+      are the same power of two ([lxor_raw_itv_best]), and never worse than any
+      sound interval answer for the unrestricted operands
+      ([lxor_raw_itv_refines]). Unlike [lor] and [land] it gains nothing from
+      the operands' *unequal* 2-adic valuations: a xor bit is known only where
+      both inputs are, so the result's known low run stops at the common
+      valuation. *)
+  Definition lxor (a b : non_empty) : non_empty :=
+    exist _ (reduce_ne_cong_only (lxor_raw (`a) (`b)))
+            (reduce_ne_cong_only_maximally_reduced (lxor_raw (`a) (`b))
+               (reduce_ne_cong_only_eq _ (lxor_raw_itv_reduce_id (`a) (`b)))
+               (lxor_raw_nonempty _ _ (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
                                         (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
 
   (** [Z.shiftl] / [Z.shiftr] as Rocq defines them — total, a negative count

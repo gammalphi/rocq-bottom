@@ -45,6 +45,11 @@ module Forward =
   let coq_land a b =
     reduce_ne_cong_only (land_raw a b)
 
+  (** val coq_lxor : non_empty -> non_empty -> non_empty **)
+
+  let coq_lxor a b =
+    reduce_ne_cong_only (lxor_raw a b)
+
   (** val shiftl : non_empty -> non_empty -> non_empty **)
 
   let shiftl a b =

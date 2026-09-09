@@ -40,6 +40,8 @@ val zic_lnot : t -> t
 
 val land_raw : t -> t -> t
 
+val lxor_raw : t -> t -> t
+
 val const_block : t -> t -> (Z.t * Z.t) option
 
 val narrow_divb : t -> t -> bool
