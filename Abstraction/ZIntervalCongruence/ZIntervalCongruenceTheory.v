@@ -1107,6 +1107,40 @@ Proof.
   by [].
 Qed.
 
+(** ** A reduced pair's finite bounds are members of its γ.
+
+    This is thanks to best-abstractions being non-empty.
+
+    ¬¬-stable in the conclusion for [itv_attained_low_witness] and
+    [count_min_witness_member] is; membership is decidable at every use. *)
+Lemma maximally_reduced_low_member {G : Prop} `{Stable G}
+      (a : rawzic) (lz : Z) :
+  MaximallyReduced (A:=rawzic) a -> fst (fst a) = WithTop.NotTop lz ->
+  (lz ∈ γ[rawzic] a -> G) -> G.
+Proof.
+  case: a => [[l h] c] Hmr /= Hl Hk.
+  have Ha : IsAlpha (A:=rawzic) ((l, h), c) (γ[rawzic] ((l, h), c))
+    by apply/is_alpha_iff_best_abstraction.
+  have [Hi _] := proj1 (rawzic_is_alpha_split (l, h) c _) Ha.
+  have Hne := rawzic_maximally_reduced_nonempty ((l, h), c) Hmr.
+  apply: (BoundAbstraction.itv_attained_low_witness l h _ Hi Hne) => Hat.
+  apply: Hk. move: Hat. by rewrite /BoundAbstraction.attained Hl.
+Qed.
+
+Lemma maximally_reduced_high_member {G : Prop} `{Stable G}
+      (a : rawzic) (hz : Z) :
+  MaximallyReduced (A:=rawzic) a -> snd (fst a) = WithTop.NotTop hz ->
+  (hz ∈ γ[rawzic] a -> G) -> G.
+Proof.
+  case: a => [[l h] c] Hmr /= Hh Hk.
+  have Ha : IsAlpha (A:=rawzic) ((l, h), c) (γ[rawzic] ((l, h), c))
+    by apply/is_alpha_iff_best_abstraction.
+  have [Hi _] := proj1 (rawzic_is_alpha_split (l, h) c _) Ha.
+  have Hne := rawzic_maximally_reduced_nonempty ((l, h), c) Hmr.
+  apply: (BoundAbstraction.itv_attained_high_witness l h _ Hi Hne) => Hat.
+  apply: Hk. move: Hat. by rewrite /BoundAbstraction.attained Hh.
+Qed.
+
 (** Membership predicate of [zic], read on the raw [rawzic] carrier.
     [MaximallyReduced] here is w.r.t. [rawzic], *not* [collapsbot_rawzic]:
     on the collapsed order every γ-empty element is maximally reduced
@@ -1229,6 +1263,12 @@ Proof. by case: a => [a0 p]. Qed.
 (** Non-emptiness comes free from maximal reduction. *)
 Lemma nb_nonempty (x : nbzic) : exists z, z ∈ γ[rawzic] (nb_car x).
 Proof. by case: x => [a0 m]; exact: (rawzic_maximally_reduced_nonempty a0 m). Qed.
+
+(** The carrier proof, read back: a [nbzic] is maximally reduced *as a raw
+    pair*, which is what the transfer functions that read a bound off the
+    interval ask of their operand. *)
+Lemma nb_maximally_reduced (x : nbzic) : MaximallyReduced (A:=rawzic) (nb_car x).
+Proof. by case: x => [a0 m]. Qed.
 
 (** ** The join, as a plain function.
 
