@@ -5,13 +5,13 @@
 
    STATUS: add / sub / mul (ComponentwiseTheory), rem (RemTheory),
    quot (QuotTheory), eqb / leb / ltb (CompareTheory),
-   lor / land (BitwiseTheory).
+   lor / land (BitwiseTheory), shiftl / shiftr (ShiftTheory).
 
    [quot_cong_unopt] is named for the [interval_quot_unopt] convention:
    an explicit dispatch written for provability, to be replaced later by
    an optimised form proved equal to it. *)
 
-From Stdlib Require Import ZArith Bool.
+From Stdlib Require Import ZArith Bool Lia.
 Require Import
   Primitives
   Abstraction AbstractLattice
@@ -414,3 +414,90 @@ Definition quot_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
 Definition quot_final (x y : nbzic) : zic :=
   reduce_zic (quot_raw (rd_car x) (rd_car y)).
 
+
+(** * Z.shiftl / Z.shiftr. See [ShiftTheory.v].
+
+    The congruence half of a shift is not componentwise: it needs an extreme
+    of the *count set*, which is an interval fact. These two witnesses read
+    it, and [cong_shiftl_at] / [cong_shiftr_at] do the arithmetic. *)
+
+(** The least element of the count set. On a maximally reduced operand
+    that is the interval's low bound. *)
+Definition count_min_witness (a1 : ZIntervalCongruence.t) : option Z :=
+  match fst (fst a1) with
+  | WithTop.Top => None
+  | WithTop.NotTop lz => Some lz
+  end.
+
+(** The greatest element, for the right shift: shifting further right is
+    what loses bits, so it is the *largest* count that fixes the answer. *)
+Definition count_max_witness (a1 : ZIntervalCongruence.t) : option Z :=
+  match snd (fst a1) with
+  | WithTop.Top => None
+  | WithTop.NotTop hz => Some hz
+  end.
+
+Lemma count_in_range (k : Z)
+      (H : ((0 <=? k) && (k <=? shiftl_alloc_limit)) = true) :
+  0 <= k <= shiftl_alloc_limit.
+Proof.
+  apply andb_prop in H. destruct H as [H1 H2].
+  apply Z.leb_le in H1. apply Z.leb_le in H2. lia.
+Qed.
+
+(** Result congruence of a left shift. The count's minimum is what the rule
+    needs; a count that may be negative is a right shift and is answered ⊤,
+    the test being on the witness rather than on the interval bound —
+    cheaper, and sharper, since a class may have no point between a negative
+    bound and zero.
+
+    The two ranges are tested separately, because out of range each degrades
+    rather than tops, as an interval bound does. Only the inner branch — [k]
+    and the count modulus both in range — is α-complete; the two others are
+    sound only ([cong_shiftl_at_coarse] weakens the count modulus to 1,
+    [cong_shiftl_gcd] drops the shift entirely). Nested branches rather than
+    a [cap] inside the argument: that keeps the α-complete branch the same
+    term it would be without any of this, so its proof takes no rewrite
+    under a proof argument. *)
+Definition shiftl_cong (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
+  match count_min_witness a1 with
+  | None => top_cong
+  | Some k =>
+      match Sumbool.sumbool_of_bool
+              ((0 <=? k) && (k <=? shiftl_alloc_limit)) with
+      | left Hk =>
+          match Sumbool.sumbool_of_bool
+                  (snd (` (snd a1)) <=? shiftl_alloc_limit) with
+          | left Hm =>
+              cong_shiftl_at (snd a2) k (snd (` (snd a1)))
+                (count_in_range _ Hk)
+                (conj (proj2_sig (snd a1)) (proj1 (Z.leb_le _ _) Hm))
+          | right _ => cong_shiftl_at_coarse (snd a2) k (count_in_range _ Hk)
+          end
+      | right _ =>
+          if 0 <=? k then cong_shiftl_gcd (snd a2) else top_cong
+      end
+  end.
+
+(** Result congruence of a right shift, where the two exact regimes are one
+    computation at two counts: a singleton count ([k = h]), and a class
+    containing zero, whose shifted classes are nested and so collapse onto
+    the one at the largest count. Everything else is ⊤. *)
+Definition shiftr_cong (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
+  match count_min_witness a1, count_max_witness a1 with
+  | Some k, Some h =>
+      match Sumbool.sumbool_of_bool ((0 <=? h) && (h <=? shiftl_alloc_limit)) with
+      | left Hh =>
+          if (0 <=? k) && ((k =? h) || ZCongruence.gammab (snd a2) 0)
+          then cong_shiftr_at (snd a2) h (count_in_range h Hh)
+          else top_cong
+      | right _ => top_cong
+      end
+  | _, _ => top_cong
+  end.
+
+Definition shiftl_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
+  (interval_shiftl_capped (fst a2) (fst a1), shiftl_cong a2 a1).
+
+Definition shiftr_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
+  (interval_shiftr_capped (fst a2) (fst a1), shiftr_cong a2 a1).
