@@ -41,6 +41,7 @@ Require Import ssreflect ssrbool.
 Require Import
   base Abstraction AbstractLattice
   AbstractionCombination
+  Primitives
   ZInterval ZIntervalTheory ZCongruence ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory
   ZTheory
@@ -439,38 +440,41 @@ Proof.
   case: a2 => [i2 [[r2 m2] Hm2ge]].
   rewrite /const_residue /=.
   case Hsg: (ZInterval.is_singleton (fst a1)) => [n|] //.
-  case Hguard: ((n =? 0) || negb (m2 mod Z.abs n =? 0)) => //.
-  move: Hguard
-    => /Bool.orb_false_iff [/Z.eqb_neq Hn0 /Bool.negb_false_iff /Z.eqb_eq Hdiv].
-  have HN : 0 < Z.abs n by lia.
-  have [j Hj] := proj1 (Zmod_divides m2 (Z.abs n) ltac:(lia)) Hdiv.
-  have HNdvd : (Z.abs n | m2) by rewrite Hj; apply Z.divide_factor_l.
-  case Hnn: (itv_positive_or_zerob i2).
-  - move=> [= <-]. exists n.
-    split; first exact: Hn0.
-    split; first exact: is_singleton_sound a1 n Hsg.
-    move=> c2 [Hc2i Hc2g].
-    unfold_set in Hc2g.
-    have Hc2nn : 0 <= c2 := itv_positive_or_zerob_spec i2 c2 Hnn Hc2i.
-    have [k Hk] : exists k, c2 - r2 = k * Z.abs n
-      := Z.divide_trans _ _ _ HNdvd Hc2g.
-    rewrite -(Z_rem_abs_r c2 n).
-    rewrite (Zrem_Zmod_pos c2 (Z.abs n) Hc2nn HN).
-    have -> : c2 = r2 + k * Z.abs n by lia.
-    exact: Z_mod_plus_full.
-  - case Hnp: (itv_negative_or_zerob i2) => // [= <-]. exists n.
-    split; first exact: Hn0.
-    split; first exact: is_singleton_sound a1 n Hsg.
-    move=> c2 [Hc2i Hc2g].
-    unfold_set in Hc2g.
-    have Hc2np : c2 <= 0 := itv_negative_or_zerob_spec i2 c2 Hnp Hc2i.
-    have [k Hk] : exists k, c2 - r2 = k * Z.abs n
-      := Z.divide_trans _ _ _ HNdvd Hc2g.
-    rewrite -(Z.opp_involutive c2) (Z.rem_opp_l _ _ Hn0).
-    rewrite -(Z_rem_abs_r (- c2) n).
-    rewrite (Zrem_Zmod_pos (- c2) (Z.abs n) ltac:(lia) HN).
-    have -> : - c2 = - r2 + (- k) * Z.abs n by lia.
-    by rewrite Z_mod_plus_full.
+  case: (Z.eq_dec n 0) => [Hn0|Hn].
+  - by rewrite /=.
+  - case Hguard: (negb (divisible m2 (Z.abs n)
+                                 (not_eq_sym (Z.lt_neq 0 (Z.abs n) (proj2 (Z.abs_pos n) Hn))))) => //.
+    move: Hguard
+      => /Bool.negb_false_iff /Z.eqb_eq Hdiv.
+    have HN : 0 < Z.abs n by apply (proj2 (Z.abs_pos n) Hn).
+    have [j Hj] := proj1 (Zmod_divides m2 (Z.abs n) ltac:(lia)) Hdiv.
+    have HNdvd : (Z.abs n | m2) by rewrite Hj; apply Z.divide_factor_l.
+    case Hnn: (itv_positive_or_zerob i2).
+    + move=> [= <-]. exists n.
+      split; first exact: Hn.
+      split; first exact: is_singleton_sound a1 n Hsg.
+      move=> c2 [Hc2i Hc2g].
+      unfold_set in Hc2g.
+      have Hc2nn : 0 <= c2 := itv_positive_or_zerob_spec i2 c2 Hnn Hc2i.
+      have [k Hk] : exists k, c2 - r2 = k * Z.abs n
+        := Z.divide_trans _ _ _ HNdvd Hc2g.
+      rewrite -(Z_rem_abs_r c2 n).
+      rewrite (Zrem_Zmod_pos c2 (Z.abs n) Hc2nn HN).
+      have -> : c2 = r2 + k * Z.abs n by lia.
+      exact: Z_mod_plus_full.
+    + case Hnp: (itv_negative_or_zerob i2) => // [= <-]. exists n.
+      split; first exact: Hn.
+      split; first exact: is_singleton_sound a1 n Hsg.
+      move=> c2 [Hc2i Hc2g].
+      unfold_set in Hc2g.
+      have Hc2np : c2 <= 0 := itv_negative_or_zerob_spec i2 c2 Hnp Hc2i.
+      have [k Hk] : exists k, c2 - r2 = k * Z.abs n
+        := Z.divide_trans _ _ _ HNdvd Hc2g.
+      rewrite -(Z.opp_involutive c2) (Z.rem_opp_l _ _ Hn).
+      rewrite -(Z_rem_abs_r (- c2) n).
+      rewrite (Zrem_Zmod_pos (- c2) (Z.abs n) ltac:(lia) HN).
+      have -> : - c2 = - r2 + (- k) * Z.abs n by lia.
+      by rewrite Z_mod_plus_full.
 Qed.
 
 (** On a [const_residue] input the collecting set is exactly the

@@ -242,12 +242,18 @@ Definition itv_negative_or_zerob (i : interval) : bool :=
 Definition const_residue (a2 a1 : ZIntervalCongruence.t) : option Z :=
   match ZInterval.is_singleton (fst a1) with
   | Some n =>
-      if (n =? 0) || negb (snd (proj1_sig (snd a2)) mod Z.abs n =? 0) then None
-      else if itv_positive_or_zerob (fst a2)
-      then Some (fst (proj1_sig (snd a2)) mod Z.abs n)
-      else if itv_negative_or_zerob (fst a2)
-      then Some (- ((- fst (proj1_sig (snd a2))) mod Z.abs n))
-      else None
+      match Z.eq_dec n 0 with
+      | left _ => None
+      | right Hn =>
+          let Hnz : 0 < Z.abs n := proj2 (Z.abs_pos n) Hn in
+          if negb (divisible (snd (proj1_sig (snd a2))) (Z.abs n)
+                             (not_eq_sym (Z.lt_neq 0 (Z.abs n) Hnz))) then None
+          else if itv_positive_or_zerob (fst a2)
+          then Some (mod_positive (fst (proj1_sig (snd a2))) (Z.abs n) Hnz)
+          else if itv_negative_or_zerob (fst a2)
+          then Some (- (mod_positive (- fst (proj1_sig (snd a2))) (Z.abs n) Hnz))
+          else None
+      end
   | None => None
   end.
 
@@ -399,7 +405,7 @@ Definition quot_cong_unopt (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
       match Z.eq_dec d 0 with
       | left _ => quot_cong (snd a2) (snd a1)
       | right Hd =>
-          if negb (snd (proj1_sig (snd a2)) mod d =? 0)
+          if negb (divisible (snd (proj1_sig (snd a2))) d Hd)
           then quot_cong (snd a2) (snd a1)
           else mk_cong (quot_non_zero b d Hd)
                  (modulus_quot (snd (proj1_sig (snd a2))) d Hd)

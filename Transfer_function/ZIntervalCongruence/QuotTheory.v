@@ -54,6 +54,7 @@ Require Import ssreflect ssrbool ssrfun.
 Require Import
   base Abstraction AbstractLattice
   AbstractionCombination
+  Primitives
   ZInterval ZIntervalTheory ZCongruence ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory
   ZTheory
@@ -892,7 +893,7 @@ Proof.
   rewrite /quot_cong_unopt Hsing Hwit.
   case: (Z.eq_dec d 0) => [Hd0|Hd'].
   - by move: Hd; rewrite Hd0.
-  - rewrite Hm0 /=.
+  - rewrite /divisible Hm0 /=.
     exact: cong_quot_const_sign_alpha_complete b (snd (proj1_sig (snd a2))) d
              (proj2_sig (snd a2)) Hd'
              (γ[rawzic] a2) (γ[rawzic] a1)
@@ -968,11 +969,11 @@ Proof.
     rewrite /quot_cong_unopt Hsing Hwit.
     case: (Z.eq_dec d 0) => [Hd0|Hd].
     exact: Hfallback.
-    case Hmod : (negb (snd (proj1_sig (snd (rd_car x))) mod d =? 0)).
+    case Hmod : (negb (divisible (snd (proj1_sig (snd (rd_car x)))) d Hd)).
     exact: Hfallback.
     have Hmod0 : snd (proj1_sig (snd (rd_car x))) mod d = 0.
     apply/Z.eqb_eq.
-    move: Hmod; rewrite /negb;
+    move: Hmod; rewrite /negb /divisible;
       case: (snd (proj1_sig (snd (rd_car x))) mod d =? 0) => //.
     have [Hbmem Hsign] := dividend_witness_spec (rd_car x) b c2
                             (nb_maximally_reduced x) Hc2 Hwit.
