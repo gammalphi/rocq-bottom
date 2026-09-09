@@ -81,6 +81,30 @@ Lemma bits_high (W : nat) (x n : Z) :
   0 <= x < 2 ^ Z.of_nat W -> Z.of_nat W <= n -> Z.testbit x n = false.
 Proof. move=> Hx Hn; apply: (bits_above_window (Z.of_nat W)) => //; lia. Qed.
 
+(** [2^a − 1] divides [2^b − 1] whenever [a] divides [b]. The shift
+    transfer functions read the modulus of a count class off this: the
+    exponents' divisibility is what survives into the moduli.
+
+    [x − 1 | x^q − 1] is the general fact, and [2^b = (2^a)^q] specialises
+    it; both directions of the equality need [0 <= a]. *)
+Lemma pow_sub_1_divide (x q : Z) : 0 <= q -> (x - 1 | x ^ q - 1).
+Proof.
+  move: q. apply: natlike_ind => [|n Hn [c IH]].
+  - rewrite Z.pow_0_r Z.sub_diag. exact: Z.divide_0_r.
+  - exists (x * c + 1). rewrite Z.pow_succ_r //. lia.
+Qed.
+
+Lemma pow2_ones_divide (a b : Z) :
+  0 <= a -> 0 <= b -> (a | b) -> (2 ^ a - 1 | 2 ^ b - 1).
+Proof.
+  move=> Ha Hb [q Hq].
+  case: (Z.eq_dec a 0) => [Ha0|Ha0].
+  - have -> : b = 0 by rewrite Hq Ha0; lia.
+    by rewrite Ha0 Z.pow_0_r Z.sub_diag; exact: Z.divide_0_r.
+  - have Hq0 : 0 <= q by nia.
+    have -> : 2 ^ b = (2 ^ a) ^ q by rewrite Hq Z.mul_comm Z.pow_mul_r.
+    exact: pow_sub_1_divide.
+Qed.
 (** * Divisibility and gcd. *)
 
 (** Cancelling a known factor against an unknown modulus: [m] divides
