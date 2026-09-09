@@ -168,7 +168,8 @@ Definition lor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (r2, m2) := `c2 in
   let (r1, m1) := `c1 in
   let t := pow2_nat (lor_shift m2 m1) in
-  let c := Z.lor (r2 mod t) (r1 mod t) in
+  let c := Z.lor (mod_positive r2 t (pow2_nat_pos (lor_shift m2 m1)))
+                 (mod_positive r1 t (pow2_nat_pos (lor_shift m2 m1))) in
   (itv_scale t c (interval_lor (itv_shiftr t i2) (itv_shiftr t i1)),
    mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1))).
 

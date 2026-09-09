@@ -231,6 +231,7 @@ Section Lor_sound.
     have Hk : 0 <= Z.of_nat (lor_shift m2 m1) := Nat2Z.is_nonneg _.
     have Ht := lor_shift_pos m2 m1.
     set t := pow2_nat (lor_shift m2 m1) in Ht *.
+    rewrite /mod_positive.
     set c := Z.lor (r2 mod t) (r1 mod t).
     have Hm2 : d2 mod t = r2 mod t
       by apply: (cong_mod_const r2 m2 Hm2ge) => //; exact: lor_shift_divides_l.
