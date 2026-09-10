@@ -98,6 +98,220 @@ Lemma bits_high (W : nat) (x n : Z) :
   0 <= x < 2 ^ Z.of_nat W -> Z.of_nat W <= n -> Z.testbit x n = false.
 Proof. move=> Hx Hn; apply: (bits_above_window (Z.of_nat W)) => //; lia. Qed.
 
+(** * The lowest set bit.
+
+    [low_mask m = m & -m] keeps [m]'s lowest set bit and clears the rest, so
+    for [0 < m] it is the largest power of two dividing [m] — obtained without
+    scanning for it. What is proved here is the recursion that identity
+    encodes: on an odd argument the answer is [1] ([low_mask_odd]), and a
+    factor of two passes through [Z.land] on both operands at once
+    ([low_mask_double]). The exponent is [trailing_zeros_positive], and
+    [trailing_zeros_positive_E] below is the two put together. *)
+
+Lemma bits_one (i : Z) : 0 <= i -> Z.testbit 1 i = (i =? 0).
+Proof.
+  move=> Hi. case: (Z.eq_dec i 0) => [->//|Hne].
+  rewrite Z.bits_above_log2 //=; first lia.
+  by symmetry; apply/Z.eqb_neq.
+Qed.
+
+(** Clearing bit [0] of an odd number leaves every other bit alone. *)
+Lemma testbit_pred_odd (q n : Z) : Z.odd q = true -> 0 <= n ->
+  Z.testbit (Z.pred q) (Z.succ n) = Z.testbit q (Z.succ n).
+Proof.
+  move=> Hq Hn.
+  have Hd : q = 2 * Z.div2 q + 1 by have := Z.div2_odd q; rewrite Hq /=; lia.
+  have Hp : Z.pred q = 2 * Z.div2 q by lia.
+  by rewrite Hp {2}Hd Z.testbit_even_succ // Z.testbit_odd_succ.
+Qed.
+
+Lemma land_opp_odd (q : Z) : Z.odd q = true -> Z.land q (- q) = 1.
+Proof.
+  move=> Hq. apply: Z.bits_inj' => i Hi.
+  rewrite Z.land_spec (Z.bits_opp _ _ Hi) (bits_one i Hi).
+  case: (Z.eq_dec i 0) => [->|Hne].
+  - by rewrite !Z.bit0_odd Z.odd_pred -Z.negb_odd Hq.
+  - have -> : (i =? 0) = false by apply/Z.eqb_neq.
+    rewrite -(Z.succ_pred i) (testbit_pred_odd q (Z.pred i) Hq ltac:(lia)).
+    by case: (Z.testbit q (Z.succ (Z.pred i))).
+Qed.
+
+Lemma land_double (a b : Z) : Z.land (2 * a) (2 * b) = 2 * Z.land a b.
+Proof.
+  have H : forall x : Z, 2 * x = Z.shiftl x 1
+    by move=> x; rewrite Z.shiftl_mul_pow2 //; lia.
+  by rewrite !H Z.shiftl_land.
+Qed.
+
+Lemma low_mask_double (m : Z) : low_mask (2 * m) = 2 * low_mask m.
+Proof.
+  rewrite /low_mask. have -> : - (2 * m) = 2 * (- m) by lia.
+  exact: land_double.
+Qed.
+
+Lemma low_mask_odd (m : Z) : Z.odd m = true -> low_mask m = 1.
+Proof. exact: land_opp_odd. Qed.
+
+(** The recursion, run. Fuel rather than well-founded recursion because the
+    descent is the odd/even one and [Z.log2] already bounds it. *)
+Lemma low_mask_pow2_fuel (n : nat) : forall m : Z,
+  0 < m -> Z.log2 m < Z.of_nat n ->
+  exists k : nat, low_mask m = pow2_nat k /\ (pow2_nat k | m)
+                  /\ ~ (pow2_nat (S k) | m).
+Proof.
+  elim: n => [|k IH] m Hm Hlog; first by have := Z.log2_nonneg m; cbn in Hlog; lia.
+  case E: (Z.even m); last first.
+  - exists 0%nat. rewrite /pow2_nat Z.pow_0_r.
+    split; first by apply: low_mask_odd; rewrite -Z.negb_even E.
+    split; first exact: Z.divide_1_l.
+    rewrite -/(pow2_nat 1) /pow2_nat /= => -[q Hq].
+    have : Z.even m = true by apply/Z.even_spec; exists q; lia.
+    by rewrite E.
+  - have Hd : m = 2 * Z.div2 m
+      by have := Z.div2_odd m; rewrite -Z.negb_even E /=; lia.
+    have Hpos : 0 < Z.div2 m by lia.
+    have Hbound : Z.log2 (Z.div2 m) < Z.of_nat k.
+    { have := Z.log2_double (Z.div2 m) Hpos. rewrite -Hd.
+      rewrite Nat2Z.inj_succ in Hlog. lia. }
+    have [j [Hj [Hdvd Hmax]]] := IH (Z.div2 m) Hpos Hbound.
+    exists (S j). rewrite pow2_nat_S. split; first by rewrite {1}Hd low_mask_double Hj.
+    split; first by case: Hdvd => [q Hq]; exists q; lia.
+    move=> [q Hq]. apply: Hmax. exists q.
+    move: Hq. rewrite pow2_nat_S {1}Hd. lia.
+Qed.
+
+(** [low_mask m] is not merely *a* power of two dividing [m], it is the
+    largest; the maximality is what an introduction rule needs. *)
+Lemma low_mask_pow2 (m : Z) : 0 < m ->
+  exists k : nat, low_mask m = pow2_nat k /\ (pow2_nat k | m)
+                  /\ ~ (pow2_nat (S k) | m).
+Proof.
+  move=> Hm.
+  have Hb : Z.log2 m < Z.of_nat (S (Z.to_nat (Z.log2 m))).
+  { have Hid : Z.of_nat (Z.to_nat (Z.log2 m)) = Z.log2 m
+      by exact: (Z2Nat.id _ (Z.log2_nonneg m)).
+    rewrite Nat2Z.inj_succ Hid. lia. }
+  exact: (low_mask_pow2_fuel (S (Z.to_nat (Z.log2 m)))).
+Qed.
+
+Lemma low_mask_pos (m : Z) : 0 < m -> 0 < low_mask m.
+Proof. by move=> /low_mask_pow2 [k [-> _]]; exact: pow2_nat_pos. Qed.
+
+Lemma low_mask_divides (m : Z) : 0 < m -> (low_mask m | m).
+Proof. by move=> /low_mask_pow2 [k [-> [Hdvd _]]]. Qed.
+
+(** A power of two is its own lowest set bit — the fixed point the
+    [pow2_nat]-modulus fragment lands on. *)
+Lemma low_mask_pow2_id (k : nat) : low_mask (pow2_nat k) = pow2_nat k.
+Proof.
+  elim: k => [|k IH]; first by apply: low_mask_odd.
+  by rewrite pow2_nat_S low_mask_double IH.
+Qed.
+
+(** [trailing_zeros_positive] names that exponent, and this is the view its
+    callers reason through: the [Z.log2] its body is written with never has to
+    be unfolded again. *)
+Lemma trailing_zeros_positive_E (m : Z) (Hm : 0 < m) :
+  pow2_nat (trailing_zeros_positive m Hm) = low_mask m.
+Proof.
+  have [k [Hk _]] := low_mask_pow2 m Hm.
+  rewrite /trailing_zeros_positive Hk /pow2_nat.
+  by rewrite (Z.log2_pow2 (Z.of_nat k) (Nat2Z.is_nonneg k)) Nat2Z.id.
+Qed.
+
+Lemma trailing_zeros_positive_pow2 (k : nat) (H : 0 < pow2_nat k) :
+  trailing_zeros_positive (pow2_nat k) H = k.
+Proof.
+  rewrite /trailing_zeros_positive low_mask_pow2_id /pow2_nat.
+  by rewrite (Z.log2_pow2 (Z.of_nat k) (Nat2Z.is_nonneg k)) Nat2Z.id.
+Qed.
+
+Lemma pow2_nat_add (a b : nat) : pow2_nat (a + b) = pow2_nat a * pow2_nat b.
+Proof.
+  have H := Z.pow_add_r 2 (Z.of_nat a) (Z.of_nat b) ltac:(lia) ltac:(lia).
+  rewrite /pow2_nat Nat2Z.inj_add. exact: H.
+Qed.
+
+Lemma pow2_nat_dvd_iff_le (a b : nat) :
+  (pow2_nat a | pow2_nat b) <-> (a <= b)%nat.
+Proof.
+  split=> [Hdvd|Hle].
+  - case: (Nat.le_gt_cases a b) => // Hgt. exfalso.
+    have Hle' : pow2_nat a <= pow2_nat b
+      by apply: Z.divide_pos_le; [exact: pow2_nat_pos | exact: Hdvd].
+    have : pow2_nat b < pow2_nat a
+      by rewrite /pow2_nat; apply: Z.pow_lt_mono_r; lia.
+    lia.
+  - exists (2 ^ (Z.of_nat b - Z.of_nat a)).
+    rewrite /pow2_nat -Z.pow_add_r; try lia.
+    by have -> : Z.of_nat b - Z.of_nat a + Z.of_nat a = Z.of_nat b by lia.
+Qed.
+
+(** The reason the mask below needs no case split on the modulus: [2^p]
+    divides [m] exactly when it divides [m]'s lowest set bit — at [m = 0]
+    because both sides are vacuous, and above it by maximality. *)
+Lemma pow2_dvd_low_mask (m : Z) (p : nat) : 0 <= m ->
+  (pow2_nat p | m) <-> (pow2_nat p | low_mask m).
+Proof.
+  move=> Hm. case: (Z.eq_dec m 0) => [->|Hne].
+  - by rewrite /low_mask /=; split=> _; exact: Z.divide_0_r.
+  - have Hpos : 0 < m by lia.
+    have [k [Hk [Hdvd Hmax]]] := low_mask_pow2 m Hpos.
+    rewrite Hk. split=> [Hp|Hp]; last exact: (Z.divide_trans _ _ _ Hp Hdvd).
+    apply/pow2_nat_dvd_iff_le. case: (Nat.le_gt_cases p k) => // Hgt.
+    exfalso. apply: Hmax.
+    apply: (Z.divide_trans _ (pow2_nat p) _) => //.
+    by apply/pow2_nat_dvd_iff_le; lia.
+Qed.
+
+(** [m] factored at its lowest set bit. That the cofactor is odd *is*
+    [low_mask]'s maximality, restated in the form a witness wants: [2^k·q]
+    with [q] odd means [2^i·q] is a multiple of [m] for every [i >= k], and
+    an odd multiple of [2^i] flips bit [i]. *)
+Lemma low_mask_odd_cofactor (m : Z) : 0 < m ->
+  exists (k : nat) (q : Z),
+    low_mask m = pow2_nat k /\ m = pow2_nat k * q /\ Z.odd q = true.
+Proof.
+  move=> Hm. have [k [Hk [[q Hq] Hmax]]] := low_mask_pow2 m Hm.
+  exists k, q. split=> //. split; first by rewrite Hq; ring.
+  case Eo: (Z.odd q) => //. exfalso. apply: Hmax.
+  have [t Ht] : Z.Even q by apply/Z.even_spec; rewrite -Z.negb_odd Eo.
+  by exists t; rewrite pow2_nat_S Hq Ht; ring.
+Qed.
+
+Lemma testbit_add_pow2_odd (r q : Z) (i : nat) : Z.odd q = true ->
+  testbit_nat (r + pow2_nat i * q) i = negb (testbit_nat r i).
+Proof.
+  move=> Hq.
+  have Hnn : 0 <= Z.of_nat i by lia.
+  have Hne : 2 ^ Z.of_nat i <> 0 by have := pow2_nat_pos i; rewrite /pow2_nat; lia.
+  have Hsr : forall x : Z, Z.testbit x (Z.of_nat i) = Z.odd (x / 2 ^ Z.of_nat i)
+    by move=> x; rewrite Z.testbit_odd (Z.shiftr_div_pow2 x _ Hnn).
+  rewrite /testbit_nat !Hsr.
+  have -> : r + pow2_nat i * q = r + q * 2 ^ Z.of_nat i by rewrite /pow2_nat; ring.
+  rewrite (Z.div_add r q _ Hne) Z.odd_add Hq.
+  by case: (Z.odd (r / 2 ^ Z.of_nat i)).
+Qed.
+
+(** The mask [Z.pred (low_mask m)] read bit by bit: bit [p] is set exactly
+    when [m] is a multiple of [2^(p+1)], i.e. when a class modulo [m] pins
+    bit [p] of its members. Uniform in [m >= 0]: at [m = 0] the mask is [-1]
+    and every bit is pinned, which is right — the class is a singleton. *)
+Lemma testbit_pred_low_mask (m : Z) (p : nat) : 0 <= m ->
+  testbit_nat (Z.pred (low_mask m)) p = true <-> (pow2_nat (S p) | m).
+Proof.
+  move=> Hm. case: (Z.eq_dec m 0) => [->|Hne].
+  - rewrite /low_mask /= /testbit_nat.
+    split=> _; [exact: Z.divide_0_r | by rewrite Z.bits_m1; lia].
+  - have Hpos : 0 < m by lia.
+    have [k [Hk _]] := low_mask_pow2 m Hpos.
+    rewrite Hk -/(ones_nat k) /testbit_nat ones_nat_ones.
+    rewrite Z.testbit_ones_nonneg; [lia|lia|].
+    rewrite (pow2_dvd_low_mask m (S p) Hm) Hk pow2_nat_dvd_iff_le.
+    split=> [/Z.ltb_lt|H]; first lia.
+    by apply/Z.ltb_lt; lia.
+Qed.
+
 (** [2^a − 1] divides [2^b − 1] whenever [a] divides [b]. The shift
     transfer functions read the modulus of a count class off this: the
     exponents' divisibility is what survives into the moduli.

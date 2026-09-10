@@ -124,6 +124,11 @@ Extraction Inline Primitives.ones_nat.
     whose shift *is* realized. *)
 Extraction Inline Primitives.ones_capped.
 
+(** [Primitives.low_mask] likewise: [Z.land m (Z.opp m)], both realized. It is
+    the only Rocq-level definition in the trailing-mask path, so inlining it
+    keeps the extraction from emitting a [Primitives] module of its own. *)
+Extraction Inline Primitives.low_mask.
+
 (** [sumbool_of_bool] carries [ZIntervalCongruenceAPI.to_non_empty]'s branch
     equation, which erases; inlining it leaves a plain [if]. *)
 Extraction Inline Sumbool.sumbool_of_bool.

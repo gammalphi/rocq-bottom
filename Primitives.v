@@ -33,6 +33,21 @@ Definition ones_nat (k : nat) : Z := Z.pred (pow2_nat k).
 Lemma ones_nat_ones (k : nat) : ones_nat k = Z.ones (Z.of_nat k).
 Proof. unfold ones_nat, pow2_nat. rewrite Z.ones_equiv. reflexivity. Qed.
 
+(** [m]'s lowest set bit, with every other bit cleared: [m & -m]. For [0 < m]
+    that is the largest power of two dividing [m]; for [m = 0] it is [0].
+    Total, and both [Z.land] and [Z.opp] are extracted, so it needs no
+    extraction of its own, only an [Extraction Inline] ([extract.v]). *)
+Definition low_mask (m : Z) : Z := Z.land m (Z.opp m).
+
+(** [m]'s 2-adic valuation: the number of trailing zero bits, i.e. the
+    exponent of [low_mask m]. zarith answers [max_int] at [0], so 
+    we add the [> 0] precondition. We return an [nat] as this is the typed
+    used for bit indices. *)
+Definition trailing_zeros_positive (m : Z) (Hm : 0 < m) : nat :=
+  Z.to_nat (Z.log2 (low_mask m)).
+
+Arguments trailing_zeros_positive : simpl never.
+
 (** * [Z.log2] *)
 
 Definition log2_positive (x : Z) (Hx : 0 < x) : Z := Z.log2 x.

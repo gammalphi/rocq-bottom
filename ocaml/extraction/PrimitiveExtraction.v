@@ -210,6 +210,9 @@ Extract Inlined Constant shiftr_nat => "(fun x k -> Z.shift_right x k)".
 Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)".
 Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
 Extract Inlined Constant log2_nat_positive => "Z.log2".
+(** [Z.trailing_zeros] is [max_int] at [0], which is why the argument carries
+    [0 < m]; the count is an [int] on both sides. *)
+Extract Inlined Constant trailing_zeros_positive => "Z.trailing_zeros".
 Remark pow2_nat_shiftl (k : nat) : pow2_nat k = Z.shiftl 1 (Z.of_nat k).
 Proof.
   unfold pow2_nat.
