@@ -98,15 +98,31 @@ Lemma bits_high (W : nat) (x n : Z) :
   0 <= x < 2 ^ Z.of_nat W -> Z.of_nat W <= n -> Z.testbit x n = false.
 Proof. move=> Hx Hn; apply: (bits_above_window (Z.of_nat W)) => //; lia. Qed.
 
-(** * The lowest set bit.
+(** * Bit-twiddling: identities on the individual bits.
 
-    [low_mask m = m & -m] keeps [m]'s lowest set bit and clears the rest, so
-    for [0 < m] it is the largest power of two dividing [m] — obtained without
-    scanning for it. What is proved here is the recursion that identity
-    encodes: on an odd argument the answer is [1] ([low_mask_odd]), and a
-    factor of two passes through [Z.land] on both operands at once
-    ([low_mask_double]). The exponent is [trailing_zeros_positive], and
-    [trailing_zeros_positive_E] below is the two put together. *)
+    [Z]'s logical and shift operations redistribute over each other,
+    independently of any abstraction, so these live here where both the
+    abstraction and the transfer-function sides can reach them. The transfer
+    copies that predate this section are being folded back in.
+
+    The boolean reading of [Z.lnot] — two's-complement negate, [−x−1] — opens
+    the section. [Z.lnot] enters a copy of [BinInt]'s low-level definition if
+    used bare in extracted code, so every extracted use must go through the
+    named primitive; this is the lemma identities are proved against for the
+    [Z.lnot] conjugation, as [Zlnot_alt]
+    ([Transfer_function/ZInterval/BitwiseTheory.v]) is on that side. *)
+
+Lemma zlnot_alt (x : Z) : Z.lnot x = - x - 1.
+Proof. have := Z.add_lnot_diag x. lia. Qed.
+
+(** The centrepiece is [low_mask m = m & -m], which keeps [m]'s lowest set bit
+    and clears the rest, so for [0 < m] it is the largest power of two dividing
+    [m] — obtained without scanning for it. What is proved here is the
+    recursion that identity encodes: on an odd argument the answer is [1]
+    ([low_mask_odd]), and a factor of two passes through [Z.land] on both
+    operands at once ([low_mask_double]). The exponent is
+    [trailing_zeros_positive], and [trailing_zeros_positive_E] below is the two
+    put together. *)
 
 Lemma bits_one (i : Z) : 0 <= i -> Z.testbit 1 i = (i =? 0).
 Proof.
