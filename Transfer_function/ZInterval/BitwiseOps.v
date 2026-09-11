@@ -431,6 +431,32 @@ Definition bitw_interval
     (if lo then WithTop.Top else WithTop.NotTop (min_fin W a b c d),
      if hi then WithTop.Top else WithTop.NotTop (max_fin W a b c d)).
 
+(** The same assembly over a core that returns *both* extremes from one run.
+    [split_quadrant]'s single-bound shape above is what lets [bitw_interval]
+    skip the component it is about to replace by [Top]; a core that computes
+    the pair anyway — the digit DP of
+    [Transfer_function/ZIntervalKnownBits/BitopForwardOps.v] — gains nothing
+    from that skip and pays twice for it, so it gets this one instead. The
+    doubly-[Top] fast path is unchanged: neither variant calls [bitw_exp]
+    there. *)
+Definition bitw_interval_pair
+           (pair_fin : nat -> Z -> Z -> Z -> Z -> Z * Z)
+           (low_top high_top : interval -> interval -> bool)
+           (i2 i1 : interval) : interval :=
+  let lo := low_top i2 i1 in
+  let hi := high_top i2 i1 in
+  if (lo && hi)%bool then ZInterval.itv_top
+  else
+    let p := bitw_exp i2 i1 in
+    let W := (p + 2)%nat in
+    let a := trunc_lo p (fst i2) in
+    let b := trunc_hi p (snd i2) in
+    let c := trunc_lo p (fst i1) in
+    let d := trunc_hi p (snd i1) in
+    let (m, M) := pair_fin W a b c d in
+    (if lo then WithTop.Top else WithTop.NotTop m,
+     if hi then WithTop.Top else WithTop.NotTop M).
+
 Definition bound_topb (x : WithTop.with_top Z) : bool :=
   match x with WithTop.Top => true | WithTop.NotTop _ => false end.
 
