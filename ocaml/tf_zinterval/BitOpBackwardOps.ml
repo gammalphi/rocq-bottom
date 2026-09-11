@@ -1,4 +1,5 @@
 open AbstractionCombination
+open BitAutomatonOps
 open BitwiseOps
 open ZInterval
 
@@ -53,19 +54,6 @@ let flags_eqb s1 s2 =
         ((=) s1.f1_hi s2.f1_hi))
       ((=) s1.f0_lo s2.f0_lo))
     ((=) s1.f0_hi s2.f0_hi)
-
-(** val one_step :
-    bool -> bool -> bool -> bool -> bool -> (bool * bool) option **)
-
-let one_step el eh lb hb b =
-  if (||) ((&&) ((&&) el (not b)) lb) ((&&) ((&&) eh b) (not hb))
-  then None
-  else Some (((&&) el ((=) lb b)), ((&&) eh ((=) hb b)))
-
-(** val digit_ok : bool -> bool -> bool -> bool **)
-
-let digit_ok may mst b =
-  (&&) ((||) may (not b)) ((||) b (not mst))
 
 (** val three_step :
     (bool -> bool -> bool) -> coq_BitFlags -> coq_BitDigits -> bool -> bool

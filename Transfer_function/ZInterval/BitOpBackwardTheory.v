@@ -82,22 +82,15 @@ Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.BitOpBackwardOps.
 Require Import Transfer_function.ZInterval.BitwiseOps.
 Require Import Transfer_function.ZInterval.BitwiseTheory.
+(* Last of the three: [BitwiseTheory] exports a [pow2_pos] over [Z], and
+   the one wanted below is the [nat] one. *)
+Require Import Transfer_function.ZInterval.BitAutomatonOps.
+Require Import Transfer_function.ZInterval.BitAutomatonTheory.
 (* The packaging at the very end of the file; nothing above it needs these. *)
 Require Import Transfer_function.ZInterval.ZIntervalBackwardOps.
 Require Import Transfer_function.ZInterval.BackwardInterface.
 Require Import Transfer_function.ZInterval.BackwardInterfaceTheory.
 Open Scope Z_scope.
-
-(** * The digit-level link to the concrete operations. *)
-Definition bitop_agree (op : Z -> Z -> Z) (t : bool -> bool -> bool) : Prop :=
-  forall x y n, Z.testbit (op x y) n = t (Z.testbit x n) (Z.testbit y n).
-
-Lemma land_op_agree : bitop_agree Z.land land_op.
-Proof. by move=> x y n; rewrite Z.land_spec. Qed.
-Lemma lor_op_agree : bitop_agree Z.lor lor_op.
-Proof. by move=> x y n; rewrite Z.lor_spec. Qed.
-Lemma lxor_op_agree : bitop_agree Z.lxor lxor_op.
-Proof. by move=> x y n; rewrite Z.lxor_spec. Qed.
 
 (** * One side of the DP, twice.
 
@@ -1208,187 +1201,39 @@ Proof. rewrite /bitop_backward. by move=> ->. Qed.
    Everything above is about [Reaches], a relation on flag states and prefix values.
    This section says what the flags *mean*.
 
-   Write [pre k x] for [x / 2^k], the value of the bits of [x] at position [k]
+   Write [prefix k x] for [x / 2^k], the value of the bits of [x] at position [k]
    and above — the "prefix" the automaton has consumed once it is about to read
    bit [k]. The whole correspondence is one identity,
 
-       pre k x = 2 * pre (S k) x + bit x k                      ([pre_S])
+       prefix k x = 2 * prefix (S k) x + bit x k                      ([prefix_S])
 
    plus the observation that [one_step] is exactly the guard that keeps the
    prefix between the bounds' prefixes:
 
-       accepted at bit k  <->  pre k lo <= pre k x <= pre k hi
+       accepted at bit k  <->  prefix k lo <= prefix k x <= prefix k hi
 
    and that the two flags it carries are the two equality tests
 
-       el = (pre k x =? pre k lo)      eh = (pre k x =? pre k hi).
+       el = (prefix k x =? prefix k lo)      eh = (prefix k x =? prefix k hi).
 
    At [k = 0] the prefix is the number itself, so acceptance all the way down
-   is [lo <= x <= hi]. No bit-level reasoning beyond [pre_S] is needed. *)
+   is [lo <= x <= hi]. No bit-level reasoning beyond [prefix_S] is needed.
 
-Definition pre (k : nat) (x : Z) : Z := x / 2 ^ Z.of_nat k.
-
-Lemma pow2_pos (k : nat) : 0 < 2 ^ Z.of_nat k.
-Proof. apply: Z.pow_pos_nonneg; lia. Qed.
-
-Lemma pre_0 (x : Z) : pre 0 x = x.
-Proof. by rewrite /pre /= Z.div_1_r. Qed.
-
-(** The recurrence that drives everything: one more bit consumed doubles the
-   prefix and appends the bit. *)
-Lemma pre_S (k : nat) (x : Z) :
-  pre k x = 2 * pre (S k) x + (if testbit_nat x k then 1 else 0).
-Proof.
-  have Hk : 0 <= Z.of_nat k by lia.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hs : 2 ^ Z.of_nat (S k) = 2 ^ Z.of_nat k * 2.
-  { have H := Z.pow_succ_r 2 (Z.of_nat k) Hk. rewrite Nat2Z.inj_succ H. lia. }
-  have Hdd : x / 2 ^ Z.of_nat (S k) = x / 2 ^ Z.of_nat k / 2.
-  { have H := Z.div_div x (2 ^ Z.of_nat k) 2 (ltac:(lia)) (ltac:(lia)).
-    by rewrite Hs H. }
-  have Hbit : (if testbit_nat x k then 1 else 0) = Z.b2z (Z.odd (x / 2 ^ Z.of_nat k)).
-  { rewrite /testbit_nat -Z.bit0_odd.
-    have H := Z.div_pow2_bits x (Z.of_nat k) 0 Hk (Z.le_refl 0).
-    rewrite Z.add_0_l in H. rewrite H. by case: (Z.testbit x (Z.of_nat k)). }
-  rewrite /pre Hdd Hbit -Z.div2_div. exact: Z.div2_odd.
-Qed.
-
-(** Above the window every prefix is [0], which is where the automaton starts. *)
-Lemma pre_top (W : nat) (x : Z) : 0 <= x < 2 ^ Z.of_nat W -> pre W x = 0.
-Proof. move=> [H1 H2]. by rewrite /pre Z.div_small. Qed.
-
-(** Division is monotone, so a number inside the bounds has its prefix inside
-   the bounds' prefixes, at every level. *)
-Lemma pre_mono (k : nat) (x y : Z) : x <= y -> pre k x <= pre k y.
-Proof.
-  move=> H. rewrite /pre. apply: Z.div_le_mono; [exact: pow2_pos | exact H].
-Qed.
-
-(** * [one_step] is the prefix guard.
-
-   Three elementary facts about appending one digit to two prefixes. [P] is the
-   number's prefix and [L] / [H] the bounds' prefixes at level [S k]; appending
-   the digits gives the level-[k] prefixes [2*P+b] and [2*L+lb] / [2*H+hb].
-
-   Read together they say: [one_step] rejects a digit exactly when appending it
-   would push the prefix out of [[2*L+lb, 2*H+hb]], and the flags it carries
-   are the two equality tests on the extended prefixes. *)
-
-(** Appending a digit can only break the *lower* bound when the prefix was
-   already equal to the lower bound's, the bound's digit is [1] and ours is
-   [0] — which is exactly [one_step]'s first rejection clause. *)
-Lemma step_lower (L P : Z) (lb b : bool) : L <= P ->
-  (2*L + (if lb then 1 else 0) <=? 2*P + (if b then 1 else 0))
-  = negb ((P =? L) && negb b && lb).
-Proof.
-  move=> HLP. case: (Z.eqb_spec P L) => [->|Hne];
-    case: lb; case: b; cbn [negb andb];
-    case: Z.leb_spec0 => Hc; first [by [] | lia].
-Qed.
-
-(** Dually for the upper bound and [one_step]'s second rejection clause. *)
-Lemma step_upper (H P : Z) (hb b : bool) : P <= H ->
-  (2*P + (if b then 1 else 0) <=? 2*H + (if hb then 1 else 0))
-  = negb ((P =? H) && b && negb hb).
-Proof.
-  move=> HPH. case: (Z.eqb_spec P H) => [->|Hne];
-    case: hb; case: b; cbn [negb andb];
-    case: Z.leb_spec0 => Hc; first [by [] | lia].
-Qed.
-
-(** The extended prefixes are equal exactly when the prefixes were equal and
-   the appended digits agree. No ordering hypothesis: when the digits differ
-   the two extensions have different parities. *)
-Lemma step_flag (A P : Z) (ab b : bool) :
-  (2*P + (if b then 1 else 0) =? 2*A + (if ab then 1 else 0))
-  = (P =? A) && Bool.eqb ab b.
-Proof.
-  case: (Z.eqb_spec P A) => [->|Hne];
-    case: ab; case: b; cbn [negb andb Bool.eqb];
-    case: Z.eqb_spec => Hc; first [by [] | lia].
-Qed.
-
-(** Putting the three together, on *abstract* prefixes: given [L <= P <= H],
-   one digit step either keeps the extended prefixes ordered and reports the
-   two equality flags, or breaks the order and reports [None]. Nothing else can
-   happen, which is what makes this readable in both directions — forwards to
-   show a genuine solution is accepted, backwards to show an accepted digit
-   sequence is a genuine solution. *)
-Lemma one_step_abs (L H P : Z) (lb hb b : bool) : L <= P -> P <= H ->
-  if (2*L + (if lb then 1 else 0) <=? 2*P + (if b then 1 else 0))
-     && (2*P + (if b then 1 else 0) <=? 2*H + (if hb then 1 else 0))
-  then one_step (P =? L) (P =? H) lb hb b
-       = Some (2*P + (if b then 1 else 0) =? 2*L + (if lb then 1 else 0),
-               2*P + (if b then 1 else 0) =? 2*H + (if hb then 1 else 0))
-  else one_step (P =? L) (P =? H) lb hb b = None.
-Proof.
-  move=> HL HH.
-  rewrite /one_step (step_lower _ _ lb b HL) (step_upper _ _ hb b HH) !step_flag.
-  by case: ((P =? L) && negb b && lb); case: ((P =? H) && b && negb hb).
-Qed.
-
-(** The instance for the prefixes of an actual number. *)
-Lemma one_step_char (lo hi x : Z) (k : nat) :
-  pre (S k) lo <= pre (S k) x -> pre (S k) x <= pre (S k) hi ->
-  if (pre k lo <=? pre k x) && (pre k x <=? pre k hi)
-  then one_step (pre (S k) x =? pre (S k) lo) (pre (S k) x =? pre (S k) hi)
-                (testbit_nat lo k) (testbit_nat hi k) (testbit_nat x k)
-       = Some (pre k x =? pre k lo, pre k x =? pre k hi)
-  else one_step (pre (S k) x =? pre (S k) lo) (pre (S k) x =? pre (S k) hi)
-                (testbit_nat lo k) (testbit_nat hi k) (testbit_nat x k)
-       = None.
-Proof.
-  move=> HL HH.
-  by rewrite (pre_S k lo) (pre_S k hi) (pre_S k x); apply: one_step_abs.
-Qed.
-
-(** Read backwards: a step that succeeded had its extended prefixes in order,
-   and its flags are the two equality tests. *)
-Lemma one_step_inv (L H P : Z) (lb hb b : bool) (e h : bool) :
-  L <= P -> P <= H ->
-  one_step (P =? L) (P =? H) lb hb b = Some (e, h) ->
-  2*L + (if lb then 1 else 0) <= 2*P + (if b then 1 else 0)
-  /\ 2*P + (if b then 1 else 0) <= 2*H + (if hb then 1 else 0)
-  /\ e = (2*P + (if b then 1 else 0) =? 2*L + (if lb then 1 else 0))
-  /\ h = (2*P + (if b then 1 else 0) =? 2*H + (if hb then 1 else 0)).
-Proof.
-  move=> HL HH Hs. move: (one_step_abs L H P lb hb b HL HH).
-  case E1: (2*L + (if lb then 1 else 0) <=? 2*P + (if b then 1 else 0));
-  case E2: (2*P + (if b then 1 else 0) <=? 2*H + (if hb then 1 else 0));
-    rewrite /= => Hc; rewrite Hs in Hc; try by [].
-  case: Hc => <- <-.
-  by split; [apply: (proj1 (Z.leb_le _ _)) | split; [apply: (proj1 (Z.leb_le _ _)) |]].
-Qed.
-
-(** In-range specialisation: when the number really is between the bounds, the
-   step always succeeds and reports the two equality flags. *)
-Lemma one_step_in (lo hi x : Z) (k : nat) : lo <= x -> x <= hi ->
-  one_step (pre (S k) x =? pre (S k) lo) (pre (S k) x =? pre (S k) hi)
-           (testbit_nat lo k) (testbit_nat hi k) (testbit_nat x k)
-  = Some (pre k x =? pre k lo, pre k x =? pre k hi).
-Proof.
-  move=> H1 H2.
-  have HL : pre (S k) lo <= pre (S k) x := pre_mono (S k) _ _ H1.
-  have HH : pre (S k) x <= pre (S k) hi := pre_mono (S k) _ _ H2.
-  have E1 : (pre k lo <=? pre k x) = true.
-  { apply: (proj2 (Z.leb_le _ _)). exact: pre_mono. }
-  have E2 : (pre k x <=? pre k hi) = true.
-  { apply: (proj2 (Z.leb_le _ _)). exact: pre_mono. }
-  have := one_step_char lo hi x k HL HH. by rewrite E1 E2.
-Qed.
+   [prefix] and the reading of [one_step] are in [BitAutomatonTheory.v]; what
+   remains here is the same story for three numbers at once. *)
 
 (** * The three numbers at once. *)
 
 (** The flag state a triple of *prefixes* occupies at level [k]: each flag is
    the test "my prefix equals that bound's prefix". *)
-Definition pre_flags (w : BitWin) (k : nat) (p2 p1 p0 : Z) : BitFlags :=
-  {| f2_lo := p2 =? pre k (w_lo2 w); f2_hi := p2 =? pre k (w_hi2 w);
-     f1_lo := p1 =? pre k (w_lo1 w); f1_hi := p1 =? pre k (w_hi1 w);
-     f0_lo := p0 =? pre k (w_lo0 w); f0_hi := p0 =? pre k (w_hi0 w) |}.
+Definition prefix_flags (w : BitWin) (k : nat) (p2 p1 p0 : Z) : BitFlags :=
+  {| f2_lo := p2 =? prefix k (w_lo2 w); f2_hi := p2 =? prefix k (w_hi2 w);
+     f1_lo := p1 =? prefix k (w_lo1 w); f1_hi := p1 =? prefix k (w_hi1 w);
+     f0_lo := p0 =? prefix k (w_lo0 w); f0_hi := p0 =? prefix k (w_hi0 w) |}.
 
 (** The flag state a triple of numbers occupies at level [k]. *)
 Definition flags_at (w : BitWin) (k : nat) (x2 x1 x0 : Z) : BitFlags :=
-  pre_flags w k (pre k x2) (pre k x1) (pre k x0).
+  prefix_flags w k (prefix k x2) (prefix k x1) (prefix k x0).
 
 (** The triple lies in the window's three intervals. *)
 Definition in_win (w : BitWin) (x2 x1 x0 : Z) : Prop :=
@@ -1435,7 +1280,7 @@ Lemma three_step_in (op : nat -> bool -> bool -> bool) (w : BitWin) (k : nat)
   = Some (flags_at w k x2 x1 x0).
 Proof.
   move=> [[L2 H2] [[L1 H1] [L0 H0]]] Hkb Hbit.
-  move: Hkb. rewrite /kb_at /kb_digit /three_step /flags_at /pre_flags /wdigits /=.
+  move: Hkb. rewrite /kb_at /kb_digit /three_step /flags_at /prefix_flags /wdigits /=.
   rewrite -Hbit => ->.
   rewrite (one_step_in _ _ _ k L2 H2) (one_step_in _ _ _ k L1 H1).
   by rewrite (one_step_in _ _ _ k L0 H0).
@@ -1464,7 +1309,7 @@ Theorem Reaches_of_window (op : nat -> bool -> bool -> bool) (w : BitWin) (W : n
   (forall k, (k < W)%nat -> testbit_nat c0 k = op k (testbit_nat c2 k) (testbit_nat c1 k)) ->
   forall n, (n <= W)%nat ->
     Reaches op w W n (flags_at w (W - n) c2 c1 c0)
-      (pre (W - n) (selZ c2 c1) * 2 ^ Z.of_nat (W - n)).
+      (prefix (W - n) (selZ c2 c1) * 2 ^ Z.of_nat (W - n)).
 Proof.
   move=> Hfit Hin Hkb Hc2 Hc1 Hc0 Hbits.
   move: Hfit => [F1 [F2 [F3 [F4 [F5 F6]]]]].
@@ -1472,8 +1317,8 @@ Proof.
   elim=> [_ | n IH Hle].
   - (* depth 0: every prefix above the window is 0, so the state is the
        initial one and the accumulated value is 0. *)
-    rewrite Nat.sub_0_r /flags_at /pre_flags.
-    have E : forall x, 0 <= x < 2 ^ Z.of_nat W -> pre W x = 0 := pre_top W.
+    rewrite Nat.sub_0_r /flags_at /prefix_flags.
+    have E : forall x, 0 <= x < 2 ^ Z.of_nat W -> prefix W x = 0 := prefix_top W.
     rewrite !E // Z.mul_0_l. by apply: Reaches0.
   - (* depth S n: one more bit, at index [W - S n]. *)
     have Hn : (n < W)%nat by lia.
@@ -1487,7 +1332,7 @@ Proof.
     + rewrite Hk2. apply: three_step_in; first exact Hin.
       * apply: Hkb. rewrite /k; lia.
       * apply: Hbits. rewrite /k; lia.
-    + rewrite Hk2 (pre_S k (selZ c2 c1)) pow2_S -sel_bit.
+    + rewrite Hk2 (prefix_S k (selZ c2 c1)) pow2_S -sel_bit.
       case: (sel (testbit_nat c2 k) (testbit_nat c1 k)); lia.
 Qed.
 
@@ -1497,59 +1342,40 @@ Qed.
    the bounds' prefixes, and the successor state is their flag state. *)
 Lemma three_step_inv (op : nat -> bool -> bool -> bool) (w : BitWin) (k : nat)
   (p2 p1 p0 : Z) (b2 b1 : bool) (s' : BitFlags) :
-  pre (S k) (w_lo2 w) <= p2 <= pre (S k) (w_hi2 w) ->
-  pre (S k) (w_lo1 w) <= p1 <= pre (S k) (w_hi1 w) ->
-  pre (S k) (w_lo0 w) <= p0 <= pre (S k) (w_hi0 w) ->
-  three_step (op k) (pre_flags w (S k) p2 p1 p0) (wdigits w k) b2 b1 = Some s' ->
+  prefix (S k) (w_lo2 w) <= p2 <= prefix (S k) (w_hi2 w) ->
+  prefix (S k) (w_lo1 w) <= p1 <= prefix (S k) (w_hi1 w) ->
+  prefix (S k) (w_lo0 w) <= p0 <= prefix (S k) (w_hi0 w) ->
+  three_step (op k) (prefix_flags w (S k) p2 p1 p0) (wdigits w k) b2 b1 = Some s' ->
   kb_digit w k b2 b1 (op k b2 b1) = true
-  /\ pre k (w_lo2 w) <= 2*p2 + (if b2 then 1 else 0) <= pre k (w_hi2 w)
-  /\ pre k (w_lo1 w) <= 2*p1 + (if b1 then 1 else 0) <= pre k (w_hi1 w)
-  /\ pre k (w_lo0 w) <= 2*p0 + (if op k b2 b1 then 1 else 0) <= pre k (w_hi0 w)
-  /\ s' = pre_flags w k (2*p2 + (if b2 then 1 else 0))
+  /\ prefix k (w_lo2 w) <= 2*p2 + (if b2 then 1 else 0) <= prefix k (w_hi2 w)
+  /\ prefix k (w_lo1 w) <= 2*p1 + (if b1 then 1 else 0) <= prefix k (w_hi1 w)
+  /\ prefix k (w_lo0 w) <= 2*p0 + (if op k b2 b1 then 1 else 0) <= prefix k (w_hi0 w)
+  /\ s' = prefix_flags w k (2*p2 + (if b2 then 1 else 0))
                         (2*p1 + (if b1 then 1 else 0))
                         (2*p0 + (if op k b2 b1 then 1 else 0)).
 Proof.
   move=> [L2 H2] [L1 H1] [L0 H0].
-  rewrite /three_step /pre_flags /wdigits /=.
+  rewrite /three_step /prefix_flags /wdigits /=.
   (* The known-bits guard must have passed, which is the first conclusion. *)
   case Hg: (digit_ok (testbit_nat (w_may2 w) k) (testbit_nat (w_mst2 w) k) b2
             && digit_ok (testbit_nat (w_may1 w) k) (testbit_nat (w_mst1 w) k) b1
             && digit_ok (testbit_nat (w_may0 w) k) (testbit_nat (w_mst0 w) k) (op k b2 b1)) => //=.
-  case E2: (one_step (p2 =? pre (S k) (w_lo2 w)) (p2 =? pre (S k) (w_hi2 w))
+  case E2: (one_step (p2 =? prefix (S k) (w_lo2 w)) (p2 =? prefix (S k) (w_hi2 w))
               (testbit_nat (w_lo2 w) k) (testbit_nat (w_hi2 w) k) b2) => [[e2 h2] |] //.
-  case E1: (one_step (p1 =? pre (S k) (w_lo1 w)) (p1 =? pre (S k) (w_hi1 w))
+  case E1: (one_step (p1 =? prefix (S k) (w_lo1 w)) (p1 =? prefix (S k) (w_hi1 w))
               (testbit_nat (w_lo1 w) k) (testbit_nat (w_hi1 w) k) b1) => [[e1 h1] |] //.
-  case E0: (one_step (p0 =? pre (S k) (w_lo0 w)) (p0 =? pre (S k) (w_hi0 w))
+  case E0: (one_step (p0 =? prefix (S k) (w_lo0 w)) (p0 =? prefix (S k) (w_hi0 w))
               (testbit_nat (w_lo0 w) k) (testbit_nat (w_hi0 w) k) (op k b2 b1)) => [[e0 h0] |] //.
   move=> [] Hs.
   have [A2 [B2 [C2 D2]]] := one_step_inv _ _ _ _ _ _ _ _ L2 H2 E2.
   have [A1 [B1 [C1 D1]]] := one_step_inv _ _ _ _ _ _ _ _ L1 H1 E1.
   have [A0 [B0 [C0 D0]]] := one_step_inv _ _ _ _ _ _ _ _ L0 H0 E0.
-  rewrite -(pre_S k (w_lo2 w)) -(pre_S k (w_hi2 w)) in A2 B2 C2 D2.
-  rewrite -(pre_S k (w_lo1 w)) -(pre_S k (w_hi1 w)) in A1 B1 C1 D1.
-  rewrite -(pre_S k (w_lo0 w)) -(pre_S k (w_hi0 w)) in A0 B0 C0 D0.
+  rewrite -(prefix_S k (w_lo2 w)) -(prefix_S k (w_hi2 w)) in A2 B2 C2 D2.
+  rewrite -(prefix_S k (w_lo1 w)) -(prefix_S k (w_hi1 w)) in A1 B1 C1 D1.
+  rewrite -(prefix_S k (w_lo0 w)) -(prefix_S k (w_hi0 w)) in A0 B0 C0 D0.
   split; first by rewrite /kb_digit.
   split; [done | split; [done | split; [done |]]].
   by rewrite -Hs C2 D2 C1 D1 C0 D0.
-Qed.
-
-(** * Reading a prefix's own bits.
-
-   [2*p + b] is [p] with the digit [b] appended at the bottom, so its bit [0]
-   is [b] and its bit [S j] is [p]'s bit [j]. *)
-Lemma bitw_double_0 (p : Z) (b : bool) :
-  testbit_nat (2*p + (if b then 1 else 0)) 0 = b.
-Proof.
-  rewrite /testbit_nat. have -> : Z.of_nat 0 = 0 by [].
-  rewrite Z.bit0_odd Z.odd_add Z.odd_mul. by case: b.
-Qed.
-
-Lemma bitw_double_S (p : Z) (b : bool) (j : nat) :
-  testbit_nat (2*p + (if b then 1 else 0)) (S j) = testbit_nat p j.
-Proof.
-  rewrite /testbit_nat Nat2Z.inj_succ. case: b.
-  - by rewrite Z.testbit_odd_succ //; exact: Nat2Z.is_nonneg.
-  - by rewrite Z.add_0_r Z.testbit_even_succ //; exact: Nat2Z.is_nonneg.
 Qed.
 
 (** The main completeness statement. At depth [n] the DP's state and value come
@@ -1564,10 +1390,10 @@ Theorem Reaches_witness (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat
   forall n s v, (n <= W)%nat -> Reaches op w W n s v ->
   exists p2 p1 p0 : Z,
     v = selZ p2 p1 * 2 ^ Z.of_nat (W - n)
-    /\ s = pre_flags w (W - n) p2 p1 p0
-    /\ pre (W - n) (w_lo2 w) <= p2 <= pre (W - n) (w_hi2 w)
-    /\ pre (W - n) (w_lo1 w) <= p1 <= pre (W - n) (w_hi1 w)
-    /\ pre (W - n) (w_lo0 w) <= p0 <= pre (W - n) (w_hi0 w)
+    /\ s = prefix_flags w (W - n) p2 p1 p0
+    /\ prefix (W - n) (w_lo2 w) <= p2 <= prefix (W - n) (w_hi2 w)
+    /\ prefix (W - n) (w_lo1 w) <= p1 <= prefix (W - n) (w_hi1 w)
+    /\ prefix (W - n) (w_lo0 w) <= p0 <= prefix (W - n) (w_hi0 w)
     /\ (forall j, (j < n)%nat ->
           testbit_nat p0 j = op (W - n + j)%nat (testbit_nat p2 j) (testbit_nat p1 j))
     /\ (forall j, (j < n)%nat ->
@@ -1579,8 +1405,8 @@ Proof.
        state is the flag state of the all-zero prefix triple. Both digit
        conjuncts are vacuous. *)
     have [Hs Hv] := Reaches_O op w W s v HR.
-    have E : forall x, 0 <= x < 2 ^ Z.of_nat W -> pre W x = 0 := pre_top W.
-    exists 0, 0, 0. rewrite Nat.sub_0_r Hs Hv /pre_flags !E //.
+    have E : forall x, 0 <= x < 2 ^ Z.of_nat W -> prefix W x = 0 := prefix_top W.
+    exists 0, 0, 0. rewrite Nat.sub_0_r Hs Hv /prefix_flags !E //.
     split; first by rewrite selZ_00 Z.mul_0_l.
     by split; [| split; [| split; [| split; [| split; move=> j; lia]]]].
   - (* depth S n: peel one transition and append one digit to each prefix. *)
@@ -1619,7 +1445,7 @@ Qed.
 
 (** * The two directions, together.
 
-   At depth [W] the level is [0], where a prefix *is* the number ([pre_0]). So
+   At depth [W] the level is [0], where a prefix *is* the number ([prefix_0]). So
    the reachable values at full depth are exactly the feasible values of this
    side's operand. The triple is existentially quantified in full — the side
    reads its own component off it with [selZ] — which is what makes the
@@ -1638,7 +1464,7 @@ Proof.
   - move=> [s HR].
     have [p2 [p1 [p0 [Hv [Hs [G2 [G1 [G0 [Gb Gkb]]]]]]]]] :=
       Reaches_witness op w W Hfit W s v (Nat.le_refl W) HR.
-    rewrite Nat.sub_diag !pre_0 E0 Z.mul_1_r in Hv G2 G1 G0.
+    rewrite Nat.sub_diag !prefix_0 E0 Z.mul_1_r in Hv G2 G1 G0.
     rewrite Nat.sub_diag in Gkb Gb.
     exists p2, p1, p0.
     split; first by split; [| split].
@@ -1653,37 +1479,9 @@ Proof.
     have Hv0 : 0 <= c0 < 2 ^ Z.of_nat W by lia.
     have H := Reaches_of_window op w W c2 c1 c0 Hfit Hin Hkb Hv2 Hv1 Hv0 Hbits W
                 (Nat.le_refl W).
-    rewrite Nat.sub_diag E0 Z.mul_1_r pre_0 in H.
+    rewrite Nat.sub_diag E0 Z.mul_1_r prefix_0 in H.
     by exists (flags_at w 0 c2 c1 c0); rewrite Hv.
 Qed.
-
-(** * From digit agreement to the concrete operation.
-
-   Inside the window the digit constraint pins [c0] to [opZ c2 c1]: the two
-   agree below [W] by hypothesis, and above [W] both are all zeros — [c0]
-   because it fits the window, [opZ c2 c1] because [op false false = false],
-   which holds for all three tables. *)
-Lemma bits_determine (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
-  (W : nat) (x y z : Z) :
-  bitop_agree opZ op -> op false false = false ->
-  0 <= x < 2 ^ Z.of_nat W -> 0 <= y < 2 ^ Z.of_nat W -> 0 <= z < 2 ^ Z.of_nat W ->
-  (forall j, (j < W)%nat -> testbit_nat z j = op (testbit_nat x j) (testbit_nat y j)) ->
-  z = opZ x y.
-Proof.
-  move=> Hag Hff Hx Hy Hz Hbits.
-  apply: Z.bits_inj' => n Hn.
-  case: (Z_lt_le_dec n (Z.of_nat W)) => Hcmp.
-  - have Hj : n = Z.of_nat (Z.to_nat n) by rewrite Z2Nat.id.
-    have HjW : (Z.to_nat n < W)%nat by lia.
-    rewrite Hj Hag. have := Hbits (Z.to_nat n) HjW. by rewrite /testbit_nat.
-  - rewrite Hag (bits_high W x n Hx Hcmp) (bits_high W y n Hy Hcmp) Hff.
-    exact: (bits_high W z n Hz Hcmp).
-Qed.
-
-(** The three tables all send [false false] to [false]. *)
-Lemma land_op_ff : land_op false false = false. Proof. by []. Qed.
-Lemma lor_op_ff  : lor_op  false false = false. Proof. by []. Qed.
-Lemma lxor_op_ff : lxor_op false false = false. Proof. by []. Qed.
 
 (** * The window-level specification of the executable core.
 
@@ -1694,20 +1492,6 @@ Lemma lxor_op_ff : lxor_op false false = false. Proof. by []. Qed.
    [ternary_best] on the window's *interval* component, with the masks used as
    input; the sign and [Top] handling is what remains between here and the
    [ZInterval] statement. *)
-
-(** One operand's known-bits constraint, on the bottom [W] bits. *)
-Definition kb_val (W : nat) (may mst x : Z) : Prop :=
-  forall k, (k < W)%nat -> digit_ok (testbit_nat may k) (testbit_nat mst k) (testbit_nat x k) = true.
-
-(** The all-unknown mask pair constrains nothing, so a window built with
-   [mkwin_itv] is the pure-interval problem and every statement below
-   specialises to the one it replaces. *)
-Lemma kb_val_top (W : nat) (x : Z) : kb_val W (-1) 0 x.
-Proof.
-  move=> k _. have Hk : 0 <= Z.of_nat k by lia.
-  rewrite /digit_ok /testbit_nat (Z.bits_m1 _ Hk) Z.bits_0.
-  by case: (Z.testbit x (Z.of_nat k)).
-Qed.
 
 (** [win_kb] is the conjunction of the three operands' constraints. *)
 Lemma win_kb_split (W : nat) (w : BitWin) (x2 x1 x0 : Z) :
@@ -1883,9 +1667,9 @@ Proof. exact: (bitop_backward_full_spec _ _ _ _ _ xorb_agree xorb_ff). Qed.
    position. *)
 
 (** A bit is the parity of the prefix it heads. *)
-Lemma bitw_odd_pre (v : Z) (k : nat) : testbit_nat v k = Z.odd (pre k v).
+Lemma bitw_odd_pre (v : Z) (k : nat) : testbit_nat v k = Z.odd (prefix k v).
 Proof.
-  rewrite /testbit_nat /pre.
+  rewrite /testbit_nat /prefix.
   have Hk : 0 <= Z.of_nat k by lia.
   have H := Z.div_pow2_bits v (Z.of_nat k) 0 Hk (Z.le_refl 0).
   by rewrite Z.add_0_l in H; rewrite -H Z.bit0_odd.
@@ -1896,7 +1680,7 @@ Qed.
 Lemma bitw_high_sign (m k : nat) (v : Z) :
   - 2 ^ Z.of_nat m <= v < 2 ^ Z.of_nat m -> (m <= k)%nat -> testbit_nat v k = (v <? 0).
 Proof.
-  move=> [HL HH] Hmk. rewrite bitw_odd_pre /pre.
+  move=> [HL HH] Hmk. rewrite bitw_odd_pre /prefix.
   have Hp : 0 < 2 ^ Z.of_nat m := pow2_pos m.
   have Hq : 0 < 2 ^ Z.of_nat k := pow2_pos k.
   have Hle : 2 ^ Z.of_nat m <= 2 ^ Z.of_nat k
@@ -1934,7 +1718,7 @@ Lemma bias_bit_sign (m : nat) (x : Z) :
   - 2 ^ Z.of_nat m <= x < 2 ^ Z.of_nat m ->
   testbit_nat (x + 2 ^ Z.of_nat m) m = negb (testbit_nat x m).
 Proof.
-  move=> [HL HH]. rewrite !bitw_odd_pre /pre.
+  move=> [HL HH]. rewrite !bitw_odd_pre /prefix.
   have Hm : 0 < 2 ^ Z.of_nat m := pow2_pos m.
   case: (Z.le_gt_cases 0 x) => Hx.
   - have -> : x / 2 ^ Z.of_nat m = 0 by apply: Z.div_small; lia.
@@ -2297,7 +2081,7 @@ Proof.
   - have Hge : (d <= j)%nat by move: Hj => /Nat.ltb_ge; lia.
     have Hple : 2 ^ Z.of_nat d <= 2 ^ Z.of_nat j
       by apply: Z.pow_le_mono_r; lia.
-    rewrite bitw_odd_pre /pre.
+    rewrite bitw_odd_pre /prefix.
     have Hpj : 0 < 2 ^ Z.of_nat j := pow2_pos j.
     case: s => /=.
     + have -> : sgnv d true v / 2 ^ Z.of_nat j = -1.

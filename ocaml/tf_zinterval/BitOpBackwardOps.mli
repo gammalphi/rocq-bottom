@@ -1,4 +1,5 @@
 open AbstractionCombination
+open BitAutomatonOps
 open BitwiseOps
 open ZInterval
 
@@ -25,10 +26,6 @@ type coq_BitFlags = { f2_lo : bool; f2_hi : bool; f1_lo : bool; f1_hi :
 val bitflags_init : coq_BitFlags
 
 val flags_eqb : coq_BitFlags -> coq_BitFlags -> bool
-
-val one_step : bool -> bool -> bool -> bool -> bool -> (bool * bool) option
-
-val digit_ok : bool -> bool -> bool -> bool
 
 val three_step :
   (bool -> bool -> bool) -> coq_BitFlags -> coq_BitDigits -> bool -> bool ->

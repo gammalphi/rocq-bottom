@@ -64,6 +64,7 @@ Require Import Primitives.
 Require Import AbstractionCombination.
 Require Import ZInterval.
 Require Import Transfer_function.ZInterval.BitwiseOps.
+Require Import Transfer_function.ZInterval.BitAutomatonOps.
 
 Open Scope Z_scope.
 
@@ -88,9 +89,17 @@ Definition signed_table (op : bool -> bool -> bool) (nbits : nat)
 
    [w_may*] are the bits that MAY be one and [w_mst*] the bits that MUST be
    one. These are exactly the two fields of the known-bits carrier in
-   [Abstraction/KnownBits/KnownBits.v] — its [must0] is "not must-be-zero",
-   i.e. may be one, so [w_may = must0 kb] and [w_mst = must1 kb]. The
-   all-unknown mask is [w_may = -1], [w_mst = 0] ([kb_top]).
+   [Abstraction/KnownBits/KnownBits.v], read as *position masks*:
+   [w_may = must0 kb] and [w_mst = must1 kb]. The all-unknown mask is
+   [w_may = -1], [w_mst = 0] ([kb_top]).
+
+   [must0] carries two readings and the field name is the *value* one — the
+   bit must be 0 wherever [must0]'s bit is 0, so [must0] is the element with
+   every unknown set to 1 and [must1] the one with every unknown set to 0. As
+   a position mask the same word reads "may be 1", which is what a digit
+   filter wants. The congruence side keeps the two apart by name
+   ([ZCongruenceKnownBits.cong_must0] against [cong_must0_position_mask]);
+   here the [w_] prefix does it.
 
    The interval bounds are the *cross-bit* part of the constraint and are why
    the automaton carries tight-prefix flags at all; the masks are per-bit and
@@ -137,26 +146,6 @@ Definition flags_eqb (s1 s2 : BitFlags) : bool :=
   Bool.eqb (f2_lo s1) (f2_lo s2) && Bool.eqb (f2_hi s1) (f2_hi s2)
   && Bool.eqb (f1_lo s1) (f1_lo s2) && Bool.eqb (f1_hi s1) (f1_hi s2)
   && Bool.eqb (f0_lo s1) (f0_lo s2) && Bool.eqb (f0_hi s1) (f0_hi s2).
-
-(** Consume one digit [b] of one number against the tight flags and the bound
-   bits [lb]/[hb] at this position; [None] if [b] escapes the bounds, else the
-   new flags. *)
-Definition one_step (el eh lb hb b : bool) : option (bool * bool) :=
-  if (el && negb b && lb) || (eh && b && negb hb)
-  then None
-  else Some (el && Bool.eqb lb b, eh && Bool.eqb hb b).
-
-(** The known-bits guard at one position: the digit [b] is legal when it is
-   allowed to be one ([may]) if it is one, and is one whenever it must be.
-
-   This is the whole known-bits contribution to the automaton. Unlike an
-   interval bound, whose legality at position [k] depends on every digit above
-   [k] — which is why [one_step] threads the tight-prefix flags — a known-bits
-   mask is per-bit and memoryless. So it enters as a pure filter and the state
-   type [BitFlags] is untouched: adding known-bits to this DP costs no states,
-   and can only shrink the reachable table. *)
-Definition digit_ok (may mst b : bool) : bool :=
-  (may || negb b) && (b || negb mst).
 
 (** The three digits at once; the result bit [b0] is [op b2 b1]. The masks are
    checked first, as a guard; the rest is unchanged. *)
