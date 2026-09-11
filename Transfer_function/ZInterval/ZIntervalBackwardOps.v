@@ -525,13 +525,13 @@ Definition impl_backward_interval_quot (i2 i1 i0 : nb_interval) : itv_binary_res
     [impl_backward_itv_solve]. *)
 
 Definition solve_iand (i2 i1 i0 : nb_interval) : interval * interval :=
-  itv_bitop_backward_pair land_op (`i2) (`i1) (`i0).
+  itv_bitop_backward_pair andb (`i2) (`i1) (`i0).
 
 Definition solve_ior (i2 i1 i0 : nb_interval) : interval * interval :=
-  itv_bitop_backward_pair lor_op (`i2) (`i1) (`i0).
+  itv_bitop_backward_pair orb (`i2) (`i1) (`i0).
 
 Definition solve_ixor (i2 i1 i0 : nb_interval) : interval * interval :=
-  itv_bitop_backward_pair lxor_op (`i2) (`i1) (`i0).
+  itv_bitop_backward_pair xorb (`i2) (`i1) (`i0).
 
 Definition impl_backward_interval_iand := impl_backward_itv_pair solve_iand.
 Definition impl_backward_interval_ior := impl_backward_itv_pair solve_ior.

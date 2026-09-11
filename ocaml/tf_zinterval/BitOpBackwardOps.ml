@@ -2,21 +2,6 @@ open AbstractionCombination
 open BitwiseOps
 open ZInterval
 
-(** val land_op : bool -> bool -> bool **)
-
-let land_op =
-  (&&)
-
-(** val lor_op : bool -> bool -> bool **)
-
-let lor_op =
-  (||)
-
-(** val lxor_op : bool -> bool -> bool **)
-
-let lxor_op =
-  (<>)
-
 (** val dual_op : (bool -> bool -> bool) -> bool -> bool -> bool **)
 
 let dual_op op b2 b1 =

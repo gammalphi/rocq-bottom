@@ -67,11 +67,6 @@ Require Import Transfer_function.ZInterval.BitwiseOps.
 
 Open Scope Z_scope.
 
-(** The three 4-bit truth tables. *)
-Definition land_op (b2 b1 : bool) : bool := b2 && b1.
-Definition lor_op  (b2 b1 : bool) : bool := b2 || b1.
-Definition lxor_op (b2 b1 : bool) : bool := xorb b2 b1.
-
 (** The same table at every position: an unsigned window. *)
 Definition const_table (op : bool -> bool -> bool) : nat -> bool -> bool -> bool :=
   fun _ => op.

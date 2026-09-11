@@ -21,9 +21,9 @@
    route of [Abstraction.v]: abstract the intersection, not the solve set. The
    three concrete operations instantiate the 4-bit table:
 <<
-       land_op = b2 && b1      ==  Z.land
-       lor_op  = b2 || b1      ==  Z.lor
-       lxor_op = xorb b2 b1    ==  Z.lxor
+       andb  ==  Z.land
+       orb   ==  Z.lor
+       xorb  ==  Z.lxor
 >>
    which are bitwise ([Z.land_spec], [Z.lor_spec], [Z.lxor_spec]).
 
@@ -1822,43 +1822,43 @@ Qed.
    specification. *)
 Corollary backward_land_win (W : nat) (w : BitWin) (lo hi : Z) :
   win_fits w W ->
-  bitop_backward (const_table land_op) W w = Some (lo, hi) ->
+  bitop_backward (const_table andb) W w = Some (lo, hi) ->
   win_solutions Z.land W w lo /\ win_solutions Z.land W w hi
   /\ (forall c, win_solutions Z.land W w c -> lo <= c <= hi).
-Proof. exact: (bitop_backward_spec _ _ _ _ _ _ land_op_agree land_op_ff). Qed.
+Proof. exact: (bitop_backward_spec _ _ _ _ _ _ andb_agree andb_ff). Qed.
 
 Corollary backward_lor_win (W : nat) (w : BitWin) (lo hi : Z) :
   win_fits w W ->
-  bitop_backward (const_table lor_op) W w = Some (lo, hi) ->
+  bitop_backward (const_table orb) W w = Some (lo, hi) ->
   win_solutions Z.lor W w lo /\ win_solutions Z.lor W w hi
   /\ (forall c, win_solutions Z.lor W w c -> lo <= c <= hi).
-Proof. exact: (bitop_backward_spec _ _ _ _ _ _ lor_op_agree lor_op_ff). Qed.
+Proof. exact: (bitop_backward_spec _ _ _ _ _ _ orb_agree orb_ff). Qed.
 
 Corollary backward_lxor_win (W : nat) (w : BitWin) (lo hi : Z) :
   win_fits w W ->
-  bitop_backward (const_table lxor_op) W w = Some (lo, hi) ->
+  bitop_backward (const_table xorb) W w = Some (lo, hi) ->
   win_solutions Z.lxor W w lo /\ win_solutions Z.lxor W w hi
   /\ (forall c, win_solutions Z.lxor W w c -> lo <= c <= hi).
-Proof. exact: (bitop_backward_spec _ _ _ _ _ _ lxor_op_agree lxor_op_ff). Qed.
+Proof. exact: (bitop_backward_spec _ _ _ _ _ _ xorb_agree xorb_ff). Qed.
 
 (** The same three, on the four-field result. *)
 Corollary backward_land_win_full (W : nat) (w : BitWin) (q : Result) :
   win_fits w W ->
-  bitop_backward_full (const_table land_op) W w = Some q ->
+  bitop_backward_full (const_table andb) W w = Some q ->
   masks_of (win_solutions Z.land W w) (qproj q).
-Proof. exact: (bitop_backward_full_spec _ _ _ _ _ land_op_agree land_op_ff). Qed.
+Proof. exact: (bitop_backward_full_spec _ _ _ _ _ andb_agree andb_ff). Qed.
 
 Corollary backward_lor_win_full (W : nat) (w : BitWin) (q : Result) :
   win_fits w W ->
-  bitop_backward_full (const_table lor_op) W w = Some q ->
+  bitop_backward_full (const_table orb) W w = Some q ->
   masks_of (win_solutions Z.lor W w) (qproj q).
-Proof. exact: (bitop_backward_full_spec _ _ _ _ _ lor_op_agree lor_op_ff). Qed.
+Proof. exact: (bitop_backward_full_spec _ _ _ _ _ orb_agree orb_ff). Qed.
 
 Corollary backward_lxor_win_full (W : nat) (w : BitWin) (q : Result) :
   win_fits w W ->
-  bitop_backward_full (const_table lxor_op) W w = Some q ->
+  bitop_backward_full (const_table xorb) W w = Some q ->
   masks_of (win_solutions Z.lxor W w) (qproj q).
-Proof. exact: (bitop_backward_full_spec _ _ _ _ _ lxor_op_agree lxor_op_ff). Qed.
+Proof. exact: (bitop_backward_full_spec _ _ _ _ _ xorb_agree xorb_ff). Qed.
 
 (** * The signed layer: bias, do not split.
 
@@ -3218,45 +3218,45 @@ Proof. exact: (itv_bitop_backward_below true opZ op i2 i1 i0). Qed.
    instance of both theorems above. *)
 
 Corollary itv_backward_land_left_most_precise (i2 i1 i0 : interval) :
-  MostPrecise (A:=itv) (itv_bitop_backward_left land_op i2 i1 i0)
+  MostPrecise (A:=itv) (itv_bitop_backward_left andb i2 i1 i0)
     (collecting_binary_backward_left Z.land (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)).
 Proof.
-  exact: (itv_bitop_backward_left_most_precise _ _ _ _ _ land_op_agree Z.land_comm).
+  exact: (itv_bitop_backward_left_most_precise _ _ _ _ _ andb_agree Z.land_comm).
 Qed.
 
 Corollary itv_backward_lor_left_most_precise (i2 i1 i0 : interval) :
-  MostPrecise (A:=itv) (itv_bitop_backward_left lor_op i2 i1 i0)
+  MostPrecise (A:=itv) (itv_bitop_backward_left orb i2 i1 i0)
     (collecting_binary_backward_left Z.lor (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)).
 Proof.
-  exact: (itv_bitop_backward_left_most_precise _ _ _ _ _ lor_op_agree Z.lor_comm).
+  exact: (itv_bitop_backward_left_most_precise _ _ _ _ _ orb_agree Z.lor_comm).
 Qed.
 
 Corollary itv_backward_lxor_left_most_precise (i2 i1 i0 : interval) :
-  MostPrecise (A:=itv) (itv_bitop_backward_left lxor_op i2 i1 i0)
+  MostPrecise (A:=itv) (itv_bitop_backward_left xorb i2 i1 i0)
     (collecting_binary_backward_left Z.lxor (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)).
 Proof.
-  exact: (itv_bitop_backward_left_most_precise _ _ _ _ _ lxor_op_agree Z.lxor_comm).
+  exact: (itv_bitop_backward_left_most_precise _ _ _ _ _ xorb_agree Z.lxor_comm).
 Qed.
 
 Corollary itv_backward_land_right_most_precise (i2 i1 i0 : interval) :
-  MostPrecise (A:=itv) (itv_bitop_backward_right land_op i2 i1 i0)
+  MostPrecise (A:=itv) (itv_bitop_backward_right andb i2 i1 i0)
     (collecting_binary_backward_right Z.land (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)).
 Proof.
-  exact: (itv_bitop_backward_right_most_precise _ _ _ _ _ land_op_agree Z.land_comm).
+  exact: (itv_bitop_backward_right_most_precise _ _ _ _ _ andb_agree Z.land_comm).
 Qed.
 
 Corollary itv_backward_lor_right_most_precise (i2 i1 i0 : interval) :
-  MostPrecise (A:=itv) (itv_bitop_backward_right lor_op i2 i1 i0)
+  MostPrecise (A:=itv) (itv_bitop_backward_right orb i2 i1 i0)
     (collecting_binary_backward_right Z.lor (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)).
 Proof.
-  exact: (itv_bitop_backward_right_most_precise _ _ _ _ _ lor_op_agree Z.lor_comm).
+  exact: (itv_bitop_backward_right_most_precise _ _ _ _ _ orb_agree Z.lor_comm).
 Qed.
 
 Corollary itv_backward_lxor_right_most_precise (i2 i1 i0 : interval) :
-  MostPrecise (A:=itv) (itv_bitop_backward_right lxor_op i2 i1 i0)
+  MostPrecise (A:=itv) (itv_bitop_backward_right xorb i2 i1 i0)
     (collecting_binary_backward_right Z.lxor (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)).
 Proof.
-  exact: (itv_bitop_backward_right_most_precise _ _ _ _ _ lxor_op_agree Z.lxor_comm).
+  exact: (itv_bitop_backward_right_most_precise _ _ _ _ _ xorb_agree Z.lxor_comm).
 Qed.
 
 (** * The low-level refinement interface.
@@ -3329,8 +3329,8 @@ Proof.
             (@collecting_binary_backward_empty_iff _ _ _ Z.land)).
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
-  - exact: (bitop_backward_itv_left_best Z.land land_op land_op_agree Z.land_comm).
-  - exact: (bitop_backward_itv_right_best Z.land land_op land_op_agree Z.land_comm).
+  - exact: (bitop_backward_itv_left_best Z.land andb andb_agree Z.land_comm).
+  - exact: (bitop_backward_itv_right_best Z.land andb andb_agree Z.land_comm).
 Qed.
 
 Lemma impl_backward_interval_ior_most_precise :
@@ -3346,8 +3346,8 @@ Proof.
             (@collecting_binary_backward_empty_iff _ _ _ Z.lor)).
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
-  - exact: (bitop_backward_itv_left_best Z.lor lor_op lor_op_agree Z.lor_comm).
-  - exact: (bitop_backward_itv_right_best Z.lor lor_op lor_op_agree Z.lor_comm).
+  - exact: (bitop_backward_itv_left_best Z.lor orb orb_agree Z.lor_comm).
+  - exact: (bitop_backward_itv_right_best Z.lor orb orb_agree Z.lor_comm).
 Qed.
 
 Lemma impl_backward_interval_ixor_most_precise :
@@ -3363,8 +3363,8 @@ Proof.
             (@collecting_binary_backward_empty_iff _ _ _ Z.lxor)).
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
-  - exact: (bitop_backward_itv_left_best Z.lxor lxor_op lxor_op_agree Z.lxor_comm).
-  - exact: (bitop_backward_itv_right_best Z.lxor lxor_op lxor_op_agree Z.lxor_comm).
+  - exact: (bitop_backward_itv_left_best Z.lxor xorb xorb_agree Z.lxor_comm).
+  - exact: (bitop_backward_itv_right_best Z.lxor xorb xorb_agree Z.lxor_comm).
 Qed.
 
 

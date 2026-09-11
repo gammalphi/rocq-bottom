@@ -2,12 +2,6 @@ open AbstractionCombination
 open BitwiseOps
 open ZInterval
 
-val land_op : bool -> bool -> bool
-
-val lor_op : bool -> bool -> bool
-
-val lxor_op : bool -> bool -> bool
-
 val dual_op : (bool -> bool -> bool) -> bool -> bool -> bool
 
 val signed_table :
