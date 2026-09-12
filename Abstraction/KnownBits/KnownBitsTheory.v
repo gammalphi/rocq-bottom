@@ -634,6 +634,41 @@ Proof.
     by apply.
 Qed.
 
+(** ** α-characterization (necessary direction), as a witness continuation
+
+    The converse the section above declines. Minimality yields only [¬¬∃] —
+    extracting a per-bit existential from it is Markov-style — so the witness
+    is delivered as a continuation into a [Stable] goal rather than as an
+    existential; every goal it is consumed under is a quadrivalent comparison,
+    which is decidable. Same shape as [itv_is_alpha_nonempty_witness].
+
+    [b] ranges over the whole of [γ] of the bit, not just the free case: at a
+    forced bit the content is that [S] is inhabited, which the same minimality
+    argument gives. *)
+Lemma kb_is_alpha_bit_witness {G : Prop} `{Stable G}
+      (kb : must0_must1) (S : ℘ Z) (i : nat) (b : bool) :
+  IsAlpha (A:=kb_ad) kb S -> b ∈ γ[qv_abs] (kb_testbit kb i) ->
+  ((exists v, v ∈ S /\ testbit v i = b) -> G) -> G.
+Proof.
+  move=> Halpha Hb HG. apply: stable => Hno.
+  pose kb' := {| must0 := setbit_to (must0 kb) i (negb b);
+                 must1 := setbit_to (must1 kb) i (negb b) |}.
+  have Hti : kb_testbit kb' i = if b then QFalse else QTrue.
+    by rewrite /kb_testbit /kb' /= !testbit_over_setbit_same; destruct b.
+  have Htj : forall j, i <> j -> kb_testbit kb' j = kb_testbit kb j.
+    by move=> j Hij; rewrite /kb_testbit /kb' /= !testbit_over_setbit_different.
+  have HSkb : S ⊆ γ[kb_ad] kb by exact: gamma_alpha_extensive Halpha.
+  have HS' : S ⊆ γ[kb_ad] kb'.
+  { move=> v Hv. apply/kb_gammaE => j.
+    case: (Nat.eq_dec i j) => [<-|Hne]; last first.
+    - rewrite Htj //. exact: (proj1 (kb_gammaE kb v) (HSkb v Hv) j).
+    - have Hvb : testbit v i <> b by move=> Heq; apply: Hno; apply: HG; exists v.
+      rewrite Hti. move: Hvb. by destruct b; destruct (testbit v i) => //= _; unfold_set. }
+  have Hle := proj1 (Halpha kb') HS'.
+  move: (Hle i). rewrite Hti qv_sqsubseteq_exact. unfold_set. move/(_ b Hb).
+  by destruct b.
+Qed.
+
 (** must0/must1 are the extreme members, one on each side of zero.
 
     [must1] is the least non-negative element of γ and [must0] the greatest
