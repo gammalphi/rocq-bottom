@@ -350,12 +350,7 @@ Proof. rewrite /IsAlpha. exact _. Qed.
 
     [KnownBits.singleton] forces every bit, so its γ is [{k}] outright and it is α of
     [{k}]: a competitor accepting [k] accepts each of [k]'s bits, which is all
-    a forced bit asks of it.
-
-    [qv_exact_le] belongs one level down, in [QuadrivalentTheory.v]; it is here
-    because that file has unrelated uncommitted work and moving a one-line
-    lemma is not worth entangling the two. *)
-
+    a forced bit asks of it ([qv_exact_le]). *)
 
 Lemma kb_singleton_testbit (k : Z) (i : nat) :
   kb_testbit (KnownBits.singleton k) i = if testbit k i then QTrue else QFalse.
@@ -393,10 +388,10 @@ Require Import AbstractLattice.
 Definition kb_equiv (kb1 kb2 : must0_must1) : Prop := kb1 = kb2.
 
 Lemma kb_testbit_join kb1 kb2 i :
-  kb_testbit (kb_join kb1 kb2) i =
+  kb_testbit (KnownBits.join kb1 kb2) i =
   QuadrivalentTheory.join (kb_testbit kb1 i) (kb_testbit kb2 i).
 Proof.
-  rewrite /kb_testbit /kb_join /must0 /must1.
+  rewrite /kb_testbit /KnownBits.join /must0 /must1.
   rewrite testbit_lor testbit_land.
   by case_kb2_testbit kb1 kb2 i.
 Qed.
@@ -410,7 +405,7 @@ Proof.
   by case_kb2_testbit kb1 kb2 i.
 Qed.
 
-Instance kb_ajsl_laws : abstract_join_semilattice_laws kb_ad kb_join kb_equiv.
+Instance kb_ajsl_laws : abstract_join_semilattice_laws kb_ad KnownBits.join kb_equiv.
 Proof.
   constructor.
   - exact kb_admixin.
@@ -422,7 +417,7 @@ Proof.
 Qed.
 
 Definition kb_al : abstract_lattice Z :=
-  BuildAbstractLattice kb_ad kb_join kb_meet kb_equiv kb_ajsl_laws.
+  BuildAbstractLattice kb_ad KnownBits.join kb_meet kb_equiv kb_ajsl_laws.
 
 Instance kb_join_is_lub : JoinIsLUB kb_al.
 Proof.

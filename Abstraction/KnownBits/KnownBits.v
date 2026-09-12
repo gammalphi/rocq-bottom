@@ -37,7 +37,7 @@ Definition kb_bottom : must0_must1 := {| must0 := 0; must1 := -1 |}.
     [KnownBits.singleton], alongside [ZInterval.singleton]. *)
 Definition singleton (k : Z) : must0_must1 := {| must0 := k; must1 := k |}.
 
-Definition kb_join (kb1 kb2 : must0_must1) : must0_must1 :=
+Definition join (kb1 kb2 : must0_must1) : must0_must1 :=
   {| must0 := Z.lor (must0 kb1) (must0 kb2);
      must1 := Z.land (must1 kb1) (must1 kb2) |}.
 
