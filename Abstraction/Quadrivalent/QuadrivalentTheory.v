@@ -207,6 +207,56 @@ Proof.
     + apply to_quadrivalent_false. by apply HF.
 Qed.
 
+(** * Stability.
+
+    [⊑] and γ-membership on [quadrivalent] are decidable (the reflections
+    above), hence [¬¬]-stable, and [IsAlpha (A:=qv) …] — a [∀/↔/→] of those
+    — is stable too. The counterpart of [itv_le_stable] and friends in
+    [ZIntervalTheory.v], and what lets an α-completeness proof spend a
+    [¬¬]-witness on a comparison's answer. *)
+
+Global Instance qv_le_stable (q1 q2 : quadrivalent) : Stable (q1 ⊑[qv] q2) :=
+  dec_stable (decP (qv_sqsubseteqP q1 q2)).
+
+Global Instance qv_gamma_stable (b : bool) (q : quadrivalent) :
+  Stable (b ∈ γ[qv] q) :=
+  dec_stable (decP (qv_gammaP q b)).
+
+Global Instance is_alpha_qv_stable (q : quadrivalent) (S : ℘ bool) :
+  Stable (IsAlpha (A:=qv) q S).
+Proof. rewrite /IsAlpha. exact _. Qed.
+
+(** α-completeness of [to_quadrivalent], with the two "may" halves in
+    [¬¬] form.
+
+    [to_quadrivalent_exact] asks for each half as a plain equivalence, which
+    a half proved by extracting a witness from a ⊑-least abstraction cannot
+    give: from leastness one only ever gets [~ ~ (c ∈ S)]. That suffices for
+    the [IsAlpha] conclusion, which is stable — and [IsAlpha] rather than
+    [ExactlyRepresents] is then all one can have, since the underapproximation
+    half of exactness would need the witness itself. *)
+Lemma to_quadrivalent_is_alpha (may_true may_false : bool) (S : ℘ bool) :
+  (true ∈ S -> may_true = true) ->
+  (false ∈ S -> may_false = true) ->
+  (may_true = true -> ~ ~ (true ∈ S)) ->
+  (may_false = true -> ~ ~ (false ∈ S)) ->
+  IsAlpha (A:=qv) (to_quadrivalent may_true may_false) S.
+Proof.
+  move=> HTs HFs HTc HFc q. split.
+  - move=> Hsub. apply/qv_sqsubseteq_exact => b.
+    case: b => Hb.
+    + apply: stable => Hn.
+      apply: (HTc (proj1 (to_quadrivalent_true _ _) Hb)) => Hin.
+      exact: Hn (Hsub _ Hin).
+    + apply: stable => Hn.
+      apply: (HFc (proj1 (to_quadrivalent_false _ _) Hb)) => Hin.
+      exact: Hn (Hsub _ Hin).
+  - move=> /qv_sqsubseteq_exact Hle c Hc. apply: Hle.
+    case: c Hc => Hc.
+    + apply/to_quadrivalent_true. exact: HTs.
+    + apply/to_quadrivalent_false. exact: HFs.
+Qed.
+
 (** * Lattice operations: reflection and exactness. *)
 
 (** We use the [quad_all] definition to prevents the unification to
