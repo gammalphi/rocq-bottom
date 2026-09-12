@@ -15,6 +15,7 @@
 Require Import Abstraction.
 Require Import autoreflect.
 Require Import QuadrivalentTheory.
+Require Import ZTheory.
 From Stdlib Require Import ssreflect ssrbool.
 Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
@@ -467,6 +468,42 @@ Proof.
     move: Hbot => ->. unfold_set.
 Qed.
 
+(** ** The two fields are members of the concretization. *)
+
+Lemma kb_must1_member (kb : must0_must1) :
+  kb_non_bottom kb -> must1 kb ∈ γ[kb_ad] kb.
+Proof.
+  move=> Hnb. apply/kb_gammaE => i. move: (Hnb i). rewrite /kb_testbit.
+  by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i); unfold_set.
+Qed.
+
+Lemma kb_must0_member (kb : must0_must1) :
+  kb_non_bottom kb -> must0 kb ∈ γ[kb_ad] kb.
+Proof.
+  move=> Hnb. apply/kb_gammaE => i. move: (Hnb i). rewrite /kb_testbit.
+  by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i); unfold_set.
+Qed.
+
+(** A member's [1] bits include [must1]'s and exclude [must0]'s [0] bits, which
+    at equal sign is the numeric comparison. *)
+Lemma kb_lor_must1 (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> Z.lor v (must1 kb) = v.
+Proof.
+  move/kb_gammaE => Hv. apply: Z_testbit_ext => i.
+  move: (Hv i). rewrite /kb_testbit testbit_lor.
+  by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i);
+     case: (testbit v i); unfold_set.
+Qed.
+
+Lemma kb_land_must0 (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> Z.land v (must0 kb) = v.
+Proof.
+  move/kb_gammaE => Hv. apply: Z_testbit_ext => i.
+  move: (Hv i). rewrite /kb_testbit testbit_land.
+  by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i);
+     case: (testbit v i); unfold_set.
+Qed.
+
 (** ** Unknown bits. *)
 
 Lemma kb_unknown (kb: must0_must1) (i: nat) :
@@ -595,4 +632,67 @@ Proof.
     { apply Hsup. unfold_set. by exists v. }
     have := Hkba' j. rewrite qv_sqsubseteq_exact. unfold_set.
     by apply.
+Qed.
+
+(** must0/must1 are the extreme members, one on each side of zero.
+
+    [must1] is the least non-negative element of γ and [must0] the greatest
+    negative one — and the sign of each field says whether that side is
+    inhabited at all: no non-negative member iff [must1 < 0], no negative
+    member iff [0 <= must0]. Read off the representation, with no scan.
+
+    This is what a caller splitting an operand at zero needs, and it is why
+    the split can place its two inner bounds exactly instead of at [-1] and
+    [0]: a bound placed at [must0] / [must1] is a *member*, so nothing outside
+    γ is scanned and the bound is legal against the mask by construction. *)
+
+Lemma kb_must1_least (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> 0 <= v -> must1 kb <= v.
+Proof.
+  move=> Hv Hnn. case: (Z.leb_spec 0 (must1 kb)) => Hm; last lia.
+  have E : Z.land v (must1 kb) = must1 kb.
+  { move: Hv => /kb_gammaE Hv. apply: Z_testbit_ext => i.
+    move: (Hv i). rewrite /kb_testbit testbit_land.
+    by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i);
+       case: (testbit v i); unfold_set. }
+  have := land_le_nonneg v (must1 kb) Hnn. by rewrite E.
+Qed.
+
+(** The negative side, by [Z.lnot]: complementing swaps the two fields and
+    turns "greatest below zero" into "least at or above it". *)
+Lemma kb_must0_greatest (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> v < 0 -> v <= must0 kb.
+Proof.
+  move=> Hv Hneg. case: (Z.ltb_spec (must0 kb) 0) => Hm; last lia.
+  have E : Z.land (Z.lnot v) (Z.lnot (must0 kb)) = Z.lnot (must0 kb).
+  { move: Hv => /kb_gammaE Hv. apply: Z_testbit_ext => i.
+    move: (Hv i). rewrite /kb_testbit /testbit !Z.land_spec !Z.lnot_spec;
+      try lia.
+    by case: (Z.testbit (must0 kb) _); case: (Z.testbit (must1 kb) _);
+       case: (Z.testbit v _); unfold_set. }
+  have Halt : forall z : Z, Z.lnot z = - z - 1 by move=> z; rewrite /Z.lnot; lia.
+  have Hn : 0 <= Z.lnot v by rewrite Halt; lia.
+  have := land_le_nonneg (Z.lnot v) (Z.lnot (must0 kb)) Hn.
+  rewrite E !Halt. lia.
+Qed.
+
+(** The contrapositives of the two above, and the other half of the headline:
+    a field's sign decides whether its side of zero is inhabited. Stated from
+    a witness rather than as an [iff], because that is the direction a caller
+    has — it holds a member and wants to know the cut point is on the right
+    side of zero. *)
+Lemma kb_must0_neg (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> v < 0 -> must0 kb < 0.
+Proof.
+  move=> Hv Hneg. have E := kb_land_must0 kb v Hv.
+  by have /Z.land_neg [_ ?] : Z.land v (must0 kb) < 0 by rewrite E.
+Qed.
+
+Lemma kb_must1_nonneg (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> 0 <= v -> 0 <= must1 kb.
+Proof.
+  move=> Hv Hnn. have E := kb_lor_must1 kb v Hv.
+  case: (Z.leb_spec 0 (must1 kb)) => // Hm.
+  have : Z.lor v (must1 kb) < 0 by apply/Z.lor_neg; right.
+  rewrite E. lia.
 Qed.

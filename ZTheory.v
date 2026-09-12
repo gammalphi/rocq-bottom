@@ -141,6 +141,34 @@ Proof.
   by rewrite Hp {2}Hd Z.testbit_even_succ // Z.testbit_odd_succ.
 Qed.
 
+(** ** Bitwise containment is numeric comparison, at equal sign.
+
+    [Z.lor x y = x] says [y]'s set bits are among [x]'s. On non-negative
+    arguments that is [y <= x], because the difference is [Z.ldiff x y] and it
+    carries nowhere.  *)
+
+Lemma land_ldiff_disjoint (x y : Z) : Z.land (Z.ldiff x y) (Z.land x y) = 0.
+Proof.
+  apply: Z.bits_inj' => n Hn.
+  rewrite Z.bits_0 Z.land_spec Z.ldiff_spec Z.land_spec.
+  by case: (Z.testbit x n); case: (Z.testbit y n).
+Qed.
+
+Lemma ldiff_add_sub (x y : Z) : Z.ldiff x y + Z.land x y = x.
+Proof.
+  rewrite (Z.add_nocarry_lxor _ _ (land_ldiff_disjoint x y)).
+  apply: Z.bits_inj' => n Hn.
+  rewrite Z.lxor_spec Z.ldiff_spec Z.land_spec.
+  by case: (Z.testbit x n); case: (Z.testbit y n).
+Qed.
+
+Lemma land_le_nonneg (x y : Z) : 0 <= x -> Z.land x y <= x.
+Proof.
+  move=> Hx. have H := ldiff_add_sub x y.
+  have Hd : 0 <= Z.ldiff x y by rewrite Z.ldiff_nonneg; left.
+  lia.
+Qed.
+
 Lemma land_opp_odd (q : Z) : Z.odd q = true -> Z.land q (- q) = 1.
 Proof.
   move=> Hq. apply: Z.bits_inj' => i Hi.
