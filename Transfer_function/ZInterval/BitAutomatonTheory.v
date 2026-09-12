@@ -128,7 +128,7 @@ Lemma one_step_abs (L H P : Z) (lb hb b : bool) : L <= P -> P <= H ->
 Proof.
   move=> HL HH.
   rewrite /one_step (step_lower _ _ lb b HL) (step_upper _ _ hb b HH) !step_flag.
-  by case: ((P =? L) && negb b && lb); case: ((P =? H) && b && negb hb).
+  by case: b; case: lb; case: hb; case: (P =? L); case: (P =? H).
 Qed.
 
 (** The instance for the prefixes of an actual number. *)
