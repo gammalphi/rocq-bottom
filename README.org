@@ -88,15 +88,16 @@ Note that we have verified two different divisions: quot (truncated division), a
 
 We have defined a reduced product of the interval × congruence domain, where a pair of interval and congruence represents their intersection (e.g., "even numbers betwen 6 and 10"). We maintain the invariant the elements of this domain are maximally reduced: we always maximally improve the interval based on congruence information, and vice-versa. This is required to make sure that  /most precise/ and /best/ still correspond. The results here are partial for now, and completing them is high in our TODO list.
 
-| Operation | Forward                                                       |
-|-----------+---------------------------------------------------------------|
-| =add=       | O(1), best (α-complete); not γ-exact                          |
-| =sub=, =mul=  | O(1), best (α-complete)                                       |
-| =quot=      | O(1), sound; interval component best on every nonzero divisor |
-| =rem=       | O(1), sound; interval component best on three detected cases  |
-| =lor=, =land= | O(W), sound; interval component best on aligned moduli        |
-| =eqb=       | O(1), best; provably not α-complete                           |
-| =leb=, =ltb=  | O(1), best (α-complete)                                       |
+| Operation      | Forward                                                       |
+|----------------+---------------------------------------------------------------|
+| =add=            | O(1), best (α-complete); not γ-exact                          |
+| =sub=, =mul=       | O(1), best (α-complete)                                       |
+| =quot=           | O(1), sound; interval component best on every nonzero divisor |
+| =rem=            | O(1), sound; interval component best on three detected cases  |
+| =lor=, =land=      | O(W), sound; interval component best on aligned moduli        |
+| =shiftl=, =shiftr= | O(1), α-complete (if fits); =shiftr= exact in two regimes       |
+| =eqb=            | O(1), best; provably not α-complete                           |
+| =leb=, =ltb=       | O(1), best (α-complete)                                       |
 
 The comparisons (=eqb=, =leb=, =ltb=) leave the domain — their result is a
 quadrivalent — so they carry no reduction question. =leb= and =ltb= read the
@@ -104,13 +105,19 @@ interval component alone (α-complete, hence best); =eqb= is best through the
 domain's own meet, and best is its ceiling because equality asks whether two γ's
 *intersect*, which no component can certify (a set with a hole abstracts to one
 without it). =sub= and =mul= are best by the same componentwise argument as
-=add=.
+=add=. The shifts' "if fits" is the same cap as on the interval side: a count
+past the shift limit degrades to a sound, non-α-complete fallback.
 
 *** Known bits
 
-We define it as a pair =(must0, must1)=, where at each bit index w =must0[w] = 0= if  all bits in the set that it represents is unset, and =must1[w] = 1= if  all bits in the set that it represents is set. This representation has nice theoretical and practical properties (each of =must0=, =must1= is meaningful on its own; =must1= is the smallest element of the set and =must0= is the largest; and the unknown bits are obtained by =must0 lxor must1=). Other representation are isomorphic to this one.
+We define it as a pair =(must0, must1)=, where at each bit index w =must0[w] = 0= if  all bits in the set that it represents is unset, and =must1[w] = 1= if  all bits in the set that it represents is set. This representation has nice theoretical and practical properties (each of =must0=, =must1= is meaningful on its own; =must1= is the smallest /non-negative/ element of the set and =must0= the greatest /negative/ one; and the unknown bits are obtained by =must0 lxor must1=). Other representation are isomorphic to this one.
 
-We have implemented forward bitwise operations and shown them exact and α-complete, as well as Vishwanathan et al. (CGO 2022) addition and subtraction, which are best.
+| Operation       | Forward                                           |
+|-----------------+---------------------------------------------------|
+| =lor=, =land=, =lxor= | O(1), exact; α-complete on non-bottom operands    |
+| =add=, =sub=        | O(1), best; provably neither exact nor α-complete |
+
+=add= and =sub= are Vishwanathan et al.'s (CGO 2022) closed forms. 
 
 *** DONE Quadrivalent
 
