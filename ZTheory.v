@@ -13,6 +13,14 @@ Require Import Stdlib.ZArith.Znumtheory. (* Gauss, rel_prime *)
 Open Scope Z_scope.
 Generalizable All Variables.
 
+(** [Z]'s order is decidable, hence [¬¬]-stable. The leaf the witness
+    continuations bottom out at: a lemma that produces a member only through
+    [¬¬] can still conclude an inequality about it. *)
+Global Instance z_le_stable (a b : Z) : Stable (a <= b) :=
+  dec_stable (Z_le_dec a b).
+Global Instance z_lt_stable (a b : Z) : Stable (a < b) :=
+  dec_stable (Z_lt_dec a b).
+
 (** * Powers of two, and the bit window they bound.
 
     Three facts the bit-level transfer functions all need, each of which had
