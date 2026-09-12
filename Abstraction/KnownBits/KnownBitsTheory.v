@@ -346,6 +346,46 @@ Global Instance is_alpha_kb_stable (a : must0_must1) (S : ℘ Z) :
   Stable (IsAlpha (A:=kb_ad) a S).
 Proof. rewrite /IsAlpha. exact _. Qed.
 
+(** ** The point element [{k}].
+
+    [KnownBits.singleton] forces every bit, so its γ is [{k}] outright and it is α of
+    [{k}]: a competitor accepting [k] accepts each of [k]'s bits, which is all
+    a forced bit asks of it.
+
+    [qv_exact_le] belongs one level down, in [QuadrivalentTheory.v]; it is here
+    because that file has unrelated uncommitted work and moving a one-line
+    lemma is not worth entangling the two. *)
+
+
+Lemma kb_singleton_testbit (k : Z) (i : nat) :
+  kb_testbit (KnownBits.singleton k) i = if testbit k i then QTrue else QFalse.
+Proof. rewrite /kb_testbit /KnownBits.singleton /=. by case: (testbit k i). Qed.
+
+Lemma kb_singleton_gamma (k : Z) :
+  γ[kb_ad] (KnownBits.singleton k) ⊆⊇ {[ x | x = k ]}.
+Proof.
+  apply propset_equiv_iff => v. split.
+  - move/kb_gammaE => Hv. apply/propset_elem_of_iff.
+    apply: Z.bits_inj' => n Hn.
+    have := Hv (Z.to_nat n). rewrite kb_singleton_testbit /testbit Z2Nat.id //.
+    by case: (Z.testbit k n); case: (Z.testbit v n); unfold_set.
+  - move/propset_elem_of_iff => ->. apply/kb_gammaE => i.
+    rewrite kb_singleton_testbit. by case: (testbit k i); unfold_set.
+Qed.
+
+Lemma kb_singleton_is_alpha (k : Z) :
+  IsAlpha (A:=kb_ad) (KnownBits.singleton k) {[ x | x = k ]}.
+Proof.
+  move=> kb'. split.
+  - move=> HS i.
+    have Hk : k ∈ γ[kb_ad] kb' by apply: HS; apply/propset_elem_of_iff.
+    have Hb := proj1 (kb_gammaE kb' k) Hk i.
+    rewrite kb_singleton_testbit. exact: qv_exact_le.
+  - move=> Hle v /propset_elem_of_iff ->.
+    apply: (sound_order (A:=kb_ad) _ _ Hle).
+    apply: (proj2 (kb_singleton_gamma k)). by apply/propset_elem_of_iff.
+Qed.
+
 (** ** Lattice operations (pointwise quadrivalent) *)
 
 Require Import AbstractLattice.

@@ -32,6 +32,11 @@ Definition kb_testbit (kb : must0_must1) (i : nat) : quadrivalent :=
 Definition kb_top : must0_must1 := {| must0 := -1; must1 := 0 |}.
 Definition kb_bottom : must0_must1 := {| must0 := 0; must1 := -1 |}.
 
+(** Every bit forced to [k]'s: the two fields coincide, so no bit is left
+    unknown and none is contradictory. Used qualified, as
+    [KnownBits.singleton], alongside [ZInterval.singleton]. *)
+Definition singleton (k : Z) : must0_must1 := {| must0 := k; must1 := k |}.
+
 Definition kb_join (kb1 kb2 : must0_must1) : must0_must1 :=
   {| must0 := Z.lor (must0 kb1) (must0 kb2);
      must1 := Z.land (must1 kb1) (must1 kb2) |}.
