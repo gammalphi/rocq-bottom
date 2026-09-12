@@ -314,6 +314,38 @@ Definition kb_ad : abstract_domain Z :=
   BuildAbstractDomain kb_gamma kb_sqsubseteq kb_admixin.
 Global Hint Unfold kb_ad kb_gamma : unfold_gamma.
 
+(** ** Stability.
+
+    Both relations are a [∀] over bit positions of a decidable quadrivalent
+    fact ([qv_le_stable], [qv_gamma_stable]), so [stable_forall] assembles
+    them. The counterpart of [itv_le_stable] and friends in
+    [ZIntervalTheory.v]; what needs them is the conjunction with an interval
+    ([Abstraction/ZIntervalKnownBits/]), whose α-completeness proofs spend a
+    [¬¬]-witness on a comparison's answer. *)
+
+Lemma kb_gammaE (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb <-> forall i : nat, testbit v i ∈ γ[qv_abs] (kb_testbit kb i).
+Proof. by unfold_set. Qed.
+
+Global Instance kb_le_stable (a b : must0_must1) : Stable (a ⊑[kb_ad] b).
+Proof.
+  have HQ : Stable (forall i, kb_testbit a i ⊑ kb_testbit b i)
+    by apply: stable_forall => i; exact: dec_stable (decP (qv_sqsubseteqP _ _)).
+  exact: HQ.
+Qed.
+
+Global Instance kb_gamma_stable (v : Z) (a : must0_must1) :
+  Stable (v ∈ γ[kb_ad] a).
+Proof.
+  have HQ : Stable (forall i, testbit v i ∈ γ[qv_abs] (kb_testbit a i))
+    by apply: stable_forall => i; exact: dec_stable (decP (qv_gammaP _ _)).
+  exact: (stable_of_iff _ _ (kb_gammaE a v) HQ).
+Qed.
+
+Global Instance is_alpha_kb_stable (a : must0_must1) (S : ℘ Z) :
+  Stable (IsAlpha (A:=kb_ad) a S).
+Proof. rewrite /IsAlpha. exact _. Qed.
+
 (** ** Lattice operations (pointwise quadrivalent) *)
 
 Require Import AbstractLattice.
