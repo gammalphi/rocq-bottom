@@ -107,6 +107,14 @@ Proof.
   by rewrite R1 R2.
 Qed.
 
+(** The exact abstraction of a single bit is below exactly the quadrivalents
+    that accept it. What turns a per-bit membership fact into a per-bit order
+    fact, which is the step a forced-bit abstraction — a known-bits singleton —
+    needs to be shown α. *)
+Lemma qv_exact_le (b : bool) (q : quadrivalent) :
+  b ∈ γ[qv_abs] q -> (if b then QTrue else QFalse) ⊑ q.
+Proof. by case: b; case: q; unfold_set. Qed.
+
 Instance qv_sqsubseteq_preorder: @PreOrder quadrivalent (⊑).
 Proof.
   (* No need for a case split here; we rely on the fact that ⊆ is
