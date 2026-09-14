@@ -41,8 +41,8 @@ From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool.
 Require ZInterval ZCongruence.
 Require Import base Abstraction AbstractLattice
-  AbstractionCombination ZIntervalTheory ZCongruenceTheory
-  ZIntervalCongruence.
+  AbstractionCombination ZTheory ZIntervalTheory ZCongruenceTheory
+  ZIntervalCongruence Split SplitTheory.
 
 Open Scope Z_scope.
 
@@ -1814,3 +1814,156 @@ Proof.
 Qed.
 
 
+(** * Split according to the sign, based on congruence information.
+
+    This is [Split.split_at] at the [(-1, 0)] cut, and the arithmetic already
+    exists: [high_bound_reduce_z hz r m] is the greatest class member at or
+    below [hz] — the cut point at [hz := -1], and [reduce]'s cong → itv
+    direction at the operand's own bound. *)
+
+(** The singleton class [m = 0] is [{r}]: it has a member on a side exactly
+    when [r] is on that side, so the test is on [r] and the snap is [r]. A
+    positive modulus always has one on each side, hence no test. *)
+Definition zic_snap_strictly_negative (l h r m : Z) (Hm : 0 <= m)
+  : WithBottom.with_bottom Z :=
+  match Sumbool.sumbool_of_bool (Z.eqb m 0) with
+  | left _ => if r <? 0 then snap_strictly_negative l h r else WithBottom.Bot
+  | right Hnz =>
+      snap_strictly_negative l h
+        (high_bound_reduce_z (-1) r m (modulus_pos m Hm Hnz))
+  end.
+
+Definition zic_snap_positive_or_zero (l h r m : Z) (Hm : 0 <= m)
+  : WithBottom.with_bottom Z :=
+  match Sumbool.sumbool_of_bool (Z.eqb m 0) with
+  | left _ => if 0 <=? r then snap_positive_or_zero l h r else WithBottom.Bot
+  | right Hnz =>
+      snap_positive_or_zero l h
+        (low_bound_reduce_z 0 r m (modulus_pos m Hm Hnz))
+  end.
+
+Definition zic_split (l h r m : Z) (Hm : 0 <= m) : sign_split (Z * Z) (Z * Z) :=
+  split_at l h (zic_snap_strictly_negative l h r m Hm)
+               (zic_snap_positive_or_zero l h r m Hm).
+
+(** A piece is the class cut to the piece's bounds, because γ of the product
+    is the intersection of the components' and the split moves bounds only. *)
+Definition zic_piece_gamma (c : ZCongruence.zcongruence) (p : Z * Z) : ℘ Z :=
+  γ[rawzic] ((WithTop.NotTop (fst p), WithTop.NotTop (snd p)), c).
+
+Lemma zic_piece_gamma_E (c : ZCongruence.zcongruence) (p : Z * Z) :
+  zic_piece_gamma c p ⊆⊇ restrict_to_bounds (γ[cong_ad] c) p.
+Proof.
+  case: p => a b. apply/propset_equiv_iff => z. split.
+  - move/rawzic_gammaE => [Hi Hc]. apply/restrict_to_bounds_E.
+    split; first exact: Hc.
+    split; [exact: (gamma_itv_low a _ z Hi) | exact: (gamma_itv_high _ b z Hi)].
+  - move/restrict_to_bounds_E => [Hc [Hzl Hzh]].
+    apply/rawzic_gammaE. split; last exact: Hc.
+    by split; unfold_set; simpl; lia.
+Qed.
+
+(** [bound_reduced] enters only here, and only as "this bound is a class
+    member" — one bound per side, which is all [Split]'s clamp asks. *)
+Lemma zic_snap_strictly_negative_spec (l h r m : Z) (Hm : 0 <= m) :
+  bound_reduced r m (WithTop.NotTop h) -> l <= h ->
+  is_snap_low (restrict_to_bounds (γ[cong_ad] (ZCongruence.mk_cong r m Hm)) (l, h))
+              (-1) (zic_snap_strictly_negative l h r m Hm).
+Proof.
+  rewrite /bound_reduced => Hh0 Hlh.
+  have HhM : h ∈ γ[cong_ad] (ZCongruence.mk_cong r m Hm)
+    by apply/ZCongruenceTheory.cong_gammaE.
+  rewrite /zic_snap_strictly_negative.
+  case: (Sumbool.sumbool_of_bool (Z.eqb m 0)) => [Hm0 | Hnz].
+  - move: Hm0 => /Z.eqb_eq Hm0. subst m.
+    have Hpin : forall c, c ∈ γ[cong_ad] (ZCongruence.mk_cong r 0 Hm) -> c = r
+      by move=> c /ZCongruenceTheory.cong_gammaE [k Hk]; lia.
+    case: (Z.ltb_spec r 0) => Hr.
+    + apply: (snap_strictly_negative_spec _ l h _ Hlh HhM).
+      split; first by apply/ZCongruenceTheory.cong_gammaE; exists 0; lia.
+      split; first lia.
+      by move=> c /Hpin -> _; lia.
+    + by apply: snap_low_absent => c /Hpin ->; lia.
+  - apply: (snap_strictly_negative_spec _ l h _ Hlh HhM).
+    split; first by apply/ZCongruenceTheory.cong_gammaE;
+                    exact: high_bound_reduce_z_cong.
+    split; first exact: (high_bound_reduce_z_le (-1) r m (modulus_pos m Hm Hnz)).
+    move=> c /ZCongruenceTheory.cong_gammaE Hc Hcb.
+    exact: (high_bound_reduce_z_largest (-1) r m c (modulus_pos m Hm Hnz) Hcb Hc).
+Qed.
+
+Lemma zic_snap_positive_or_zero_spec (l h r m : Z) (Hm : 0 <= m) :
+  bound_reduced r m (WithTop.NotTop l) -> l <= h ->
+  is_snap_high (restrict_to_bounds (γ[cong_ad] (ZCongruence.mk_cong r m Hm)) (l, h))
+               0 (zic_snap_positive_or_zero l h r m Hm).
+Proof.
+  rewrite /bound_reduced => Hl0 Hlh.
+  have HlM : l ∈ γ[cong_ad] (ZCongruence.mk_cong r m Hm)
+    by apply/ZCongruenceTheory.cong_gammaE.
+  rewrite /zic_snap_positive_or_zero.
+  case: (Sumbool.sumbool_of_bool (Z.eqb m 0)) => [Hm0 | Hnz].
+  - move: Hm0 => /Z.eqb_eq Hm0. subst m.
+    have Hpin : forall c, c ∈ γ[cong_ad] (ZCongruence.mk_cong r 0 Hm) -> c = r
+      by move=> c /ZCongruenceTheory.cong_gammaE [k Hk]; lia.
+    case: (Z.leb_spec 0 r) => Hr.
+    + apply: (snap_positive_or_zero_spec _ l h _ Hlh HlM).
+      split; first by apply/ZCongruenceTheory.cong_gammaE; exists 0; lia.
+      split; first lia.
+      by move=> c /Hpin -> _; lia.
+    + by apply: snap_high_absent => c /Hpin ->; lia.
+  - apply: (snap_positive_or_zero_spec _ l h _ Hlh HlM).
+    split; first by apply/ZCongruenceTheory.cong_gammaE;
+                    exact: low_bound_reduce_z_cong.
+    split; first exact: (low_bound_reduce_z_ge 0 r m (modulus_pos m Hm Hnz)).
+    move=> c /ZCongruenceTheory.cong_gammaE Hc Hcb.
+    exact: (low_bound_reduce_z_smallest 0 r m c (modulus_pos m Hm Hnz) Hcb Hc).
+Qed.
+
+Lemma zic_split_exact (l h r m : Z) (Hm : 0 <= m) :
+  bound_reduced r m (WithTop.NotTop l) -> bound_reduced r m (WithTop.NotTop h) ->
+  l <= h ->
+  γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), ZCongruence.mk_cong r m Hm)
+  ⊆⊇ split_gamma (zic_piece_gamma (ZCongruence.mk_cong r m Hm))
+                 (zic_piece_gamma (ZCongruence.mk_cong r m Hm))
+                 (zic_split l h r m Hm).
+Proof.
+  move=> Hl0 Hh0 Hlh.
+  set c := ZCongruence.mk_cong r m Hm.
+  have HE := split_at_zero_exact (γ[cong_ad] c) l h _ _
+               (zic_snap_strictly_negative_spec l h r m Hm Hh0 Hlh)
+               (zic_snap_positive_or_zero_spec l h r m Hm Hl0 Hlh).
+  rewrite /zic_split.
+  transitivity (restrict_to_bounds (γ[cong_ad] c) (l, h));
+    first exact: (zic_piece_gamma_E c (l, h)).
+  transitivity (split_gamma (restrict_to_bounds (γ[cong_ad] c))
+                            (restrict_to_bounds (γ[cong_ad] c))
+                            (split_at l h
+                               (zic_snap_strictly_negative l h r m Hm)
+                               (zic_snap_positive_or_zero l h r m Hm)));
+    first exact: HE.
+  by apply: split_gamma_ext => q; symmetry; exact: (zic_piece_gamma_E c q).
+Qed.
+
+Lemma zic_split_bounds (l h r m : Z) (Hm : 0 <= m) :
+  bound_reduced r m (WithTop.NotTop l) -> bound_reduced r m (WithTop.NotTop h) ->
+  l <= h ->
+  split_all
+    (fun n => l <= fst n /\ fst n <= snd n /\ snd n <= h /\ snd n < 0
+              /\ (m | fst n - r))
+    (fun p => l <= fst p /\ fst p <= snd p /\ snd p <= h /\ 0 <= fst p
+              /\ (m | fst p - r))
+    (zic_split l h r m Hm).
+Proof.
+  move=> Hl0 Hh0 Hlh.
+  have Hd := zic_snap_strictly_negative_spec l h r m Hm Hh0 Hlh.
+  have Hu := zic_snap_positive_or_zero_spec l h r m Hm Hl0 Hlh.
+  have HlM : l ∈ γ[cong_ad] (ZCongruence.mk_cong r m Hm)
+    by apply/ZCongruenceTheory.cong_gammaE.
+  have HhM : h ∈ γ[cong_ad] (ZCongruence.mk_cong r m Hm)
+    by apply/ZCongruenceTheory.cong_gammaE.
+  have HB := split_at_zero_bounds _ l h _ _ Hd Hu.
+  have HM := split_at_zero_members _ l h _ _ HlM HhM Hd Hu.
+  apply: (split_all_mono _ _ _ _ _ _ _ (split_all_and _ _ _ _ _ HB HM));
+    move=> q [[A [B [C D]]] [Hf _]]; repeat split => //; try lia;
+    exact: (proj1 (ZCongruenceTheory.cong_gammaE r m Hm (fst q)) Hf).
+Qed.
