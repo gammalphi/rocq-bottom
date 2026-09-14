@@ -8,7 +8,7 @@
 Require Import base.
 Require Import Abstraction.
 Require Import AbstractionCombination. (* WithBottom, for the snapped cut values *)
-From Stdlib Require Import Lia.
+From Stdlib Require Import Bool Lia.
 Require Import Stdlib.ZArith.ZArith.
 Open Scope Z_scope.
 
@@ -76,18 +76,76 @@ Definition split_join {N P A : Type} (join : A -> A -> A)
 
 (** ** Cutting on members.
 
-    [split_at l h snap_low snap_high] cuts an operand with bounds [l, h] into
-    the pieces [(l, snap_low)] and [(snap_high, h)]. The two snapped values are
-    the extremal *members* around the cut — [snap_low] the greatest at or below
-    the low cut point, [snap_high] the least at or above the high one — and
-    [WithBottom.Bot] says that side has no member at all. The cut points
-    themselves never appear here: they enter only through the contract,
-    [SplitTheory.is_snap_low] / [is_snap_high].
+    A cut is given by two points: the low side takes the members at or below
+    [cut_low], the high side those at or above [cut_high]. At zero the two
+    conventions are [(-1, 0)], which partitions, and [(-1, 1)], which leaves
+    [{0}] in neither side.
 
-    Cut points manufactured from the sign alone, like [-1] and [0], need not be
-    members of the set being cut (e.g. it may not satisfy congruence information
-    on the set). It is the caller's responsibility to provide snapped values
-    instead, that are members of this set.
+    A raw cut point, like [-1] and [0], need not be a *member* of the set being
+    cut: [0] need not satisfy the operand's congruence. So the cut is made at
+    the extremal members around it instead: [snap_low] is the greatest member at
+    or below [cut_low], [snap_high] the least at or above [cut_high], and
+    [WithBottom.Bot] says that side holds no member at all.
+    [SplitTheory.is_snap_low] / [is_snap_high] is the contract, and supplying
+    values that meet it is the domain's job.
+
+    [snap_low_in_bounds] and [snap_high_in_bounds] do the part of that job a
+    product domain shares. The domain supplies the extremal member of its
+    *non-interval* component alone — the congruence class, the bit mask, [M]
+    in the lemmas — and these restrict it to the operand's bounds [l, h].
+    For instance, for the congruence class 1+5Z and [cut_low=-1], [snap_low=-4].
+    [snap_low] is therefore always [<= cut_low]: a domain whose class has no
+    member past the cut does not call these at all, it answers [Bot] itself
+    ([SplitTheory.snap_low_absent]). 
+
+    Two cases here, then, explained for [cut_low = -1]:
+
+    - a sign-uniform operand takes its own bound, the extremal member on the
+      side it occupies. [snap_low] is of no use here: it is generally larger
+      than [h]. Tested by [h <=? cut_low].
+    - otherwise the class snap serves, and only its *lower* end needs a check,
+      since [cut_low < h] while [snap_low <= cut_low], so [snap_low <= h]
+      already. If [snap_low < l] the operand has no member on that side, since
+      anything in range and past the cut would have to be at once at or below
+      [snap_low], by maximality over the class, and at or above [l]. That
+      happens exactly when the operand lies entirely above the cut — [5ℤ] on
+      [[0,10]] snaps to [-5], so we return [Bot] for the negative interval. *)
+Definition snap_low_in_bounds (l h cut_low snap_low : Z)
+  : WithBottom.with_bottom Z :=
+  if h <=? cut_low then WithBottom.NotBot h
+  else if l <=? snap_low then WithBottom.NotBot snap_low else WithBottom.Bot.
+
+Definition snap_high_in_bounds (l h cut_high snap_high : Z)
+  : WithBottom.with_bottom Z :=
+  if cut_high <=? l then WithBottom.NotBot l
+  else if snap_high <=? h then WithBottom.NotBot snap_high else WithBottom.Bot.
+
+(** The three cut points that occur, named after the part of the set each
+    side then holds — the vocabulary [ZTheory] already uses for the sets
+    themselves ([strictly_negative_part], [positive_or_zero_part],
+    [strictly_positive_part]).
+
+    The low side is always [-1]: zero has no sign bit, so it belongs with the
+    non-negatives, and a cut that put it on the low side has no customer. The
+    high side is [0] where the two sides partition — what a scan wants, since
+    it must encode each piece as a contiguous unsigned range — and [1] where
+    [{0}] is to fall in neither, which is what a divisor needs. *)
+Definition snap_strictly_negative (l h snap_low : Z) :=
+  snap_low_in_bounds l h (-1) snap_low.
+
+Definition snap_positive_or_zero (l h snap_high : Z) :=
+  snap_high_in_bounds l h 0 snap_high.
+
+Definition snap_strictly_positive (l h snap_high : Z) :=
+  snap_high_in_bounds l h 1 snap_high.
+
+(** [split_at l h snap_low snap_high] cuts an operand with bounds [l, h] into
+    the pieces [(l, snap_low)] and [(snap_high, h)]. The cut points do not
+    appear: they enter only through the contract above.
+
+    No clamping happens here — under that contract the snapped values are
+    members, hence already inside [l, h], so a clamp would be dead code. A
+    sign-uniform operand comes back whole, in one piece.
 
     MAYBE: [l] and [h] are finite, which is what a scan declining [Top] needs.
     An unbounded variant would change only them — a snapped value is a member,

@@ -163,18 +163,16 @@ Qed.
     of γ; the two mask fields [must0,must1] are the exact cut points instead,
     and are members of the set ([KnownBitsTheory]'s [kb_must0_greatest] /
     [kb_must1_least]). This means, in particular, that an expensive scan of the
-    best known-bit bound is not needed here. *)
+    best known-bit bound is not needed when snapping around 0. *)
 Definition zikb_snap_low (l h : Z) (kb : must0_must1)
   : WithBottom.with_bottom Z :=
-  if 0 <=? l then WithBottom.Bot
-  else if h <? 0 then WithBottom.NotBot h
-  else WithBottom.NotBot (must0 kb).
+  if must0 kb <? 0 then snap_strictly_negative l h (must0 kb)
+  else WithBottom.Bot.
 
 Definition zikb_snap_high (l h : Z) (kb : must0_must1)
   : WithBottom.with_bottom Z :=
-  if h <? 0 then WithBottom.Bot
-  else if 0 <=? l then WithBottom.NotBot l
-  else WithBottom.NotBot (must1 kb).
+  if 0 <=? must1 kb then snap_positive_or_zero l h (must1 kb)
+  else WithBottom.Bot.
 
 Definition zikb_split (l h : Z) (kb : must0_must1) : sign_split (Z * Z) (Z * Z) :=
   split_at l h (zikb_snap_low l h kb) (zikb_snap_high l h kb).
@@ -236,21 +234,14 @@ Lemma zikb_snap_low_spec (l h : Z) (kb : must0_must1) :
   is_snap_low (restrict_to_bounds (γ[kb_ad] kb) (l, h)) (-1)
               (zikb_snap_low l h kb).
 Proof.
-  move=> Hmr.
-  have [Hnb [Hlh [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
-  rewrite /zikb_snap_low. case: (Z.leb_spec 0 l) => Hl /=.
-  - move=> c /restrict_to_bounds_E [_ [Hcl _]]. lia.
-  - case: (Z.ltb_spec h 0) => Hh /=.
-    + split; [by apply/restrict_to_bounds_E; split=> //; split; lia |].
-      split; first lia.
-      by move=> c /restrict_to_bounds_E [_ [_ Hch]] _.
-    + have Hm0n : must0 kb < 0 by exact: (kb_must0_neg kb l Hlk Hl).
-      have Hm0l : l <= must0 kb by exact: kb_must0_greatest.
-      have Hm0k : must0 kb ∈ γ[kb_ad] kb by exact: kb_must0_member.
-      split; [by apply/restrict_to_bounds_E; split=> //; split; lia |].
-      split; first lia.
-      move=> c /restrict_to_bounds_E [Hck _] Hcb.
-      by apply: kb_must0_greatest => //; lia.
+  move=> Hmr. have [Hnb [Hlh [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
+  rewrite /zikb_snap_low. case: (Z.ltb_spec (must0 kb) 0) => Hm0.
+  - apply: (snap_strictly_negative_spec _ l h _ Hlh Hhk).
+    split; first exact: kb_must0_member.
+    split; first lia.
+    by move=> c Hc Hcb; apply: kb_must0_greatest => //; lia.
+  - apply: snap_low_absent => c Hc. case: (Z.ltb_spec c 0) => Hcn; last lia.
+    have := kb_must0_neg kb c Hc Hcn. lia.
 Qed.
 
 Lemma zikb_snap_high_spec (l h : Z) (kb : must0_must1) :
@@ -258,21 +249,14 @@ Lemma zikb_snap_high_spec (l h : Z) (kb : must0_must1) :
   is_snap_high (restrict_to_bounds (γ[kb_ad] kb) (l, h)) 0
                (zikb_snap_high l h kb).
 Proof.
-  move=> Hmr.
-  have [Hnb [Hlh [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
-  rewrite /zikb_snap_high. case: (Z.ltb_spec h 0) => Hh /=.
-  - move=> c /restrict_to_bounds_E [_ [_ Hch]]. lia.
-  - case: (Z.leb_spec 0 l) => Hl /=.
-    + split; [by apply/restrict_to_bounds_E; split=> //; split; lia |].
-      split; first lia.
-      by move=> c /restrict_to_bounds_E [_ [Hcl _]] _.
-    + have Hm1n : 0 <= must1 kb by exact: (kb_must1_nonneg kb h Hhk Hh).
-      have Hm1h : must1 kb <= h by exact: kb_must1_least.
-      have Hm1k : must1 kb ∈ γ[kb_ad] kb by exact: kb_must1_member.
-      split; [by apply/restrict_to_bounds_E; split=> //; split; lia |].
-      split; first lia.
-      move=> c /restrict_to_bounds_E [Hck _] Hcb.
-      by apply: kb_must1_least => //; lia.
+  move=> Hmr. have [Hnb [Hlh [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
+  rewrite /zikb_snap_high. case: (Z.leb_spec 0 (must1 kb)) => Hm1.
+  - apply: (snap_positive_or_zero_spec _ l h _ Hlh Hlk).
+    split; first exact: kb_must1_member.
+    split; first lia.
+    by move=> c Hc Hcb; apply: kb_must1_least => //; lia.
+  - apply: snap_high_absent => c Hc. case: (Z.leb_spec 0 c) => Hcn; last lia.
+    have := kb_must1_nonneg kb c Hc Hcn. lia.
 Qed.
 
 (** ** The split, packaged for a caller that does not want the case analysis.
@@ -287,17 +271,16 @@ Lemma zikb_split_exact (l h : Z) (kb : must0_must1) :
   ⊆⊇ split_gamma (zikb_piece_gamma kb) (zikb_piece_gamma kb) (zikb_split l h kb).
 Proof.
   move=> Hmr.
-  have HE := split_at_exact (γ[kb_ad] kb) l h (-1) 0
-               (zikb_snap_low l h kb) (zikb_snap_high l h kb)
-               ltac:(move=> c _; lia)
+  have HE := split_at_zero_exact (γ[kb_ad] kb) l h _ _
                (zikb_snap_low_spec l h kb Hmr) (zikb_snap_high_spec l h kb Hmr).
   rewrite /zikb_split.
   transitivity (restrict_to_bounds (γ[kb_ad] kb) (l, h));
     first exact: (zikb_piece_gamma_E kb (l, h)).
   transitivity (split_gamma (restrict_to_bounds (γ[kb_ad] kb))
                             (restrict_to_bounds (γ[kb_ad] kb))
-                            (split_at l h (zikb_snap_low l h kb)
-                                          (zikb_snap_high l h kb)));
+                            (split_at l h
+                               (zikb_snap_low l h kb)
+                               (zikb_snap_high l h kb)));
     first exact: HE.
   by apply: split_gamma_ext => q; symmetry; exact: (zikb_piece_gamma_E kb q).
 Qed.
@@ -311,21 +294,15 @@ Lemma zikb_split_bounds (l h : Z) (kb : must0_must1) :
               /\ fst p ∈ γ[kb_ad] kb /\ snd p ∈ γ[kb_ad] kb)
     (zikb_split l h kb).
 Proof.
-  move=> Hmr.
+  move=> Hmr. have [_ [_ [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
   have Hd := zikb_snap_low_spec l h kb Hmr.
   have Hu := zikb_snap_high_spec l h kb Hmr.
-  have Hb := split_at_bounds (γ[kb_ad] kb) l h (-1) 0 _ _ Hd Hu.
-  have [_ [_ [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
-  move: Hd Hu Hb. rewrite /zikb_split /zikb_snap_low /zikb_snap_high.
-  case: (Z.leb_spec 0 l) => Hl; case: (Z.ltb_spec h 0) => Hh;
-    rewrite /split_at /split_all; cbn [fst snd] => Hd Hu Hb //=.
-  - move: Hb => [_ [Hab [Hbh _]]]. repeat split => //; lia.
-  - move: Hb => [_ [Hab [Hbh _]]]. repeat split => //; lia.
-  - move: Hd Hu => [/restrict_to_bounds_E [Hm0k _] [Hm0b _]]
-                   [/restrict_to_bounds_E [Hm1k _] [Hm1b _]].
-    move: Hb => [[_ [Hab [Hbh _]]] [_ [Hcd [Hdh _]]]].
-    repeat split => //; lia.
+  have HB := split_at_zero_bounds _ l h _ _ Hd Hu.
+  have HM := split_at_zero_members _ l h _ _ Hlk Hhk Hd Hu.
+  apply: (split_all_mono _ _ _ _ _ _ _ (split_all_and _ _ _ _ _ HB HM));
+    by move=> q [[A [B [C D]]] [Hf Hs]]; repeat split => //; lia.
 Qed.
+
 (** * [nbzikb]: the maximally-reduced subset of [rawzikb]. *)
 
 Definition nbzikb : abstract_join_semilattice Z :=

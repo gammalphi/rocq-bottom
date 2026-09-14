@@ -26,6 +26,21 @@ Definition split_all {N P : Type} (QN : N -> Prop) (QP : P -> Prop)
   | SplitBoth n p => QN n /\ QP p
   end.
 
+Lemma split_all_mono {N P : Type} (QN QN' : N -> Prop) (QP QP' : P -> Prop)
+      (d : sign_split N P) :
+  (forall n, QN n -> QN' n) -> (forall p, QP p -> QP' p) ->
+  split_all QN QP d -> split_all QN' QP' d.
+Proof.
+  move=> HN HP. case: d => [p | n | | n p] //=; first exact: HP; first exact: HN.
+  by move=> [A B]; split; auto.
+Qed.
+
+Lemma split_all_and {N P : Type} (QN QN' : N -> Prop) (QP QP' : P -> Prop)
+      (d : sign_split N P) :
+  split_all QN QP d -> split_all QN' QP' d ->
+  split_all (fun n => QN n /\ QN' n) (fun p => QP p /\ QP' p) d.
+Proof. by case: d => [p | n | | n p] //= H1 H2; tauto. Qed.
+
 (** ** What a domain owes for its cut points.
 
     The membership conjunct is load-bearing and not decoration: it is what
@@ -35,18 +50,20 @@ Definition split_all {N P : Type} (QN : N -> Prop) (QP : P -> Prop)
     split into two pieces where one was enough — two scans instead of one. A
     domain owes the clamp before it owes the split. *)
 
-Definition is_snap_low (S : ℘ Z) (cb : Z)
+Definition is_snap_low (S : ℘ Z) (cut_low : Z)
     (snap_low : WithBottom.with_bottom Z) : Prop :=
   match snap_low with
-  | WithBottom.Bot      => forall c, c ∈ S -> cb < c
-  | WithBottom.NotBot x => x ∈ S /\ x <= cb /\ forall c, c ∈ S -> c <= cb -> c <= x
+  | WithBottom.Bot      => forall c, c ∈ S -> cut_low < c
+  | WithBottom.NotBot x =>
+      x ∈ S /\ x <= cut_low /\ forall c, c ∈ S -> c <= cut_low -> c <= x
   end.
 
-Definition is_snap_high (S : ℘ Z) (ca : Z)
+Definition is_snap_high (S : ℘ Z) (cut_high : Z)
     (snap_high : WithBottom.with_bottom Z) : Prop :=
   match snap_high with
-  | WithBottom.Bot      => forall c, c ∈ S -> c < ca
-  | WithBottom.NotBot x => x ∈ S /\ ca <= x /\ forall c, c ∈ S -> ca <= c -> x <= c
+  | WithBottom.Bot      => forall c, c ∈ S -> c < cut_high
+  | WithBottom.NotBot x =>
+      x ∈ S /\ cut_high <= x /\ forall c, c ∈ S -> cut_high <= c -> x <= c
   end.
 
 (** A domain states its pieces with its own γ, then transports to
@@ -66,43 +83,155 @@ Lemma restrict_to_bounds_E (M : ℘ Z) (a b c : Z) :
   c ∈ restrict_to_bounds M (a, b) <-> c ∈ M /\ a <= c <= b.
 Proof. rewrite /restrict_to_bounds. unfold_set. by cbn [fst snd]. Qed.
 
+(** A snap of the class, restricted to the operand's bounds, is a snap of the
+    operand. Only the *outer* bound on the snap's own side is asked to be a
+    member: the uniform case reads its answer off that bound, and the crossing
+    case decides membership by the [l <=? x] test rather than by reducedness. *)
+(** What a domain owes for its *class* snap: that it is the extremal member
+    of the class on that side of the cut. Nothing about the operand's bounds,
+    and nothing about absence — a class with no member past the cut has no
+    snap to describe, and the domain answers [Bot] itself through
+    [snap_low_absent] below. So [snap_low] denotes one thing. *)
+Definition is_class_snap_low (M : ℘ Z) (cut_low snap_low : Z) : Prop :=
+  snap_low ∈ M /\ snap_low <= cut_low
+  /\ forall c, c ∈ M -> c <= cut_low -> c <= snap_low.
+
+Definition is_class_snap_high (M : ℘ Z) (cut_high snap_high : Z) : Prop :=
+  snap_high ∈ M /\ cut_high <= snap_high
+  /\ forall c, c ∈ M -> cut_high <= c -> snap_high <= c.
+
+(** A class snap, restricted to the operand's bounds. Only the *outer* bound
+    on the snap's own side is asked to be a member: the uniform case reads its
+    answer off that bound, and the crossing case needs only the lower test,
+    since [cut_low < h] there while the snap is [<= cut_low]. *)
+Lemma snap_low_in_bounds_spec (M : ℘ Z) (l h cut_low snap_low : Z) :
+  l <= h -> h ∈ M -> is_class_snap_low M cut_low snap_low ->
+  is_snap_low (restrict_to_bounds M (l, h)) cut_low
+              (snap_low_in_bounds l h cut_low snap_low).
+Proof.
+  move=> Hlh HhM [HsM [Hsc Hmax]]. rewrite /snap_low_in_bounds.
+  case: (Z.leb_spec h cut_low) => Hhc; cbn [is_snap_low].
+  - split; first by apply/restrict_to_bounds_E; split=> //; split; lia.
+    split; first exact: Hhc.
+    by move=> c /restrict_to_bounds_E [_ [_ Hch]] _.
+  - case: (Z.leb_spec l snap_low) => Hls; cbn [is_snap_low].
+    + split; first by apply/restrict_to_bounds_E; split=> //; split; lia.
+      split; first exact: Hsc.
+      by move=> c /restrict_to_bounds_E [HcM _] Hcb; apply: Hmax.
+    + move=> c /restrict_to_bounds_E [HcM [Hcl _]]. have := Hmax c HcM. lia.
+Qed.
+
+Lemma snap_high_in_bounds_spec (M : ℘ Z) (l h cut_high snap_high : Z) :
+  l <= h -> l ∈ M -> is_class_snap_high M cut_high snap_high ->
+  is_snap_high (restrict_to_bounds M (l, h)) cut_high
+               (snap_high_in_bounds l h cut_high snap_high).
+Proof.
+  move=> Hlh HlM [HsM [Hcs Hmin]]. rewrite /snap_high_in_bounds.
+  case: (Z.leb_spec cut_high l) => Hcl; cbn [is_snap_high].
+  - split; first by apply/restrict_to_bounds_E; split=> //; split; lia.
+    split; first exact: Hcl.
+    by move=> c /restrict_to_bounds_E [_ [Hcl' _]] _.
+  - case: (Z.leb_spec snap_high h) => Hsh; cbn [is_snap_high].
+    + split; first by apply/restrict_to_bounds_E; split=> //; split; lia.
+      split; first exact: Hcs.
+      by move=> c /restrict_to_bounds_E [HcM _] Hcb; apply: Hmin.
+    + move=> c /restrict_to_bounds_E [HcM [_ Hch]]. have := Hmin c HcM. lia.
+Qed.
+
+(** The other answer a domain can give: the class has no member past the cut,
+    so neither has the operand. *)
+Lemma snap_low_absent (M : ℘ Z) (l h cut_low : Z) :
+  (forall c, c ∈ M -> cut_low < c) ->
+  is_snap_low (restrict_to_bounds M (l, h)) cut_low WithBottom.Bot.
+Proof. by move=> H c /restrict_to_bounds_E [HcM _]; exact: H. Qed.
+
+Lemma snap_high_absent (M : ℘ Z) (l h cut_high : Z) :
+  (forall c, c ∈ M -> c < cut_high) ->
+  is_snap_high (restrict_to_bounds M (l, h)) cut_high WithBottom.Bot.
+Proof. by move=> H c /restrict_to_bounds_E [HcM _]; exact: H. Qed.
+
+(** The same at the three named cut points, so that a caller writes no
+    literal. *)
+Lemma snap_strictly_negative_spec (M : ℘ Z) (l h : Z)
+      (snap : Z) :
+  l <= h -> h ∈ M -> is_class_snap_low M (-1) snap ->
+  is_snap_low (restrict_to_bounds M (l, h)) (-1) (snap_strictly_negative l h snap).
+Proof. exact: snap_low_in_bounds_spec. Qed.
+
+Lemma snap_positive_or_zero_spec (M : ℘ Z) (l h : Z)
+      (snap : Z) :
+  l <= h -> l ∈ M -> is_class_snap_high M 0 snap ->
+  is_snap_high (restrict_to_bounds M (l, h)) 0 (snap_positive_or_zero l h snap).
+Proof. exact: snap_high_in_bounds_spec. Qed.
+
+Lemma snap_strictly_positive_spec (M : ℘ Z) (l h : Z)
+      (snap : Z) :
+  l <= h -> l ∈ M -> is_class_snap_high M 1 snap ->
+  is_snap_high (restrict_to_bounds M (l, h)) 1 (snap_strictly_positive l h snap).
+Proof. exact: snap_high_in_bounds_spec. Qed.
+
 (** The pieces are inside the original bounds, non-crossing, and on the right
     side of their cut point. Everything a scan asks of a piece except what is
     domain-specific — that the ends are members. *)
-Lemma split_at_bounds (M : ℘ Z) (l h cb ca : Z)
+Lemma split_at_bounds (M : ℘ Z) (l h cut_low cut_high : Z)
       (snap_low snap_high : WithBottom.with_bottom Z) :
-  is_snap_low  (restrict_to_bounds M (l, h)) cb snap_low ->
-  is_snap_high (restrict_to_bounds M (l, h)) ca snap_high ->
+  is_snap_low  (restrict_to_bounds M (l, h)) cut_low  snap_low ->
+  is_snap_high (restrict_to_bounds M (l, h)) cut_high snap_high ->
   split_all
-    (fun n => l <= fst n /\ fst n <= snd n /\ snd n <= h /\ snd n <= cb)
-    (fun p => l <= fst p /\ fst p <= snd p /\ snd p <= h /\ ca <= fst p)
+    (fun n => l <= fst n /\ fst n <= snd n /\ snd n <= h /\ snd n <= cut_low)
+    (fun p => l <= fst p /\ fst p <= snd p /\ snd p <= h /\ cut_high <= fst p)
     (split_at l h snap_low snap_high).
 Proof.
-  move=> Hd Hu. have rbE := restrict_to_bounds_E M.
+  move=> Hd Hu.
   case: snap_low Hd => [| x] Hd; case: snap_high Hu => [| y] Hu;
     rewrite /split_at /split_all; cbn [fst snd] => //.
-  - move: Hu => [/rbE [_ Hyb] [Hyc _]]. repeat split; lia.
-  - move: Hd => [/rbE [_ Hxb] [Hxc _]]. repeat split; lia.
-  - move: Hd Hu => [/rbE [_ Hxb] [Hxc _]] [/rbE [_ Hyb] [Hyc _]].
+  - move: Hu => [/restrict_to_bounds_E [_ Hyb] [Hyc _]]. repeat split; lia.
+  - move: Hd => [/restrict_to_bounds_E [_ Hxb] [Hxc _]]. repeat split; lia.
+  - move: Hd Hu => [/restrict_to_bounds_E [_ Hxb] [Hxc _]]
+                   [/restrict_to_bounds_E [_ Hyb] [Hyc _]].
     repeat split; lia.
+Qed.
+
+(** Both ends of every piece are members of [M]. A scan wants this of its
+    pieces — the cut points being legal against the mask or class is what lets
+    it start early — and it is not domain-specific: a piece's outer end is an
+    original bound and its inner end is a snapped value, which [is_snap_low] /
+    [is_snap_high] already place in the set. *)
+Lemma split_at_members (M : ℘ Z) (l h cut_low cut_high : Z)
+      (snap_low snap_high : WithBottom.with_bottom Z) :
+  l ∈ M -> h ∈ M ->
+  is_snap_low  (restrict_to_bounds M (l, h)) cut_low snap_low ->
+  is_snap_high (restrict_to_bounds M (l, h)) cut_high snap_high ->
+  split_all (fun n => fst n ∈ M /\ snd n ∈ M)
+            (fun p => fst p ∈ M /\ snd p ∈ M)
+            (split_at l h snap_low snap_high).
+Proof.
+  move=> HlM HhM Hd Hu.
+  case: snap_low Hd => [| x] Hd; case: snap_high Hu => [| y] Hu;
+    rewrite /split_at /split_all; cbn [fst snd] => //.
+  - by move: Hu => [/restrict_to_bounds_E [HyM _] _].
+  - by move: Hd => [/restrict_to_bounds_E [HxM _] _].
+  - move: Hd Hu => [/restrict_to_bounds_E [HxM _] _]
+                   [/restrict_to_bounds_E [HyM _] _].
+    by split.
 Qed.
 
 (** The decomposition is exact, not merely a cover: the cut points being
     members is what keeps each half inside the original bounds.
 
     [Hgap] is where a cut convention enters, and the only place it does. For a
-    partitioning cut ([ca = cb + 1]) it holds outright; for the strict cut,
+    partitioning cut ([cut_high = cut_low + 1]) it holds outright; for the strict cut,
     whose gap is [{0}], it is the caller's non-zero guard.
 
     [split_at]'s two sides have the same payload type and the same
     concretization — the cut moves bounds only, leaving [M] (a congruence
     class, a bit mask) shared — so [restrict_to_bounds M] is passed for both,
     each piece contributing its own bounds. *)
-Lemma split_at_exact (M : ℘ Z) (l h cb ca : Z)
+Lemma split_at_exact (M : ℘ Z) (l h cut_low cut_high : Z)
       (snap_low snap_high : WithBottom.with_bottom Z) :
-  (forall c, c ∈ restrict_to_bounds M (l, h) -> c <= cb \/ ca <= c) ->
-  is_snap_low  (restrict_to_bounds M (l, h)) cb snap_low ->
-  is_snap_high (restrict_to_bounds M (l, h)) ca snap_high ->
+  (forall c, c ∈ restrict_to_bounds M (l, h) -> c <= cut_low \/ cut_high <= c) ->
+  is_snap_low  (restrict_to_bounds M (l, h)) cut_low snap_low ->
+  is_snap_high (restrict_to_bounds M (l, h)) cut_high snap_high ->
   restrict_to_bounds M (l, h)
   ⊆⊇ split_gamma (restrict_to_bounds M) (restrict_to_bounds M)
        (split_at l h snap_low snap_high).
@@ -136,6 +265,41 @@ Proof.
     + move/propset_elem_of_iff => [] /rbE [HcM [Hcl Hch]];
         apply/rbE; split=> //; split; lia.
 Qed.
+
+(** ** The partitioning cut at zero.
+
+    [(-1, 0)] is what a scan needs, and its gap is empty, so [Hgap] is
+    arithmetic rather than a caller's obligation. These are the forms the
+    scans use; the strict cut [(-1, 1)] keeps the general ones, its gap [{0}]
+    being discharged by a non-zero guard. *)
+Lemma split_at_zero_exact (M : ℘ Z) (l h : Z)
+      (snap_low snap_high : WithBottom.with_bottom Z) :
+  is_snap_low  (restrict_to_bounds M (l, h)) (-1) snap_low ->
+  is_snap_high (restrict_to_bounds M (l, h)) 0   snap_high ->
+  restrict_to_bounds M (l, h)
+  ⊆⊇ split_gamma (restrict_to_bounds M) (restrict_to_bounds M)
+       (split_at l h snap_low snap_high).
+Proof. apply: split_at_exact. by move=> z _; lia. Qed.
+
+Lemma split_at_zero_bounds (M : ℘ Z) (l h : Z)
+      (snap_low snap_high : WithBottom.with_bottom Z) :
+  is_snap_low  (restrict_to_bounds M (l, h)) (-1) snap_low ->
+  is_snap_high (restrict_to_bounds M (l, h)) 0   snap_high ->
+  split_all
+    (fun n => l <= fst n /\ fst n <= snd n /\ snd n <= h /\ snd n <= -1)
+    (fun p => l <= fst p /\ fst p <= snd p /\ snd p <= h /\ 0 <= fst p)
+    (split_at l h snap_low snap_high).
+Proof. exact: split_at_bounds. Qed.
+
+Lemma split_at_zero_members (M : ℘ Z) (l h : Z)
+      (snap_low snap_high : WithBottom.with_bottom Z) :
+  l ∈ M -> h ∈ M ->
+  is_snap_low  (restrict_to_bounds M (l, h)) (-1) snap_low ->
+  is_snap_high (restrict_to_bounds M (l, h)) 0   snap_high ->
+  split_all (fun n => fst n ∈ M /\ snd n ∈ M)
+            (fun p => fst p ∈ M /\ snd p ∈ M)
+            (split_at l h snap_low snap_high).
+Proof. exact: split_at_members. Qed.
 
 (** ** Recombination.
 
