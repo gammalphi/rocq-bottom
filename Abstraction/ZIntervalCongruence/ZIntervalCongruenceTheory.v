@@ -1944,6 +1944,21 @@ Proof.
   by apply: split_gamma_ext => q; symmetry; exact: (zic_piece_gamma_E c q).
 Qed.
 
+(** The low bound is a class member, so the split has a piece. *)
+Lemma zic_split_not_none (l h r m : Z) (Hm : 0 <= m) :
+  bound_reduced r m (WithTop.NotTop l) -> bound_reduced r m (WithTop.NotTop h) ->
+  l <= h ->
+  zic_split l h r m Hm <> SplitNone.
+Proof.
+  move=> Hl0 Hh0 Hlh.
+  have HlM : l ∈ γ[cong_ad] (ZCongruence.mk_cong r m Hm)
+    by apply/ZCongruenceTheory.cong_gammaE.
+  apply: (split_at_zero_not_none (γ[cong_ad] (ZCongruence.mk_cong r m Hm)) l h l);
+    [by apply/restrict_to_bounds_E; split=> //; split; lia
+    | exact: (zic_snap_strictly_negative_spec l h r m Hm Hh0 Hlh)
+    | exact: (zic_snap_positive_or_zero_spec l h r m Hm Hl0 Hlh)].
+Qed.
+
 Lemma zic_split_bounds (l h r m : Z) (Hm : 0 <= m) :
   bound_reduced r m (WithTop.NotTop l) -> bound_reduced r m (WithTop.NotTop h) ->
   l <= h ->

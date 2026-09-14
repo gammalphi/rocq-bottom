@@ -285,6 +285,18 @@ Proof.
   by apply: split_gamma_ext => q; symmetry; exact: (zikb_piece_gamma_E kb q).
 Qed.
 
+(** The low bound is a member, so the split has a piece. *)
+Lemma zikb_split_not_none (l h : Z) (kb : must0_must1) :
+  MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l, WithTop.NotTop h), kb) ->
+  zikb_split l h kb <> SplitNone.
+Proof.
+  move=> Hmr. have [_ [Hlh [Hlk _]]] := zikb_bounds_members l h kb Hmr.
+  apply: (split_at_zero_not_none (γ[kb_ad] kb) l h l);
+    [by apply/restrict_to_bounds_E; split=> //; split; lia
+    | exact: (zikb_snap_strictly_negative_spec l h kb Hmr)
+    | exact: (zikb_snap_positive_or_zero_spec l h kb Hmr)].
+Qed.
+
 Lemma zikb_split_bounds (l h : Z) (kb : must0_must1) :
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l, WithTop.NotTop h), kb) ->
   split_all

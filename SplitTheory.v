@@ -301,6 +301,21 @@ Lemma split_at_zero_members (M : ℘ Z) (l h : Z)
             (split_at l h snap_low snap_high).
 Proof. exact: split_at_members. Qed.
 
+(** An inhabited operand splits into at least one piece, since at this cut
+    every integer is on a side. [split_join_is_alpha] asks for it: [SplitNone]
+    would claim ∅ has a best abstraction. *)
+Lemma split_at_zero_not_none (M : ℘ Z) (l h c : Z)
+      (snap_low snap_high : WithBottom.with_bottom Z) :
+  c ∈ restrict_to_bounds M (l, h) ->
+  is_snap_low  (restrict_to_bounds M (l, h)) (-1) snap_low ->
+  is_snap_high (restrict_to_bounds M (l, h)) 0   snap_high ->
+  split_at l h snap_low snap_high <> SplitNone.
+Proof.
+  move=> Hc. case: snap_low => [| x]; case: snap_high => [| y] //=.
+  cbn [is_snap_low is_snap_high] => Hlo Hhi _.
+  have := Hlo c Hc. have := Hhi c Hc. lia.
+Qed.
+
 (** ** Recombination.
 
     Three plumbing lemmas, none of which mentions a cut point: once the
@@ -308,22 +323,29 @@ Proof. exact: split_at_members. Qed.
 
     The per-piece sets here are the images [collecting ∘ γ] rather than the
     pieces' own γ, so they are passed as bare γ functions; see [Split.v]'s
-    TODO on naming them. *)
+    TODO on naming them.
+
+    The join is a parameter with an equation rather than [⊔[A]] itself, so
+    that a transfer function can build its answer with the domain's
+    computational join and hand over the equation ([itv_join_eq_al_join]) —
+    the two are equal but not convertible. *)
 
 Lemma split_join_is_alpha {N P : Type} {A : abstract_join_semilattice Z}
-      `{!JoinIsLUB A} (fN : N -> A) (fP : P -> A) (empty : A)
+      `{!JoinIsLUB A} (join : A -> A -> A) (fN : N -> A) (fP : P -> A) (empty : A)
       (SN : N -> ℘ Z) (SP : P -> ℘ Z) (d : sign_split N P) (S : ℘ Z) :
+  (forall a b, join a b = a ⊔[A] b) ->
   S ⊆⊇ split_gamma SN SP d ->
   split_all (fun n => IsAlpha (A:=A) (fN n) (SN n))
             (fun p => IsAlpha (A:=A) (fP p) (SP p)) d ->
   d <> SplitNone ->
-  IsAlpha (A:=A) (split_join (fun a b => a ⊔[A] b) fN fP empty d) S.
+  IsAlpha (A:=A) (split_join join fN fP empty d) S.
 Proof.
-  case: d => [p | n | | n p] HS /= Hf Hne.
+  case: d => [p | n | | n p] Hj HS /= Hf Hne.
   - by apply: (is_alpha_set_equiv _ _ _ _ Hf); symmetry.
   - by apply: (is_alpha_set_equiv _ _ _ _ Hf); symmetry.
   - by case: Hne.
-  - move: Hf => [HfN HfP]. exact: (is_alpha_join_split A _ _ _ _ _ HS HfN HfP).
+  - move: Hf => [HfN HfP]. rewrite Hj.
+    exact: (is_alpha_join_split A _ _ _ _ _ HS HfN HfP).
 Qed.
 
 (** Soundness alone needs neither [JoinIsLUB] nor per-piece optimality, which
@@ -331,18 +353,19 @@ Qed.
     are reduced. [SplitNone] needs no hypothesis on [empty]: the decomposition
     forces [S ⊆⊇ ∅]. *)
 Lemma split_join_over {N P : Type} {A : abstract_join_semilattice Z}
-      (fN : N -> A) (fP : P -> A) (empty : A)
+      (join : A -> A -> A) (fN : N -> A) (fP : P -> A) (empty : A)
       (SN : N -> ℘ Z) (SP : P -> ℘ Z) (d : sign_split N P) (S : ℘ Z) :
+  (forall a b, join a b = a ⊔[A] b) ->
   S ⊆⊇ split_gamma SN SP d ->
   split_all (fun n => Overapproximates (A:=A) (fN n) (SN n))
             (fun p => Overapproximates (A:=A) (fP p) (SP p)) d ->
-  Overapproximates (A:=A) (split_join (fun a b => a ⊔[A] b) fN fP empty d) S.
+  Overapproximates (A:=A) (split_join join fN fP empty d) S.
 Proof.
-  case: d => [p | n | | n p] [HS _] /= Hf z Hz.
+  case: d => [p | n | | n p] Hj [HS _] /= Hf z Hz.
   - exact: (Hf z (HS z Hz)).
   - exact: (Hf z (HS z Hz)).
   - by move: (HS z Hz); rewrite propset_elem_of_empty.
-  - move: Hf => [HfN HfP]. apply: (join_sound A (fN n) (fP p)).
+  - move: Hf => [HfN HfP]. rewrite Hj. apply: (join_sound A (fN n) (fP p)).
     move: (HS z Hz). unfold_set => -[H | H]; [left | right].
     + exact: (HfN z H).
     + exact: (HfP z H).
