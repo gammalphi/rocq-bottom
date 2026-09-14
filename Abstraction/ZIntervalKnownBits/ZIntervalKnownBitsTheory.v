@@ -164,18 +164,18 @@ Qed.
     and are members of the set ([KnownBitsTheory]'s [kb_must0_greatest] /
     [kb_must1_least]). This means, in particular, that an expensive scan of the
     best known-bit bound is not needed when snapping around 0. *)
-Definition zikb_snap_low (l h : Z) (kb : must0_must1)
+Definition zikb_snap_strictly_negative (l h : Z) (kb : must0_must1)
   : WithBottom.with_bottom Z :=
   if must0 kb <? 0 then snap_strictly_negative l h (must0 kb)
   else WithBottom.Bot.
 
-Definition zikb_snap_high (l h : Z) (kb : must0_must1)
+Definition zikb_snap_positive_or_zero (l h : Z) (kb : must0_must1)
   : WithBottom.with_bottom Z :=
   if 0 <=? must1 kb then snap_positive_or_zero l h (must1 kb)
   else WithBottom.Bot.
 
 Definition zikb_split (l h : Z) (kb : must0_must1) : sign_split (Z * Z) (Z * Z) :=
-  split_at l h (zikb_snap_low l h kb) (zikb_snap_high l h kb).
+  split_at l h (zikb_snap_strictly_negative l h kb) (zikb_snap_positive_or_zero l h kb).
 
 (** A piece is the mask cut to the piece's bounds — [Split.restrict_to_bounds]
     at [M := γ[kb_ad] kb] — because γ of the product is the intersection of the
@@ -229,13 +229,13 @@ Qed.
     sign-uniform operand's own bound is extremal on its side, and a crossing
     one has both mask fields inside its range. Each [¬¬]-witness is spent
     inside its own [have], whose conclusion is decidable. *)
-Lemma zikb_snap_low_spec (l h : Z) (kb : must0_must1) :
+Lemma zikb_snap_strictly_negative_spec (l h : Z) (kb : must0_must1) :
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l, WithTop.NotTop h), kb) ->
   is_snap_low (restrict_to_bounds (γ[kb_ad] kb) (l, h)) (-1)
-              (zikb_snap_low l h kb).
+              (zikb_snap_strictly_negative l h kb).
 Proof.
   move=> Hmr. have [Hnb [Hlh [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
-  rewrite /zikb_snap_low. case: (Z.ltb_spec (must0 kb) 0) => Hm0.
+  rewrite /zikb_snap_strictly_negative. case: (Z.ltb_spec (must0 kb) 0) => Hm0.
   - apply: (snap_strictly_negative_spec _ l h _ Hlh Hhk).
     split; first exact: kb_must0_member.
     split; first lia.
@@ -244,13 +244,13 @@ Proof.
     have := kb_must0_neg kb c Hc Hcn. lia.
 Qed.
 
-Lemma zikb_snap_high_spec (l h : Z) (kb : must0_must1) :
+Lemma zikb_snap_positive_or_zero_spec (l h : Z) (kb : must0_must1) :
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l, WithTop.NotTop h), kb) ->
   is_snap_high (restrict_to_bounds (γ[kb_ad] kb) (l, h)) 0
-               (zikb_snap_high l h kb).
+               (zikb_snap_positive_or_zero l h kb).
 Proof.
   move=> Hmr. have [Hnb [Hlh [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
-  rewrite /zikb_snap_high. case: (Z.leb_spec 0 (must1 kb)) => Hm1.
+  rewrite /zikb_snap_positive_or_zero. case: (Z.leb_spec 0 (must1 kb)) => Hm1.
   - apply: (snap_positive_or_zero_spec _ l h _ Hlh Hlk).
     split; first exact: kb_must1_member.
     split; first lia.
@@ -272,15 +272,15 @@ Lemma zikb_split_exact (l h : Z) (kb : must0_must1) :
 Proof.
   move=> Hmr.
   have HE := split_at_zero_exact (γ[kb_ad] kb) l h _ _
-               (zikb_snap_low_spec l h kb Hmr) (zikb_snap_high_spec l h kb Hmr).
+               (zikb_snap_strictly_negative_spec l h kb Hmr) (zikb_snap_positive_or_zero_spec l h kb Hmr).
   rewrite /zikb_split.
   transitivity (restrict_to_bounds (γ[kb_ad] kb) (l, h));
     first exact: (zikb_piece_gamma_E kb (l, h)).
   transitivity (split_gamma (restrict_to_bounds (γ[kb_ad] kb))
                             (restrict_to_bounds (γ[kb_ad] kb))
                             (split_at l h
-                               (zikb_snap_low l h kb)
-                               (zikb_snap_high l h kb)));
+                               (zikb_snap_strictly_negative l h kb)
+                               (zikb_snap_positive_or_zero l h kb)));
     first exact: HE.
   by apply: split_gamma_ext => q; symmetry; exact: (zikb_piece_gamma_E kb q).
 Qed.
@@ -295,8 +295,8 @@ Lemma zikb_split_bounds (l h : Z) (kb : must0_must1) :
     (zikb_split l h kb).
 Proof.
   move=> Hmr. have [_ [_ [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
-  have Hd := zikb_snap_low_spec l h kb Hmr.
-  have Hu := zikb_snap_high_spec l h kb Hmr.
+  have Hd := zikb_snap_strictly_negative_spec l h kb Hmr.
+  have Hu := zikb_snap_positive_or_zero_spec l h kb Hmr.
   have HB := split_at_zero_bounds _ l h _ _ Hd Hu.
   have HM := split_at_zero_members _ l h _ _ Hlk Hhk Hd Hu.
   apply: (split_all_mono _ _ _ _ _ _ _ (split_all_and _ _ _ _ _ HB HM));
