@@ -49,6 +49,19 @@ Definition is_snap_high (S : ℘ Z) (ca : Z)
   | WithBottom.NotBot x => x ∈ S /\ ca <= x /\ forall c, c ∈ S -> ca <= c -> x <= c
   end.
 
+(** A domain states its pieces with its own γ, then transports to
+    [restrict_to_bounds] to reach the generic lemmas. *)
+Lemma split_gamma_ext {N P C : Type} (gN gN' : N -> propset C)
+      (gP gP' : P -> propset C) (d : sign_split N P) :
+  (forall n, gN n ⊆⊇ gN' n) -> (forall p, gP p ⊆⊇ gP' p) ->
+  split_gamma gN gP d ⊆⊇ split_gamma gN' gP' d.
+Proof.
+  move=> HN HP. case: d => [p | n | | n p] /=; try reflexivity.
+  - exact: HP.
+  - exact: HN.
+  - exact: (propset_union_proper _ _ (HN n) _ _ (HP p)).
+Qed.
+
 Lemma restrict_to_bounds_E (M : ℘ Z) (a b c : Z) :
   c ∈ restrict_to_bounds M (a, b) <-> c ∈ M /\ a <= c <= b.
 Proof. rewrite /restrict_to_bounds. unfold_set. by cbn [fst snd]. Qed.

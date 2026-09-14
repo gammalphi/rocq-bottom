@@ -43,7 +43,13 @@ Arguments SplitBoth {N P} _ _.
     [SplitNone] is ∅ and [SplitBoth] the union. [split_abs] builds an
     abstraction as a combination.
 
-    TODO: unnamed [split_gamma] should disappear in favor of [split_abs]. *)
+    TODO: unnamed [split_gamma] should disappear in favor of [split_abs].
+
+    MAYBE: [split_abs] has no order and no join, so a split is transient here —
+    built, consumed per side, collapsed by [split_join]. The other design is to
+    give it both and let transfer functions run *on* it, keeping the sides
+    apart across an operation rather than rejoining at each step; [split_join]
+    would then be the way out of the domain, not the way it is consumed. *)
 Definition split_gamma {N P C : Type} (gN : N -> propset C) (gP : P -> propset C)
     (d : sign_split N P) : propset C :=
   match d with
