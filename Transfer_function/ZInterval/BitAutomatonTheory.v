@@ -1,7 +1,7 @@
 (** * BitAutomatonTheory.v - the bounded-digit automaton's theory, shared.
 
    The direction-free half of [BitOpBackwardTheory.v], lifted out when
-   [ZIntervalKnownBits/BitopForwardOps.v] came to need it: the prefix function
+   [ZIntervalKnownBits/UnsignedBitwiseForwardOps.v] came to need it: the prefix function
    [prefix] and its recurrence, the reading of [one_step] as the prefix guard, the
    known-bits predicate [kb_val], and the link from a truth table to the
    concrete operation. None of it mentions a window, a table or a scan

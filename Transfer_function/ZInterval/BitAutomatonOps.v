@@ -3,7 +3,7 @@
     The bit-level core both bitwise transfer functions run on: the interval
     guard [one_step] and the known-bits filter [digit_ok]. This works for both
     the backward solver [ZInterval/BitOpBackwardOps.v] and the forward one
-    [ZIntervalKnownBits/BitopForwardOps.v]. *)
+    [ZIntervalKnownBits/UnsignedBitwiseForwardOps.v]. *)
 
 (** ** The automaton as a dynamic program.
 

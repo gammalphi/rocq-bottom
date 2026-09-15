@@ -1,5 +1,5 @@
-(* BitopForwardTheory.v - Correctness and bestness of the forward bitwise
-   digit DP of [BitopForwardOps.v], on interval x known-bits.
+(* UnsignedBitwiseForwardTheory.v - Correctness and bestness of the forward bitwise
+   digit DP of [UnsignedBitwiseForwardOps.v], on interval x known-bits.
 
    The executable core ([bitop_forward], one digit-DP parameterised by the
    4-bit truth table [op]) computes, for a window of width [W], the exact
@@ -42,7 +42,7 @@ Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.BitwiseOps.
 Require Import Transfer_function.ZInterval.BitAutomatonOps.
 Require Import Transfer_function.ZInterval.BitAutomatonTheory.
-Require Import Transfer_function.ZIntervalKnownBits.BitopForwardOps.
+Require Import Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps.
 Open Scope Z_scope.
 
 (** * Reachability of result prefixes.
@@ -1024,7 +1024,7 @@ Proof. exact: (bitop_forward_itv_empty _ _ _ _ xorb_agree xorb_ff). Qed.
    caller and is not meant to acquire one — a window with no known bits is the
    case the Warren scans of [ZInterval/BitwiseOps.v] already handle best and
    far more cheaply. It exists to state the DP's agreement with them
-   ([BitopForwardSignTheory.interval_lor_dpE]). *)
+   ([BitwiseForwardTheory.interval_lor_dpE]). *)
 Definition mkfwin_itv (lo2 hi2 lo1 hi1 : Z) : FWin :=
   {| fw_lo2 := lo2; fw_hi2 := hi2; fw_may2 := -1; fw_mst2 := 0;
      fw_lo1 := lo1; fw_hi1 := hi1; fw_may1 := -1; fw_mst1 := 0 |}.
@@ -1517,7 +1517,7 @@ Qed.
     [x land may = x] and [x land mst = mst], both operands, all pairs) on 250
     random windows at [W = 5], all three operations, empty windows included.
     The nine kept here are a sample of that run; the generator is throwaway.
-    They predate [BitopForwardTheory.v] and are kept as a check on the
+    They predate [UnsignedBitwiseForwardTheory.v] and are kept as a check on the
     *statement* — a bestness theorem about the wrong set would not notice. *)
 Example dp_0 : bitop_forward orb 5 {| fw_lo2 := 14; fw_hi2 := 28; fw_may2 := 28; fw_mst2 := 20; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 21; fw_mst1 := 0 |} = Some (20, 29).
 Proof. vm_compute. reflexivity. Qed.
@@ -1549,7 +1549,7 @@ Proof. vm_compute. reflexivity. Qed.
 Example dp_early_weff : fwin_weff (mkfwin_itv 40 47 200 203) = 3%nat.
 Proof. vm_compute. reflexivity. Qed.
 
-(** ** The run of the header of [BitopForwardOps.v], checked.
+(** ** The run of the header of [UnsignedBitwiseForwardOps.v], checked.
 
     [c2 in [3, 12]] with bit 1 known set, [c1] fixed at [5], [op = orb],
     four bits. These are the intermediate tables of [fdp_fold orb 4],

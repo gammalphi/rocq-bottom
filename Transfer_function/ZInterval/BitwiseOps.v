@@ -435,7 +435,7 @@ Definition bitw_interval
     [split_quadrant]'s single-bound shape above is what lets [bitw_interval]
     skip the component it is about to replace by [Top]; a core that computes
     the pair anyway — the digit DP of
-    [Transfer_function/ZIntervalKnownBits/BitopForwardOps.v] — gains nothing
+    [Transfer_function/ZIntervalKnownBits/UnsignedBitwiseForwardOps.v] — gains nothing
     from that skip and pays twice for it, so it gets this one instead. The
     doubly-[Top] fast path is unchanged: neither variant calls [bitw_exp]
     there. *)

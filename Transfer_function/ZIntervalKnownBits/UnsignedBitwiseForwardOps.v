@@ -1,4 +1,4 @@
-(** * BitopForwardOps.v - Forward bitwise transfer function on interval ×
+(** * UnsignedBitwiseForwardOps.v - Forward bitwise transfer function on interval ×
     known-bits, as a digit DP.
 
     The computation is the interval × known-bits one, and it is deliberately
@@ -10,7 +10,7 @@
     scans in [ZInterval/BitwiseOps.v]: it runs on a non-negative box of width
     [nbits], and the quadrant split ([qoff], [fsplit_fin]) sits at the bottom
     of this file. Only [Top] is the caller's, and only the interval component
-    can carry it — a mask pair is finite-state. [BitopForwardSignTheory.v] is
+    can carry it — a mask pair is finite-state. [BitwiseForwardTheory.v] is
     that caller ([interval_lor_dp]) and proves the layer.
 
     TODO: The top-level comment should be quite clean and help understand the file,
@@ -111,7 +111,7 @@
       the case in general.  Both are right: [3 | 5 = 7] is the
       minimum and [11 | 5 = 15] the maximum, [11] being the largest member of
       [3..12] with bit 1 set.  [dp_run_tables] and [dp_run_answer] in
-      [BitopForwardTheory.v] check this run by computation.
+      [UnsignedBitwiseForwardTheory.v] check this run by computation.
 
 
       The file is divied in four layers: the core scan ([fdp_fold]); the early start
@@ -140,7 +140,7 @@ Open Scope Z_scope.
     It is a window, not a point of a domain — the tree has no interval ×
     known-bits carrier, [todo/bitop_forward_kb_view.md] declines one — and what
     it means is one set of values per operand, [fwin_operand2] /
-    [fwin_operand1] in [BitopForwardTheory.v]. Built by [mkfwin_itv] mask-free,
+    [fwin_operand1] in [UnsignedBitwiseForwardTheory.v]. Built by [mkfwin_itv] mask-free,
     or by [fwin_of_zic] ([ZIntervalCongruence/DerivedMasksOps.v]) with the
     masks derived from a congruence.
 
@@ -190,7 +190,7 @@ Definition fflags_eqb (s s' : FFlags) : bool :=
 (** ** Aggregate: the least and greatest result reachable at a state.
 
     The result digits chosen so far, read as a value at their place values. Only
-    the two extremes are kept ([ftable_ok] in [BitopForwardTheory.v] is why they
+    the two extremes are kept ([ftable_ok] in [UnsignedBitwiseForwardTheory.v] is why they
     suffice); both are carried in one table, since they never interact and one
     scan is cheaper than two. *)
 Record FReach := { fr_lo : Z; fr_hi : Z }.
@@ -327,7 +327,7 @@ Definition lxor_forward (nbits : nat) (w : FWin) : option (Z * Z) :=
     [fwin_weff] bits and putting the skipped prefix back. Measured, this is
     what makes the DP beat every other route on operands narrow in a wide word
     ([todo/bitop_forward_dp_as_bounded_fallback.md]); it is exact, not an
-    approximation ([bitop_forward_early_E] in [BitopForwardTheory.v]).
+    approximation ([bitop_forward_early_E] in [UnsignedBitwiseForwardTheory.v]).
 
     Exact only where the masks accept the skipped prefix: a mask rejecting a
     _forced_ digit empties a window the narrow run reports as non-empty. That
@@ -426,7 +426,7 @@ Definition fopt_join (o2 o1 : option (Z * Z)) : option (Z * Z) :=
   end.
 
 (** One quadrant: encode, run, decode. Two cores, the plain scan and the early
-    start; [BitopForwardTheory.v] proves them equal on a mask-free window and
+    start; [UnsignedBitwiseForwardTheory.v] proves them equal on a mask-free window and
     everything below is stated once, over the core.
 
     Encode and decode are the same for both, so they are taken once, over the
