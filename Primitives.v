@@ -48,6 +48,19 @@ Definition trailing_zeros_positive (m : Z) (Hm : 0 < m) : nat :=
 
 Arguments trailing_zeros_positive : simpl never.
 
+(** The same count on a possibly negative argument. [low_mask] is sign-blind —
+    [Z.land] is commutative, so [low_mask (- m) = low_mask m] — which is why
+    weakening the precondition to [m <> 0] costs nothing and why zarith's
+    answer is the same on both signs. [0] is still excluded: that is the
+    [max_int] case.
+
+    Both forms exist because the positive callers have [0 < m] available and
+    routing them through a sign test would be noise. *)
+Definition trailing_zeros_nonzero (m : Z) (Hm : m <> 0) : nat :=
+  Z.to_nat (Z.log2 (low_mask m)).
+
+Arguments trailing_zeros_nonzero : simpl never.
+
 (** * [Z.log2] *)
 
 Definition log2_positive (x : Z) (Hx : 0 < x) : Z := Z.log2 x.
