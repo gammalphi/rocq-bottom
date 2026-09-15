@@ -902,13 +902,12 @@ Qed.
 (** * The answer as an interval abstraction.
 
    The window's two operand sets, as sets: an interval bound met with a
-   known-bits mask pair. Nothing here is an abstract *domain* — there is no
-   interval x known-bits carrier in the tree, and
-   [todo/bitop_forward_kb_view.md] declines one — so the statement is at the
-   level the window lives at: best abstraction of the collecting set over
-   those two sets. A caller with a domain whose γ is [fwin_operand2] /
-   [fwin_operand1] (or contained in it) gets [binary_best] by rewriting the
-   sets, which is where the derived-mask layer lands. *)
+   known-bits mask pair. Nothing here is an abstract *domain* — the window is
+   not one — so the statement is at the level the window lives at: best
+   abstraction of the collecting set over those two sets. A caller with a
+   domain whose γ is [fwin_operand2] / [fwin_operand1] (or contained in it)
+   gets [binary_best] by rewriting the sets, which is where the derived-mask
+   layer lands, and where [BitwiseForwardProductTheory.v] lands [nbzikb]. *)
 Definition fwin_operand2 (W : nat) (w : FWin) : ℘ Z :=
   {[ c | fw_lo2 w <= c <= fw_hi2 w /\ kb_val W (fw_may2 w) (fw_mst2 w) c ]}.
 
