@@ -278,6 +278,49 @@ Proof.
   by rewrite (Z.log2_pow2 (Z.of_nat k) (Nat2Z.is_nonneg k)) Nat2Z.id.
 Qed.
 
+(** ** The same count at either sign.
+
+    [Z.land] is commutative, so [low_mask] cannot tell [m] from [- m]; the
+    negative case is therefore the positive one conjugated, and nothing about
+    the exponent has to be reproved. *)
+
+Lemma low_mask_opp (m : Z) : low_mask (- m) = low_mask m.
+Proof. by rewrite /low_mask Z.opp_involutive Z.land_comm. Qed.
+
+Lemma low_mask_pow2_nonzero (m : Z) : m <> 0 ->
+  exists k : nat, low_mask m = pow2_nat k /\ (pow2_nat k | m).
+Proof.
+  move=> Hm. case: (Z.lt_trichotomy 0 m) => [Hpos|[Heq|Hneg]]; first last.
+  - have Hpos : 0 < - m by lia.
+    have [k [Hk [Hd _]]] := low_mask_pow2 (- m) Hpos.
+    exists k. rewrite -low_mask_opp Hk. split=> //.
+    by case: Hd => q Hq; exists (- q); lia.
+  - by move: Hm; rewrite -Heq.
+  - have [k [Hk [Hd _]]] := low_mask_pow2 m Hpos. by exists k.
+Qed.
+
+Lemma low_mask_divides_nonzero (m : Z) : m <> 0 -> (low_mask m | m).
+Proof. by move=> /low_mask_pow2_nonzero [k [-> Hd]]; exact: Hd. Qed.
+
+Lemma trailing_zeros_nonzero_E (m : Z) (Hm : m <> 0) :
+  pow2_nat (trailing_zeros_nonzero m Hm) = low_mask m.
+Proof.
+  have [k [Hk _]] := low_mask_pow2_nonzero m Hm.
+  rewrite /trailing_zeros_nonzero Hk /pow2_nat.
+  by rewrite (Z.log2_pow2 (Z.of_nat k) (Nat2Z.is_nonneg k)) Nat2Z.id.
+Qed.
+
+(** Below the lowest set bit there is nothing. This is what a find-first-set is
+    used for. *)
+Lemma trailing_zeros_nonzero_bits_low (m : Z) (Hm : m <> 0) (i : nat) :
+  (i < trailing_zeros_nonzero m Hm)%nat -> Z.testbit m (Z.of_nat i) = false.
+Proof.
+  move=> Hi.
+  have [q Hq] : (pow2_nat (trailing_zeros_nonzero m Hm) | m)
+    by rewrite trailing_zeros_nonzero_E; exact: low_mask_divides_nonzero.
+  rewrite Hq /pow2_nat. apply: Z.mul_pow2_bits_low. lia.
+Qed.
+
 Lemma pow2_nat_add (a b : nat) : pow2_nat (a + b) = pow2_nat a * pow2_nat b.
 Proof.
   have H := Z.pow_add_r 2 (Z.of_nat a) (Z.of_nat b) ltac:(lia) ltac:(lia).
