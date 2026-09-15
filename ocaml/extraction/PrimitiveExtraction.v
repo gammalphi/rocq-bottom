@@ -100,6 +100,9 @@ Extract Inlined Constant Nat.eqb => "(fun (x:int) (y:int) -> x = y)".
     Note: to avoid introducing overflow on it, reserve it to the form x + constant. *)
 Extract Inlined Constant Init.Nat.add => "(+)".
 
+Extract Inlined Constant Nat.max => "Int.max".
+Extract Inlined Constant Nat.min => "Int.min".
+
 (** * [Z] operations
 
     Zarith raises where Rocq's [Z] is total ([_ / 0 = 0], [_ mod 0] is the
