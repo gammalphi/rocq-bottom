@@ -9,7 +9,7 @@
    [ZIntervalKnownBitsTheory.v] needs no bridging lemmas. *)
 
 From Stdlib Require Import ZArith.
-Require Import ZInterval KnownBits.
+Require Import ZInterval KnownBits Split AbstractionCombination.
 
 Open Scope Z_scope.
 
@@ -30,3 +30,30 @@ Definition join (a2 a1 : t) : t :=
   let (i2, kb2) := a2 in
   let (i1, kb1) := a1 in
   (ZInterval.join i2 i1, KnownBits.join kb2 kb1).
+
+(** The top element, at the carrier type. Naming it here rather than at
+    [rawzikb] is what keeps it out of the [abstraction] coercion, which
+    extraction cannot see through. [ZIntervalKnownBitsTheory.zikb_top] is the
+    same value read at the domain. *)
+Definition top : t := (ZInterval.itv_top, KnownBits.kb_top).
+
+(** * The sign split, cut on members.
+
+    Several algorithms (digit DP, interval quot) require splitting around
+    zero. Naive splitting cuts at bounds [-1] and [0], which need not be members
+    of γ; the two mask fields [must0,must1] are the exact cut points instead,
+    and are members of the set ([KnownBitsTheory]'s [kb_must0_greatest] /
+    [kb_must1_least]). This means, in particular, that an expensive scan of the
+    best known-bit bound is not needed when snapping around 0. *)
+Definition zikb_snap_strictly_negative (l h : Z) (kb : must0_must1)
+  : WithBottom.with_bottom Z :=
+  if must0 kb <? 0 then Split.snap_strictly_negative l h (must0 kb)
+  else WithBottom.Bot.
+
+Definition zikb_snap_positive_or_zero (l h : Z) (kb : must0_must1)
+  : WithBottom.with_bottom Z :=
+  if 0 <=? must1 kb then Split.snap_positive_or_zero l h (must1 kb)
+  else WithBottom.Bot.
+
+Definition zikb_split (l h : Z) (kb : must0_must1) : sign_split (Z * Z) (Z * Z) :=
+  split_at l h (zikb_snap_strictly_negative l h kb) (zikb_snap_positive_or_zero l h kb).

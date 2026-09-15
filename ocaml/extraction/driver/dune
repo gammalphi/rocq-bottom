@@ -25,5 +25,6 @@
                     ZCongruenceOps ZCongruenceTransferAPI
                     ZIntervalCongruence ZIntervalCongruenceAPI
                     ZIntervalCongruenceOps ZIntervalCongruenceTransferAPI
-                    KnownBits KnownBitsOps
+                    Split KnownBits KnownBitsOps
+                    ZIntervalKnownBits
  ))

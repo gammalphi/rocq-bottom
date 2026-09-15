@@ -1,0 +1,34 @@
+; Abstraction/ZIntervalKnownBits — the product of intervals and known bits:
+; the pair carrier, the point element, the componentwise join, top, and the
+; sign split cut on the mask's own extreme members.
+;
+; No API layer, and no reduction: unlike ../zintervalcongruence this is not a
+; NONEMPTY_ABSTRACT_LATTICE presentation. It is the carrier the forward
+; bitwise transfer functions in ../tf_zintervalknownbits are best on.
+;
+; -open: the generated sources say plain `open ZInterval`, because in Rocq
+; that is a sibling module, not a qualified path. Opening the dependency
+; library-wide resolves those names without post-processing the extracted
+; code. Each -open corresponds to one Require in the .v.
+
+(include_subdirs no)
+
+(library
+ (name rocqbottom_zintervalknownbits)
+ ; abstractioncombination for [WithTop.with_top], the interval's bounds;
+ ; split for the sign split; the two component domains for the pair's own
+ ; components.
+ (libraries zarith rocqbottom_abstractioncombination rocqbottom_split
+            rocqbottom_knownbits rocqbottom_zinterval)
+ (modules ZIntervalKnownBits)
+ (flags (:standard -w -a
+         -open Rocqbottom_abstractioncombination
+         -open Rocqbottom_knownbits
+         -open Rocqbottom_split
+         -open Rocqbottom_zinterval)))
+
+; Extraction writes into _build; this copies our modules into the source
+; tree on every build. (mode promote) means `dune build` overwrites them,
+; so a hand-edit does not survive and a proof change shows up as a plain
+; `git diff` — git is the record of what the OCaml is supposed to be.
+(copy_files (mode promote) (files ../extraction/driver/ZIntervalKnownBits.ml*))

@@ -1,0 +1,19 @@
+; Split.v — the sign split: a cut of an abstract value at zero into its
+; strictly-negative and positive-or-zero halves, and the join that puts them
+; back. Domain-independent: a domain supplies its two cut points.
+
+(include_subdirs no)
+
+(library
+ (name rocqbottom_split)
+ ; abstractioncombination for [WithBottom.with_bottom], how a half says it is
+ ; absent.
+ (libraries zarith rocqbottom_abstractioncombination)
+ (modules Split)
+ (flags (:standard -w -a -open Rocqbottom_abstractioncombination)))
+
+; Extraction writes into _build; this copies our modules into the source
+; tree on every build. (mode promote) means `dune build` overwrites them,
+; so a hand-edit does not survive and a proof change shows up as a plain
+; `git diff` — git is the record of what the OCaml is supposed to be.
+(copy_files (mode promote) (files ../extraction/driver/Split.ml*))

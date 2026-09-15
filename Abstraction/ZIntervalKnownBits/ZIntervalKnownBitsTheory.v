@@ -156,27 +156,6 @@ Proof.
   apply: Hk. move: Hat. by rewrite /BoundAbstraction.attained Hh.
 Qed.
 
-(** * The sign split, cut on members.
-
-    Several algorithms (digit DP, interval quot) require splitting around
-    zero. Naive splitting cuts at bounds [-1] and [0], which need not be members
-    of γ; the two mask fields [must0,must1] are the exact cut points instead,
-    and are members of the set ([KnownBitsTheory]'s [kb_must0_greatest] /
-    [kb_must1_least]). This means, in particular, that an expensive scan of the
-    best known-bit bound is not needed when snapping around 0. *)
-Definition zikb_snap_strictly_negative (l h : Z) (kb : must0_must1)
-  : WithBottom.with_bottom Z :=
-  if must0 kb <? 0 then snap_strictly_negative l h (must0 kb)
-  else WithBottom.Bot.
-
-Definition zikb_snap_positive_or_zero (l h : Z) (kb : must0_must1)
-  : WithBottom.with_bottom Z :=
-  if 0 <=? must1 kb then snap_positive_or_zero l h (must1 kb)
-  else WithBottom.Bot.
-
-Definition zikb_split (l h : Z) (kb : must0_must1) : sign_split (Z * Z) (Z * Z) :=
-  split_at l h (zikb_snap_strictly_negative l h kb) (zikb_snap_positive_or_zero l h kb).
-
 (** A piece is the mask cut to the piece's bounds — [Split.restrict_to_bounds]
     at [M := γ[kb_ad] kb] — because γ of the product is the intersection of the
     components' and the split moves bounds only. This is what carries the
@@ -372,7 +351,7 @@ Qed.
     abstraction of my own γ", so a merely sound pair is not a legal answer and
     there is no [reduce] to make one legal. *)
 
-Definition zikb_top : rawzikb := (ZInterval.itv_top, kb_top).
+Definition zikb_top : rawzikb := ZIntervalKnownBits.top.
 
 Lemma zikb_top_gamma : γ[rawzikb] zikb_top ⊆⊇ full_set.
 Proof.
