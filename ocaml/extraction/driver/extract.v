@@ -47,6 +47,9 @@ From RocqBottom Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceTransferAPI.
 From RocqBottom Require Import Split KnownBits ZIntervalKnownBits.
 From RocqBottom Require Import Transfer_function.KnownBits.KnownBitsOps.
+From RocqBottom Require Import
+  Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps
+  Transfer_function.ZIntervalKnownBits.BitwiseForwardProductOps.
 
 
 (** * Generic inlining
@@ -230,5 +233,14 @@ Separate Extraction
   ZIntervalCongruenceAPI.singleton ZIntervalCongruenceAPI.is_included
   ZIntervalCongruenceAPI.is_non_empty ZIntervalCongruenceAPI.to_non_empty
   ZIntervalCongruenceAPI.equiv ZIntervalCongruenceAPI.join
-  ZIntervalCongruenceAPI.meet.
+  ZIntervalCongruenceAPI.meet
+
+  (* ZIntervalKnownBits: the interval x known-bits product, and the forward
+     bitwise digit DP over it. No API layer yet: the NONEMPTY_ABSTRACT_LATTICE
+     presentation the two products above have needs a [reduce], and there is
+     none here. *)
+  ZIntervalKnownBits.singleton ZIntervalKnownBits.join ZIntervalKnownBits.top
+  BitwiseForwardProductOps.zikb_lor
+  BitwiseForwardProductOps.zikb_land
+  BitwiseForwardProductOps.zikb_lxor.
 

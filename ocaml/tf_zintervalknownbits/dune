@@ -1,0 +1,35 @@
+; Transfer_function/ZIntervalKnownBits — the forward bitwise digit DP:
+; [UnsignedBitwiseForwardOps] is the scan on a non-negative window,
+; [BitwiseForwardProductOps] lifts it to the interval × known-bits product by
+; splitting each operand at zero and joining the quadrants.
+;
+; -open: the generated sources say plain `open ZIntervalKnownBits`, because in
+; Rocq that is a sibling module, not a qualified path. Opening the dependency
+; library-wide resolves those names without post-processing the extracted
+; code. Each -open corresponds to one Require in the .v.
+
+(include_subdirs no)
+
+(library
+ (name rocqbottom_tf_zintervalknownbits)
+ ; tf_zinterval for [BitAutomatonOps] (the per-bit automaton the scan shares
+ ; with the backward bitops) and [BitwiseOps] (the truncation width).
+ (libraries zarith rocqbottom_abstractioncombination rocqbottom_split
+            rocqbottom_knownbits rocqbottom_tf_knownbits
+            rocqbottom_zinterval rocqbottom_tf_zinterval
+            rocqbottom_zintervalknownbits)
+ (modules UnsignedBitwiseForwardOps BitwiseForwardProductOps)
+ (flags (:standard -w -a
+         -open Rocqbottom_abstractioncombination
+         -open Rocqbottom_knownbits
+         -open Rocqbottom_tf_knownbits
+         -open Rocqbottom_split
+         -open Rocqbottom_zinterval
+         -open Rocqbottom_tf_zinterval
+         -open Rocqbottom_zintervalknownbits)))
+
+; Extraction writes into _build; this copies our modules into the source
+; tree on every build. (mode promote) means `dune build` overwrites them,
+; so a hand-edit does not survive and a proof change shows up as a plain
+; `git diff` — git is the record of what the OCaml is supposed to be.
+(copy_files (mode promote) (files ../extraction/driver/{UnsignedBitwiseForwardOps,BitwiseForwardProductOps}.ml*))

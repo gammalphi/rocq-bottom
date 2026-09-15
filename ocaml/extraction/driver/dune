@@ -27,4 +27,5 @@
                     ZIntervalCongruenceOps ZIntervalCongruenceTransferAPI
                     Split KnownBits KnownBitsOps
                     ZIntervalKnownBits
+                    UnsignedBitwiseForwardOps BitwiseForwardProductOps
  ))
