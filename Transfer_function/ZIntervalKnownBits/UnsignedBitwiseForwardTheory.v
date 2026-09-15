@@ -1023,8 +1023,8 @@ Proof. exact: (bitop_forward_itv_empty _ _ _ _ xorb_agree xorb_ff). Qed.
 (** The mask-free window: [kb_top] on both operands. It has no computational
    caller and is not meant to acquire one — a window with no known bits is the
    case the Warren scans of [ZInterval/BitwiseOps.v] already handle best and
-   far more cheaply. It exists to state the DP's agreement with them
-   ([BitwiseForwardTheory.interval_lor_dpE]). *)
+   far more cheaply. It exists so the results below can be read at [kb_top],
+   where the early start is unconditional ([bitop_forward_early_E_itv]). *)
 Definition mkfwin_itv (lo2 hi2 lo1 hi1 : Z) : FWin :=
   {| fw_lo2 := lo2; fw_hi2 := hi2; fw_may2 := -1; fw_mst2 := 0;
      fw_lo1 := lo1; fw_hi1 := hi1; fw_may1 := -1; fw_mst1 := 0 |}.
