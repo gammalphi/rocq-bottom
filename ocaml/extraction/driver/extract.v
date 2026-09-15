@@ -140,14 +140,17 @@ Extraction Inline Sumbool.sumbool_of_bool.
 
 (** Better extraction of constants: this avoids huge chains of + 1. *)
 Extract Inlined Constant BackwardMulOps.mul_snap_fuel => "8192".
+#[warnings="-abstract-large-number"]
 Remark mul_snap_fuel_pinned : BackwardMulOps.mul_snap_fuel = 8192.
 Proof. reflexivity. Qed.
 
 Extract Inlined Constant RemOps.rem_min_fuel => "65536".
+#[warnings="-abstract-large-number"]
 Remark rem_min_fuel_pinned : RemOps.rem_min_fuel = 65536.
 Proof. reflexivity. Qed.
 
 Extract Inlined Constant RemOps.rem_max_fuel => "65536".
+#[warnings="-abstract-large-number"]
 Remark rem_max_fuel_pinned : RemOps.rem_max_fuel = 65536.
 Proof. reflexivity. Qed.
 

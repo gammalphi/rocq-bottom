@@ -677,6 +677,7 @@ Qed.
     [ocaml/extraction/driver/extract.v] realizes this constant directly
     rather than letting extraction emit [succ] applied to itself 8192
     times. *)
+#[warnings="-abstract-large-number"]
 Definition mul_snap_fuel : nat := 8192.
 
 (** *** 3.3 The snapped hull. *)

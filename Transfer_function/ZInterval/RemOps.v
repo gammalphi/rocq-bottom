@@ -168,6 +168,7 @@ Program Fixpoint rem_min_scan (fuel : nat) (l2 h2 h1 c1 acc : Z) (Hc1 : 0 < c1)
 
     The two must stay equal, and are held so by construction:
     [rem_max_fuel] *is* [rem_min_fuel]. *)
+#[warnings="-abstract-large-number"]
 Definition rem_min_fuel : nat := 65536.
 Definition rem_max_fuel : nat := rem_min_fuel.
 
