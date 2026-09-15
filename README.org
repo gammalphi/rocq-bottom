@@ -126,7 +126,7 @@ The =API.v= layer is thus incomplete.
 
 | Operation       | Forward                                                             |
 |-----------------+---------------------------------------------------------------------|
-| =lor=, =land=, =lxor= | O(W), best on finite bounds; sound with a =Top= bound; not α-complete |
+| =lor=, =land=, =lxor= | O(W), best on finite bounds; sound with a =Top= bound; provably not α-complete |
 
 The algorithm is a digit dynamic programming over the =W= low bits, run on each sign-uniform quadrant of the operand pair and joined, with optimization for the high bits that are determined. There may be faster algorithms in some cases that may be worth implementing. The Top cases are not yet implemented.
 
@@ -153,6 +153,7 @@ We sometimes prove that the theorem we have cannot be strengthened, i.e. that th
 | no backward refinement on intervals is α-complete | =backward_add_not_alpha_complete=, =backward_quot_divisor_not_alpha_complete=         |
 | interval×congruence =add= cannot be exact           | =add_reduced_not_gamma_exact=                                                       |
 | interval×congruence =eqb= cannot be α-complete       | =eqb_raw_no_alpha_complete=                                                          |
+| interval×known-bits =lor= / =land= / =lxor= cannot be α-complete | =zikb_lor_no_alpha_complete=, =zikb_land_no_alpha_complete=, =zikb_lxor_no_alpha_complete= |
 | backward =eqb= is not exact                         | =backward_interval_eqb_not_exact=                                                   |
 
 ** Organization

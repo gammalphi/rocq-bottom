@@ -22,8 +22,8 @@
      ([{lor,land,lxor}_nbzikb_sound]) and best — unconditionally on the pair,
      no exactness hypothesis — on four finite bounds
      ([{lor,land,lxor}_nbzikb_best], and [zikb_{lor,land,lxor}_best] on
-     [rawzikb]). A [Top] bound widens to [⊤]. Not α-complete: see the note at
-     the three operations. *)
+     [rawzikb]). A [Top] bound widens to [⊤]. Not α-complete, and provably so:
+     [zikb_{lor,land,lxor}_no_alpha_complete] at the end. *)
 
 From Stdlib Require Import ZArith Lia Bool.
 Require Import ssreflect ssrbool.
@@ -403,11 +403,11 @@ Qed.
     **[_best], not [_alpha_complete].** The mask half is α-complete — the
     hypothesis [zikb_bitop_dp_is_alpha] takes is stated for arbitrary [S2],
     [S1], and [kb_lor_alpha_complete] discharges it in that generality. The
-    interval half is not known to be: the DP's two extremes are attained by
-    elements of the operands' γ, and an arbitrary [S ⊆ γ] need not contain
-    them. Whether it actually fails is open;
-    [ZInterval/QuotTheory.quot_across_no_alpha_complete] is the precedent for
-    how such a gap gets settled. So the pair publishes [_best]. *)
+    interval half is not: the DP's two extremes are attained by elements of
+    the operands' γ, and an arbitrary [S ⊆ γ] need not contain them. The gap is
+    not hypothetical — [zikb_lor_no_alpha_complete] and its [land] / [lxor]
+    counterparts at the end of this file exhibit witness sets, so the pair
+    publishes [_best] and cannot do better. *)
 
 Corollary zikb_lor_maximally_reduced (a2 a1 : rawzikb) :
   MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
@@ -567,3 +567,287 @@ Proof.
   apply: zikb_lxor_best; [move: (nb_maximally_reduced x2) | move: (nb_maximally_reduced x1)];
     by rewrite ?Hx2 ?Hx1.
 Qed.
+
+(** * The three operations are not α-complete.
+
+    [_best], not [_alpha_complete]. [zikb_lor] is the witness, and the same
+    shape refutes [zikb_land] and [zikb_lxor]. Since each is [BestAbstraction]
+    of the product γ's ([zikb_lor_best] and friends), no function of the
+    operands' abstract values can be α-complete either: the best one already is
+    not, and by uniqueness any competitor is equivalent to it.
+
+    The mask half is α-complete in isolation ([kb_lor_alpha_complete] takes
+    arbitrary [S2], [S1]); the interval half is not
+    ([interval_lor_no_alpha_complete_transfer]). Note that the pair's failure is
+    not a corollary of the interval's: [IsAlpha] for the pair ranges only over
+    sets the pair abstracts, a smaller class than the interval's.
+
+    Concretely, take both operands to be [a = ([1,4], "bits 0-2 free")], so
+    that [γ a = {1,2,3,4}] and the DP abstracts [γ a | γ a]. The three-element
+    [T = {1,2,4}] has the same abstraction — hull [1,4], and bit [i] sees both
+    polarities for [i < 3] — but [T | T] has hull [1,6], while [γ a | γ a] has
+    hull [1,7] because [3, 4 ∈ γ a] and [3 | 4 = 7]. So
+    [zikb_lor a a = ([1,7], mask)] cannot be α of [T | T]: optimality at the
+    sound over-approximation [[1,6]] would force [zikb_lor a a ⊑ [1,6]], yet
+    [7 ∈ γ (zikb_lor a a)].
+
+    This is the [ZInterval/QuotTheory.quot_across_no_alpha_complete] pattern:
+    two concrete sets with the same abstraction and different images, so no
+    abstract transfer function can be best for both. *)
+
+Section Bitop_no_alpha_complete.
+
+(** [lw_mask] is "three free low bits": bits 0-2 unconstrained, every bit from
+    3 up forced to 0, so [γ[kb_ad] lw_mask = [0,8) ∩ ℤ]. It is the component
+    that lets a small witness set share the pair's abstraction. *)
+Local Definition lw_mask : must0_must1 := {| must0 := 7; must1 := 0 |}.
+
+Local Lemma lw_mask_non_bottom : kb_non_bottom lw_mask.
+Proof.
+  move=> i. rewrite /kb_testbit /lw_mask /testbit /= Z.bits_0.
+  by case: (Z.testbit 7 (Z.of_nat i)).
+Qed.
+
+(** Bit 3 and up of [lw_mask] are [QFalse]. *)
+Local Lemma lw_mask_high (i : nat) :
+  kb_testbit lw_mask (S (S (S i))) = QFalse.
+Proof.
+  rewrite /kb_testbit /lw_mask.
+  have H0 : testbit 0 (S (S (S i))) = false by apply: Z.bits_0.
+  have H7 : testbit 7 (S (S (S i))) = false.
+  { rewrite /testbit. apply: (Z.bits_above_log2 7 _ ltac:(lia)).
+    have -> : Z.log2 7 = 2 by vm_compute.
+    rewrite Nat2Z.inj_succ Nat2Z.inj_succ Nat2Z.inj_succ.
+    pose (m := Z.of_nat i). lia. }
+  by rewrite H0 H7.
+Qed.
+
+(** [lw_mask] abstracts any [T] inside the window that realises both
+    polarities at each of its three free bits. The three low bits are [QTop]
+    by the witnesses; bit 3 up is [QFalse] purely because every member is below
+    [8], and the bit-0 false-witness already inhabits [T] for the forced-bit
+    obligation. *)
+Local Lemma lw_mask_is_alpha (T : ℘ Z)
+    (H8 : forall v, v ∈ T -> 0 <= v < 8)
+    (Hpol : forall i, (i < 3)%nat ->
+       (exists v, v ∈ T /\ testbit v i = true) /\
+       (exists v, v ∈ T /\ testbit v i = false)) :
+  IsAlpha (A:=kb_ad) lw_mask T.
+Proof.
+  apply: (kb_is_alpha_of_perbit (exist _ lw_mask lw_mask_non_bottom)) => i.
+  have Hhi : forall v (k : nat), v ∈ T -> (3 <= k)%nat -> testbit v k = false.
+  { move=> v k Hv Hk. rewrite /testbit.
+    apply: (bits_high 3 v (Z.of_nat k)).
+    - have -> : (2:Z) ^ Z.of_nat 3 = 8 by vm_compute. exact: H8 v Hv.
+    - rewrite /pow2_nat in Hk. have Hk' : (3 <= Z.of_nat k)%Z by lia. exact Hk'. }
+  case: i => [|i]; last case: i => [|i]; last case: i => [|i].
+  - change (ExactlyRepresents (A:=qv_abs) (to_quadrivalent true true)
+              (collecting_forward (fun v : Z => testbit v 0) T)).
+    apply: to_quadrivalent_exact.
+    + split; [by []|]. move=> _. exact: (proj1 (Hpol 0%nat ltac:(lia))).
+    + split; [by []|]. move=> _. exact: (proj2 (Hpol 0%nat ltac:(lia))).
+  - change (ExactlyRepresents (A:=qv_abs) (to_quadrivalent true true)
+              (collecting_forward (fun v : Z => testbit v 1) T)).
+    apply: to_quadrivalent_exact.
+    + split; [by []|]. move=> _. exact: (proj1 (Hpol 1%nat ltac:(lia))).
+    + split; [by []|]. move=> _. exact: (proj2 (Hpol 1%nat ltac:(lia))).
+  - change (ExactlyRepresents (A:=qv_abs) (to_quadrivalent true true)
+              (collecting_forward (fun v : Z => testbit v 2) T)).
+    apply: to_quadrivalent_exact.
+    + split; [by []|]. move=> _. exact: (proj1 (Hpol 2%nat ltac:(lia))).
+    + split; [by []|]. move=> _. exact: (proj2 (Hpol 2%nat ltac:(lia))).
+  - rewrite lw_mask_high.
+    change (ExactlyRepresents (A:=qv_abs) (to_quadrivalent false true)
+              (collecting_forward (fun v : Z => testbit v (S (S (S i)))) T)).
+    apply: to_quadrivalent_exact.
+    + split; last by [].
+      move=> [v [Hv Ht]]. have Hf := Hhi v (S (S (S i))) Hv ltac:(lia).
+      by rewrite Hf in Ht.
+    + split; [by []|]. move=> _.
+      destruct (proj2 (Hpol 0%nat ltac:(lia))) as [v [Hv _]].
+      exists v. split; [exact Hv|]. exact: (Hhi v (S (S (S i))) Hv ltac:(lia)).
+Qed.
+
+(** * [Z.lor].
+
+    The witness set [lorT = {1,2,4}]: same mask as [γ ([1,4], lw_mask)],
+    same hull [1,4], but its OR-image hull is [1,6] while the γ-pair's is
+    [1,7]. *)
+
+Local Definition lorT : ℘ Z := {[ z | z = 1 \/ z = 2 \/ z = 4 ]}.
+
+Local Lemma lorT_alpha_mask : IsAlpha (A:=kb_ad) lw_mask lorT.
+Proof.
+  apply: lw_mask_is_alpha.
+  - move=> v Hv. rewrite /lorT in Hv. move: Hv; rewrite propset_elem_of_iff.
+    move=> [->|[->|->]]; lia.
+  - move=> i Hi. have Hi' : i = 0%nat \/ i = 1%nat \/ i = 2%nat by lia.
+    move: Hi' => [->|[->|->]].
+    + split.
+      * exists 1. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
+      * exists 2. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
+    + split.
+      * exists 2. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
+      * exists 1. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
+    + split.
+      * exists 4. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
+      * exists 1. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
+Qed.
+
+Local Lemma lorT_alpha : IsAlpha (A:=rawzikb)
+    ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask) lorT.
+Proof.
+  apply/rawzikb_is_alpha_split. split; last exact: lorT_alpha_mask.
+  apply: is_alpha_itv_attained; rewrite /lorT; unfold_set; lia.
+Qed.
+
+Local Lemma image_lorT_sub :
+  collecting_binary_forward Z.lor lorT lorT ⊆
+  γ[itv] (WithTop.NotTop 1, WithTop.NotTop 6).
+Proof.
+  move=> c [c2 [c1 [H2 [H1 <-]]]].
+  have E2 : c2 = 1 \/ c2 = 2 \/ c2 = 4
+    by rewrite /lorT in H2; move: H2; rewrite propset_elem_of_iff.
+  have E1 : c1 = 1 \/ c1 = 2 \/ c1 = 4
+    by rewrite /lorT in H1; move: H1; rewrite propset_elem_of_iff.
+  unfold_set.
+  case: E2 => [-> | [-> | ->]]; case: E1 => [-> | [-> | ->]];
+    vm_compute; done.
+Qed.
+
+Example zikb_lor_no_alpha_complete :
+  ~ (forall (a2 a1 : rawzikb) (S2 S1 : ℘ Z),
+       IsAlpha (A:=rawzikb) a2 S2 -> IsAlpha (A:=rawzikb) a1 S1 ->
+       IsAlpha (A:=rawzikb) (zikb_lor a2 a1)
+         (collecting_binary_forward Z.lor S2 S1)).
+Proof.
+  move=> Hac.
+  have H := Hac ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask) _
+               lorT lorT lorT_alpha lorT_alpha.
+  have E : zikb_lor ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask)
+                    ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask)
+         = ((WithTop.NotTop 1, WithTop.NotTop 7), lw_mask) by vm_compute.
+  rewrite E in H.
+  have [Hitv _] := proj1 (rawzikb_is_alpha_split _ _ _) H.
+  have Hle := proj1 (Hitv ((WithTop.NotTop 1, WithTop.NotTop 6)))
+                 image_lorT_sub.
+  have Hsub : γ[itv] (WithTop.NotTop 1, WithTop.NotTop 7) ⊆
+              γ[itv] (WithTop.NotTop 1, WithTop.NotTop 6).
+  { apply: (ad_γ_order_preserving (A:=itv)). exact Hle. }
+  have := Hsub 7 ltac:(unfold_set; simpl; lia).
+  unfold_set. simpl. lia.
+Qed.
+
+(** * [Z.land].
+
+    The witness set [landT = {3,5,6}] has hull [3,6] and the same mask; its
+    AND-image hull is [1,6] — [0] is the missing value — while the DP answers
+    [0,6]. *)
+
+Local Definition landT : ℘ Z := {[ z | z = 3 \/ z = 5 \/ z = 6 ]}.
+
+Local Lemma landT_alpha_mask : IsAlpha (A:=kb_ad) lw_mask landT.
+Proof.
+  apply: lw_mask_is_alpha.
+  - move=> v Hv. rewrite /landT in Hv. move: Hv; rewrite propset_elem_of_iff.
+    move=> [->|[->|->]]; lia.
+  - move=> i Hi. have Hi' : i = 0%nat \/ i = 1%nat \/ i = 2%nat by lia.
+    move: Hi' => [->|[->|->]].
+    + split.
+      * exists 3. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
+      * exists 6. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
+    + split.
+      * exists 3. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
+      * exists 5. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
+    + split.
+      * exists 5. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
+      * exists 3. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
+Qed.
+
+Local Lemma landT_alpha : IsAlpha (A:=rawzikb)
+    ((WithTop.NotTop 3, WithTop.NotTop 6), lw_mask) landT.
+Proof.
+  apply/rawzikb_is_alpha_split. split; last exact: landT_alpha_mask.
+  apply: is_alpha_itv_attained; rewrite /landT; unfold_set; lia.
+Qed.
+
+Local Lemma image_landT_sub :
+  collecting_binary_forward Z.land landT landT ⊆
+  γ[itv] (WithTop.NotTop 1, WithTop.NotTop 6).
+Proof.
+  move=> c [c2 [c1 [H2 [H1 <-]]]].
+  have E2 : c2 = 3 \/ c2 = 5 \/ c2 = 6
+    by rewrite /landT in H2; move: H2; rewrite propset_elem_of_iff.
+  have E1 : c1 = 3 \/ c1 = 5 \/ c1 = 6
+    by rewrite /landT in H1; move: H1; rewrite propset_elem_of_iff.
+  unfold_set.
+  case: E2 => [-> | [-> | ->]]; case: E1 => [-> | [-> | ->]];
+    vm_compute; done.
+Qed.
+
+Example zikb_land_no_alpha_complete :
+  ~ (forall (a2 a1 : rawzikb) (S2 S1 : ℘ Z),
+       IsAlpha (A:=rawzikb) a2 S2 -> IsAlpha (A:=rawzikb) a1 S1 ->
+       IsAlpha (A:=rawzikb) (zikb_land a2 a1)
+         (collecting_binary_forward Z.land S2 S1)).
+Proof.
+  move=> Hac.
+  have H := Hac ((WithTop.NotTop 3, WithTop.NotTop 6), lw_mask) _
+               landT landT landT_alpha landT_alpha.
+  have E : zikb_land ((WithTop.NotTop 3, WithTop.NotTop 6), lw_mask)
+                     ((WithTop.NotTop 3, WithTop.NotTop 6), lw_mask)
+         = ((WithTop.NotTop 0, WithTop.NotTop 6), lw_mask) by vm_compute.
+  rewrite E in H.
+  have [Hitv _] := proj1 (rawzikb_is_alpha_split _ _ _) H.
+  have Hle := proj1 (Hitv ((WithTop.NotTop 1, WithTop.NotTop 6)))
+                 image_landT_sub.
+  have Hsub : γ[itv] (WithTop.NotTop 0, WithTop.NotTop 6) ⊆
+              γ[itv] (WithTop.NotTop 1, WithTop.NotTop 6).
+  { apply: (ad_γ_order_preserving (A:=itv)). exact Hle. }
+  have := Hsub 0 ltac:(unfold_set; simpl; lia).
+  unfold_set. simpl. lia.
+Qed.
+
+(** * [Z.lxor].
+
+    Reuses [lorT]: its XOR-image hull is [0,6] ({0,3,5,6}), while the DP
+    answers [0,7]. *)
+
+Local Lemma image_lxorT_sub :
+  collecting_binary_forward Z.lxor lorT lorT ⊆
+  γ[itv] (WithTop.NotTop 0, WithTop.NotTop 6).
+Proof.
+  move=> c [c2 [c1 [H2 [H1 <-]]]].
+  have E2 : c2 = 1 \/ c2 = 2 \/ c2 = 4
+    by rewrite /lorT in H2; move: H2; rewrite propset_elem_of_iff.
+  have E1 : c1 = 1 \/ c1 = 2 \/ c1 = 4
+    by rewrite /lorT in H1; move: H1; rewrite propset_elem_of_iff.
+  unfold_set.
+  case: E2 => [-> | [-> | ->]]; case: E1 => [-> | [-> | ->]];
+    vm_compute; done.
+Qed.
+
+Example zikb_lxor_no_alpha_complete :
+  ~ (forall (a2 a1 : rawzikb) (S2 S1 : ℘ Z),
+       IsAlpha (A:=rawzikb) a2 S2 -> IsAlpha (A:=rawzikb) a1 S1 ->
+       IsAlpha (A:=rawzikb) (zikb_lxor a2 a1)
+         (collecting_binary_forward Z.lxor S2 S1)).
+Proof.
+  move=> Hac.
+  have H := Hac ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask) _
+               lorT lorT lorT_alpha lorT_alpha.
+  have E : zikb_lxor ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask)
+                     ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask)
+         = ((WithTop.NotTop 0, WithTop.NotTop 7), lw_mask) by vm_compute.
+  rewrite E in H.
+  have [Hitv _] := proj1 (rawzikb_is_alpha_split _ _ _) H.
+  have Hle := proj1 (Hitv ((WithTop.NotTop 0, WithTop.NotTop 6)))
+                 image_lxorT_sub.
+  have Hsub : γ[itv] (WithTop.NotTop 0, WithTop.NotTop 7) ⊆
+              γ[itv] (WithTop.NotTop 0, WithTop.NotTop 6).
+  { apply: (ad_γ_order_preserving (A:=itv)). exact Hle. }
+  have := Hsub 7 ltac:(unfold_set; simpl; lia).
+  unfold_set. simpl. lia.
+Qed.
+
+End Bitop_no_alpha_complete.
