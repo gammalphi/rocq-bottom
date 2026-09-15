@@ -119,6 +119,18 @@ We define it as a pair =(must0, must1)=, where at each bit index w =must0[w] = 0
 
 =add= and =sub= are Vishwanathan et al.'s (CGO 2022) closed forms. 
 
+*** Interval × known bits
+
+The product of the two domains above, an interval paired with a =(must0, must1)= mask, with γ the intersection of the components'. We maintain the invariant that elements of the product are maximally reduced, even if =reduce= itself is not yet implemented (the implemented operations do not need it).
+The =API.v= layer is thus incomplete.
+
+| Operation       | Forward                                                             |
+|-----------------+---------------------------------------------------------------------|
+| =lor=, =land=, =lxor= | O(W), best on finite bounds; sound with a =Top= bound; not α-complete |
+
+The algorithm is a digit dynamic programming over the =W= low bits, run on each sign-uniform quadrant of the operand pair and joined, with optimization for the high bits that are determined. There may be faster algorithms in some cases that may be worth implementing. The Top cases are not yet implemented.
+
+
 *** DONE Quadrivalent
 
 The four-valued booleans =QBottom=, =QFalse=, =QTrue=, =QTop=, exactly representing all the possible sets of booleans (e.g. =γ QTop ≜ { true, false }=. There is no abstraction so all the operations (boolean not,and,or,xor) are exact, and implemented as a static lookup table, verified computationally by exhaustive case analysis.
