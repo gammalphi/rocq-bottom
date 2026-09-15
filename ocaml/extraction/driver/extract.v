@@ -45,6 +45,8 @@ From RocqBottom Require Import ZIntervalCongruence ZIntervalCongruenceTheory
   ZIntervalCongruenceAPI ZIntervalCongruenceOps.
 From RocqBottom Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceTransferAPI.
+From RocqBottom Require Import Split KnownBits ZIntervalKnownBits.
+From RocqBottom Require Import Transfer_function.KnownBits.KnownBitsOps.
 
 
 (** * Generic inlining

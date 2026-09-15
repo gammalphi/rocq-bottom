@@ -1,0 +1,18 @@
+
+type must0_must1 = { must0 : Z.t; must1 : Z.t }
+
+(** val kb_top : must0_must1 **)
+
+let kb_top =
+  { must0 = (Z.neg Z.one); must1 = Z.zero }
+
+(** val singleton : Z.t -> must0_must1 **)
+
+let singleton k =
+  { must0 = k; must1 = k }
+
+(** val join : must0_must1 -> must0_must1 -> must0_must1 **)
+
+let join kb1 kb2 =
+  { must0 = (Z.logor kb1.must0 kb2.must0); must1 =
+    (Z.logand kb1.must1 kb2.must1) }

@@ -1,0 +1,16 @@
+; Abstraction/KnownBits — the known-bits abstraction: a pair of masks, one
+; per polarity, constraining a value bit by bit.
+
+(include_subdirs no)
+
+(library
+ (name rocqbottom_knownbits)
+ (libraries zarith)
+ (modules KnownBits)
+ (flags (:standard -w -a)))
+
+; Extraction writes into _build; this copies our modules into the source
+; tree on every build. (mode promote) means `dune build` overwrites them,
+; so a hand-edit does not survive and a proof change shows up as a plain
+; `git diff` — git is the record of what the OCaml is supposed to be.
+(copy_files (mode promote) (files ../extraction/driver/KnownBits.ml*))
