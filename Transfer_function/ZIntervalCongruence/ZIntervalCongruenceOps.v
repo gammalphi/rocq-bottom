@@ -117,27 +117,13 @@ Definition ltb_raw (a2 a1 : ZIntervalCongruence.t) : quadrivalent :=
     exactly best whenever the two high halves are again plain intervals — see
     [BitwiseTheory.lor_raw_best_itv]. *)
 
-(** 2-adic valuation, by fuel. Only [2^(lor_shift m2 m1) | m2, m1] is needed
-    for soundness, so under-approximating the valuation is safe; maximality is
-    what buys precision. The result is a [nat] so that [lor_shift] can feed
-    [pow2_nat] (a [Z] exponent would need [Z.pow], which is not extracted). *)
-Fixpoint v2_fuel (n : nat) (m : Z) : nat :=
-  match n with
-  | O => 0
-  | S k => if Z.even m then S (v2_fuel k (Z.div2 m)) else 0
-  end.
-
 Definition lor_shift (m2 m1 : Z) : nat :=
   let g := Z.gcd m2 m1 in
   match Z_lt_le_dec 0 g with
-  | left H => v2_fuel (S (log2_nat_positive g H)) g
-  | right _ => v2_fuel 1 g
+  | left H => trailing_zeros_positive g H
+  | right _ => 1%nat               (** Every result is best here, so 1 is OK. *)
   end.
 
-(** The test is the branch rather than a clamp inside the argument: [Z.gcd] is
-    [0] when both moduli are, and [Z.log2] must not see that, so the fuel is
-    [1] there — which is what [Z.to_nat (Z.log2 0 + 1)] was giving anyway.
-    [lor_shift_E] in [BitwiseTheory.v] states it that way. *)
 
 Definition bound_shiftr (k : nat) (b : WithTop.with_top Z) : WithTop.with_top Z :=
   match b with

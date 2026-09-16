@@ -96,66 +96,44 @@ Open Scope Z_scope.
 
 (** * The common 2-power of the two moduli.
 
-    Only [2^(lor_shift m2 m1)] dividing both moduli is used below, so
-    [v2_fuel] running out of fuel would cost precision and never soundness. *)
+    Only [2^(lor_shift m2 m1)] dividing both moduli is used below, so an
+    answer smaller than the valuation would cost precision and never
+    soundness — which is what makes the degenerate [Z.gcd = 0] branch free. *)
 
 Section Two_adic.
 
-  (** [cbn [v2_fuel]] rather than [simpl]: plain [simpl] also unfolds
-      [Z.even m] into a match on [m], after which [case: (Z.even m)] no longer
-      finds anything to abstract and both branches keep the [if]. *)
-  Lemma v2_fuel_nonneg (n : nat) : forall m : Z, 0 <= Z.of_nat (v2_fuel n m).
-  Proof. move=> m. exact: Nat2Z.is_nonneg. Qed.
-
-  Lemma v2_fuel_divides (n : nat) : forall m, 0 <= m -> (pow2_nat (v2_fuel n m) | m).
+  (** The spec form: on the branch that reads a modulus, the shift's power of
+      two *is* the gcd's lowest set bit. *)
+  Lemma lor_shift_E (m2 m1 : Z) : 0 < Z.gcd m2 m1 ->
+    pow2_nat (lor_shift m2 m1) = low_mask (Z.gcd m2 m1).
   Proof.
-    elim: n => [|k IH] m Hm; cbn [v2_fuel];
-      first by rewrite /pow2_nat Z.pow_0_r; exact: Z.divide_1_l.
-    case E: (Z.even m); last by rewrite /pow2_nat Z.pow_0_r; exact: Z.divide_1_l.
-    have Hmod : m mod 2 = 0.
-    { have [q Hq] : Z.Even m by apply/Z.even_spec.
-      have -> : m = q * 2 by lia.
-      by rewrite Z.mod_mul. }
-    have Hhalf : 2 * Z.div2 m = m.
-    { have := Z.div_mod m 2 ltac:(lia). rewrite Z.div2_div. lia. }
-    have Hnn : 0 <= Z.div2 m by lia.
-    have [z Hz] := IH (Z.div2 m) Hnn.
-    have HP : pow2_nat (S (v2_fuel k (Z.div2 m))) = 2 * pow2_nat (v2_fuel k (Z.div2 m))
-      by rewrite pow2_nat_S.
-    exists z. rewrite HP.
-    have -> : z * (2 * pow2_nat (v2_fuel k (Z.div2 m)))
-              = 2 * (z * pow2_nat (v2_fuel k (Z.div2 m))) by ring.
-    rewrite -Hz. lia.
-  Qed.
-
-  (** The spec form. [lor_shift] dispatches on [0 < Z.gcd m2 m1] so that it
-      can name [log2_nat_positive] rather than guard; this is the plain
-      [Z.log2] form the lemmas below reason in. *)
-  Lemma lor_shift_E (m2 m1 : Z) :
-    lor_shift m2 m1
-    = v2_fuel (Z.to_nat (Z.log2 (Z.gcd m2 m1) + 1)) (Z.gcd m2 m1).
-  Proof.
-    rewrite /lor_shift. case: (Z_lt_le_dec 0 (Z.gcd m2 m1)) => H.
-    - rewrite /log2_nat_positive Z2Nat.inj_add;
-        [exact: Z.log2_nonneg | done | by rewrite Nat.add_1_r].
-    - by rewrite (Z.log2_nonpos _ H).
+    move=> Hg. rewrite /lor_shift.
+    case: (Z_lt_le_dec 0 (Z.gcd m2 m1)) => H; last lia.
+    exact: trailing_zeros_positive_E.
   Qed.
 
   Lemma lor_shift_pos (m2 m1 : Z) : 0 < pow2_nat (lor_shift m2 m1).
   Proof. exact: pow2_nat_pos. Qed.
 
+  Lemma lor_shift_divides_gcd (m2 m1 : Z) :
+    (pow2_nat (lor_shift m2 m1) | Z.gcd m2 m1).
+  Proof.
+    case: (Z_lt_le_dec 0 (Z.gcd m2 m1)) => H.
+    - rewrite (lor_shift_E m2 m1 H). exact: low_mask_divides.
+    - have -> : Z.gcd m2 m1 = 0 by have := Z.gcd_nonneg m2 m1; lia.
+      exact: Z.divide_0_r.
+  Qed.
+
   Lemma lor_shift_divides_l (m2 m1 : Z) : (pow2_nat (lor_shift m2 m1) | m2).
   Proof.
-    rewrite lor_shift_E.
     apply: (Z.divide_trans _ (Z.gcd m2 m1) _);
-      [apply: v2_fuel_divides; exact: Z.gcd_nonneg | exact: Z.gcd_divide_l].
+      [exact: lor_shift_divides_gcd | exact: Z.gcd_divide_l].
   Qed.
 
   Lemma lor_shift_divides_r (m2 m1 : Z) : (pow2_nat (lor_shift m2 m1) | m1).
   Proof.
-    rewrite lor_shift_E.
     apply: (Z.divide_trans _ (Z.gcd m2 m1) _);
-      [apply: v2_fuel_divides; exact: Z.gcd_nonneg | exact: Z.gcd_divide_r].
+      [exact: lor_shift_divides_gcd | exact: Z.gcd_divide_r].
   Qed.
 
 End Two_adic.
@@ -475,33 +453,16 @@ End Affine.
 
 Section Aligned.
 
-  Lemma v2_fuel_pow2 (n : nat) : forall k, 0 <= k -> k < Z.of_nat n ->
-    Z.of_nat (v2_fuel n (2^k)) = k.
-  Proof.
-    elim: n => [|n IH] k Hk Hlt; first by move: Hlt => /=; lia.
-    cbn [v2_fuel].
-    case: (Z.eq_dec k 0) => [->|Hne]; first by rewrite Z.pow_0_r.
-    have Hk2 : 2 * 2^(k-1) = 2^k.
-    { have := pow2_succ (k-1) ltac:(lia).
-      have -> : k - 1 + 1 = k by lia. lia. }
-    have Hev : Z.even (2^k) = true by apply/Z.even_spec; exists (2^(k-1)); lia.
-    have Hhalf : Z.div2 (2^k) = 2^(k-1).
-    { have -> : 2^k = 2^(k-1) * 2 by lia.
-      by rewrite Z.div2_div Z.div_mul. }
-    have HIH : Z.of_nat (v2_fuel n (2^(k-1))) = k - 1.
-    { apply: IH; first lia. move: Hlt. rewrite Nat2Z.inj_succ. lia. }
-    rewrite Hev Hhalf. rewrite Nat2Z.inj_succ. lia.
-  Qed.
-
   Lemma lor_shift_pow2 (k : Z) : 0 <= k -> lor_shift (2^k) (2^k) = Z.to_nat k.
   Proof.
-    move=> Hk. rewrite lor_shift_E.
-    have Hnn : 0 <= 2^k by apply: Z.pow_nonneg; lia.
-    have Hg : Z.gcd (2^k) (2^k) = 2^k by rewrite Z.gcd_diag Z.abs_eq.
-    rewrite Hg Z.log2_pow2 //.
-    have Hv : Z.of_nat (v2_fuel (Z.to_nat (k + 1)) (2^k)) = k.
-    { apply: (v2_fuel_pow2 (Z.to_nat (k + 1)) k Hk). rewrite Z2Nat.id; lia. }
-    exact: (Nat2Z.inj _ _ (eq_trans Hv (eq_sym (Z2Nat.id k Hk)))).
+    move=> Hk.
+    have Hpk : 2^k = pow2_nat (Z.to_nat k) by rewrite pow2_nat_to_nat.
+    have Hg : Z.gcd (2^k) (2^k) = pow2_nat (Z.to_nat k)
+      by rewrite Z.gcd_diag Z.abs_eq -?Hpk //; apply: Z.pow_nonneg; lia.
+    rewrite /lor_shift Hg.
+    case: (Z_lt_le_dec 0 (pow2_nat (Z.to_nat k))) => H;
+      last by have := pow2_nat_pos (Z.to_nat k); lia.
+    exact: trailing_zeros_positive_pow2.
   Qed.
 
   Lemma div_mod_affine (M u rr : Z) : 0 < M -> 0 <= rr < M ->
