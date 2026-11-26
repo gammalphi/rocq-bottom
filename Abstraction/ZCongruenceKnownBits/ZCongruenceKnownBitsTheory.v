@@ -34,39 +34,6 @@ Proof. by rewrite -!testbitE testbit_lnot. Qed.
 
 (** * How much of a class is bit information. *)
 
-(** The semantic facts, on the positive form. This is what a caller holding
-    [0 < m] uses; the [cong_low_known_deprecated] lemmas below are the
-    align-split-facing wrappers. *)
-Lemma cong_low_known_bitwidth_divides (m : Z) (Hm : 0 < m) :
-  (pow2_nat (cong_low_known_bitwidth m Hm) | m).
-Proof.
-  rewrite /cong_low_known_bitwidth trailing_zeros_positive_E.
-  exact: low_mask_divides.
-Qed.
-
-Lemma cong_low_known_bitwidth_pow2 (n : nat) (H : 0 < pow2_nat n) :
-  cong_low_known_bitwidth (pow2_nat n) H = n.
-Proof. exact: trailing_zeros_positive_pow2. Qed.
-
-(** On the positive branch the deprecated total form *is* the semantic one,
-    stated so callers do not have to unfold the decision and re-establish the
-    sign. *)
-Lemma cong_low_known_deprecated_pos (r m : Z) (Hm : 0 < m) :
-  cong_low_known_deprecated r m = cong_low_known_bitwidth m Hm.
-Proof.
-  rewrite /cong_low_known_deprecated /cong_low_known_bitwidth.
-  case: (Z_lt_le_dec 0 m) => [H|H]; last by exfalso; lia.
-  reflexivity.
-Qed.
-
-Lemma cong_low_known_deprecated_divides (r m : Z) : 0 <= m -> (pow2_nat (cong_low_known_deprecated r m) | m).
-Proof.
-  move=> Hm. case: (Z_lt_le_dec 0 m) => H.
-  - rewrite (cong_low_known_deprecated_pos r m H). exact: cong_low_known_bitwidth_divides.
-  - have -> : m = 0 by lia.
-    by exists 0; lia.
-Qed.
-
 (** A set bit of [cong_must1] is a bit the operand both knows and has
     set, and conversely. Both directions at once because neither is the
     expensive one: [testbit_pred_low_mask] already settles the mask, uniformly
