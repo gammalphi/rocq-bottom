@@ -20,8 +20,6 @@ val leb_raw : t -> t -> quadrivalent
 
 val ltb_raw : t -> t -> quadrivalent
 
-val v2_fuel : int -> Z.t -> int
-
 val lor_shift : Z.t -> Z.t -> int
 
 val bound_shiftr : int -> Z.t WithTop.with_top -> Z.t WithTop.with_top

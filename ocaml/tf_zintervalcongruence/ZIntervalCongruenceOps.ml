@@ -48,22 +48,10 @@ let leb_raw a2 a1 =
 let ltb_raw a2 a1 =
   abs_negb (leb_raw a1 a2)
 
-(** val v2_fuel : int -> Z.t -> int **)
-
-let rec v2_fuel n m =
-  (fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
-    (fun _ -> 0)
-    (fun k ->
-    if (fun x -> Z.is_even x) m
-    then succ (v2_fuel k ((fun x -> Z.shift_right x 1) m))
-    else 0)
-    n
-
 (** val lor_shift : Z.t -> Z.t -> int **)
 
 let lor_shift m2 m1 =
-  let g = Z.gcd m2 m1 in
-  if Z.lt Z.zero g then v2_fuel (succ (Z.log2 g)) g else v2_fuel (succ 0) g
+  let g = Z.gcd m2 m1 in if Z.lt Z.zero g then Z.trailing_zeros g else succ 0
 
 (** val bound_shiftr : int -> Z.t WithTop.with_top -> Z.t WithTop.with_top **)
 
