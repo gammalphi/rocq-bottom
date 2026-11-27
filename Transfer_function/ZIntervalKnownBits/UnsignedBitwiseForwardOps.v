@@ -124,6 +124,8 @@
 
 From Stdlib Require Import Bool ZArith Lia List.
 Require Import Primitives.
+(* For [span_width]. *)
+Require Import ZIntervalKnownBits.
 Require Import Transfer_function.ZInterval.BitwiseOps.
 (* For [one_step] (the tight-prefix transition) and [digit_ok] (the
    known-bits digit filter). *)
@@ -333,17 +335,7 @@ Definition lxor_forward (nbits : nat) (w : FWin) : option (Z * Z) :=
     _forced_ digit empties a window the narrow run reports as non-empty. That
     is [bitop_forward_early_E]'s remaining obligation, discharged outright on a
     mask-free window and not on a derived one — see
-    [ZIntervalCongruence/BitopDpOps.v], which runs the plain core for it.
-
-    [Z.log2] is unrealized, on the [Z.log2] rule: the positivity it needs comes
-    from the [Z_lt_le_dec] branch, not from a guard written into an extraction
-    string. On this file's non-negative window the [right] branch is
-    [Z.lxor l h = 0], i.e. [l = h], whose width is [0]. *)
-Definition span_width (l h : Z) : nat :=
-  match Z_lt_le_dec 0 (Z.lxor l h) with
-  | left Hd => S (log2_nat_positive (Z.lxor l h) Hd)
-  | right _ => O
-  end.
+    [ZIntervalCongruence/BitopDpOps.v], which runs the plain core for it. *)
 
 Definition fwin_weff (w : FWin) : nat :=
   Nat.max (span_width (fw_lo2 w) (fw_hi2 w)) (span_width (fw_lo1 w) (fw_hi1 w)).

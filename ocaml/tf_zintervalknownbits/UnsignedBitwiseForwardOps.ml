@@ -1,5 +1,6 @@
 open BitAutomatonOps
 open BitwiseOps
+open ZIntervalKnownBits
 
 type coq_FWin = { fw_lo2 : Z.t; fw_hi2 : Z.t; fw_may2 : Z.t; fw_mst2 : 
                   Z.t; fw_lo1 : Z.t; fw_hi1 : Z.t; fw_may1 : Z.t;
@@ -144,11 +145,6 @@ let rec freach_extremes = function
 
 let bitop_forward op nbits w =
   freach_extremes (fdp_fold op nbits w)
-
-(** val span_width : Z.t -> Z.t -> int **)
-
-let span_width l h =
-  if Z.lt Z.zero (Z.logxor l h) then succ (Z.log2 (Z.logxor l h)) else 0
 
 (** val fwin_weff : coq_FWin -> int **)
 

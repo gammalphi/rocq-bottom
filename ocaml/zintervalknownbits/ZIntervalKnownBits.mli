@@ -19,3 +19,5 @@ val zikb_snap_positive_or_zero :
 
 val zikb_split :
   Z.t -> Z.t -> must0_must1 -> (Z.t * Z.t, Z.t * Z.t) sign_split
+
+val span_width : Z.t -> Z.t -> int

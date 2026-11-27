@@ -9,7 +9,7 @@
    [ZIntervalKnownBitsTheory.v] needs no bridging lemmas. *)
 
 From Stdlib Require Import ZArith.
-Require Import ZInterval KnownBits Split AbstractionCombination.
+Require Import Primitives ZInterval KnownBits Split AbstractionCombination.
 
 Open Scope Z_scope.
 
@@ -57,3 +57,13 @@ Definition zikb_snap_positive_or_zero (l h : Z) (kb : must0_must1)
 
 Definition zikb_split (l h : Z) (kb : must0_must1) : sign_split (Z * Z) (Z * Z) :=
   split_at l h (zikb_snap_strictly_negative l h kb) (zikb_snap_positive_or_zero l h kb).
+
+(** [Z.log2] is unrealized, on the [Z.log2] rule: the positivity it needs comes
+    from the [Z_lt_le_dec] branch, not from a guard written into an extraction
+    string. On a non-negative window the [right] branch is
+    [Z.lxor l h = 0], i.e. [l = h], whose width is [0]. *)
+Definition span_width (l h : Z) : nat :=
+  match Z_lt_le_dec 0 (Z.lxor l h) with
+  | left Hd => S (log2_nat_positive (Z.lxor l h) Hd)
+  | right _ => O
+  end.

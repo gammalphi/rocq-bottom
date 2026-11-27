@@ -1,5 +1,6 @@
 open BitAutomatonOps
 open BitwiseOps
+open ZIntervalKnownBits
 
 type coq_FWin = { fw_lo2 : Z.t; fw_hi2 : Z.t; fw_may2 : Z.t; fw_mst2 : 
                   Z.t; fw_lo1 : Z.t; fw_hi1 : Z.t; fw_may1 : Z.t;
@@ -51,8 +52,6 @@ val freach_extremes : coq_FTable -> (Z.t * Z.t) option
 
 val bitop_forward :
   (bool -> bool -> bool) -> int -> coq_FWin -> (Z.t * Z.t) option
-
-val span_width : Z.t -> Z.t -> int
 
 val fwin_weff : coq_FWin -> int
 

@@ -43,3 +43,8 @@ let zikb_snap_positive_or_zero l h kb =
 let zikb_split l h kb =
   split_at l h (zikb_snap_strictly_negative l h kb)
     (zikb_snap_positive_or_zero l h kb)
+
+(** val span_width : Z.t -> Z.t -> int **)
+
+let span_width l h =
+  if Z.lt Z.zero (Z.logxor l h) then succ (Z.log2 (Z.logxor l h)) else 0

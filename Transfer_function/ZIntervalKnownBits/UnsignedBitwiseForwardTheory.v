@@ -36,6 +36,7 @@ Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia ZArith List Bool.
 Require Import Abstraction AbstractLattice AbstractionCombination.
 Require Import Primitives.
+Require Import ZIntervalKnownBits.
 Require Import ZTheory.
 Require Import ZInterval.
 Require Import ZIntervalTheory.
