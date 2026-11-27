@@ -72,3 +72,19 @@ Definition span_width (l h : Z) (H : 0 <= Z.lxor l h) : nat :=
   | left Hd => S (log2_nat_positive (Z.lxor l h) Hd)
   | right _ => O
   end.
+
+(** The bits every member of [i] shares. Above [span_width] each member has
+    [l]'s bits, so they are known; below it each bit takes both values, so
+    none is — a singleton has width [0] and comes out as [singleton l]. With
+    an unbounded side, or across zero, no bit is shared: [kb_top]. *)
+Definition kb_of_itv (i : interval) : must0_must1 :=
+  match i with
+  | (WithTop.NotTop l, WithTop.NotTop h) =>
+      match Z_le_dec 0 (Z.lxor l h) with
+      | left H =>
+          let m := ones_nat (span_width l h H) in
+          {| must0 := Z.lor l m; must1 := Z.ldiff l m |}
+      | right _ => kb_top
+      end
+  | _ => kb_top
+  end.

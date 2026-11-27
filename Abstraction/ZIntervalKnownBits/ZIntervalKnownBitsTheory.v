@@ -451,3 +451,60 @@ Qed.
 Lemma span_width_ext (l h l' h' : Z) (H : 0 <= Z.lxor l h) (H' : 0 <= Z.lxor l' h') :
   l = l' -> h = h' -> span_width l h H = span_width l' h' H'.
 Proof. move=> El Eh. subst l' h'. by rewrite /span_width. Qed.
+
+(** * Known bits from the interval. *)
+
+(** Floor division is monotone, so a bound pair that agrees on every bit
+    from [p] up pins bit [p] of everything between them. This is the whole
+    content of the interval half of the mask. *)
+Lemma testbit_of_shiftr_eq (l h d : Z) (p : nat) :
+  l <= d -> d <= h ->
+  Z.shiftr l (Z.of_nat p) = Z.shiftr h (Z.of_nat p) ->
+  testbit d p = testbit l p.
+Proof.
+  move=> Hld Hdh Heq.
+  have Hpos : 0 < 2 ^ Z.of_nat p by apply: Z.pow_pos_nonneg; lia.
+  have Hd : Z.shiftr d (Z.of_nat p) = Z.shiftr l (Z.of_nat p).
+  { rewrite !Z.shiftr_div_pow2 // in Heq *; try lia.
+    have H1 := Z.div_le_mono _ _ _ Hpos Hld.
+    have H2 := Z.div_le_mono _ _ _ Hpos Hdh.
+    lia. }
+  have := f_equal (fun w => Z.testbit w 0) Hd.
+  by rewrite !Z.shiftr_spec // /testbit Z.add_0_l; lia.
+Qed.
+
+(** Every member of [i] is in γ of [kb_of_itv i]: soundness of the itv → kb
+    direction. *)
+Lemma kb_of_itv_sound (i : interval) (z : Z) :
+  z ∈ γ[itv] i -> z ∈ γ[kb_ad] (kb_of_itv i).
+Proof.
+  case: i => [[|l] [|h]] Hz; rewrite /kb_of_itv; try exact: kb_top_full.
+  case: (Z_le_dec 0 (Z.lxor l h)) => [H|_]; last exact: kb_top_full.
+  have Hl := gamma_itv_low l (WithTop.NotTop h) z Hz.
+  have Hh := gamma_itv_high (WithTop.NotTop l) h z Hz.
+  have Hlt := lxor_lt_span l h H.
+  set n := span_width l h H in Hlt *.
+  have Hagree : Z.shiftr l (Z.of_nat n) = Z.shiftr h (Z.of_nat n).
+  { apply: Z.bits_inj' => q Hq.
+    rewrite !Z.shiftr_spec; try lia.
+    have Hxq : Z.testbit (Z.lxor l h) (q + Z.of_nat n) = false.
+    { case: (Z.eq_dec (Z.lxor l h) 0) => [->|Hne]; first by rewrite Z.bits_0.
+      apply: Z.bits_above_log2; first lia.
+      have := Z.log2_lt_pow2 (Z.lxor l h) (Z.of_nat n). lia. }
+    move: Hxq; rewrite Z.lxor_spec.
+    by case: (Z.testbit l (q + Z.of_nat n)); case: (Z.testbit h (q + Z.of_nat n)). }
+  apply/kb_gammaE => j. apply/kb_testbit_gamma_iff. cbn [must0 must1].
+  rewrite /testbit Z.lor_spec Z.ldiff_spec ones_nat_ones.
+  case: (Nat.lt_ge_cases j n) => Hj.
+  - have -> : Z.testbit (Z.ones (Z.of_nat n)) (Z.of_nat j) = true
+      by apply: Z.ones_spec_low; lia.
+    rewrite Bool.orb_true_r Bool.andb_false_r. by split.
+  - have -> : Z.testbit (Z.ones (Z.of_nat n)) (Z.of_nat j) = false
+      by apply: Z.ones_spec_high; lia.
+    rewrite Bool.orb_false_r Bool.andb_true_r.
+    have Hagj : Z.shiftr l (Z.of_nat j) = Z.shiftr h (Z.of_nat j).
+    { have -> : Z.of_nat j = Z.of_nat n + Z.of_nat (j - n) by lia.
+      rewrite -!Z.shiftr_shiftr; try lia. by rewrite Hagree. }
+    have := testbit_of_shiftr_eq l h z j Hl Hh Hagj.
+    rewrite /testbit => ->. by split.
+Qed.
