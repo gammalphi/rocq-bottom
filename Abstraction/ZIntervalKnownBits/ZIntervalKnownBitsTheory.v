@@ -32,7 +32,7 @@ Require Import ssreflect ssrbool.
 Require Import base Abstraction AbstractLattice AbstractionCombination
   BoundAbstraction Quadrivalent QuadrivalentTheory
   ZInterval ZIntervalTheory KnownBits KnownBitsTheory ZTheory
-  ZIntervalKnownBits Split SplitTheory.
+  ZIntervalKnownBits Split SplitTheory Primitives.
 
 Open Scope Z_scope.
 
@@ -430,3 +430,24 @@ Definition singleton_nb (k : Z) : nbzikb :=
 Lemma singleton_nb_gamma (k : Z) :
   γ[nbzikb] (singleton_nb k) ⊆⊇ {[ x | x = k ]}.
 Proof. exact: singleton_gamma_eq k. Qed.
+
+(** * [span_width]. *)
+
+Lemma lxor_lt_span (l h : Z) (H : 0 <= Z.lxor l h) :
+  Z.lxor l h < 2 ^ Z.of_nat (span_width l h H).
+Proof.
+  rewrite /span_width. case: (Z_lt_le_dec 0 (Z.lxor l h)) => [Hd | Hd].
+  - have Hnneg : 0 <= Z.log2 (Z.lxor l h) := Z.log2_nonneg _.
+    have HE : Z.of_nat (S (log2_nat_positive (Z.lxor l h) Hd))
+              = Z.succ (Z.log2 (Z.lxor l h)).
+    { rewrite /log2_nat_positive Nat2Z.inj_succ (Z2Nat.id _ Hnneg). lia. }
+    rewrite HE. have := Z.log2_spec (Z.lxor l h) Hd. lia.
+  - have Hz : Z.lxor l h = 0 by lia. rewrite Hz /=. lia.
+Qed.
+
+(** [span_width]'s proof argument does not reach the answer, so a bound can be
+   rewritten under it through this rather than by [rewrite], which would
+   meet the dependent argument. *)
+Lemma span_width_ext (l h l' h' : Z) (H : 0 <= Z.lxor l h) (H' : 0 <= Z.lxor l' h') :
+  l = l' -> h = h' -> span_width l h H = span_width l' h' H'.
+Proof. move=> El Eh. subst l' h'. by rewrite /span_width. Qed.

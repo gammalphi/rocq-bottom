@@ -36,7 +36,7 @@ Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia ZArith List Bool.
 Require Import Abstraction AbstractLattice AbstractionCombination.
 Require Import Primitives.
-Require Import ZIntervalKnownBits.
+Require Import ZIntervalKnownBits ZIntervalKnownBitsTheory.
 Require Import ZTheory.
 Require Import ZInterval.
 Require Import ZIntervalTheory.
@@ -1365,18 +1365,6 @@ Proof.
   apply: (prefix_eq_bits k x y j) => //. lia.
 Qed.
 
-Lemma lxor_lt_span (l h : Z) (H : 0 <= Z.lxor l h) :
-  Z.lxor l h < 2 ^ Z.of_nat (span_width l h H).
-Proof.
-  rewrite /span_width. case: (Z_lt_le_dec 0 (Z.lxor l h)) => [Hd | Hd].
-  - have Hnneg : 0 <= Z.log2 (Z.lxor l h) := Z.log2_nonneg _.
-    have HE : Z.of_nat (S (log2_nat_positive (Z.lxor l h) Hd))
-              = Z.succ (Z.log2 (Z.lxor l h)).
-    { rewrite /log2_nat_positive Nat2Z.inj_succ (Z2Nat.id _ Hnneg). lia. }
-    rewrite HE. have := Z.log2_spec (Z.lxor l h) Hd. lia.
-  - have Hz : Z.lxor l h = 0 by lia. rewrite Hz /=. lia.
-Qed.
-
 Lemma span_width_pre (l h : Z) (H : 0 <= Z.lxor l h) :
   prefix (span_width l h H) l = prefix (span_width l h H) h.
 Proof.
@@ -1417,13 +1405,6 @@ Proof.
   move=> Hx. rewrite /lo_part ones_nat_ones Z.land_ones; first lia.
   exact: Z.mod_small.
 Qed.
-
-(** [span_width]'s proof argument does not reach the answer, so a bound can be
-   rewritten under it through this rather than by [rewrite], which would
-   meet the dependent argument. *)
-Lemma span_width_ext (l h l' h' : Z) (H : 0 <= Z.lxor l h) (H' : 0 <= Z.lxor l' h') :
-  l = l' -> h = h' -> span_width l h H = span_width l' h' H'.
-Proof. move=> El Eh. subst l' h'. by rewrite /span_width. Qed.
 
 Lemma fwin_weff_fits (nbits : nat) (w : FWin) (Hfit : fwin_fits w nbits) :
   exists H2 H1,
