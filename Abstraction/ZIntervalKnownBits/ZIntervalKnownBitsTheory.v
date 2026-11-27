@@ -508,3 +508,114 @@ Proof.
     have := testbit_of_shiftr_eq l h z j Hl Hh Hagj.
     rewrite /testbit => ->. by split.
 Qed.
+
+(** * [kb_of_itv] is best. *)
+
+(** The bit below [span_width] is where the bounds part. *)
+Lemma span_width_top_bit (l h : Z) (H : 0 <= Z.lxor l h) (p : nat) :
+  span_width l h H = S p -> testbit l p <> testbit h p.
+Proof.
+  rewrite /span_width. case: (Z_lt_le_dec 0 (Z.lxor l h)) => [Hd|_] // [Ep].
+  have Hlog : Z.of_nat p = Z.log2 (Z.lxor l h).
+  { rewrite -Ep /log2_nat_positive Z2Nat.id //. exact: Z.log2_nonneg. }
+  have := Z.bit_log2 _ Hd. rewrite -Hlog Z.lxor_spec /testbit.
+  by case: (Z.testbit l _); case: (Z.testbit h _).
+Qed.
+
+(** [K·2^j] has bit [j] equal to [K]'s parity. *)
+Lemma testbit_mul_pow2_odd (K : Z) (j : nat) :
+  testbit (K * 2 ^ Z.of_nat j) j = Z.odd K.
+Proof. rewrite /testbit Z.mul_pow2_bits; first lia. by rewrite Z.sub_diag Z.bit0_odd. Qed.
+
+(** Above any bound, and below any, every bit takes both values. *)
+Lemma bit_witness_ge (K : Z) (j : nat) (b : bool) :
+  exists v, K <= v /\ testbit v j = b.
+Proof.
+  exists ((Z.b2z b + 2 * Z.abs K) * 2 ^ Z.of_nat j).
+  rewrite testbit_mul_pow2_odd Z.odd_add_mul_2. split; last by case: b.
+  have Hp : 0 < 2 ^ Z.of_nat j by apply: Z.pow_pos_nonneg; lia.
+  have Hb : 0 <= Z.b2z b <= 1 by case: b; cbn [Z.b2z]; lia.
+  have : (Z.b2z b + 2 * Z.abs K) * 1 <= (Z.b2z b + 2 * Z.abs K) * 2 ^ Z.of_nat j
+    by apply: Z.mul_le_mono_nonneg_l; lia.
+  lia.
+Qed.
+
+Lemma bit_witness_le (K : Z) (j : nat) (b : bool) :
+  exists v, v <= K /\ testbit v j = b.
+Proof.
+  exists ((Z.b2z b + 2 * (- Z.abs K - 1)) * 2 ^ Z.of_nat j).
+  rewrite testbit_mul_pow2_odd Z.odd_add_mul_2. split; last by case: b.
+  have Hp : 0 < 2 ^ Z.of_nat j by apply: Z.pow_pos_nonneg; lia.
+  have Hb : 0 <= Z.b2z b <= 1 by case: b; cbn [Z.b2z]; lia.
+  have : (Z.b2z b + 2 * (- Z.abs K - 1)) * 2 ^ Z.of_nat j
+         <= (Z.b2z b + 2 * (- Z.abs K - 1)) * 1
+    by apply: Z.mul_le_mono_nonpos_l; lia.
+  lia.
+Qed.
+
+(** On a non-empty interval, [kb_of_itv] is the best known-bits abstraction:
+    each bit it leaves unknown takes both values among the members — below
+    [span_width] at [prefix·0·1…1] and [prefix·1·0…0], across zero at [-1]
+    and [0], under a [Top] bound arbitrarily far out. The member is needed:
+    on [l > h] the answer is not [kb_bottom]. *)
+Theorem kb_of_itv_best (i : interval) (z : Z) :
+  z ∈ γ[itv] i -> BestAbstraction (A := kb_ad) (kb_of_itv i) (γ[itv] i).
+Proof.
+  move=> Hz. apply/is_alpha_iff_best_abstraction.
+  apply: (kb_is_alpha_of_free_bits _ _ z Hz); first exact: kb_of_itv_sound.
+  move=> j.
+  case: i Hz => [[|l] [|h]] Hz; rewrite /kb_of_itv => Htop.
+  { exists 0, (-1). rewrite testbit_0 testbit_m1. by split; [unfold_set|split; [|split; [unfold_set|]]]. }
+  { have [v0 [Hv0 Hb0]] := bit_witness_le h j false.
+    have [v1 [Hv1 Hb1]] := bit_witness_le h j true.
+    exists v0, v1. by split; [unfold_set; simpl; lia | split; [|split; [unfold_set; simpl; lia|]]]. }
+  { have [v0 [Hv0 Hb0]] := bit_witness_ge l j false.
+    have [v1 [Hv1 Hb1]] := bit_witness_ge l j true.
+    exists v0, v1. by split; [unfold_set; simpl; lia | split; [|split; [unfold_set; simpl; lia|]]]. }
+  have Hl := gamma_itv_low l (WithTop.NotTop h) z Hz.
+  have Hh := gamma_itv_high (WithTop.NotTop l) h z Hz.
+  have Hmem : forall v, l <= v <= h -> v ∈ γ[itv] (WithTop.NotTop l, WithTop.NotTop h)
+    by move=> v Hv; unfold_set; simpl; lia.
+  case: (Z_le_dec 0 (Z.lxor l h)) Htop => [H|Hn] Htop; last first.
+  { have Hs : l < 0 <= h.
+    { have := Z.lxor_nonneg l h. lia. }
+    exists 0, (-1). rewrite testbit_0 testbit_m1.
+    by split; [apply: Hmem; lia | split; [|split; [apply: Hmem; lia|]]]. }
+  move: Htop. set n := span_width l h H => Htop.
+  have Hjn : (j < n)%nat.
+  { case: (Nat.lt_ge_cases j n) => // Hj. move: Htop.
+    rewrite /kb_testbit /= /testbit Z.lor_spec Z.ldiff_spec ones_nat_ones.
+    rewrite (Z.ones_spec_high (Z.of_nat n)); first lia.
+    by rewrite Bool.orb_false_r Bool.andb_true_r; case: (Z.testbit l _). }
+  have [p Hnp] : exists p, n = S p by case: n Hjn {Htop} => [|p]; [lia | exists p].
+  have Hlh := span_width_top_bit l h H p Hnp.
+  have Hlh_mem : l ∈ γ[itv] (WithTop.NotTop l, WithTop.NotTop h) /\
+                 h ∈ γ[itv] (WithTop.NotTop l, WithTop.NotTop h)
+    by split; apply: Hmem; lia.
+  case: (Nat.lt_ge_cases j p) => Hjp; last first.
+  { have -> : j = p by lia.
+    case: Hlh_mem => Hlm Hhm.
+    case Elb: (testbit l p) Hlh => Hlh.
+    - exists h, l. by case: (testbit h p) Hlh.
+    - exists l, h. by case: (testbit h p) Hlh. }
+  have Hp : 0 < 2 ^ Z.of_nat p by apply: Z.pow_pos_nonneg; lia.
+  have Hdiv : l / 2 ^ Z.of_nat p < h / 2 ^ Z.of_nat p.
+  { have := Z.div_le_mono _ _ _ Hp (Z.le_trans _ _ _ Hl Hh).
+    suff : l / 2 ^ Z.of_nat p <> h / 2 ^ Z.of_nat p by lia.
+    move=> Heq. apply: Hlh. rewrite /testbit.
+    have := f_equal (fun w => Z.testbit w 0) Heq.
+    by rewrite -!Z.shiftr_div_pow2 ?Z.shiftr_spec //; lia. }
+  set m := h / 2 ^ Z.of_nat p * 2 ^ Z.of_nat p.
+  have Hmh : m <= h by have := Z.mul_div_le h _ Hp; rewrite /m; lia.
+  have Hlm : l < m.
+  { have := Z.mul_succ_div_gt l _ Hp. rewrite /m. nia. }
+  exists m, (m - 1). split; first by apply: Hmem; lia.
+  split; first by rewrite /testbit /m Z.mul_pow2_bits_low //; lia.
+  split; first by apply: Hmem; lia.
+  rewrite /testbit -(Z.mod_pow2_bits_low _ (Z.of_nat p)); first lia.
+  have <- : Z.ones (Z.of_nat p) = (m - 1) mod 2 ^ Z.of_nat p.
+  { rewrite Z.ones_equiv. apply: (Z.mod_unique _ _ (h / 2 ^ Z.of_nat p - 1)).
+    - left. lia.
+    - rewrite /m. lia. }
+  apply: Z.ones_spec_low. lia.
+Qed.

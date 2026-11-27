@@ -634,6 +634,33 @@ Proof.
     by apply.
 Qed.
 
+(** The sufficient direction as a transfer function meets it: [S] is
+    inhabited, [kb] holds all of it, and every bit [kb] leaves unknown is 0
+    in one member and 1 in another. A known bit needs no witness of its own:
+    any member has it. *)
+Lemma kb_is_alpha_of_free_bits (kb : must0_must1) (S : ℘ Z) (z : Z) :
+  z ∈ S ->
+  (forall v, v ∈ S -> v ∈ γ[kb_ad] kb) ->
+  (forall j, kb_testbit kb j = QTop ->
+     exists v0 v1, v0 ∈ S /\ testbit v0 j = false /\ v1 ∈ S /\ testbit v1 j = true) ->
+  IsAlpha (A := kb_ad) kb S.
+Proof.
+  move=> Hz Hsound Hfree.
+  have Hnb : kb_non_bottom kb.
+  { apply/kb_non_bottom_non_empty. exists z. exact: Hsound. }
+  apply: (kb_is_alpha_of_perbit (exist _ kb Hnb)) => j /=. split; last first.
+  - move=> b. unfold_set => -[v [Hv <-]].
+    by have := Hsound v Hv; rewrite kb_gammaE; apply.
+  - move=> b Hb.
+    have Hzj : testbit z j ∈ γ[qv_abs] (kb_testbit kb j)
+      by have := Hsound z Hz; rewrite kb_gammaE; apply.
+    case Eq: (kb_testbit kb j) Hb Hzj => Hb Hzj; unfold_set;
+      first [ have [v0 [v1 [Hv0 [Hb0 [Hv1 Hb1]]]]] := Hfree j Eq;
+              clear Hb; by case: b; [exists v1 | exists v0]
+            | by move: Hb; unfold_set
+            | exists z; move: Hb Hzj; unfold_set => -> ->; by split ].
+Qed.
+
 (** ** α-characterization (necessary direction), as a witness continuation
 
     The converse the section above declines. Minimality yields only [¬¬∃] —
