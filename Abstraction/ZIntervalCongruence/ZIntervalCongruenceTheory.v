@@ -1165,6 +1165,9 @@ Lemma is_bottomb_gamma_empty (a : rawzic) :
   is_bottomb a -> γ[rawzic] a ⊆⊇ ∅.
 Proof. move=> Hb. exact: (is_bottom_gamma_empty a (elimT (is_bottomP a) Hb)). Qed.
 
+Global Instance rawzic_bottom_test : BottomTest rawzic :=
+  Build_BottomTest _ rawzic is_bottomb is_bottomb_gamma_empty.
+
 (* TODO: Rename. *)
 Lemma nonempty_join_canonbot (a1 a2 : rawzic) :
   NonEmpty.pred rawzic a1 -> NonEmpty.pred rawzic a2 ->

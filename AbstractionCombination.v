@@ -392,6 +392,23 @@ Module CollapsedBottom.
           * exact: proj2 (H a') Hle.
     Qed.
 
+    (** The new order only adds pairs, so a best abstraction stays one. *)
+    Lemma best (a : A) (S : propset C) :
+      BestAbstraction (A:=A) a S -> BestAbstraction (A:=ad) a S.
+    Proof.
+      case=> Hov Hopt. split; first exact: Hov.
+      move=> a' Ha'. right. exact: Hopt.
+    Qed.
+
+    (** A γ-empty element is below everything, so it is best for [∅]. *)
+    Lemma empty_is_best (a : A) (S : propset C) :
+      is_empty a -> S ⊆⊇ ∅ -> BestAbstraction (A:=ad) a S.
+    Proof.
+      move=> Ha HS. split.
+      - move=> c Hc. have /propset_equiv_iff H := HS. by case: (proj1 (H c) Hc).
+      - move=> a' _. by left.
+    Qed.
+
     (** ExactOrder for CollapsedBottom: holds whenever the underlying
         domain is ExactOrder on its non-empty side, and emptiness is
         decidable. The hypothesis [Hexact_pos] is the "ExactOrder
@@ -511,6 +528,42 @@ Module CollapsedBottom.
   End AL_LUB.
 
 End CollapsedBottom.
+
+(** ** Bottom tests.
+
+    A boolean that flags some γ-empty elements, not necessarily all. It
+    lets bestness be stated on every set: a flagged element answers an
+    empty set, an unflagged one is the best abstraction. Sound only, so
+    there is no [reflect] lemma. *)
+Class BottomTest {C : Type} (A : abstract_domain C) :=
+  { bottomb : A -> bool;
+    bottomb_empty : forall a, bottomb a -> γ[A] a ⊆⊇ ∅ }.
+Global Notation "'bottomb[' D ']'" := (bottomb (A:=D)) (at level 10, only parsing) : rocq_bottom_scope.
+
+Section BottomTest.
+  Context {C : Type} {A : abstract_domain C} {BT : BottomTest A}.
+
+  (** On an empty [S], the unflagged case would ask for a best abstraction
+      of [∅], which [A] need not have: the test must catch it. *)
+  Definition BestAbstractionOrBottom (a : A) (S : ℘ C) :=
+    if bottomb a then S ⊆⊇ ∅ else BestAbstraction a S.
+
+  Lemma best_abstraction_or_bottom_nonempty a S :
+    (exists c, c ∈ S) -> BestAbstractionOrBottom a S -> BestAbstraction a S.
+  Proof.
+    move=> [c Hc]. rewrite /BestAbstractionOrBottom.
+    case: (bottomb a) => // /propset_equiv_iff H. by case: (proj1 (H c) Hc).
+  Qed.
+
+  Lemma best_abstraction_or_bottom_collapsedbottom a S :
+    BestAbstractionOrBottom a S ->
+    BestAbstraction (A := CollapsedBottom.ad A) a S.
+  Proof.
+    rewrite /BestAbstractionOrBottom. case Hb: (bottomb a) => H.
+    - exact: (CollapsedBottom.empty_is_best A a S (bottomb_empty a Hb) H).
+    - exact: CollapsedBottom.best.
+  Qed.
+End BottomTest.
 
 
 (** ** Subset types. *)
@@ -1188,6 +1241,45 @@ Module Conjunction.
     Defined.
   End AD.
 
+  (** *** Granger reductions.
+
+      A reduced product is often built from two one-sided reductions, each
+      refining one component with what the other knows (Granger). Two
+      half-steps are best when the first is best and the second is best on
+      what the first hands it; in general Granger iterates to a fixpoint. *)
+  Section Granger.
+    Context {C : Type}.
+
+    (** [r x y] keeps every element of [x] that [y] allows, and moves down.
+        On an empty meet, preservation makes the result γ-empty, which
+        [CollapsedBottom] can put below everything; so moving down is only
+        required when the meet is non-empty. *)
+    Class GrangerReduction {X Y : abstract_domain C} (r : X -> Y -> X) : Prop :=
+      { granger_preserves :
+          forall x y, γ[X] (r x y) ∩ γ[Y] y ⊆⊇ γ[X] x ∩ γ[Y] y;
+        granger_refines :
+          forall x y, r x y ⊑[X] x \/ CollapsedBottom.is_empty (ad X Y) (x, y) }.
+
+    (** [r x y] is everything [x] and [y] say together, as an [X], when that
+        is non-empty: [X] need not have a best abstraction of [∅]. *)
+    Class NonEmptyBestGrangerReduction {X Y : abstract_domain C}
+        (r : X -> Y -> X) : Prop :=
+      ne_granger_best : forall x y, NonEmpty.pred (ad X Y) (x, y) ->
+        BestAbstraction (A := X) (r x y) (γ[X] x ∩ γ[Y] y).
+
+    (** The same on every meet, an empty one being flagged by [bottomb]. *)
+    Class BestGrangerReduction {X Y : abstract_domain C} `{!BottomTest X}
+        (r : X -> Y -> X) : Prop :=
+      granger_best : forall x y,
+        BestAbstractionOrBottom (r x y) (γ[X] x ∩ γ[Y] y).
+
+    Lemma best_granger_reduction_nonempty {X Y : abstract_domain C}
+        `{!BottomTest X} (r : X -> Y -> X) :
+      BestGrangerReduction r -> NonEmptyBestGrangerReduction r.
+    Proof.
+      move=> Hb x y Hne. by apply: best_abstraction_or_bottom_nonempty.
+    Qed.
+  End Granger.
   (** *** Abstract join semilattice (unreduced product). *)
   Section AJSL.
     Context {C : Type} (AJSLA AJSLB: abstract_join_semilattice C).
