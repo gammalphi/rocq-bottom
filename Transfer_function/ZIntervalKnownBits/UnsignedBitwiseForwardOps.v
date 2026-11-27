@@ -337,8 +337,37 @@ Definition lxor_forward (nbits : nat) (w : FWin) : option (Z * Z) :=
     mask-free window and not on a derived one — see
     [ZIntervalCongruence/BitopDpOps.v], which runs the plain core for it. *)
 
-Definition fwin_weff (w : FWin) : nat :=
-  Nat.max (span_width (fw_lo2 w) (fw_hi2 w)) (span_width (fw_lo1 w) (fw_hi1 w)).
+(** A value's bits below [k]. *)
+Definition lo_part (k : nat) (x : Z) : Z := Z.land x (ones_nat k).
+
+(** [span_width]'s obligation, met by construction: the scan reads only the
+    bits below [nbits], and those are a non-negative pair. *)
+Lemma lo_part_lxor_nonneg (k : nat) (l h : Z) :
+  0 <= Z.lxor (lo_part k l) (lo_part k h).
+Proof.
+  unfold lo_part, ones_nat, pow2_nat.
+  assert (Hm : 0 <= Z.pred (2 ^ Z.of_nat k)).
+  { assert (0 < 2 ^ Z.of_nat k) by (apply Z.pow_pos_nonneg; lia). lia. }
+  apply Z.lxor_nonneg. split; intros _; apply Z.land_nonneg; right; exact Hm.
+Qed.
+
+(** Where the early start cuts: the number of low bits that vary in either
+    operand, counted on the [nbits] bits the scan reads. Counting there rather
+    than on the whole bounds does two things: truncated bounds are
+    non-negative, so [span_width]'s one-sign condition holds by construction
+    ([lo_part_lxor_nonneg]); and the count cannot exceed [nbits], so the
+    caller needs no [Nat.min]. On a window that fits in [nbits] bits the
+    truncation changes nothing ([fwin_weff_fits]).
+
+    The mask is bound once, since extraction shares no subexpression;
+    [fwin_weffE] is the unshared form the proofs read. *)
+Definition fwin_weff (nbits : nat) (w : FWin) : nat :=
+  let m := ones_nat nbits in
+  Nat.max
+    (span_width (Z.land (fw_lo2 w) m) (Z.land (fw_hi2 w) m)
+       (lo_part_lxor_nonneg nbits (fw_lo2 w) (fw_hi2 w)))
+    (span_width (Z.land (fw_lo1 w) m) (Z.land (fw_hi1 w) m)
+       (lo_part_lxor_nonneg nbits (fw_lo1 w) (fw_hi1 w))).
 
 (** A value's bits at [k] and above, left in place. *)
 Definition hi_part (k : nat) (x : Z) : Z := Z.ldiff x (ones_nat k).
@@ -348,7 +377,7 @@ Definition hi_part (k : nat) (x : Z) : Z := Z.ldiff x (ones_nat k).
     the table one bit at a time would re-scan exactly the bits being skipped. *)
 Definition bitop_forward_early (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   (nbits : nat) (w : FWin) : option (Z * Z) :=
-  let k := Nat.min nbits (fwin_weff w) in
+  let k := fwin_weff nbits w in
   match bitop_forward op k w with
   | None => None
   | Some (lo, hi) =>

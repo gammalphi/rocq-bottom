@@ -146,10 +146,12 @@ let rec freach_extremes = function
 let bitop_forward op nbits w =
   freach_extremes (fdp_fold op nbits w)
 
-(** val fwin_weff : coq_FWin -> int **)
+(** val fwin_weff : int -> coq_FWin -> int **)
 
-let fwin_weff w =
-  Int.max (span_width w.fw_lo2 w.fw_hi2) (span_width w.fw_lo1 w.fw_hi1)
+let fwin_weff nbits w =
+  let m = Z.pred ((fun k -> Z.shift_left Z.one k) nbits) in
+  Int.max (span_width (Z.logand w.fw_lo2 m) (Z.logand w.fw_hi2 m))
+    (span_width (Z.logand w.fw_lo1 m) (Z.logand w.fw_hi1 m))
 
 (** val hi_part : int -> Z.t -> Z.t **)
 
@@ -162,7 +164,7 @@ let hi_part k x =
     (Z.t * Z.t) option **)
 
 let bitop_forward_early opZ op nbits w =
-  let k = Int.min nbits (fwin_weff w) in
+  let k = fwin_weff nbits w in
   (match bitop_forward op k w with
    | Some p ->
      let (lo, hi) = p in

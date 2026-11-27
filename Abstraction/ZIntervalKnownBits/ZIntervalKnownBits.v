@@ -58,11 +58,16 @@ Definition zikb_snap_positive_or_zero (l h : Z) (kb : must0_must1)
 Definition zikb_split (l h : Z) (kb : must0_must1) : sign_split (Z * Z) (Z * Z) :=
   split_at l h (zikb_snap_strictly_negative l h kb) (zikb_snap_positive_or_zero l h kb).
 
-(** [Z.log2] is unrealized, on the [Z.log2] rule: the positivity it needs comes
-    from the [Z_lt_le_dec] branch, not from a guard written into an extraction
-    string. On a non-negative window the [right] branch is
-    [Z.lxor l h = 0], i.e. [l = h], whose width is [0]. *)
-Definition span_width (l h : Z) : nat :=
+(** The number of low bits that differ between members of [[l, h]]. From that
+    position up, every member has the same bits as [l] and [h]; each bit
+    below it is 0 in some member and 1 in another. Defined for bounds of one
+    sign, which is what [0 <= Z.lxor l h] says: across zero the members differ
+    in every bit, and there is no count to give.
+
+    Computed as the length of [Z.lxor l h] in binary: [Z.log2] plus one, [0]
+    when [l = h]. [Z.log2] is unrealized, on the [Z.log2] rule: the [left]
+    branch supplies its positivity. *)
+Definition span_width (l h : Z) (H : 0 <= Z.lxor l h) : nat :=
   match Z_lt_le_dec 0 (Z.lxor l h) with
   | left Hd => S (log2_nat_positive (Z.lxor l h) Hd)
   | right _ => O

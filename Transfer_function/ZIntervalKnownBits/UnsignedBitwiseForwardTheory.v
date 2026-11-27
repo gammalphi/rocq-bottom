@@ -1365,11 +1365,9 @@ Proof.
   apply: (prefix_eq_bits k x y j) => //. lia.
 Qed.
 
-Lemma lxor_lt_span (l h : Z) :
-  0 <= l -> 0 <= h -> Z.lxor l h < 2 ^ Z.of_nat (span_width l h).
+Lemma lxor_lt_span (l h : Z) (H : 0 <= Z.lxor l h) :
+  Z.lxor l h < 2 ^ Z.of_nat (span_width l h H).
 Proof.
-  move=> Hl Hh.
-  have Hnn : 0 <= Z.lxor l h by apply/Z.lxor_nonneg; split; lia.
   rewrite /span_width. case: (Z_lt_le_dec 0 (Z.lxor l h)) => [Hd | Hd].
   - have Hnneg : 0 <= Z.log2 (Z.lxor l h) := Z.log2_nonneg _.
     have HE : Z.of_nat (S (log2_nat_positive (Z.lxor l h) Hd))
@@ -1379,22 +1377,20 @@ Proof.
   - have Hz : Z.lxor l h = 0 by lia. rewrite Hz /=. lia.
 Qed.
 
-Lemma span_width_pre (l h : Z) :
-  0 <= l -> 0 <= h -> prefix (span_width l h) l = prefix (span_width l h) h.
+Lemma span_width_pre (l h : Z) (H : 0 <= Z.lxor l h) :
+  prefix (span_width l h H) l = prefix (span_width l h H) h.
 Proof.
-  move=> Hl Hh.
-  have Hlt := lxor_lt_span l h Hl Hh.
-  have Hnn : 0 <= Z.lxor l h by apply/Z.lxor_nonneg; split; lia.
+  have Hlt := lxor_lt_span l h H.
   apply: prefix_of_bits_eq => j Hj.
   have Hb : Z.testbit (Z.lxor l h) (Z.of_nat j) = false.
-  { apply: (bits_above_window (Z.of_nat (span_width l h))); [lia | lia | lia]. }
+  { apply: (bits_above_window (Z.of_nat (span_width l h H))); [lia | lia | lia]. }
   move: Hb. rewrite Z.lxor_spec /testbit_nat.
   by case: (Z.testbit l (Z.of_nat j)); case: (Z.testbit h (Z.of_nat j)).
 Qed.
 
-Lemma span_width_le (nbits : nat) (l h : Z) :
+Lemma span_width_le (nbits : nat) (l h : Z) (H : 0 <= Z.lxor l h) :
   0 <= l < 2 ^ Z.of_nat nbits -> 0 <= h < 2 ^ Z.of_nat nbits ->
-  (span_width l h <= nbits)%nat.
+  (span_width l h H <= nbits)%nat.
 Proof.
   move=> Hl Hh.
   have Hfit := bitop_fits Z.lxor xorb nbits l h xorb_agree xorb_ff Hl Hh.
@@ -1405,24 +1401,71 @@ Proof.
   have := Z.log2_nonneg (Z.lxor l h). lia.
 Qed.
 
-Lemma fwin_weff_pre (w : FWin) :
-  0 <= fw_lo2 w -> 0 <= fw_hi2 w -> 0 <= fw_lo1 w -> 0 <= fw_hi1 w ->
-  prefix (fwin_weff w) (fw_lo2 w) = prefix (fwin_weff w) (fw_hi2 w)
-  /\ prefix (fwin_weff w) (fw_lo1 w) = prefix (fwin_weff w) (fw_hi1 w).
+Lemma fwin_weffE (nbits : nat) (w : FWin) :
+  fwin_weff nbits w
+  = Nat.max
+      (span_width (lo_part nbits (fw_lo2 w)) (lo_part nbits (fw_hi2 w))
+         (lo_part_lxor_nonneg nbits (fw_lo2 w) (fw_hi2 w)))
+      (span_width (lo_part nbits (fw_lo1 w)) (lo_part nbits (fw_hi1 w))
+         (lo_part_lxor_nonneg nbits (fw_lo1 w) (fw_hi1 w))).
+Proof. reflexivity. Qed.
+
+(** On a fitting window the truncation is the identity. *)
+Lemma lo_part_id (k : nat) (x : Z) :
+  0 <= x < 2 ^ Z.of_nat k -> lo_part k x = x.
 Proof.
-  move=> H2 H2' H1 H1'. rewrite /fwin_weff. split.
-  - apply: (prefix_level_mono (span_width (fw_lo2 w) (fw_hi2 w))); first lia.
+  move=> Hx. rewrite /lo_part ones_nat_ones Z.land_ones; first lia.
+  exact: Z.mod_small.
+Qed.
+
+(** [span_width]'s proof argument does not reach the answer, so a bound can be
+   rewritten under it through this rather than by [rewrite], which would
+   meet the dependent argument. *)
+Lemma span_width_ext (l h l' h' : Z) (H : 0 <= Z.lxor l h) (H' : 0 <= Z.lxor l' h') :
+  l = l' -> h = h' -> span_width l h H = span_width l' h' H'.
+Proof. move=> El Eh. subst l' h'. by rewrite /span_width. Qed.
+
+Lemma fwin_weff_fits (nbits : nat) (w : FWin) (Hfit : fwin_fits w nbits) :
+  exists H2 H1,
+    fwin_weff nbits w
+    = Nat.max (span_width (fw_lo2 w) (fw_hi2 w) H2) (span_width (fw_lo1 w) (fw_hi1 w) H1).
+Proof.
+  move: (Hfit) => [F1 [F2 [F3 F4]]].
+  have H2 : 0 <= Z.lxor (fw_lo2 w) (fw_hi2 w) by apply/Z.lxor_nonneg; split; lia.
+  have H1 : 0 <= Z.lxor (fw_lo1 w) (fw_hi1 w) by apply/Z.lxor_nonneg; split; lia.
+  exists H2, H1. rewrite fwin_weffE.
+  by rewrite (span_width_ext _ _ (fw_lo2 w) (fw_hi2 w) _ H2 (lo_part_id _ _ F1) (lo_part_id _ _ F2))
+             (span_width_ext _ _ (fw_lo1 w) (fw_hi1 w) _ H1 (lo_part_id _ _ F3) (lo_part_id _ _ F4)).
+Qed.
+
+Lemma fwin_weff_pre (nbits : nat) (w : FWin) :
+  fwin_fits w nbits ->
+  prefix (fwin_weff nbits w) (fw_lo2 w) = prefix (fwin_weff nbits w) (fw_hi2 w)
+  /\ prefix (fwin_weff nbits w) (fw_lo1 w) = prefix (fwin_weff nbits w) (fw_hi1 w).
+Proof.
+  move=> Hfit. have [H2 [H1 ->]] := fwin_weff_fits nbits w Hfit. split.
+  - apply: (prefix_level_mono (span_width (fw_lo2 w) (fw_hi2 w) H2)); first lia.
     exact: span_width_pre.
-  - apply: (prefix_level_mono (span_width (fw_lo1 w) (fw_hi1 w))); first lia.
+  - apply: (prefix_level_mono (span_width (fw_lo1 w) (fw_hi1 w) H1)); first lia.
     exact: span_width_pre.
 Qed.
 
-Lemma fwin_weff_le (nbits : nat) (w : FWin) :
-  fwin_fits w nbits -> (fwin_weff w <= nbits)%nat.
+Lemma lo_part_bound (k : nat) (x : Z) : 0 <= lo_part k x < 2 ^ Z.of_nat k.
 Proof.
-  move=> [F1 [F2 [F3 F4]]]. rewrite /fwin_weff.
-  have A := span_width_le nbits (fw_lo2 w) (fw_hi2 w) F1 F2.
-  have B := span_width_le nbits (fw_lo1 w) (fw_hi1 w) F3 F4. lia.
+  rewrite /lo_part ones_nat_ones Z.land_ones; first lia.
+  apply: Z.mod_pos_bound. apply: Z.pow_pos_nonneg; lia.
+Qed.
+
+(** Unconditional: the truncated bounds fit by construction, so the cut never
+   exceeds the scan and needs no [Nat.min]. *)
+Lemma fwin_weff_le (nbits : nat) (w : FWin) : (fwin_weff nbits w <= nbits)%nat.
+Proof.
+  rewrite fwin_weffE.
+  have A := span_width_le nbits _ _ (lo_part_lxor_nonneg nbits (fw_lo2 w) (fw_hi2 w))
+              (lo_part_bound nbits (fw_lo2 w)) (lo_part_bound nbits (fw_hi2 w)).
+  have B := span_width_le nbits _ _ (lo_part_lxor_nonneg nbits (fw_lo1 w) (fw_hi1 w))
+              (lo_part_bound nbits (fw_lo1 w)) (lo_part_bound nbits (fw_hi1 w)).
+  lia.
 Qed.
 
 Lemma hi_partE (k : nat) (x : Z) : hi_part k x = 2 ^ Z.of_nat k * prefix k x.
@@ -1442,32 +1485,31 @@ Theorem bitop_forward_early_E
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (nbits : nat) (w : FWin) :
   bitop_agree opZ op -> op false false = false ->
   fwin_fits w nbits ->
-  (forall j, (fwin_weff w <= j < nbits)%nat ->
+  (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (testbit_nat (fw_may2 w) j) (testbit_nat (fw_mst2 w) j)
               (testbit_nat (fw_lo2 w) j) = true) ->
-  (forall j, (fwin_weff w <= j < nbits)%nat ->
+  (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (testbit_nat (fw_may1 w) j) (testbit_nat (fw_mst1 w) j)
               (testbit_nat (fw_lo1 w) j) = true) ->
   bitop_forward_early opZ op nbits w = bitop_forward op nbits w.
 Proof.
   move=> Hag Hff Hfit Hm2 Hm1.
-  have Hle := fwin_weff_le nbits w Hfit.
+  have Hle := fwin_weff_le nbits w.
   move: (Hfit) => [F1 [F2 [F3 F4]]].
-  have [P2 P1] := fwin_weff_pre w (ltac:(lia)) (ltac:(lia)) (ltac:(lia)) (ltac:(lia)).
-  have Hforced : fhigh_forced nbits (fwin_weff w) w by repeat split.
+  have [P2 P1] := fwin_weff_pre nbits w Hfit.
+  have Hforced : fhigh_forced nbits (fwin_weff nbits w) w by repeat split.
   rewrite /bitop_forward_early.
-  have -> : Nat.min nbits (fwin_weff w) = fwin_weff w by lia.
-  rewrite (bitop_forward_early_start opZ op nbits (fwin_weff w) w
+  rewrite (bitop_forward_early_start opZ op nbits (fwin_weff nbits w) w
              Hag Hff Hfit Hle Hforced) hi_partE.
-  by case: (bitop_forward op (fwin_weff w) w) => [[lo hi] |].
+  by case: (bitop_forward op (fwin_weff nbits w) w) => [[lo hi] |].
 Qed.
 
 Corollary lor_forward_early_E (nbits : nat) (w : FWin) :
   fwin_fits w nbits ->
-  (forall j, (fwin_weff w <= j < nbits)%nat ->
+  (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (testbit_nat (fw_may2 w) j) (testbit_nat (fw_mst2 w) j)
               (testbit_nat (fw_lo2 w) j) = true) ->
-  (forall j, (fwin_weff w <= j < nbits)%nat ->
+  (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (testbit_nat (fw_may1 w) j) (testbit_nat (fw_mst1 w) j)
               (testbit_nat (fw_lo1 w) j) = true) ->
   lor_forward_early nbits w = lor_forward nbits w.
@@ -1475,10 +1517,10 @@ Proof. exact: (bitop_forward_early_E _ _ _ _ orb_agree orb_ff). Qed.
 
 Corollary land_forward_early_E (nbits : nat) (w : FWin) :
   fwin_fits w nbits ->
-  (forall j, (fwin_weff w <= j < nbits)%nat ->
+  (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (testbit_nat (fw_may2 w) j) (testbit_nat (fw_mst2 w) j)
               (testbit_nat (fw_lo2 w) j) = true) ->
-  (forall j, (fwin_weff w <= j < nbits)%nat ->
+  (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (testbit_nat (fw_may1 w) j) (testbit_nat (fw_mst1 w) j)
               (testbit_nat (fw_lo1 w) j) = true) ->
   land_forward_early nbits w = land_forward nbits w.
@@ -1486,10 +1528,10 @@ Proof. exact: (bitop_forward_early_E _ _ _ _ andb_agree andb_ff). Qed.
 
 Corollary lxor_forward_early_E (nbits : nat) (w : FWin) :
   fwin_fits w nbits ->
-  (forall j, (fwin_weff w <= j < nbits)%nat ->
+  (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (testbit_nat (fw_may2 w) j) (testbit_nat (fw_mst2 w) j)
               (testbit_nat (fw_lo2 w) j) = true) ->
-  (forall j, (fwin_weff w <= j < nbits)%nat ->
+  (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (testbit_nat (fw_may1 w) j) (testbit_nat (fw_mst1 w) j)
               (testbit_nat (fw_lo1 w) j) = true) ->
   lxor_forward_early nbits w = lxor_forward nbits w.
@@ -1546,7 +1588,7 @@ Example dp_early_land : land_forward_early 8 (mkfwin_itv 40 47 200 203) = land_f
 Proof. vm_compute. reflexivity. Qed.
 Example dp_early_lxor : lxor_forward_early 8 (mkfwin_itv 40 47 200 203) = lxor_forward 8 (mkfwin_itv 40 47 200 203).
 Proof. vm_compute. reflexivity. Qed.
-Example dp_early_weff : fwin_weff (mkfwin_itv 40 47 200 203) = 3%nat.
+Example dp_early_weff : fwin_weff 8 (mkfwin_itv 40 47 200 203) = 3%nat.
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** The run of the header of [UnsignedBitwiseForwardOps.v], checked.

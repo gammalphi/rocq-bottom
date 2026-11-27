@@ -53,7 +53,7 @@ val freach_extremes : coq_FTable -> (Z.t * Z.t) option
 val bitop_forward :
   (bool -> bool -> bool) -> int -> coq_FWin -> (Z.t * Z.t) option
 
-val fwin_weff : coq_FWin -> int
+val fwin_weff : int -> coq_FWin -> int
 
 val hi_part : int -> Z.t -> Z.t
 
