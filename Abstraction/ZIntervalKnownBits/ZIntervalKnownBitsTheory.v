@@ -43,6 +43,16 @@ Definition rawzikb : abstract_join_semilattice Z := Conjunction.ajsl itv kb_al.
 Instance rawzikb_join_is_lub : JoinIsLUB rawzikb.
 Proof. apply Conjunction.Conjunction_JoinIsLUB; apply _. Qed.
 
+(** Bottom when either component is. *)
+Global Instance rawzikb_bottom_test : BottomTest rawzikb.
+Proof.
+  refine (Build_BottomTest _ rawzikb
+            (fun p => bottomb (A:=itv) (fst p) || bottomb (A:=kb_ad) (snd p)) _).
+  move=> [i kb] /orP [H|H]; split=> c Hc; try by case: Hc.
+  - case: Hc => Hi _. exact: (proj1 (bottomb_empty i H) c Hi).
+  - case: Hc => _ Hk. exact: (proj1 (bottomb_empty (A:=kb_ad) kb H) c Hk).
+Defined.
+
 Lemma rawzikb_is_alpha_split (i : interval) (kb : must0_must1) (S : ℘ Z) :
   IsAlpha (A:=rawzikb) (i, kb) S <->
   IsAlpha (A:=itv) i S /\ IsAlpha (A:=kb_ad) kb S.

@@ -531,14 +531,20 @@ End CollapsedBottom.
 
 (** ** Bottom tests.
 
-    A boolean that flags some γ-empty elements, not necessarily all. It
-    lets bestness be stated on every set: a flagged element answers an
-    empty set, an unflagged one is the best abstraction. Sound only, so
-    there is no [reflect] lemma. *)
+    "Bottom" in the abstract-interpretation sense: a lattice often denotes
+    sets of elements, so its least element represents the empty set. The
+    test is sound, not complete: what it flags is γ-empty, but it may miss
+    γ-empty elements, since deciding emptiness can be hard (feasibility).
+    It lets bestness be stated on every set: a flagged element answers an
+    empty set, an unflagged one is the best abstraction. *)
 Class BottomTest {C : Type} (A : abstract_domain C) :=
   { bottomb : A -> bool;
     bottomb_empty : forall a, bottomb a -> γ[A] a ⊆⊇ ∅ }.
 Global Notation "'bottomb[' D ']'" := (bottomb (A:=D)) (at level 10, only parsing) : rocq_bottom_scope.
+
+(** Optional: the test misses no γ-empty element. *)
+Class ExactBottomTest {C : Type} (A : abstract_domain C) `{!BottomTest A} :=
+  bottombP : forall a, reflect (CollapsedBottom.is_empty A a) (bottomb a).
 
 Section BottomTest.
   Context {C : Type} {A : abstract_domain C} {BT : BottomTest A}.

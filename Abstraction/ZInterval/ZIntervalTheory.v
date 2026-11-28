@@ -797,6 +797,18 @@ Proof.
   - by move: H => /non_bottombP; rewrite E.
 Qed.
 
+Global Instance itv_bottom_test : BottomTest itv.
+Proof.
+  refine (Build_BottomTest _ itv (fun i => ~~ non_bottomb i) _) => i Hb.
+  apply/itv_is_empty_iff. exact: negbTE.
+Defined.
+
+Global Instance itv_exact_bottom_test : ExactBottomTest itv.
+Proof.
+  move=> i. apply: (iffP idP); first exact: bottomb_empty.
+  move=> /itv_is_empty_iff E. by rewrite /= E.
+Qed.
+
 (** The decision procedure [CollapsedBottom] takes as a parameter. Must be
     transparent. *)
 Definition itv_is_empty_dec (i : itv) :

@@ -13,6 +13,7 @@
      (add is NOT γ-exact and NOT α-complete; same file) *)
 
 Require Import Abstraction.
+Require Import AbstractionCombination.
 Require Import autoreflect.
 Require Import QuadrivalentTheory.
 Require Import ZTheory.
@@ -577,6 +578,36 @@ Proof.
     rewrite qv_sqsubseteq_exact. unfold_set => b Hb.
     have [v [Hv Hvi]] := (proj1 (kb_testbit_exact (exist _ a2 P2) i)) b Hb.
     have := Hsub v Hv. unfold_set. move /(_ i). by rewrite Hvi.
+Qed.
+
+(** No bit is contradictory ([must1] set, [must0] clear). *)
+Definition kb_non_bottomb (kb : must0_must1) : bool :=
+  Z.ldiff (must1 kb) (must0 kb) =? 0.
+
+Lemma kb_non_bottomP (kb : must0_must1) :
+  reflect (kb_non_bottom kb) (kb_non_bottomb kb).
+Proof.
+  rewrite /kb_non_bottomb. apply: (iffP (Z.eqb_spec _ _)).
+  - move=> H i. have := f_equal (fun z => testbit z i) H.
+    rewrite /= testbit_0 /kb_testbit /testbit Z.ldiff_spec.
+    by case: (Z.testbit (must0 kb) _); case: (Z.testbit (must1 kb) _).
+  - move=> Hnb. apply: Z_testbit_ext => i. rewrite testbit_0.
+    move: (Hnb i). rewrite /kb_testbit /testbit Z.ldiff_spec.
+    by case: (Z.testbit (must0 kb) _); case: (Z.testbit (must1 kb) _).
+Qed.
+
+Global Instance kb_bottom_test : BottomTest kb_ad.
+Proof.
+  refine (Build_BottomTest _ kb_ad (fun kb => ~~ kb_non_bottomb kb) _) => kb /negP Hnb.
+  split=> v Hv; last by case: Hv. exfalso. apply: Hnb.
+  apply/kb_non_bottomP. apply/kb_non_bottom_non_empty. by exists v.
+Defined.
+
+Global Instance kb_exact_bottom_test : ExactBottomTest kb_ad.
+Proof.
+  move=> kb. apply: (iffP idP); first exact: bottomb_empty.
+  move=> [Hemp _] /=. apply/negP => /kb_non_bottomP /kb_non_bottom_non_empty [v Hv].
+  exact: (Hemp v Hv).
 Qed.
 
 (** ** Gamma-injectivity for non-bottom known-bits *)
