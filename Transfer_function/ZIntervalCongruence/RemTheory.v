@@ -158,7 +158,7 @@ Proof.
 Qed.
 
 (** In the identity case the best result interval is just the dividend's
-    interval component, which [nb_itv_alpha] hands over: maximal reduction
+    interval component, which [nb_itv_is_alpha] hands over: maximal reduction
     of the dividend is the operand's carrier proof, not a hypothesis. *)
 Lemma rem_itv_identity_best (x y : nbzic) :
   (exists c1, c1 ∈ γ[rawzic] (rd_car y) /\ c1 <> 0) ->
@@ -171,7 +171,7 @@ Proof.
   move=> Hne1 Hnarrow.
   have Hbest : BestAbstraction (A:=itv) (fst (rd_car x))
                  (γ[rawzic] (rd_car x))
-    := is_alpha_is_best_abstraction _ _ (nb_itv_alpha x).
+    := is_alpha_is_best_abstraction _ _ (nb_itv_is_alpha x).
   have Heq := rem_collecting_identity (rd_car x) (rd_car y) Hne1 Hnarrow.
   apply: (best_abstraction_equiv (A:=itv) (fst (rd_car x)) _ _ Hbest).
   by symmetry.
@@ -255,7 +255,7 @@ Proof.
   move=> Hn Hconst Hblock.
   have Hbest : BestAbstraction (A:=itv) (fst (rd_car x))
                  (γ[rawzic] (rd_car x))
-    := is_alpha_is_best_abstraction _ _ (nb_itv_alpha x).
+    := is_alpha_is_best_abstraction _ _ (nb_itv_is_alpha x).
   apply: (best_abstraction_equiv (A:=itv)
             (itv_add_const (- (n * q)) (fst (rd_car x)))).
   - exact: (itv_add_const_best (- (n * q)) (fst (rd_car x)) _ Hbest).

@@ -203,7 +203,7 @@ Proof.
   move: Hoc'.
   case Ed: (bitop_forward_fin op W (fwin_of_zikb (fst p2) (snd p2) kb2
                                                  (fst p1) (snd p1) kb1))
-    => [[lo hi] |] /= Hcov; first exact: covers_alpha Hcov.
+    => [[lo hi] |] /= Hcov; first exact: covers_is_alpha Hcov.
   exfalso. apply: (Hcov (opZ (fst p2) (fst p1))). unfold_set.
   exists (fst p2), (fst p1). repeat split; try lia.
   - exact: (proj1 (kb_gammaE kb2 _) D2).
@@ -717,7 +717,7 @@ Proof.
       first [by vm_compute | rewrite /lorT; unfold_set; tauto].
 Qed.
 
-Local Lemma lorT_alpha : IsAlpha (A:=rawzikb)
+Local Lemma lorT_is_alpha : IsAlpha (A:=rawzikb)
     ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask) lorT.
 Proof.
   apply/rawzikb_is_alpha_split. split; last exact: lorT_alpha_mask.
@@ -746,7 +746,7 @@ Example zikb_lor_no_alpha_complete :
 Proof.
   move=> Hac.
   have H := Hac ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask) _
-               lorT lorT lorT_alpha lorT_alpha.
+               lorT lorT lorT_is_alpha lorT_is_alpha.
   have E : zikb_lor ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask)
                     ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask)
          = ((WithTop.NotTop 1, WithTop.NotTop 7), lw_mask) by vm_compute.
@@ -780,7 +780,7 @@ Proof.
       first [by vm_compute | rewrite /landT; unfold_set; tauto].
 Qed.
 
-Local Lemma landT_alpha : IsAlpha (A:=rawzikb)
+Local Lemma landT_is_alpha : IsAlpha (A:=rawzikb)
     ((WithTop.NotTop 3, WithTop.NotTop 6), lw_mask) landT.
 Proof.
   apply/rawzikb_is_alpha_split. split; last exact: landT_alpha_mask.
@@ -809,7 +809,7 @@ Example zikb_land_no_alpha_complete :
 Proof.
   move=> Hac.
   have H := Hac ((WithTop.NotTop 3, WithTop.NotTop 6), lw_mask) _
-               landT landT landT_alpha landT_alpha.
+               landT landT landT_is_alpha landT_is_alpha.
   have E : zikb_land ((WithTop.NotTop 3, WithTop.NotTop 6), lw_mask)
                      ((WithTop.NotTop 3, WithTop.NotTop 6), lw_mask)
          = ((WithTop.NotTop 0, WithTop.NotTop 6), lw_mask) by vm_compute.
@@ -851,7 +851,7 @@ Example zikb_lxor_no_alpha_complete :
 Proof.
   move=> Hac.
   have H := Hac ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask) _
-               lorT lorT lorT_alpha lorT_alpha.
+               lorT lorT lorT_is_alpha lorT_is_alpha.
   have E : zikb_lxor ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask)
                      ((WithTop.NotTop 1, WithTop.NotTop 4), lw_mask)
          = ((WithTop.NotTop 0, WithTop.NotTop 7), lw_mask) by vm_compute.

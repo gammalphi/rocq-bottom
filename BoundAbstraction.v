@@ -383,7 +383,7 @@ Module GLBUnbounded. Section GLBUnbounded.
       two-witnesses-and-a-bracket entry point that interval proofs use
       throughout.
 
-      [cofinal_below_same_alpha] *transports* an existing [IsAlpha] rather than
+      [cofinal_below_same_is_alpha] *transports* an existing [IsAlpha] rather than
       establishing one. Think of [S'] as a set of *representative elements* of
       [S] ([S'] ⊆ [S]) that *preserve the bound*: then, we don't need to
       consider all of [S] to prove that the bound is attained, but only the
@@ -411,7 +411,7 @@ Module GLBUnbounded. Section GLBUnbounded.
     - move=> HS z Hz. exact: HS (Hsub _ Hz).
   Qed.
 
-  Lemma cofinal_below_same_alpha (S S' : ℘ A) (bnd : ad) :
+  Lemma cofinal_below_same_is_alpha (S S' : ℘ A) (bnd : ad) :
     S' ⊆ S -> cofinal_below le S S' ->
     IsAlpha (A:=ad) bnd S' <-> IsAlpha (A:=ad) bnd S.
   Proof using A Hpre le.
@@ -566,7 +566,7 @@ Module LUBUnbounded. Section LUBUnbounded.
     c1 ∈ γ[ad] b -> c2 ≤ c1 -> c2 ∈ γ[ad] b.
   Proof. destruct b; simpl; [done | exact: LUB.gamma_downward]. Qed.
 
-  (** Duals of [GLBUnbounded.min_is_best] and [GLBUnbounded.cofinal_below_same_alpha];
+  (** Duals of [GLBUnbounded.min_is_best] and [GLBUnbounded.cofinal_below_same_is_alpha];
       see the commentary there. *)
 
   Lemma max_is_best (h : A) (S : ℘ A) :
@@ -589,7 +589,7 @@ Module LUBUnbounded. Section LUBUnbounded.
     - move=> HS z Hz. exact: HS (Hsub _ Hz).
   Qed.
 
-  Lemma cofinal_above_same_alpha (S S' : ℘ A) (bnd : ad) :
+  Lemma cofinal_above_same_is_alpha (S S' : ℘ A) (bnd : ad) :
     S' ⊆ S -> cofinal_above le S S' ->
     IsAlpha (A:=ad) bnd S' <-> IsAlpha (A:=ad) bnd S.
   Proof using A Hpre le.

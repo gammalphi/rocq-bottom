@@ -702,7 +702,7 @@ Proof. exact (IntervalUnbounded.non_bottom_non_empty Z_CL 0). Qed.
     makes γ contain the set ([gamma_alpha_extensive]), so any witness in the set
     is a witness in γ.  Spelled out once because the sign-split proofs need it
     for each half they produce. *)
-Lemma non_bottom_of_alpha (i : interval) (S : ℘ Z) (c : Z) :
+Lemma non_bottom_of_is_alpha (i : interval) (S : ℘ Z) (c : Z) :
   IsAlpha (A:=itv) i S -> c ∈ S -> non_bottom i.
 Proof.
   move=> Ha Hc; apply/non_bottom_non_empty.
@@ -1135,12 +1135,12 @@ Qed.
 Lemma glbtop_cofinal (S S' : ℘ Z) (l : glbtop) :
   S' ⊆ S -> (forall z, z ∈ S -> exists z', z' ∈ S' /\ z' <= z) ->
   IsAlpha (A:=glbtop) l S' -> IsAlpha (A:=glbtop) l S.
-Proof. move=> Hsub Hcof. exact: (proj1 (BoundAbstraction.GLBUnbounded.cofinal_below_same_alpha Z.le S S' l Hsub Hcof)). Qed.
+Proof. move=> Hsub Hcof. exact: (proj1 (BoundAbstraction.GLBUnbounded.cofinal_below_same_is_alpha Z.le S S' l Hsub Hcof)). Qed.
 
 Lemma lubtop_cofinal (S S' : ℘ Z) (h : lubtop) :
   S' ⊆ S -> (forall z, z ∈ S -> exists z', z' ∈ S' /\ z <= z') ->
   IsAlpha (A:=lubtop) h S' -> IsAlpha (A:=lubtop) h S.
-Proof. move=> Hsub Hcof. exact: (proj1 (BoundAbstraction.LUBUnbounded.cofinal_above_same_alpha Z.le S S' h Hsub Hcof)). Qed.
+Proof. move=> Hsub Hcof. exact: (proj1 (BoundAbstraction.LUBUnbounded.cofinal_above_same_is_alpha Z.le S S' h Hsub Hcof)). Qed.
 
 (** Both bounds at once, and in both directions. Right-to-left is the one the
     bound-at-a-time lemmas above cannot express: it carries an [IsAlpha] proved
@@ -1676,7 +1676,7 @@ Global Instance stable_Zle (a b : Z) : Stable (a <= b) := dec_stable (Z_le_dec a
     two distinct elements. Both through a [Stable] continuation, as everything
     extracted from leastness is. *)
 
-Lemma singleton_witness_alpha {G : Prop} `{Stable G}
+Lemma singleton_witness_is_alpha {G : Prop} `{Stable G}
   (i : interval) (S : ℘ Z) (x : Z) :
   IsAlpha (A:=itv) i S -> ZInterval.is_singleton i = Some x ->
   (x ∈ S -> G) -> G.
@@ -1691,7 +1691,7 @@ Proof.
   exact: Hk.
 Qed.
 
-Lemma not_singleton_two_witnesses_alpha {G : Prop} `{Stable G}
+Lemma not_singleton_two_witnesses_is_alpha {G : Prop} `{Stable G}
   (i : interval) (S : ℘ Z) :
   IsAlpha (A:=itv) i S -> ZInterval.is_singleton i = None ->
   ((exists z1 z2, z1 ∈ S /\ z2 ∈ S /\ z1 <> z2) -> G) -> G.
@@ -1830,7 +1830,7 @@ Qed.
     Delivered through a [Stable] continuation (the fresh bounds come from
     the bound-existence witnesses, the inherited ones from the
     restriction lemmas). *)
-Lemma itv_split_at_zero_alpha {G : Prop} `{Stable G}
+Lemma itv_split_at_zero_is_alpha {G : Prop} `{Stable G}
   (l2 h2 : WithTop.with_top Z) (S2 : ℘ Z) :
   0 ∈ γ[glbtop] l2 -> 0 ∈ γ[lubtop] h2 -> (exists c, c ∈ S2) ->
   IsAlpha (A:=itv) (l2, h2) S2 ->
@@ -1917,7 +1917,7 @@ Qed.
 
     The [is_low_strictly_negative l] / [is_high_strictly_positive h] guarantee the halves are non-empty, and they
     are exactly what [across_interval] carries. *)
-Lemma itv_split_at_zero_strict_alpha {G : Prop} `{Stable G}
+Lemma itv_split_at_zero_strict_is_alpha {G : Prop} `{Stable G}
   (l h : WithTop.with_top Z) (S : ℘ Z) :
   is_low_strictly_negative l -> is_high_strictly_positive h -> (exists c, c ∈ S) ->
   IsAlpha (A:=itv) (l, h) S ->

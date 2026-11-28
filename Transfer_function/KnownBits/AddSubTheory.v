@@ -1458,7 +1458,7 @@ Definition kb_a1 : must0_must1 := {| must0 := 52; must1 := 0 |}.
 (** α(S2): bit 4 forced to 1, bit 0 unknown. Here γ(kb_a2) = S2. *)
 Definition kb_a2 : must0_must1 := {| must0 := 17; must1 := 16 |}.
 
-Lemma kb_a1_alpha : IsAlpha (A := kb_ad) kb_a1 set1.
+Lemma kb_a1_is_alpha : IsAlpha (A := kb_ad) kb_a1 set1.
 Proof.
   have Hmem : forall x, x = 16 \/ x = 20 \/ x = 32 \/ x = 36 -> x ∈ set1.
   { move=> x Hx. by unfold_set. }
@@ -1471,7 +1471,7 @@ Proof.
     + by apply: (bit_takes_both_differ _ _ 16 32) => //; apply Hmem; tauto.
 Qed.
 
-Lemma kb_a2_alpha : IsAlpha (A := kb_ad) kb_a2 set2.
+Lemma kb_a2_is_alpha : IsAlpha (A := kb_ad) kb_a2 set2.
 Proof.
   have Hmem : forall x, x = 16 \/ x = 17 -> x ∈ set2.
   { move=> x Hx. by unfold_set. }
@@ -1515,7 +1515,7 @@ Lemma kb_add_not_alpha_complete_witness :
       (collecting_binary_forward Z.add) kb_a1 kb_a2 set1 set2.
 Proof.
   move=> Hac.
-  have Halpha := Hac kb_a1_alpha kb_a2_alpha.
+  have Halpha := Hac kb_a1_is_alpha kb_a2_is_alpha.
   have Hle : kb_add kb_a1 kb_a2 ⊑[kb_ad] kb_sum_best.
   { apply (proj1 (Halpha kb_sum_best)). exact: sum_in_best. }
   have H16 : 16 ∈ γ[kb_abs] (kb_add kb_a1 kb_a2).

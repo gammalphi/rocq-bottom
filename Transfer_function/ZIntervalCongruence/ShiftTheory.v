@@ -625,7 +625,7 @@ Definition shiftr_reduced (x y : nbzic) : nbzic :=
 (** An operand is α of its own concretization: that is what maximal
     reduction says, and it is the operand hypothesis every α-completeness
     lemma above asks for. *)
-Lemma nbzic_rawzic_alpha (x : nbzic) :
+Lemma nbzic_rawzic_is_alpha (x : nbzic) :
   IsAlpha (A:=rawzic) (rd_car x) (γ[rawzic] (rd_car x)).
 Proof. case: x => [a Hma]. by apply/is_alpha_iff_best_abstraction. Qed.
 
@@ -646,7 +646,7 @@ Proof.
   move=> Hw Hk Hm1 Hbl Hbh.
   rewrite !nb_gamma_car /shiftl_reduced.
   have Hraw := shiftl_raw_alpha_complete (rd_car x) (rd_car y) _ _ k
-                 Hw Hk Hm1 Hbl Hbh (nbzic_rawzic_alpha x) (nbzic_rawzic_alpha y).
+                 Hw Hk Hm1 Hbl Hbh (nbzic_rawzic_is_alpha x) (nbzic_rawzic_is_alpha y).
   have [Hover Hopt] := proj1 (best_abstraction_iff _ _)
                          (reduce_nb_best (shiftl_raw (rd_car x) (rd_car y))
                             (shiftl_raw_nonempty _ _ (nb_maximally_reduced y)
@@ -723,7 +723,7 @@ Proof.
         [exists d | exists (c + d) | exists (2 * c + d) | exists (3 * c + d)]; lia.
 Qed.
 
-Lemma shr_S_alpha : IsAlpha (A:=rawzic) shr_box shr_S.
+Lemma shr_S_is_alpha : IsAlpha (A:=rawzic) shr_box shr_S.
 Proof.
   apply: shr_box_alpha_gen; rewrite /shr_S.
   - by move=> z /propset_elem_of_iff [->|[->|->]]; tauto.
@@ -732,7 +732,7 @@ Proof.
   - by apply/propset_elem_of_iff; right; right.
 Qed.
 
-Lemma shr_S'_alpha : IsAlpha (A:=rawzic) shr_box shr_S'.
+Lemma shr_S'_is_alpha : IsAlpha (A:=rawzic) shr_box shr_S'.
 Proof.
   apply: shr_box_alpha_gen; rewrite /shr_S'.
   - by move=> z /propset_elem_of_iff [->|[->|->]]; tauto.
@@ -741,7 +741,7 @@ Proof.
   - by apply/propset_elem_of_iff; right; right.
 Qed.
 
-Lemma shr_count_alpha : IsAlpha (A:=rawzic) shr_count shr_S1.
+Lemma shr_count_is_alpha : IsAlpha (A:=rawzic) shr_count shr_S1.
 Proof.
   apply/rawzic_is_alpha_split. split.
   - apply: is_alpha_itv_attained.
@@ -764,8 +764,8 @@ Lemma shiftr_no_alpha_complete :
            (collecting_binary_forward Z.shiftr S2 S1)).
 Proof.
   move=> [f Hf].
-  have Ha := Hf shr_box shr_count shr_S shr_S1 shr_S_alpha shr_count_alpha.
-  have Ha' := Hf shr_box shr_count shr_S' shr_S1 shr_S'_alpha shr_count_alpha.
+  have Ha := Hf shr_box shr_count shr_S shr_S1 shr_S_is_alpha shr_count_is_alpha.
+  have Ha' := Hf shr_box shr_count shr_S' shr_S1 shr_S'_is_alpha shr_count_is_alpha.
   (* the first image is [{0,2}], so the answer is at most the class [2ℤ] *)
   have Hsub : collecting_binary_forward Z.shiftr shr_S shr_S1
               ⊆ γ[cong_ad] (mk_cong 0 2 shr_le_0_2).

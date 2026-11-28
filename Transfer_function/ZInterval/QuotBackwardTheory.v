@@ -79,7 +79,7 @@ Require Import Transfer_function.ZInterval.AddTheory.
 Require Import Transfer_function.ZInterval.MulTheory.
 (* For the two sign halves of a zero-crossing interval, which the forward
    across-divisor cases already package: [gamma_itv_{neg,pos}_half] and
-   [across_{neg,pos}_half_alpha]. *)
+   [across_{neg,pos}_half_is_alpha]. *)
 Require Import Transfer_function.ZInterval.OppTheory.
 Require Import Transfer_function.ZInterval.QuotTheory.
 Require Import Transfer_function.ZInterval.AddBackwardTheory.
@@ -773,8 +773,8 @@ Lemma interval_quot_solve_dividend_pos_alpha_complete (l1 : Z)
 Proof.
   rewrite /binary_alpha_complete => Hl1 Hex1 Hex0 Ha1 Ha0.
   have Hnb1 : non_bottom (WithTop.NotTop l1, h1)
-    by move: Hex1 => [c Hc]; exact: non_bottom_of_alpha Ha1 Hc.
-  have Hnb0 : non_bottom i0 by move: Hex0 => [c Hc]; exact: non_bottom_of_alpha Ha0 Hc.
+    by move: Hex1 => [c Hc]; exact: non_bottom_of_is_alpha Ha1 Hc.
+  have Hnb0 : non_bottom i0 by move: Hex0 => [c Hc]; exact: non_bottom_of_is_alpha Ha0 Hc.
   have Hs1 := gamma_alpha_extensive itv _ _ Ha1.
   have Hs0 := gamma_alpha_extensive itv _ _ Ha0.
   have Hp1 : forall c, c ∈ S1 -> 0 < c by move=> c Hc; have := gamma_itv_low _ _ _ (Hs1 _ Hc); lia.
@@ -916,8 +916,8 @@ Lemma interval_quot_solve_dividend_neg_alpha_complete (l1 : WithTop.with_top Z)
 Proof.
   rewrite /binary_alpha_complete => Hh1 Hex1 Hex0 Ha1 Ha0.
   have Hnb1 : non_bottom (l1, WithTop.NotTop h1)
-    by move: Hex1 => [c Hc]; exact: non_bottom_of_alpha Ha1 Hc.
-  have Hnb0 : non_bottom i0 by move: Hex0 => [c Hc]; exact: non_bottom_of_alpha Ha0 Hc.
+    by move: Hex1 => [c Hc]; exact: non_bottom_of_is_alpha Ha1 Hc.
+  have Hnb0 : non_bottom i0 by move: Hex0 => [c Hc]; exact: non_bottom_of_is_alpha Ha0 Hc.
   (* The negated divisor is strictly positive, so the [pos] theorem applies to
      the two negated operand sets. *)
   have Hpos := interval_quot_solve_dividend_pos_alpha_complete (- h1)
@@ -1250,7 +1250,7 @@ Lemma interval_quot_solve_dividend_split_neg_alpha_complete
 Proof.
   rewrite /binary_alpha_complete => Hh1 Hex1 Hex0 Ha1 Ha0.
   have Hnb1 : non_bottom (l1, WithTop.NotTop h1)
-    by move: Hex1 => [c Hc]; exact: non_bottom_of_alpha Ha1 Hc.
+    by move: Hex1 => [c Hc]; exact: non_bottom_of_is_alpha Ha1 Hc.
   rewrite /interval_quot_solve_dividend_split (classify_neg_of_high l1 h1 Hh1 Hnb1)
     /ZInterval.itv_strictly_negative_part /ZInterval.clamp_upper_bound /=.
   have Hmin : Z.min h1 (-1) = h1 by lia.
@@ -1268,7 +1268,7 @@ Qed.
     the split point at all: each half invents an inner bound, and the join
     swallows it against the other half's outer bound.  So the split can be taken
     at the *true* extremal divisors of [S1], which
-    [itv_split_at_zero_strict_alpha] produces, and transported to ∓1.
+    [itv_split_at_zero_strict_is_alpha] produces, and transported to ∓1.
 
     This is the same manoeuvre as [interval_mul_pos_across_join_eq]
     ([MulTheory.v]) on the forward side, and for the same reason: the abstract
@@ -1507,7 +1507,7 @@ Qed.
 (**
     α-complete, for arbitrary operand sets, at the ∓1 halves the transfer
     function actually computes: split [S1] at its own extremal divisors
-    ([itv_split_at_zero_strict_alpha]), apply the lemma above there, and
+    ([itv_split_at_zero_strict_is_alpha]), apply the lemma above there, and
     transport across the absorption. This is the statement the brute force
     over subsets of [[-4,4]] measured, and the one a product domain can rely
     on: no congruence or known-bits refinement of a zero-crossing divisor
@@ -1527,12 +1527,12 @@ Lemma interval_quot_solve_dividend_split_across_alpha_complete
 
 Proof.
   rewrite /binary_alpha_complete => Hl Hh Hex1 Hex0 Ha1 Ha0.
-  have Hnb0 : non_bottom i0 by move: Hex0 => [c Hc]; exact: non_bottom_of_alpha Ha0 Hc.
-  apply: (itv_split_at_zero_strict_alpha l h S1 Hl Hh Hex1 Ha1) => m p HmS Hm HpS Hp Han Hap.
+  have Hnb0 : non_bottom i0 by move: Hex0 => [c Hc]; exact: non_bottom_of_is_alpha Ha0 Hc.
+  apply: (itv_split_at_zero_strict_is_alpha l h S1 Hl Hh Hex1 Ha1) => m p HmS Hm HpS Hp Han Hap.
   have Hmemn : m ∈ {[ z | z ∈ S1 /\ z < 0 ]} by unfold_set; split.
   have Hmemp : p ∈ {[ z | z ∈ S1 /\ 0 < z ]} by unfold_set; split.
-  have Hnbn := non_bottom_of_alpha _ _ _ Han Hmemn.
-  have Hnbp := non_bottom_of_alpha _ _ _ Hap Hmemp.
+  have Hnbn := non_bottom_of_is_alpha _ _ _ Han Hmemn.
+  have Hnbp := non_bottom_of_is_alpha _ _ _ Hap Hmemp.
   rewrite -(interval_quot_solve_dividend_split_join_eq l h m p i0 Hm Hp Hnbn Hnbp Hnb0).
   apply: (interval_quot_solve_dividend_across_split_alpha_complete l m p h i0 S1 S0) => //;
     by [exists m | exists p].

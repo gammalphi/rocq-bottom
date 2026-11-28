@@ -25,7 +25,7 @@
 
      - when both moduli are that power of two, the relaxation is the identity
        and this is genuine bestness on the product's γ ([lor_raw_itv_best]) —
-       the analogue of [QuotTheory.quot_itv_envelope_alpha], though not
+       the analogue of [QuotTheory.quot_itv_envelope_alpha_complete], though not
        provable the same way (see the comment on Section Aligned);
      - it never loses against the standard reduced product, or indeed against
        *any* sound interval answer for the unrestricted operands
@@ -425,7 +425,7 @@ Section Affine.
         have := Z.mul_div_le (d - g) t Ht. nia.
   Qed.
 
-  Lemma itv_scale_alpha (t d : Z) (i : interval) (S : ℘ Z) :
+  Lemma itv_scale_alpha_complete (t d : Z) (i : interval) (S : ℘ Z) :
     0 < t -> IsAlpha (A:=itv) i S ->
     IsAlpha (A:=itv) (itv_scale t d i) (scale_set t d S).
   Proof.
@@ -438,7 +438,7 @@ End Affine.
 
 (** * The aligned case: [lor_raw]'s interval component is best.
 
-    This is the analogue of [QuotTheory.quot_itv_envelope_alpha], but it cannot
+    This is the analogue of [QuotTheory.quot_itv_envelope_alpha_complete], but it cannot
     be proved the same way and the difference is worth stating. That proof works
     because [interval_quot]'s quadrant lemmas are *α-complete*: they quantify
     over arbitrary operand sets, so feeding them the product's γ — smaller than
@@ -621,7 +621,7 @@ Section Aligned.
     have Hbase := Hialpha _ _ (nb_itv_shiftr (lor_shift m2 m1) i2 Hnb2)
                                         (nb_itv_shiftr (lor_shift m2 m1) i1 Hnb1).
     have Hscaled :=
-      itv_scale_alpha (2^k) (op (r2 mod 2^k) (r1 mod 2^k)) _ _ HM Hbase.
+      itv_scale_alpha_complete (2^k) (op (r2 mod 2^k) (r1 mod 2^k)) _ _ HM Hbase.
     have [Hfwd Hbwd] := collecting_aligned_gen op Hdiv Hmod i2 i1 r2 r1 (lor_shift m2 m1) K2l K2h K1l K1h.
     rewrite Hraw.
     exact: (is_alpha_set_equiv _ _ _ (conj Hbwd Hfwd) Hscaled).
@@ -645,7 +645,7 @@ Section Aligned.
   Proof.
     rewrite lor_rawE.
     exact: (bitop_raw_itv_best_gen Z.lor interval_lor lor_div_pow2 lor_mod_pow2
-              interval_lor_alpha).
+              interval_lor_is_alpha).
   Qed.
 
   Theorem lxor_raw_itv_best_gen (i2 i1 : interval) (r2 r1 m2 m1 : Z)
@@ -663,12 +663,12 @@ Section Aligned.
   Proof.
     rewrite lxor_rawE.
     exact: (bitop_raw_itv_best_gen Z.lxor interval_lxor lxor_div_pow2
-              lxor_mod_pow2 interval_lxor_alpha).
+              lxor_mod_pow2 interval_lxor_is_alpha).
   Qed.
 
   (** The aligned case: when the whole modulus is the [2^k], the relaxation is
       the identity. This is the analogue of
-      [QuotTheory.quot_itv_envelope_alpha]. *)
+      [QuotTheory.quot_itv_envelope_alpha_complete]. *)
   Corollary lor_raw_itv_best (i2 i1 : interval) (r2 r1 : Z) (n : nat) :
     non_bottom i2 -> non_bottom i1 ->
     bound_reduced r2 (pow2_nat n) (fst i2) -> bound_reduced r2 (pow2_nat n) (snd i2) ->

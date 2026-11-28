@@ -3,7 +3,7 @@
 
    STATUS:
    - interval component *best* on every input with a nonzero divisor
-     ([quot_itv_envelope_alpha]), with the dividend's operand set left
+     ([quot_itv_envelope_alpha_complete]), with the dividend's operand set left
      universally quantified;
    - product sound on all inputs ([quot_final_sound]);
    - product *best* — both components — when the divisor is a nonzero
@@ -119,7 +119,7 @@ Lemma alpha_neg_high_neg (i : interval) (S : ℘ Z) (c : Z) :
   is_high_strictly_negative (snd i).
 Proof.
   move=> Ha Hc Hneg.
-  have Hnb : non_bottom i := non_bottom_of_alpha i S c Ha Hc.
+  have Hnb : non_bottom i := non_bottom_of_is_alpha i S c Ha Hc.
   have Hle : i ⊑[itv] (WithTop.Top, WithTop.NotTop (-1)).
   { apply: (proj1 (Ha _)) => z Hz; unfold_set; simpl;
       have := Hneg z Hz; repeat split; lia. }
@@ -148,7 +148,7 @@ Lemma alpha_pos_low_pos (i : interval) (S : ℘ Z) (c : Z) :
   is_low_strictly_positive (fst i).
 Proof.
   move=> Ha Hc Hpos.
-  have Hnb : non_bottom i := non_bottom_of_alpha i S c Ha Hc.
+  have Hnb : non_bottom i := non_bottom_of_is_alpha i S c Ha Hc.
   have Hle : i ⊑[itv] (WithTop.NotTop 1, WithTop.Top).
   { apply: (proj1 (Ha _)) => z Hz; unfold_set; simpl;
       have := Hpos z Hz; repeat split; lia. }
@@ -257,8 +257,8 @@ Lemma interval_quot_tot_neg_div_alpha_complete (i2 ih : interval) (S2 S1 : ℘ Z
 Proof.
   move=> Hex2 Hex1 Hneg Ha2 Ha1.
   have [c2 Hc2] := Hex2; have [c1 Hc1] := Hex1.
-  have Hnb2 : non_bottom i2 := non_bottom_of_alpha i2 S2 c2 Ha2 Hc2.
-  have Hnb1 : non_bottom ih := non_bottom_of_alpha ih S1 c1 Ha1 Hc1.
+  have Hnb2 : non_bottom i2 := non_bottom_of_is_alpha i2 S2 c2 Ha2 Hc2.
+  have Hnb1 : non_bottom ih := non_bottom_of_is_alpha ih S1 c1 Ha1 Hc1.
   rewrite /interval_quot_tot.
   case: (Sumbool.sumbool_of_bool (non_bottomb ih)) => [H|H]; last first.
   - by move: (introT (non_bottombP ih) Hnb1); rewrite H.
@@ -275,8 +275,8 @@ Lemma interval_quot_tot_pos_div_alpha_complete (i2 ih : interval) (S2 S1 : ℘ Z
 Proof.
   move=> Hex2 Hex1 Hpos Ha2 Ha1.
   have [c2 Hc2] := Hex2; have [c1 Hc1] := Hex1.
-  have Hnb2 : non_bottom i2 := non_bottom_of_alpha i2 S2 c2 Ha2 Hc2.
-  have Hnb1 : non_bottom ih := non_bottom_of_alpha ih S1 c1 Ha1 Hc1.
+  have Hnb2 : non_bottom i2 := non_bottom_of_is_alpha i2 S2 c2 Ha2 Hc2.
+  have Hnb1 : non_bottom ih := non_bottom_of_is_alpha ih S1 c1 Ha1 Hc1.
   rewrite /interval_quot_tot.
   case: (Sumbool.sumbool_of_bool (non_bottomb ih)) => [H|H]; last first.
   - by move: (introT (non_bottombP ih) Hnb1); rewrite H.
@@ -365,7 +365,7 @@ Proof. exact: (proj1 (propset_equiv_iff _ _) (divisor_strictly_positive_half_gam
 
     [c1] is the γ-witness that carries [reduce]'s optimality off the
     collapsed order onto [rawzic], where the split has no side condition. *)
-Lemma divisor_strictly_negative_half_alpha (a1 : ZIntervalCongruence.t) (c1 : Z) :
+Lemma divisor_strictly_negative_half_is_alpha (a1 : ZIntervalCongruence.t) (c1 : Z) :
   c1 ∈ γ[rawzic] a1 -> c1 < 0 ->
   IsAlpha (A:=itv) (fst (divisor_strictly_negative_half a1))
     {[ z | z ∈ γ[rawzic] a1 /\ z < 0 ]}.
@@ -385,7 +385,7 @@ Proof.
   by have [Hi _] := proj1 (rawzic_is_alpha_split i c _) Halpha.
 Qed.
 
-Lemma divisor_strictly_positive_half_alpha (a1 : ZIntervalCongruence.t) (c1 : Z) :
+Lemma divisor_strictly_positive_half_is_alpha (a1 : ZIntervalCongruence.t) (c1 : Z) :
   c1 ∈ γ[rawzic] a1 -> 0 < c1 ->
   IsAlpha (A:=itv) (fst (divisor_strictly_positive_half a1))
     {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}.
@@ -439,7 +439,7 @@ Qed.
       by the sign of the divisor. This is a set-level identity — no
       interval appears in it — and it is available precisely because
       [collecting_quot] has already discarded the zero divisors;
-    - each half of the divisor is best-abstracted by [divisor_*_half_alpha],
+    - each half of the divisor is best-abstracted by [divisor_*_half_is_alpha],
       which is [reduce]'s specification and nothing else;
     - each piece of the split is then abstracted by [interval_quot] through
       [interval_quot_*_div_alpha_complete], the sign-definite quadrant
@@ -478,7 +478,7 @@ Proof.
   have [z Hz] := reduced_non_bottomb_nonempty _ Hn.
   have HzN := (divisor_strictly_negative_half_mem a1 z).1 Hz.
   have [HzS Hzneg] := HzN.
-  exact: (alpha_neg_high_neg _ _ z (divisor_strictly_negative_half_alpha a1 z HzS Hzneg) HzN
+  exact: (alpha_neg_high_neg _ _ z (divisor_strictly_negative_half_is_alpha a1 z HzS Hzneg) HzN
             (fun w Hw => proj2 Hw)).
 Qed.
 
@@ -490,7 +490,7 @@ Proof.
   have [z Hz] := reduced_non_bottomb_nonempty _ Hp.
   have HzP := (divisor_strictly_positive_half_mem a1 z).1 Hz.
   have [HzS Hzpos] := HzP.
-  exact: (alpha_pos_low_pos _ _ z (divisor_strictly_positive_half_alpha a1 z HzS Hzpos) HzP
+  exact: (alpha_pos_low_pos _ _ z (divisor_strictly_positive_half_is_alpha a1 z HzS Hzpos) HzP
             (fun w Hw => proj2 Hw)).
 Qed.
 
@@ -517,7 +517,7 @@ Next Obligation.
   split; [exact: non_bottomb_non_bottom | exact: divisor_strictly_positive_half_low_pos].
 Qed.
 
-(** The product discharges [divisor_snap_alpha], stated on the divisor's
+(** The product discharges [divisor_snap_is_alpha], stated on the divisor's
     *non-zero* part.  That restriction is not slack: [interval_quot_unopt]'s
     sign-definite branches abstract only the values of that sign, and a divisor
     like [{-3, 0}] has no positive half at all — it is [SnapNeg], and [-3,-3]
@@ -527,8 +527,8 @@ Qed.
 Local Lemma pequiv_sym (A B : ℘ Z) : A ⊆⊇ B -> B ⊆⊇ A.
 Proof. by move=> [H1 H2]; split. Qed.
 
-Lemma zic_divisor_snap_alpha (a1 : ZIntervalCongruence.t) :
-  divisor_snap_alpha (zic_divisor_snap a1)
+Lemma zic_divisor_snap_is_alpha (a1 : ZIntervalCongruence.t) :
+  divisor_snap_is_alpha (zic_divisor_snap a1)
     {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]}.
 Proof.
   set S1 := {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]}.
@@ -556,9 +556,9 @@ Proof.
     split; first by exists zp; (split; last exact: Hzppos); split=> //; lia.
     split.
     + apply: (is_alpha_set_equiv _ _ _ (pequiv_sym _ _ HN)).
-      exact: (divisor_strictly_negative_half_alpha a1 zn HznS Hznneg).
+      exact: (divisor_strictly_negative_half_is_alpha a1 zn HznS Hznneg).
     + apply: (is_alpha_set_equiv _ _ _ (pequiv_sym _ _ HP)).
-      exact: (divisor_strictly_positive_half_alpha a1 zp HzpS Hzppos).
+      exact: (divisor_strictly_positive_half_is_alpha a1 zp HzpS Hzppos).
   - (* no positive divisor: the non-zero part is the negative half *)
     have [zn Hzn] := reduced_non_bottomb_nonempty _ Hn.
     have [HznS Hznneg] := (divisor_strictly_negative_half_mem a1 zn).1 Hzn.
@@ -571,7 +571,7 @@ Proof.
       - by move: Hz => [Hg Hlt]; split=> //; lia. }
     split; first by exists zn; apply: (proj2 Heq); split.
     apply: (is_alpha_set_equiv _ _ _ (pequiv_sym _ _ Heq)).
-    exact: (divisor_strictly_negative_half_alpha a1 zn HznS Hznneg).
+    exact: (divisor_strictly_negative_half_is_alpha a1 zn HznS Hznneg).
   - (* no negative divisor: symmetric *)
     have [zp Hzp] := reduced_non_bottomb_nonempty _ Hp.
     have [HzpS Hzppos] := (divisor_strictly_positive_half_mem a1 zp).1 Hzp.
@@ -584,7 +584,7 @@ Proof.
       - by move: Hz => [Hg Hlt]; split=> //; lia. }
     split; first by exists zp; apply: (proj2 Heq); split.
     apply: (is_alpha_set_equiv _ _ _ (pequiv_sym _ _ Heq)).
-    exact: (divisor_strictly_positive_half_alpha a1 zp HzpS Hzppos).
+    exact: (divisor_strictly_positive_half_is_alpha a1 zp HzpS Hzppos).
 Qed.
 
 (** * [quot_itv_envelope] *is* the generic chain, at the product's snap.
@@ -611,7 +611,7 @@ Proof.
     by case: Hsign => H;
        [ exact: (interval_quot_tot_neg_div_alpha_complete i2 ih S2 S1 Hex2 Hex1 H Ha2 Ha1)
        | exact: (interval_quot_tot_pos_div_alpha_complete i2 ih S2 S1 Hex2 Hex1 H Ha2 Ha1) ].
-  apply: (non_bottom_of_alpha _ _ (Z.quot c2 c1) Halpha).
+  apply: (non_bottom_of_is_alpha _ _ (Z.quot c2 c1) Halpha).
   by exists c2, c1.
 Qed.
 
@@ -691,14 +691,14 @@ Proof.
       /\ exists c, c ∈ {[ z | z ∈ γ[rawzic] a1 /\ z < 0 ]}.
   { move=> Hn; have [z Hz] := reduced_non_bottomb_nonempty _ Hn.
     have HzN := (divisor_strictly_negative_half_mem a1 z).1 Hz; have [HzS Hzn] := HzN.
-    by split; [exact: (divisor_strictly_negative_half_alpha a1 z HzS Hzn) | exists z]. }
+    by split; [exact: (divisor_strictly_negative_half_is_alpha a1 z HzS Hzn) | exists z]. }
   have HP : non_bottomb (fst (divisor_strictly_positive_half a1)) = true ->
       IsAlpha (A:=itv) (fst (divisor_strictly_positive_half a1))
         {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}
       /\ exists c, c ∈ {[ z | z ∈ γ[rawzic] a1 /\ 0 < z ]}.
   { move=> Hp; have [z Hz] := reduced_non_bottomb_nonempty _ Hp.
     have HzP := (divisor_strictly_positive_half_mem a1 z).1 Hz; have [HzS Hzp] := HzP.
-    by split; [exact: (divisor_strictly_positive_half_alpha a1 z HzS Hzp) | exists z]. }
+    by split; [exact: (divisor_strictly_positive_half_is_alpha a1 z HzS Hzp) | exists z]. }
   (* A dead half's quotient is [bottom], by [interval_quot_tot]'s own guard. *)
   have Hdead : forall ih, non_bottomb ih = false ->
       interval_quot_tot (fst a2) ih = ZInterval.bottom.
@@ -750,7 +750,7 @@ Proof.
       by apply: (proj2 (divisor_strictly_positive_half_mem a1 d)); split.
 Qed.
 
-Lemma quot_itv_envelope_alpha (a2 a1 : ZIntervalCongruence.t) (S2 : ℘ Z) (d : Z) :
+Lemma quot_itv_envelope_alpha_complete (a2 a1 : ZIntervalCongruence.t) (S2 : ℘ Z) (d : Z) :
   (exists c, c ∈ S2) -> IsAlpha (A:=itv) (fst a2) S2 ->
   d ∈ γ[rawzic] a1 -> d <> 0 ->
   IsAlpha (A:=itv) (quot_itv_envelope a2 a1)
@@ -758,10 +758,10 @@ Lemma quot_itv_envelope_alpha (a2 a1 : ZIntervalCongruence.t) (S2 : ℘ Z) (d : 
 Proof.
   move=> Hex2 Ha2 Hd Hdnz.
   have [c2 Hc2] := Hex2.
-  have Hnb2 : non_bottom (fst a2) := non_bottom_of_alpha _ _ c2 Ha2 Hc2.
+  have Hnb2 : non_bottom (fst a2) := non_bottom_of_is_alpha _ _ c2 Ha2 Hc2.
   rewrite (quot_itv_envelope_unopt_eq a2 a1 d Hnb2 Hd Hdnz).
   (* The divisor's zero is dropped on both sides: the snap abstracts only the
-     non-zero part ([zic_divisor_snap_alpha]), and [collecting_quot] never had
+     non-zero part ([zic_divisor_snap_is_alpha]), and [collecting_quot] never had
      the zero divisors to begin with ([collecting_quot_restrict_equiv]). *)
   have Hzero : {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]} ⊆⊇
                {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]} by split.
@@ -769,8 +769,8 @@ Proof.
             (collecting_quot_restrict_equiv S2
                {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]}
                (γ[rawzic] a1) Hzero)).
-  apply: (interval_quot_unopt_alpha _ _ S2 _ _ Hnb2 Hex2 Ha2
-            (zic_divisor_snap_alpha a1)).
+  apply: (interval_quot_unopt_alpha_complete _ _ S2 _ _ Hnb2 Hex2 Ha2
+            (zic_divisor_snap_is_alpha a1)).
   (* [SnapZero] would mean the divisor has no non-zero value, which [d] is. *)
   rewrite /zic_divisor_snap.
   case: (Sumbool.sumbool_of_bool (non_bottomb (fst (divisor_strictly_negative_half a1))))
@@ -902,7 +902,7 @@ Qed.
 
 (** Stated on [nbzic] operands: maximal reduction is their carrier proof, so
     the two component α-hypotheses and the two γ-witnesses are supplied by
-    [nb_itv_alpha] / [nb_cong_alpha] / [nb_nonempty] rather than assumed. *)
+    [nb_itv_is_alpha] / [nb_cong_is_alpha] / [nb_nonempty] rather than assumed. *)
 Lemma quot_raw_best_const (x y : nbzic) (d b : Z) :
   ZInterval.is_singleton (fst (rd_car y)) = Some d ->
   dividend_witness (rd_car x) = Some b ->
@@ -918,17 +918,17 @@ Proof.
   apply/(rawzic_is_alpha_split (quot_itv_envelope (rd_car x) (rd_car y))
            (quot_cong_unopt (rd_car x) (rd_car y)) _).
   split.
-  - exact: (quot_itv_envelope_alpha (rd_car x) (rd_car y) _ d
-              (ex_intro _ z2 Hz2) (nb_itv_alpha x) Hdmem Hd).
+  - exact: (quot_itv_envelope_alpha_complete (rd_car x) (rd_car y) _ d
+              (ex_intro _ z2 Hz2) (nb_itv_is_alpha x) Hdmem Hd).
   - exact: (quot_cong_unopt_best_const (rd_car x) (rd_car y) z2 z1 d b
               (nb_maximally_reduced x)
-              Hz2 Hz1 (nb_cong_alpha x) Hsing Hwit Hd Hmod).
+              Hz2 Hz1 (nb_cong_is_alpha x) Hsing Hwit Hd Hmod).
 Qed.
 
 (** * The product transfer function [quot_final].
 
     Soundness only, for now. The interval component is *best*
-    ([quot_itv_envelope_alpha]); the congruence component is not, and
+    ([quot_itv_envelope_alpha_complete]); the congruence component is not, and
     cannot be reused as such: [cong_quot] is best for [γ] of the two
     congruences, which is strictly larger than the interval ∩ congruence
     sets this product concretizes to. Closing that second component — or
@@ -946,9 +946,9 @@ Proof.
   have [_ Hsub] := reduce_zic_gamma (quot_raw (rd_car x) (rd_car y)).
   apply: (Hsub c); split.
   - (* interval: soundness is the [Overapproximates] half of bestness *)
-    have Hitv := quot_itv_envelope_alpha (rd_car x) (rd_car y)
+    have Hitv := quot_itv_envelope_alpha_complete (rd_car x) (rd_car y)
                    (γ[rawzic] (rd_car x)) c1 (ex_intro _ c2 Hc2)
-                   (nb_itv_alpha x) Hc1 Hc1nz.
+                   (nb_itv_is_alpha x) Hc1 Hc1nz.
     exact: (is_alpha_overapproximates _ _ Hitv c Hc).
   - (* congruence: best where the constant-divisor rule fires, else
        [cong_quot], which is sound on the larger congruence-only sets *)
@@ -984,7 +984,7 @@ Proof.
                              (proj2_sig (snd (rd_car x))))
                   (γ[rawzic] (rd_car x)).
       have Hcx : IsAlpha (A:=cong_ad) (snd (rd_car x)) (γ[rawzic] (rd_car x))
-        := nb_cong_alpha x.
+        := nb_cong_is_alpha x.
       move: Hcx; case: (rd_car x) Hbmem Hsign
         {Hwit Hdm Hc2 Hmod0} => [i [[r m] Hmge]] Hbmem Hsign /= Ha2.
       exact: cong_alpha_shift_rep r m b Hmge _ Ha2 Hbmem.

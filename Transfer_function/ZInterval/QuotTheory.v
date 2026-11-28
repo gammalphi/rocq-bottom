@@ -152,7 +152,7 @@ Qed.
     needs of each: the half contains the extremal nonzero divisor ∓1, it is
     non-bottom, and it best-abstracts the corresponding sign-restricted part
     of γ.  Bundled because the three are always wanted together. *)
-Lemma across_neg_half_alpha (l h : WithTop.with_top Z) :
+Lemma across_neg_half_is_alpha (l h : WithTop.with_top Z) :
   is_low_strictly_negative l -> is_high_strictly_positive h ->
   (-1) ∈ γ[itv] (l, h)
   /\ non_bottom (l, WithTop.NotTop (-1))
@@ -169,7 +169,7 @@ Proof.
   exact: (non_bottom_is_alpha_gamma _ Hnb).
 Qed.
 
-Lemma across_pos_half_alpha (l h : WithTop.with_top Z) :
+Lemma across_pos_half_is_alpha (l h : WithTop.with_top Z) :
   is_low_strictly_negative l -> is_high_strictly_positive h ->
   1 ∈ γ[itv] (l, h)
   /\ non_bottom (WithTop.NotTop 1, h)
@@ -560,7 +560,7 @@ Qed.
 
     A crossing *dividend* costs nothing.  The cut is
     [collecting_quot_split_dividend], the two halves are abstracted at their
-    own bounds by [itv_split_at_zero_alpha], and the transfer function's fixed
+    own bounds by [itv_split_at_zero_is_alpha], and the transfer function's fixed
     cut at 0 is recovered by the absorption lemmas below.  Both operand sets
     stay arbitrary, so these cases are genuinely α-complete.
 
@@ -703,7 +703,7 @@ Proof.
   move: (Ha2) => /Conjunction.is_alpha_pair_iff [Hglb2 Hlub2].
   (* The halves are abstracted at their own bounds [m], [p]; the transfer
      function's cut at 0 is recovered by [interval_quot_across_pos_join_eq]. *)
-  apply: (itv_split_at_zero_alpha l2 h2 S2 Hl2 Hh2 Hex2 Ha2)
+  apply: (itv_split_at_zero_is_alpha l2 h2 S2 Hl2 Hh2 Hex2 Ha2)
     => m p Hm Hp Han Hap HmS HpS.
   have Hmemn : m ∈ {[ z | z ∈ S2 /\ z <= 0 ]} by unfold_set; split.
   have Hmemp : p ∈ {[ z | z ∈ S2 /\ 0 <= z ]} by unfold_set; split.
@@ -728,7 +728,7 @@ Lemma interval_quot_across_neg_alpha_complete
     (collecting_quot S2 S1).
 Proof.
   move=> Hl2 Hh2 Hex2 Hex1 Ha2 Ha1.
-  apply: (itv_split_at_zero_alpha l2 h2 S2 Hl2 Hh2 Hex2 Ha2)
+  apply: (itv_split_at_zero_is_alpha l2 h2 S2 Hl2 Hh2 Hex2 Ha2)
     => m p Hm Hp Han Hap HmS HpS.
   have Hmemn : m ∈ {[ z | z ∈ S2 /\ z <= 0 ]} by unfold_set; split.
   have Hmemp : p ∈ {[ z | z ∈ S2 /\ 0 <= z ]} by unfold_set; split.
@@ -830,8 +830,8 @@ Lemma interval_quot_pos_across_best
     (collecting_quot S2 (γ[itv] (`i1))).
 Proof.
   move: i1 => [[l1 h1] [Hl1 Hh1]] Hl2 Hex2 Ha2; simpl in Hl1, Hh1.
-  have [Hm1 [Hnbn Hnm]] := across_neg_half_alpha l1 h1 Hl1 Hh1.
-  have [Hp1 [Hnbp Hpm]] := across_pos_half_alpha l1 h1 Hl1 Hh1.
+  have [Hm1 [Hnbn Hnm]] := across_neg_half_is_alpha l1 h1 Hl1 Hh1.
+  have [Hp1 [Hnbp Hpm]] := across_pos_half_is_alpha l1 h1 Hl1 Hh1.
   apply: interval_quot_pos_across_split_alpha_complete => //;
     by [ exists (-1) | exists 1 ].
 Qed.
@@ -847,8 +847,8 @@ Lemma interval_quot_neg_across_best
     (collecting_quot S2 (γ[itv] (`i1))).
 Proof.
   move: i1 => [[l1 h1] [Hl1 Hh1]] Hh2 Hex2 Ha2; simpl in Hl1, Hh1.
-  have [Hm1 [Hnbn Hnm]] := across_neg_half_alpha l1 h1 Hl1 Hh1.
-  have [Hp1 [Hnbp Hpm]] := across_pos_half_alpha l1 h1 Hl1 Hh1.
+  have [Hm1 [Hnbn Hnm]] := across_neg_half_is_alpha l1 h1 Hl1 Hh1.
+  have [Hp1 [Hnbp Hpm]] := across_pos_half_is_alpha l1 h1 Hl1 Hh1.
   apply: interval_quot_neg_across_split_alpha_complete => //;
     by [ exists (-1) | exists 1 ].
 Qed.
@@ -957,7 +957,7 @@ Lemma interval_quot_pos_across_opt_best
 Proof.
   move=> Hl2 Hex2 Ha2.
   have [w Hw] := Hex2.
-  have Hnb := non_bottom_of_alpha _ _ _ Ha2 Hw.
+  have Hnb := non_bottom_of_is_alpha _ _ _ Ha2 Hw.
   rewrite (interval_quot_pos_across_opt_eq l2 h2 i1 Hl2 Hnb).
   apply: (interval_quot_pos_across_best l2 h2 i1 S2); assumption.
 Qed.
@@ -972,7 +972,7 @@ Lemma interval_quot_neg_across_opt_best
 Proof.
   move=> Hh2 Hex2 Ha2.
   have [w Hw] := Hex2.
-  have Hnb := non_bottom_of_alpha _ _ _ Ha2 Hw.
+  have Hnb := non_bottom_of_is_alpha _ _ _ Ha2 Hw.
   rewrite (interval_quot_neg_across_opt_eq l2 h2 i1 Hh2 Hnb).
   apply: (interval_quot_neg_across_best l2 h2 i1 S2); assumption.
 Qed.
@@ -1016,8 +1016,8 @@ Lemma interval_quot_across_across_best
     (collecting_quot S2 (γ[itv] (`i1))).
 Proof.
   move: i1 => [[l1 h1] [Hl1 Hh1]] Hl2 Hh2 Hex2 Ha2; simpl in Hl1, Hh1.
-  have [Hm1 [Hnbn Hnm]] := across_neg_half_alpha l1 h1 Hl1 Hh1.
-  have [Hp1 [Hnbp Hpm]] := across_pos_half_alpha l1 h1 Hl1 Hh1.
+  have [Hm1 [Hnbn Hnm]] := across_neg_half_is_alpha l1 h1 Hl1 Hh1.
+  have [Hp1 [Hnbp Hpm]] := across_pos_half_is_alpha l1 h1 Hl1 Hh1.
   apply: interval_quot_across_across_split_alpha_complete => //;
     by [ exists (-1) | exists 1 ].
 Qed.
@@ -1046,7 +1046,7 @@ Proof. rewrite /interval_quot_unopt; by case: (classify i2). Qed.
     The sign facts are not listed: they are already carried by the
     [strictly_positive_interval] / [strictly_negative_interval] payloads, and [IsAlpha] forces the set
     inside the corresponding γ. *)
-Definition divisor_snap_alpha (d : divisor_snap) (S1 : ℘ Z) : Prop :=
+Definition divisor_snap_is_alpha (d : divisor_snap) (S1 : ℘ Z) : Prop :=
   match d with
   | SnapZero => True
   | SnapPos p => (exists c, c ∈ S1) /\ IsAlpha (A:=itv) (`p) S1
@@ -1065,12 +1065,12 @@ Definition divisor_snap_alpha (d : divisor_snap) (S1 : ℘ Z) : Prop :=
     [SnapZero] is excluded rather than handled: the quotient set is then empty,
     and no [interval] is a best abstraction of ∅ because [itv] has no ⊑-least
     element.  Callers rule it out, exactly as they did for [DivZero]. *)
-Lemma interval_quot_unopt_alpha (i2 : interval) (d : divisor_snap) (S2 S1 : ℘ Z) :
+Lemma interval_quot_unopt_alpha_complete (i2 : interval) (d : divisor_snap) (S2 S1 : ℘ Z) :
   d <> SnapZero ->
   non_bottom i2 ->
   (exists c, c ∈ S2) ->
   IsAlpha (A:=itv) i2 S2 ->
-  divisor_snap_alpha d S1 ->
+  divisor_snap_is_alpha d S1 ->
   IsAlpha (A:=itv) (interval_quot_unopt i2 d) (collecting_quot S2 S1).
 Proof.
   move=> HnZ Hnb2 Hex2 Ha2 Hd.
@@ -1111,8 +1111,8 @@ Qed.
     the set is γ of the *payload*, not of the operand — the same shift the
     product's [reduce] makes, and what [classify_divisor_quot_equiv] undoes at
     the top. *)
-Lemma itv_divisor_snap_alpha (i1 : nb_interval) :
-  divisor_snap_alpha (itv_divisor_snap i1)
+Lemma itv_divisor_snap_is_alpha (i1 : nb_interval) :
+  divisor_snap_is_alpha (itv_divisor_snap i1)
     (γ[itv] (snapped_interval (itv_divisor_snap i1))).
 Proof.
   rewrite itv_snapped_interval /itv_divisor_snap.
@@ -1122,8 +1122,8 @@ Proof.
   - have Hd : non_bottom (`iN) by case: iN {Hcd} => [? [? ?]].
     by split; [exact/non_bottom_non_empty | exact: non_bottom_is_alpha_gamma].
   - move: Hl Hh {Hcd}; case: (`i1) => [l1 h1] /= Hl Hh.
-    have [Hm1 [_ Hnm]] := across_neg_half_alpha l1 h1 Hl Hh.
-    have [Hp1 [_ Hpm]] := across_pos_half_alpha l1 h1 Hl Hh.
+    have [Hm1 [_ Hnm]] := across_neg_half_is_alpha l1 h1 Hl Hh.
+    have [Hp1 [_ Hpm]] := across_pos_half_is_alpha l1 h1 Hl Hh.
     by split; [exists (-1) | split; [exists 1 | ]].
 Qed.
 
@@ -1138,8 +1138,8 @@ Proof.
   have Ha2 := non_bottom_is_alpha_gamma _ Hnb2.
   apply/is_alpha_iff_best_abstraction.
   apply: (is_alpha_set_equiv _ _ _ (classify_divisor_quot_equiv i1 (γ[itv] i2))).
-  apply: (interval_quot_unopt_alpha _ _ _ _ _ Hnb2 Hex2 Ha2
-            (itv_divisor_snap_alpha i1)).
+  apply: (interval_quot_unopt_alpha_complete _ _ _ _ _ Hnb2 Hex2 Ha2
+            (itv_divisor_snap_is_alpha i1)).
   move: HnZ; rewrite /itv_divisor_snap; by case: (classify_divisor i1).
 Qed.
 

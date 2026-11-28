@@ -346,7 +346,7 @@ Definition divisor_strictly_positive_half (a1 : ZIntervalCongruence.t) : ZInterv
     stray bounds through. Testing the operands rather than the halves is
     what makes this exactly the join of the collapsed-bottom interval
     domain ([itv_canon_join_eq], [ZIntervalTheory.v]), hence a genuine least
-    upper bound; that is what [quot_itv_envelope_alpha] runs on, and it is
+    upper bound; that is what [quot_itv_envelope_alpha_complete] runs on, and it is
     why no case analysis on the two halves survives there.
 
     [interval_quot_tot] is used rather than threading the

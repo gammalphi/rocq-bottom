@@ -3303,7 +3303,7 @@ Qed.
 
 (** [interval_rem_pos_pos_best] with the operands left as intervals and
     only their low bounds named — the form the split proofs feed. *)
-Lemma interval_rem_pos_pos_spec_alpha (a b : interval) (la lb : Z) :
+Lemma interval_rem_pos_pos_spec_is_alpha (a b : interval) (la lb : Z) :
   fst a = WithTop.NotTop la -> 0 <= la ->
   fst b = WithTop.NotTop lb -> 0 < lb ->
   non_bottom a -> non_bottom b ->
@@ -3441,7 +3441,7 @@ Qed.
     and negated back, which is [Z.rem_opp_l] read through
     [collecting_rem_opp_l] on the concrete side and [is_alpha_opp_iff] on the
     abstract one. *)
-Lemma rem_split_dividend_alpha (i2 i1 : interval) (l1 : Z) :
+Lemma rem_split_dividend_is_alpha (i2 i1 : interval) (l1 : Z) :
   fst i1 = WithTop.NotTop l1 -> 0 < l1 -> non_bottom i1 -> non_bottom i2 ->
   (forall c, snd i1 = WithTop.NotTop c -> (rem_fuel_for l1 c <= rem_min_fuel)%nat) ->
   IsAlpha (A:=itv) (rem_split_dividend_spec i2 i1)
@@ -3468,7 +3468,7 @@ Proof.
     have [la [Hla Hla0]] := itv_negative_or_zero_part_opp_low i2.
     have Hinner : IsAlpha (A:=itv) (interval_rem_pos_pos_spec (interval_opp n) i1)
                     (collecting_rem (γ[itv] (interval_opp n)) (γ[itv] i1))
-      := interval_rem_pos_pos_spec_alpha _ _ la l1 Hla Hla0 H_l1 Hl1 Hno Hn1 Hcov.
+      := interval_rem_pos_pos_spec_is_alpha _ _ la l1 Hla Hla0 H_l1 Hl1 Hno Hn1 Hcov.
     apply: (is_alpha_set_equiv _ _ _ _ ((is_alpha_opp_iff _ _).1 Hinner)).
     apply: propset_opp_equiv_inv.
     transitivity (collecting_rem {[ z | -z ∈ γ[itv] n ]} (γ[itv] i1)).
@@ -3482,7 +3482,7 @@ Proof.
     move=> Ep.
     have Hnp : non_bottom p := elimT (non_bottombP p) Ep.
     have [la [Hla Hla0]] := itv_positive_or_zero_part_low i2.
-    exact: (interval_rem_pos_pos_spec_alpha _ _ la l1 Hla Hla0 H_l1 Hl1 Hnp Hn1 Hcov).
+    exact: (interval_rem_pos_pos_spec_is_alpha _ _ la l1 Hla Hla0 H_l1 Hl1 Hnp Hn1 Hcov).
   - (* the non-negative half is empty *)
     move=> Ep c [c2 [c1 [Hc2 _]]].
     have Hnp : ~ non_bottom p by move=> /(introT (non_bottombP p)); rewrite Ep.
@@ -3510,13 +3510,13 @@ Lemma itv_strictly_positive_part_low (i : interval) :
   exists a, fst (ZInterval.itv_strictly_positive_part i) = WithTop.NotTop a /\ 0 < a.
 Proof. move: i => [[|l] h] /=; [exists 1 | exists (Z.max l 1)]; split=> //; lia. Qed.
 
-(** [rem_half_fuel_ok] in the per-bound form [rem_split_dividend_alpha] wants. *)
+(** [rem_half_fuel_ok] in the per-bound form [rem_split_dividend_is_alpha] wants. *)
 Lemma rem_half_fuel_okP (i : interval) (a : Z) :
   rem_half_fuel_ok i -> fst i = WithTop.NotTop a ->
   forall b, snd i = WithTop.NotTop b -> (rem_fuel_for a b <= rem_min_fuel)%nat.
 Proof. move: i => [[|x] [|y]] //= H [<-] b [<-]. by apply/Nat.leb_le. Qed.
 
-Lemma rem_split_divisor_alpha (i2 i1 : interval) :
+Lemma rem_split_divisor_is_alpha (i2 i1 : interval) :
   non_bottom i2 ->
   (exists c1, c1 ∈ γ[itv] i1 /\ c1 <> 0) ->
   rem_fuel_covers i1 ->
@@ -3552,13 +3552,13 @@ Proof.
     + case: (A1 z Hz) => Hz'; [left; exact: B2 | right; exact: C2].
     + apply A2. case: Hz => Hz'; [left; exact: B1 | right; exact: C1].
   - move=> En.
-    exact: (rem_split_dividend_alpha i2 n an Han Han0
+    exact: (rem_split_dividend_is_alpha i2 n an Han Han0
               (elimT (non_bottombP n) En) Hn2 (rem_half_fuel_okP n an Hfn Han)).
   - move=> En c [c2 [c1 [_ [Hc1 _]]]].
     have Hnn : ~ non_bottom n by move=> /(introT (non_bottombP n)); rewrite En.
     by case: (proj1 (non_bottom_empty n Hnn) c1 Hc1).
   - move=> Ep.
-    exact: (rem_split_dividend_alpha i2 p ap Hap Hap0
+    exact: (rem_split_dividend_is_alpha i2 p ap Hap Hap0
               (elimT (non_bottombP p) Ep) Hn2 (rem_half_fuel_okP p ap Hfp Hap)).
   - move=> Ep c [c2 [c1 [_ [Hc1 _]]]].
     have Hnp : ~ non_bottom p by move=> /(introT (non_bottombP p)); rewrite Ep.
@@ -3812,7 +3812,7 @@ Proof.
                   (interval_opp (ZInterval.itv_strictly_negative_part (`i1)))).
   - (* a non-zero divisor exists: the [itv] result lifts *)
     apply: is_alpha_itv_to_canon.
-    exact: (rem_split_divisor_alpha i2 (`i1) Hn2'
+    exact: (rem_split_divisor_is_alpha i2 (`i1) Hn2'
               (rem_divisor_nonzero_witness (`i1) Hz) Hcov).
   - (* every divisor is [0]: empty image, [bottom] answer *)
     move: Hz => /Bool.orb_false_iff [Hp Hn].
@@ -3847,7 +3847,7 @@ Proof.
   move=> Hn2 Hwit Hcov.
   rewrite /interval_rem rem_split_divisor_E.
   apply: is_alpha_is_best_abstraction.
-  exact: (rem_split_divisor_alpha i2 (`i1) Hn2 Hwit Hcov).
+  exact: (rem_split_divisor_is_alpha i2 (`i1) Hn2 Hwit Hcov).
 Qed.
 
 End Interval_rem.

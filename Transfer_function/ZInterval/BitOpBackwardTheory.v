@@ -3190,12 +3190,12 @@ Proof. rewrite (Z.lxor_comm c2 c1). exact: Zlxor_inverse_left. Qed.
 
     [collecting_binary_solve_left Z.lxor S1 S0] is
     [{c2 | ∃ c1 ∈ S1, c0 ∈ S0, c2 ^ c1 = c0}]; the inverse law turns it into
-    the forward image of [Z.lxor] over [S0 × S1], which [interval_lxor_alpha]
+    the forward image of [Z.lxor] over [S0 × S1], which [interval_lxor_is_alpha]
     abstracts as well as an interval can. Nothing sharper can be returned
     here: a congruence or known-bits refinement of backward lxor has to act on
     the meet below, not on this step. *)
 
-Lemma interval_lxor_solve_left_alpha (i1 i0 : interval) :
+Lemma interval_lxor_solve_left_is_alpha (i1 i0 : interval) :
   non_bottom i1 -> non_bottom i0 ->
   IsAlpha (A:=itv) (interval_lxor i0 i1)
     (collecting_binary_solve_left Z.lxor (γ[itv] i1) (γ[itv] i0)).
@@ -3205,7 +3205,7 @@ Proof.
             (collecting_binary_forward Z.lxor (γ[itv] i0) (γ[itv] i1))).
   - symmetry.
     exact: (collecting_binary_solve_left_inverse Z.lxor Z.lxor Zlxor_inverse_left).
-  - exact: (interval_lxor_alpha i0 i1 Hnb0 Hnb1).
+  - exact: (interval_lxor_is_alpha i0 i1 Hnb0 Hnb1).
 Qed.
 
 Lemma interval_lxor_solve_left_best (i1 i0 : interval) :
@@ -3214,7 +3214,7 @@ Lemma interval_lxor_solve_left_best (i1 i0 : interval) :
     (collecting_binary_solve_left Z.lxor (γ[itv] i1) (γ[itv] i0)).
 Proof.
   move=> Hnb1 Hnb0.
-  apply: is_alpha_is_best_abstraction. exact: interval_lxor_solve_left_alpha.
+  apply: is_alpha_is_best_abstraction. exact: interval_lxor_solve_left_is_alpha.
 Qed.
 
 

@@ -15,8 +15,8 @@
 
    Three of the four halves read the operands only through their extremes,
    and α records those exactly: a ⊑-least interval has its finite bounds
-   attained *in the abstracted set* ([singleton_witness_alpha],
-   [not_singleton_two_witnesses_alpha], [glbtop_below_witness]). So [leb] is decided by
+   attained *in the abstracted set* ([singleton_witness_is_alpha],
+   [not_singleton_two_witnesses_is_alpha], [glbtop_below_witness]). So [leb] is decided by
    the interval component alone, and the congruence half is not merely
    redundant but strictly weaker — [cong_le_no_alpha_complete].
 
@@ -377,7 +377,7 @@ Proof.
     have Hin1 : forall z, z ∈ γ[rawzic] (nb_car a1) -> z ∈ γ[nbzic] a1
       by move=> z Hz; exact: (proj2 (nbzic_gammaE a1 z) Hz).
     case Hs2: (ZInterval.is_singleton (fst (`a2))) => [x2|]; last first.
-    { apply: (not_singleton_two_witnesses_alpha _ _ (nb_itv_alpha a2) Hs2)
+    { apply: (not_singleton_two_witnesses_is_alpha _ _ (nb_itv_is_alpha a2) Hs2)
         => -[z1 [z2 [Hz1 [Hz2 Hz12]]]].
       have [c1 Hc1] := Hne1.
       apply: Hn. case: (Z.eq_dec z1 c1) => [Heq|Hne].
@@ -386,7 +386,7 @@ Proof.
       - exists z1, c1. split; first exact: Hin2.
         split; first exact: Hin1. by apply/Z.eqb_neq. }
     case Hs1: (ZInterval.is_singleton (fst (`a1))) => [x1|]; last first.
-    { apply: (not_singleton_two_witnesses_alpha _ _ (nb_itv_alpha a1) Hs1)
+    { apply: (not_singleton_two_witnesses_is_alpha _ _ (nb_itv_is_alpha a1) Hs1)
         => -[z1 [z2 [Hz1 [Hz2 Hz12]]]].
       have [c2 Hc2] := Hne2.
       apply: Hn. case: (Z.eq_dec z1 c2) => [Heq|Hne].
@@ -395,8 +395,8 @@ Proof.
       - exists c2, z1. split; first exact: Hin2.
         split; first exact: Hin1. apply/Z.eqb_neq. lia. }
     move: Hmf. rewrite Hs2 Hs1 => /Bool.negb_true_iff /Z.eqb_neq Hx.
-    apply: (singleton_witness_alpha _ _ _ (nb_itv_alpha a2) Hs2) => Hx2.
-    apply: (singleton_witness_alpha _ _ _ (nb_itv_alpha a1) Hs1) => Hx1.
+    apply: (singleton_witness_is_alpha _ _ _ (nb_itv_is_alpha a2) Hs2) => Hx2.
+    apply: (singleton_witness_is_alpha _ _ _ (nb_itv_is_alpha a1) Hs1) => Hx1.
     apply: Hn. exists x2, x1. split; first exact: Hin2.
     split; first exact: Hin1. by apply/Z.eqb_neq.
 Qed.

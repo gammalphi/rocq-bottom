@@ -1528,7 +1528,7 @@ Proof. case: a => a Hma. exact: (Subset.Transport.best _ (exist _ a Hma) _ Hma).
     pair's concretization: maximal reduction on the raw carrier, split by
     [rawzic_is_alpha_split]. This is the hypothesis the interval and
     congruence transfer lemmas ask of an operand, and it is free here. *)
-Lemma nb_itv_alpha (x : nbzic) :
+Lemma nb_itv_is_alpha (x : nbzic) :
   IsAlpha (A:=itv) (fst (nb_car x)) (γ[rawzic] (nb_car x)).
 Proof.
   case: x => [[i c] m] /=.
@@ -1537,7 +1537,7 @@ Proof.
   by have [Hi _] := proj1 (rawzic_is_alpha_split i c _) Ha.
 Qed.
 
-Lemma nb_cong_alpha (x : nbzic) :
+Lemma nb_cong_is_alpha (x : nbzic) :
   IsAlpha (A:=cong_ad) (snd (nb_car x)) (γ[rawzic] (nb_car x)).
 Proof.
   case: x => [[i c] m] /=.

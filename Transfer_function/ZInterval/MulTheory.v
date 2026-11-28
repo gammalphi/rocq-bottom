@@ -348,7 +348,7 @@ Section Interval_mul.
       [(NotTop p, h2)]); the product's best abstraction is the join of
       the two quadrant transfers (pos×neg and pos×pos), by [is_alpha_join].
       The half-abstractions are supplied as hypotheses here (they are
-      produced by [itv_split_at_zero_alpha]); the result is left as the
+      produced by [itv_split_at_zero_is_alpha]); the result is left as the
       join — its interior bounds [m]/[p] are exactly the information a
       reduced product could sharpen, so it is deliberately not collapsed
       to the closed [interval_mul] form. *)
@@ -486,7 +486,7 @@ Section Interval_mul.
 
   (** Fully-abstract α-completeness, positive (left) × across (right):
       both operand sets [S1], [S2] arbitrary. Splits [S2] at zero with
-      [itv_split_at_zero_alpha], then applies [interval_mul_pos_across_join].
+      [itv_split_at_zero_is_alpha], then applies [interval_mul_pos_across_join].
       The best abstraction (delivered through a [Stable] continuation,
       with the split's interior bounds [m]/[p]) is the join of the two
       quadrant transfers over [collecting Z.mul S1 S2]. *)
@@ -506,12 +506,12 @@ Section Interval_mul.
          (collecting_binary_forward Z.mul S1 S2) -> G) -> G.
   Proof.
     move=> Hl1 Hnb1 Hl2 Hh2 Hex1 Hex2 Ha1 Ha2 Hk.
-    apply: (itv_split_at_zero_alpha l2 h2 S2 Hl2 Hh2 Hex2 Ha2)
+    apply: (itv_split_at_zero_is_alpha l2 h2 S2 Hl2 Hh2 Hex2 Ha2)
       => m p Hm Hp Han Hap HmS HpS.
     have Hmemn : m ∈ {[ z | z ∈ S2 /\ z <= 0 ]} by unfold_set; split.
     have Hmemp : p ∈ {[ z | z ∈ S2 /\ 0 <= z ]} by unfold_set; split.
-    have Hnbn := non_bottom_of_alpha _ _ _ Han Hmemn.
-    have Hnbp := non_bottom_of_alpha _ _ _ Hap Hmemp.
+    have Hnbn := non_bottom_of_is_alpha _ _ _ Han Hmemn.
+    have Hnbp := non_bottom_of_is_alpha _ _ _ Hap Hmemp.
     have Hjoin := interval_mul_pos_across_join l1 h1 l2 m p h2 S1
                     {[ z | z ∈ S2 /\ z <= 0 ]} {[ z | z ∈ S2 /\ 0 <= z ]}
                     Hl1 Hm Hp Hnb1 Hnbn Hnbp Hex1 (nonempty_of_mem _ _ Hmemn) (nonempty_of_mem _ _ Hmemp) Ha1 Han Hap.
@@ -604,12 +604,12 @@ Section Interval_mul.
       (collecting_binary_forward Z.mul S1 S2).
   Proof.
     move=> Hl1 Hh1 Hl2 Hh2 Hex1 Hex2 Ha1 Ha2.
-    apply: (itv_split_at_zero_alpha l1 h1 S1 Hl1 Hh1 Hex1 Ha1)
+    apply: (itv_split_at_zero_is_alpha l1 h1 S1 Hl1 Hh1 Hex1 Ha1)
       => m p Hm Hp Han Hap HmS HpS.
     have Hmemn : m ∈ {[ z | z ∈ S1 /\ z <= 0 ]} by unfold_set; split.
     have Hmemp : p ∈ {[ z | z ∈ S1 /\ 0 <= z ]} by unfold_set; split.
-    have Hnbn := non_bottom_of_alpha _ _ _ Han Hmemn.
-    have Hnbp := non_bottom_of_alpha _ _ _ Hap Hmemp.
+    have Hnbn := non_bottom_of_is_alpha _ _ _ Han Hmemn.
+    have Hnbp := non_bottom_of_is_alpha _ _ _ Hap Hmemp.
     have Hn := interval_mul_neg_across_closed l1 m l2 h2
                  {[ z | z ∈ S1 /\ z <= 0 ]} S2
                  Hm Hnbn Hl2 Hh2 (nonempty_of_mem _ _ Hmemn) Hex2 Han Ha2.
@@ -853,9 +853,9 @@ Section Interval_mul.
     apply: (itv_is_alpha_nonempty_witness i2 S2 Ha2) => Hex2.
     apply: (itv_is_alpha_nonempty_witness i1 S1 Ha1) => Hex1.
     have Hnb2 : non_bottom i2
-      by move: Hex2 => [c Hc]; exact: non_bottom_of_alpha Ha2 Hc.
+      by move: Hex2 => [c Hc]; exact: non_bottom_of_is_alpha Ha2 Hc.
     have Hnb1 : non_bottom i1
-      by move: Hex1 => [c Hc]; exact: non_bottom_of_alpha Ha1 Hc.
+      by move: Hex1 => [c Hc]; exact: non_bottom_of_is_alpha Ha1 Hc.
     rewrite -(interval_mul_math_eq i2 i1 Hnb1 Hnb2).
     apply: (interval_mul_math_alpha_complete i2 i1 S2 S1); assumption.
   Qed.

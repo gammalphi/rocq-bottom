@@ -798,7 +798,7 @@ End Lor_nonneg.
 
 Section Interval_lor_free.
 
-  Lemma interval_lor_free_alpha (B D : Z) : 0 <= B -> 0 <= D ->
+  Lemma interval_lor_free_is_alpha (B D : Z) : 0 <= B -> 0 <= D ->
     IsAlpha (A:=itv)
       (WithTop.NotTop 0, WithTop.NotTop (max_lor_free B D))
       (collecting_binary_forward Z.lor
@@ -2212,7 +2212,7 @@ End Min_from_max.
 
     The payoff. Both extrema are attained and bracket the image, so
     [is_alpha_itv_attained] closes it in one step, exactly as
-    [interval_lor_free_alpha] did for its special case. Everything abstract is
+    [interval_lor_free_is_alpha] did for its special case. Everything abstract is
     that single [apply:]; the rest is the four arithmetic results.
 
     Recall from [Lor_notions] that [IsAlpha] is the strongest notion available
@@ -2221,7 +2221,7 @@ End Min_from_max.
 
 Section Interval_bitwise_nonneg.
 
-  Lemma interval_lor_nonneg_alpha (n a b c d : Z) :
+  Lemma interval_lor_nonneg_is_alpha (n a b c d : Z) :
     0 <= n -> 0 <= a <= b -> b < 2^n -> 0 <= c <= d -> d < 2^n ->
     IsAlpha (A:=itv)
       (WithTop.NotTop (min_lor_z n a b c d), WithTop.NotTop (max_lor a b c d))
@@ -2485,7 +2485,7 @@ Section Covers.
   Definition covers (lo hi : Z) (S : ℘ Z) : Prop :=
     lo ∈ S /\ hi ∈ S /\ (forall z, z ∈ S -> lo <= z <= hi).
 
-  Lemma covers_alpha (lo hi : Z) (S : ℘ Z) :
+  Lemma covers_is_alpha (lo hi : Z) (S : ℘ Z) :
     covers lo hi S ->
     IsAlpha (A:=itv) (WithTop.NotTop lo, WithTop.NotTop hi) S.
   Proof. move=> [H1 [H2 H3]]. exact: is_alpha_itv_attained. Qed.
@@ -2494,11 +2494,11 @@ Section Covers.
       own component, which is what lets the two be computed apart. *)
   Lemma covers_alpha_lo (lo hi : Z) (S : ℘ Z) :
     covers lo hi S -> IsAlpha (A:=glbtop) (WithTop.NotTop lo) S.
-  Proof. by move=> /covers_alpha /Conjunction.is_alpha_pair_iff []. Qed.
+  Proof. by move=> /covers_is_alpha /Conjunction.is_alpha_pair_iff []. Qed.
 
   Lemma covers_alpha_hi (lo hi : Z) (S : ℘ Z) :
     covers lo hi S -> IsAlpha (A:=lubtop) (WithTop.NotTop hi) S.
-  Proof. by move=> /covers_alpha /Conjunction.is_alpha_pair_iff []. Qed.
+  Proof. by move=> /covers_is_alpha /Conjunction.is_alpha_pair_iff []. Qed.
 
   Lemma covers_equiv (lo hi : Z) (S S' : ℘ Z) :
     S ⊆⊇ S' -> covers lo hi S -> covers lo hi S'.
@@ -3022,7 +3022,7 @@ End Lor_absorb.
     bound that is best for the truncated image is best for the whole. It is
     not about [Z.lor] either: [lubtop_cofinal] / [glbtop_cofinal] are in
     [ZIntervalTheory.v], instantiating [BoundAbstraction]'s
-    [LUBUnbounded.cofinal_above_same_alpha] / [GLBUnbounded.cofinal_below_same_alpha]. *)
+    [LUBUnbounded.cofinal_above_same_is_alpha] / [GLBUnbounded.cofinal_below_same_is_alpha]. *)
 
 (** * Reading the boundedness flags back off the intervals.
 
@@ -3648,7 +3648,7 @@ Section Interval_lor.
       unbounded (via [glbtop_top_of_unbounded] / [lubtop_top_of_unbounded]),
       otherwise the finite answer computed on the truncation and carried back
       by [glbtop_cofinal] / [lubtop_cofinal]. *)
-  Theorem interval_lor_alpha (i2 i1 : interval) :
+  Theorem interval_lor_is_alpha (i2 i1 : interval) :
     non_bottom i2 -> non_bottom i1 ->
     IsAlpha (A:=itv) (interval_lor i2 i1)
       (collecting_binary_forward Z.lor (γ[itv] i2) (γ[itv] i1)).
@@ -3703,7 +3703,7 @@ Section Interval_lor.
       (collecting_binary_forward Z.lor (γ[itv] i2) (γ[itv] i1)).
   Proof.
     move=> Hnb2 Hnb1.
-    apply: is_alpha_is_best_abstraction. exact: interval_lor_alpha.
+    apply: is_alpha_is_best_abstraction. exact: interval_lor_is_alpha.
   Qed.
 
   (** Soundness on the raw carrier, unconditionally: the two concrete
@@ -3777,7 +3777,7 @@ Section Interval_land.
       by rewrite -lnot_land Hz Zlnot_involutive.
   Qed.
 
-  Theorem interval_land_alpha (i2 i1 : interval) :
+  Theorem interval_land_is_alpha (i2 i1 : interval) :
     non_bottom i2 -> non_bottom i1 ->
     IsAlpha (A:=itv) (interval_land i2 i1)
       (collecting_binary_forward Z.land (γ[itv] i2) (γ[itv] i1)).
@@ -3788,7 +3788,7 @@ Section Interval_land.
     rewrite /interval_land.
     apply/is_alpha_lnot_iff. rewrite interval_lnot_involutive.
     apply: (is_alpha_set_equiv _ _ _ (collecting_land_lnot i2 i1)).
-    exact: interval_lor_alpha.
+    exact: interval_lor_is_alpha.
   Qed.
 
   Theorem interval_land_best (i2 i1 : interval) :
@@ -3797,7 +3797,7 @@ Section Interval_land.
       (collecting_binary_forward Z.land (γ[itv] i2) (γ[itv] i1)).
   Proof.
     move=> Hnb2 Hnb1.
-    apply: is_alpha_is_best_abstraction. exact: interval_land_alpha.
+    apply: is_alpha_is_best_abstraction. exact: interval_land_is_alpha.
   Qed.
 
   Lemma interval_land_sound :
@@ -4629,7 +4629,7 @@ Section Min_lxor.
 
   (** The payoff at the abstraction level: both extremes are attained and they
       bracket the image, which is exactly [is_alpha_itv_attained]. *)
-  Lemma interval_lxor_nonneg_alpha (n a b c d : Z) :
+  Lemma interval_lxor_nonneg_is_alpha (n a b c d : Z) :
     0 <= n -> 0 <= a <= b -> b < 2^n -> 0 <= c <= d -> d < 2^n ->
     IsAlpha (A:=itv)
       (WithTop.NotTop (min_lxor_z n a b c d), WithTop.NotTop (max_lxor a b c d))
@@ -4739,7 +4739,7 @@ Section Signed_lxor.
       rewrite ?Z.lxor_0_l ?Z.lxor_0_r ?Z.lxor_nilpotent; lia.
   Qed.
 
-  (** One quadrant: encode, use [interval_lxor_nonneg_alpha], decode. *)
+  (** One quadrant: encode, use [interval_lxor_nonneg_is_alpha], decode. *)
   Lemma covers_lxor_quadrant (W : nat) (a b c d : Z) :
     (0 < W)%nat -> - pow2_nat (W - 1) <= a <= b -> b < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= c <= d -> d < pow2_nat (W - 1) ->
@@ -5403,7 +5403,7 @@ End Lxor_cofinal.
 
 Section Interval_lxor.
 
-  Theorem interval_lxor_alpha (i2 i1 : interval) :
+  Theorem interval_lxor_is_alpha (i2 i1 : interval) :
     non_bottom i2 -> non_bottom i1 ->
     IsAlpha (A:=itv) (interval_lxor i2 i1)
       (collecting_binary_forward Z.lxor (γ[itv] i2) (γ[itv] i1)).
@@ -5456,7 +5456,7 @@ Section Interval_lxor.
       (collecting_binary_forward Z.lxor (γ[itv] i2) (γ[itv] i1)).
   Proof.
     move=> Hnb2 Hnb1.
-    apply: is_alpha_is_best_abstraction. exact: interval_lxor_alpha.
+    apply: is_alpha_is_best_abstraction. exact: interval_lxor_is_alpha.
   Qed.
 
   Lemma interval_lxor_sound :
