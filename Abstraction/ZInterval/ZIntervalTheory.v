@@ -79,7 +79,31 @@ End AD.
    careful to use functions from/to intervals/nb_intervals for
    functions to be extracted (and not the coercion from itv/nb_itv);
    otherwise, the extraction is messy. *)
-Definition itv : abstract_lattice Z := IntervalUnbounded.al Z_CL.
+Definition definitional_itv : abstract_lattice Z := IntervalUnbounded.al Z_CL.
+
+(** The generic lattice's join and meet agree pointwise with the extracted
+    [ZInterval.join] / [ZInterval.meet], but are not convertible to them. *)
+#[local] Lemma definitional_itv_join_eq (i1 i2 : interval) :
+  ZInterval.join i1 i2 = i1 ⊔[definitional_itv] i2.
+Proof. by move: i1 i2 => [[|l1] [|h1]] [[|l2] [|h2]]. Qed.
+
+#[local] Instance itv_laws :
+  @abstract_join_semilattice_laws Z definitional_itv ZInterval.join
+    (ajsl_equiv definitional_itv).
+Proof.
+  split.
+  - exact: ajsl_ad_laws.
+  - exact: ajsl_equiv_compat.
+  - move=> a1 a2; rewrite definitional_itv_join_eq; exact: ajsl_join_compat_l.
+  - move=> a1 a2; rewrite definitional_itv_join_eq; exact: ajsl_join_compat_r.
+Qed.
+
+(** [definitional_itv]'s abstract domain, with the extracted join and meet as
+    its operations: [⊔[itv]] is [ZInterval.join] by conversion, and γ, ⊑ and
+    every α-notion stay those of [definitional_itv]. *)
+Definition itv : abstract_lattice Z :=
+  BuildAbstractLattice definitional_itv ZInterval.join ZInterval.meet
+    (ajsl_equiv definitional_itv) itv_laws.
 
 (** Intervals are convex: [γ[itv] i] contains every point lying between
     two of its members. Specialisation of [IntervalUnbounded.convex]. *)
@@ -419,8 +443,12 @@ Proof.
 Qed.
 
 
-Global Instance itv_join_is_lub : JoinIsLUB itv :=
-  IntervalUnbounded.IntervalUnbounded_JoinIsLUB Z_CL.
+Global Instance itv_join_is_lub : JoinIsLUB itv.
+Proof.
+  move=> a1 a2 c H1 H2.
+  have -> : a1 ⊔[itv] a2 = a1 ⊔[definitional_itv] a2 := definitional_itv_join_eq a1 a2.
+  exact: (IntervalUnbounded.IntervalUnbounded_JoinIsLUB Z_CL).
+Qed.
 
 (** ** Meet.
 
