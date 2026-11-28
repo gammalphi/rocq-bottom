@@ -1442,59 +1442,6 @@ Qed.
     [kb_add (α S1) (α S2)] leaves bit 5 unknown: e.g. [16] remains in its
     concretization. *)
 
-(** *** Generic small lemmas *)
-
-(** Bits at positions [i ≥ n] of a small nonnegative constant are 0. *)
-Lemma testbit_small (v : Z) (n i : nat) :
-  0 <= v -> Z.log2 v < Z.of_nat n -> (n <= i)%nat ->
-  testbit v i = false.
-Proof.
-  move=> H0 Hlog Hle. rewrite /testbit. apply Z.bits_above_log2 => //.
-  apply: (Z.lt_le_trans _ (Z.of_nat n)) => //. lia.
-Qed.
-
-(** The three shapes of a per-bit exactness obligation over a set [S]:
-    the bit is 0 throughout [S], 1 throughout [S], or attains both. *)
-
-Lemma perbit_false (S : ℘ Z) (i : nat) (w : Z) :
-  w ∈ S ->
-  (forall v, v ∈ S -> testbit v i = false) ->
-  ExactlyRepresents (A := qv_abs) QFalse
-    (collecting_forward (fun v => testbit v i) S).
-Proof.
-  move=> Hw Hall. split.
-  - move=> b. unfold_set. move=> ->.
-    exists w. split; [exact: Hw | exact: (Hall w Hw)].
-  - move=> b. unfold_set. move=> [v [Hv Heq]].
-    rewrite -Heq. exact: (Hall v Hv).
-Qed.
-
-Lemma perbit_true (S : ℘ Z) (i : nat) (w : Z) :
-  w ∈ S ->
-  (forall v, v ∈ S -> testbit v i = true) ->
-  ExactlyRepresents (A := qv_abs) QTrue
-    (collecting_forward (fun v => testbit v i) S).
-Proof.
-  move=> Hw Hall. split.
-  - move=> b. unfold_set. move=> ->.
-    exists w. split; [exact: Hw | exact: (Hall w Hw)].
-  - move=> b. unfold_set. move=> [v [Hv Heq]].
-    rewrite -Heq. exact: (Hall v Hv).
-Qed.
-
-Lemma perbit_top (S : ℘ Z) (i : nat) (w0 w1 : Z) :
-  w0 ∈ S -> testbit w0 i = false ->
-  w1 ∈ S -> testbit w1 i = true ->
-  ExactlyRepresents (A := qv_abs) QTop
-    (collecting_forward (fun v => testbit v i) S).
-Proof.
-  move=> Hw0 Hb0 Hw1 Hb1. split.
-  - move=> b. unfold_set. move=> _. case: b.
-    + exists w1. by split.
-    + exists w0. by split.
-  - move=> b. by unfold_set.
-Qed.
-
 (** *** The witness operands and their [IsAlpha] proofs *)
 
 (** [S1 = {16, 20, 32, 36}]: bits 2, 4, 5 vary, all other bits are 0. *)
@@ -1511,85 +1458,28 @@ Definition kb_a1 : must0_must1 := {| must0 := 52; must1 := 0 |}.
 (** α(S2): bit 4 forced to 1, bit 0 unknown. Here γ(kb_a2) = S2. *)
 Definition kb_a2 : must0_must1 := {| must0 := 17; must1 := 16 |}.
 
-Lemma kb_a1_nb : kb_non_bottom kb_a1.
-Proof.
-  move=> i. rewrite /kb_testbit /= ?testbit_0.
-  by case: (testbit 52 i).
-Qed.
-
-Lemma kb_a2_nb : kb_non_bottom kb_a2.
-Proof.
-  move=> i. rewrite /kb_testbit /=.
-  case: i => [|[|[|[|[|i]]]]] => //=.
-  have -> : testbit 17 (S (S (S (S (S i))))) = false
-    by apply: (testbit_small _ 5) => //; lia.
-  have -> : testbit 16 (S (S (S (S (S i))))) = false
-    by apply: (testbit_small _ 5) => //; lia.
-  by [].
-Qed.
-
 Lemma kb_a1_alpha : IsAlpha (A := kb_ad) kb_a1 set1.
 Proof.
-  apply (kb_is_alpha_of_perbit (exist _ kb_a1 kb_a1_nb)) => i /=.
   have Hmem : forall x, x = 16 \/ x = 20 \/ x = 32 \/ x = 36 -> x ∈ set1.
   { move=> x Hx. by unfold_set. }
-  case: i => [|[|[|[|[|[|i]]]]]].
-  - (* bit 0: 0 throughout *)
-    apply: (perbit_false _ _ 16); first by apply Hmem; tauto.
-    move=> v. unfold_set. by move=> [->|[->|[->|->]]].
-  - (* bit 1: 0 throughout *)
-    apply: (perbit_false _ _ 16); first by apply Hmem; tauto.
-    move=> v. unfold_set. by move=> [->|[->|[->|->]]].
-  - (* bit 2: 0 on 16, 1 on 20 *)
-    by apply: (perbit_top _ _ 16 20) => //; apply Hmem; tauto.
-  - (* bit 3: 0 throughout *)
-    apply: (perbit_false _ _ 16); first by apply Hmem; tauto.
-    move=> v. unfold_set. by move=> [->|[->|[->|->]]].
-  - (* bit 4: 1 on 16, 0 on 32 *)
-    by apply: (perbit_top _ _ 32 16) => //; apply Hmem; tauto.
-  - (* bit 5: 0 on 16, 1 on 32 *)
-    by apply: (perbit_top _ _ 16 32) => //; apply Hmem; tauto.
-  - (* bits ≥ 6: 0 throughout *)
-    have Hb52 : testbit 52 (S (S (S (S (S (S i)))))) = false
-      by apply: (testbit_small _ 6) => //; lia.
-    have -> : kb_testbit kb_a1 (S (S (S (S (S (S i)))))) = QFalse
-      by rewrite /kb_testbit /= Hb52 ?testbit_0.
-    apply: (perbit_false _ _ 16); first by apply Hmem; tauto.
-    move=> v. unfold_set.
-    by move=> [->|[->|[->|->]]]; apply: (testbit_small _ 6) => //; lia.
+  apply: (kb_is_alpha_of_free_bits _ _ 16); first by apply Hmem; tauto.
+  - move=> v. unfold_set => -[->|[->|[->|->]]]; apply/kb_gammaP; by vm_compute.
+  - move=> j Hj. have := kb_free_bit_lt kb_a1 6 j ltac:(simpl; lia) Hj.
+    case: j Hj => [|[|[|[|[|[|j]]]]]] Hj Hlt; try lia; try by vm_compute in Hj.
+    + by apply: (bit_takes_both_differ _ _ 16 20) => //; apply Hmem; tauto.
+    + by apply: (bit_takes_both_differ _ _ 16 32) => //; apply Hmem; tauto.
+    + by apply: (bit_takes_both_differ _ _ 16 32) => //; apply Hmem; tauto.
 Qed.
 
 Lemma kb_a2_alpha : IsAlpha (A := kb_ad) kb_a2 set2.
 Proof.
-  apply (kb_is_alpha_of_perbit (exist _ kb_a2 kb_a2_nb)) => i /=.
   have Hmem : forall x, x = 16 \/ x = 17 -> x ∈ set2.
   { move=> x Hx. by unfold_set. }
-  case: i => [|[|[|[|[|i]]]]].
-  - (* bit 0: 0 on 16, 1 on 17 *)
-    by apply: (perbit_top _ _ 16 17) => //; apply Hmem; tauto.
-  - (* bit 1: 0 throughout *)
-    apply: (perbit_false _ _ 16); first by apply Hmem; tauto.
-    move=> v. unfold_set. by move=> [->|->].
-  - (* bit 2: 0 throughout *)
-    apply: (perbit_false _ _ 16); first by apply Hmem; tauto.
-    move=> v. unfold_set. by move=> [->|->].
-  - (* bit 3: 0 throughout *)
-    apply: (perbit_false _ _ 16); first by apply Hmem; tauto.
-    move=> v. unfold_set. by move=> [->|->].
-  - (* bit 4: 1 throughout *)
-    apply: (perbit_true _ _ 16); first by apply Hmem; tauto.
-    move=> v. unfold_set. by move=> [->|->].
-  - (* bits ≥ 5: 0 throughout *)
-    have Hb17 : testbit 17 (S (S (S (S (S i))))) = false
-      by apply: (testbit_small _ 5) => //; lia.
-    have -> : kb_testbit kb_a2 (S (S (S (S (S i))))) = QFalse.
-    { rewrite /kb_testbit /= Hb17.
-      have -> : testbit 16 (S (S (S (S (S i))))) = false
-        by apply: (testbit_small _ 5) => //; lia.
-      by []. }
-    apply: (perbit_false _ _ 16); first by apply Hmem; tauto.
-    move=> v. unfold_set.
-    by move=> [->|->]; apply: (testbit_small _ 5) => //; lia.
+  apply: (kb_is_alpha_of_free_bits _ _ 16); first by apply Hmem; tauto.
+  - move=> v. unfold_set => -[->|->]; apply/kb_gammaP; by vm_compute.
+  - move=> j Hj. have := kb_free_bit_lt kb_a2 5 j ltac:(simpl; lia) Hj.
+    case: j Hj => [|[|[|[|[|j]]]]] Hj Hlt; try lia; try by vm_compute in Hj.
+    by apply: (bit_takes_both_differ _ _ 16 17) => //; apply Hmem; tauto.
 Qed.
 
 (** *** The refutation *)
@@ -1609,7 +1499,7 @@ Proof.
   { move: Hx. rewrite /set1 /set2. by unfold_set. }
   subst x.
   case: Hp => [->|[->|[->|->]]]; case: Hq => [->|->];
-    apply: kb_gamma_of_land_lor; by vm_compute.
+    apply/kb_gammaP; by vm_compute.
 Qed.
 
 Lemma kb_add_a1_a2_compute :
@@ -1630,7 +1520,7 @@ Proof.
   { apply (proj1 (Halpha kb_sum_best)). exact: sum_in_best. }
   have H16 : 16 ∈ γ[kb_abs] (kb_add kb_a1 kb_a2).
   { rewrite kb_add_a1_a2_compute.
-    apply: kb_gamma_of_land_lor; by vm_compute. }
+    apply/kb_gammaP; by vm_compute. }
   have H16' : 16 ∈ γ[kb_abs] kb_sum_best.
   { exact: (kb_sqsubseteq_sound _ _ Hle _ H16). }
   move/kb_gamma_impl/(_ 5%nat): H16' => [_ H1].
