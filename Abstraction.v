@@ -14,7 +14,7 @@ Set Primitive Projections.
 
 From Stdlib Require Export Setoid.
 From Stdlib Require Export Classes.Morphisms.
-From Stdlib Require Import Utf8.
+From Stdlib Require Import Utf8 List.
 
 (** We use ssreflect for the more predictable proof scripts, good way
     of working with lots of case splits; because it allows unfolding
@@ -1377,6 +1377,26 @@ Proof.
     case: Hor => Hc1; [left | right]; by exists c2, c1.
   - move=> [[c2 [c1 [Hc2 [Hc1 Heq]]]] | [c2 [c1 [Hc2 [Hc1 Heq]]]]];
       exists c2, c1; (repeat split=> //); by [left | right].
+Qed.
+
+(** A union indexed by a list. *)
+Definition list_union {C T : Type} (L : list T) (S : T -> propset C) : propset C :=
+  {[ z | exists u, In u L /\ z ∈ S u ]}.
+
+(** [collecting_binary_forward] distributes over list-indexed unions, pairwise. *)
+Lemma collecting_binary_forward_list_union
+  {C2 C1 C0 T2 T1 : Type} (f : C2 -> C1 -> C0)
+  (L2 : list T2) (S2 : T2 -> propset C2) (L1 : list T1) (S1 : T1 -> propset C1) :
+  collecting_binary_forward f (list_union L2 S2) (list_union L1 S1)
+  ⊆⊇ list_union (list_prod L2 L1)
+       (fun u => collecting_binary_forward f (S2 (fst u)) (S1 (snd u))).
+Proof.
+  unfold_set_equiv => z; rewrite /list_union; unfold_set; split.
+  - move=> [x2 [x1 [[u2 [Hu2 Hx2]] [[u1 [Hu1 Hx1]] Ez]]]].
+    exists (u2, u1). split; first exact: in_prod.
+    by exists x2, x1.
+  - move=> [[u2 u1] [/in_prod_iff [Hu2 Hu1] [x2 [x1 [Hx2 [Hx1 Ez]]]]]].
+    exists x2, x1. split; first by exists u2. split; first by exists u1. exact: Ez.
 Qed.
 
 (** The same splits for [collecting_binary_forward_partial]. The hypothesis is

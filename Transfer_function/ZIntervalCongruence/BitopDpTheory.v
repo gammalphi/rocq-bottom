@@ -36,7 +36,8 @@ Require Import
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardTheory
   Transfer_function.ZIntervalKnownBits.BitwiseForwardTheory
   Transfer_function.ZIntervalKnownBits.BitwiseForwardProductTheory
-  Transfer_function.ZIntervalCongruence.BitopDpOps.
+  Transfer_function.ZIntervalCongruence.BitopDpOps
+  Transfer_function.ZIntervalCongruence.BitopBoxTheory.
 (* Not imported: its names would shadow [ZInterval.BitwiseTheory]'s. *)
 Require Transfer_function.ZIntervalCongruence.BitwiseTheory.
 Module ZicBitwise := Transfer_function.ZIntervalCongruence.BitwiseTheory.
@@ -179,37 +180,6 @@ Proof.
   - by split; unfold_set; simpl; lia.
   - exact: (Hex d Hb' Hkb).
 Qed.
-(** The fragment: a modulus [0] or a power of two. *)
-Definition pow2_fragment (c : zcongruence) : Prop :=
-  let (_, m) := proj1_sig c in m = 0 \/ exists n : nat, m = pow2_nat n.
-
-#[local] Lemma gamma_finE (l h r m : Z) (Hm : 0 <= m) (z : Z) :
-  z ∈ γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), mk_cong r m Hm)
-  <-> (l <= z <= h) /\ (m | z - r).
-Proof.
-  rewrite rawzic_gammaE. cbn [fst snd]. rewrite cong_gammaE. split.
-  - move=> [Hi Hc]. split; last exact: Hc.
-    split; [exact: gamma_itv_low Hi | exact: gamma_itv_high Hi].
-  - move=> [[Hl Hh] Hc]. split; last exact: Hc. by split; unfold_set; simpl; lia.
-Qed.
-
-(** [raw]'s interval is best on reduced finite operands of the fragment
-    whose valuations agree: [raw_itv_best_unneeded] for [lor_raw] and
-    [lxor_raw], [land_raw_itv_best_unneeded] for [land_raw]. *)
-Definition raw_best_unneeded (opZ : Z -> Z -> Z)
-    (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t) : Prop :=
-  forall (l2 h2 r2 m2 : Z) (Hm2 : 0 <= m2) (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1),
-  l2 <= h2 -> (m2 | l2 - r2) -> (m2 | h2 - r2) ->
-  l1 <= h1 -> (m1 | l1 - r1) -> (m1 | h1 - r1) ->
-  pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
-  zic_dp_valuations_differ (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) = false ->
-  BestAbstraction (A:=itv)
-    (fst (raw ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
-              ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)))
-    (collecting_binary_forward opZ
-       (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
-       (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
-
 (** * One cell.
 
     Everything a cell asks of a piece: it fits the window, it is inhabited,
@@ -274,7 +244,7 @@ Lemma zic_piece_cong_gamma (r m : Z) (Hm : 0 <= m) (p : Z * Z) :
 Proof.
   move=> Hd. rewrite /zic_piece_cong. case: Z.eqb_spec => E; last reflexivity.
   apply/propset_equiv_iff => z.
-  rewrite /zic_piece_gamma /ZCongruence.singleton !gamma_finE.
+  rewrite /zic_piece_gamma /ZCongruence.singleton !rawzic_gamma_finE.
   split=> -[Hb _]; split=> //; have -> : z = fst p by lia.
   - exact: Hd.
   - rewrite Z.sub_diag. exact: Z.divide_0_r.
@@ -860,7 +830,7 @@ Qed.
   γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), mk_cong r (pow2_nat k) (pow2_nat_nonneg k))
   ⊆⊇ γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), mk_cong r m Hm).
 Proof.
-  move=> Hlh Hl Hh Hm'. apply/propset_equiv_iff => z. rewrite !gamma_finE.
+  move=> Hlh Hl Hh Hm'. apply/propset_equiv_iff => z. rewrite !rawzic_gamma_finE.
   case: Hm' => E.
   - subst m. have El : l - r = 0 by apply: Z.divide_0_l.
     have Eh : h - r = 0 by apply: Z.divide_0_l.
@@ -956,19 +926,19 @@ Proof.
   apply: (best_abstraction_equiv _ _ _ (best_abstraction_lnot _ _ Hlor)).
   apply/propset_equiv_iff => z. split.
   - move=> [x2 [x1 [Hx2 [Hx1 Ez]]]].
-    move/gamma_finE: Hx2 => [Hb2 Hd2]. move/gamma_finE: Hx1 => [Hb1 Hd1].
+    move/rawzic_gamma_finE: Hx2 => [Hb2 Hd2]. move/rawzic_gamma_finE: Hx1 => [Hb1 Hd1].
     exists (Z.lnot x2), (Z.lnot x1). split; [|split].
-    + apply/gamma_finE. split; first by rewrite Zlnot_alt; rewrite !Zlnot_alt in Hb2; lia.
+    + apply/rawzic_gamma_finE. split; first by rewrite Zlnot_alt; rewrite !Zlnot_alt in Hb2; lia.
       have := Hneg _ _ _ Hd2. by rewrite !Zlnot_involutive.
-    + apply/gamma_finE. split; first by rewrite Zlnot_alt; rewrite !Zlnot_alt in Hb1; lia.
+    + apply/rawzic_gamma_finE. split; first by rewrite Zlnot_alt; rewrite !Zlnot_alt in Hb1; lia.
       have := Hneg _ _ _ Hd1. by rewrite !Zlnot_involutive.
     + by rewrite -lnot_lor Ez Zlnot_involutive.
   - move=> [y2 [y1 [Hy2 [Hy1 Ez]]]].
-    move/gamma_finE: Hy2 => [Hb2 Hd2]. move/gamma_finE: Hy1 => [Hb1 Hd1].
+    move/rawzic_gamma_finE: Hy2 => [Hb2 Hd2]. move/rawzic_gamma_finE: Hy1 => [Hb1 Hd1].
     exists (Z.lnot y2), (Z.lnot y1). split; [|split].
-    + apply/gamma_finE. split; first by rewrite !Zlnot_alt; lia.
+    + apply/rawzic_gamma_finE. split; first by rewrite !Zlnot_alt; lia.
       exact: Hneg.
-    + apply/gamma_finE. split; first by rewrite !Zlnot_alt; lia.
+    + apply/rawzic_gamma_finE. split; first by rewrite !Zlnot_alt; lia.
       exact: Hneg.
     + by rewrite -lnot_land Ez.
 Qed.

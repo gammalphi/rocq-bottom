@@ -42,12 +42,13 @@
 
     Not in the extraction closure: no root in [extract.v] reaches it. *)
 
-From Stdlib Require Import ZArith Bool Lia.
+From Stdlib Require Import ZArith Bool Lia List.
+Import ListNotations.
 Require Import
   base Primitives Split AbstractLattice
   AbstractionCombination BoundAbstraction
   ZInterval KnownBits ZCongruence ZCongruenceKnownBits
-  ZIntervalCongruence
+  ZIntervalCongruence ZTheory
   Transfer_function.ZInterval.BitwiseOps
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps.
@@ -95,6 +96,76 @@ Definition zic_dp_valuations_differ (c2 c1 : zcongruence) : bool :=
     one, and against it [raw] needs no scan. *)
 Definition zic_piece_cong (c : zcongruence) (p : Z * Z) : zcongruence :=
   if Z.eqb (fst p) (snd p) then ZCongruence.singleton (fst p) else c.
+
+(** * The boxes.
+
+    An operand whose class fixes its low [K] bits is [2^K·h + t] for [h] in an
+    interval. An operand with fewer known bits, cut at bit [K], is at most
+    three *boxes* [2^K·h + l] in which [h] and [l] range independently: the
+    first high part, the middle ones, the last. A digitwise operation acts on
+    the two halves separately, so on a pair of boxes it is [raw] on the high
+    parts (modulus [1]) and [raw] on the low parts (one of them a singleton):
+    both pairs [raw] answers best, with no scan. *)
+
+(** The 2-adic valuation of the modulus; [0] for a singleton, which
+    [zic_cut] keeps whole. *)
+Definition zic_val (c : zcongruence) : nat :=
+  match Sumbool.sumbool_of_bool (Z.eqb (snd (`c)) 0) with
+  | left _ => O
+  | right Hnz => trailing_zeros_nonzero (snd (`c)) (proj1 (Z.eqb_neq _ _) Hnz)
+  end.
+
+(** A box: the high part's interval, and the low part as a pair. *)
+Definition zic_box : Type := interval * ZIntervalCongruence.t.
+
+(** A piece cut at bit [K]. A singleton, or a class with at least [K] known
+    bits, is one box with a constant low part. Otherwise the low parts are the
+    class's members below [2^K], from [bot] to [top]. *)
+Definition zic_cut (K : nat) (c : zcongruence) (p : Z * Z) : list zic_box :=
+  let lh := shiftr_nat (fst p) K in
+  let hh := shiftr_nat (snd p) K in
+  let ll := Z.land (fst p) (ones_nat K) in
+  let hl := Z.land (snd p) (ones_nat K) in
+  if Z.eqb (snd (`c)) 0 || Nat.leb K (zic_val c) then
+    [((WithTop.NotTop lh, WithTop.NotTop hh),
+      ((WithTop.NotTop ll, WithTop.NotTop ll), ZCongruence.singleton ll))]
+  else
+    let k := zic_val c in
+    let bot := Z.land (fst p) (ones_nat k) in
+    let top := bot + (pow2_nat K - pow2_nat k) in
+    let cls := mk_cong bot (pow2_nat k) (pow2_nat_nonneg k) in
+    let box hlo hhi llo lhi : zic_box :=
+      ((WithTop.NotTop hlo, WithTop.NotTop hhi),
+       ((WithTop.NotTop llo, WithTop.NotTop lhi), cls)) in
+    if Z.eqb lh hh then [box lh hh ll hl]
+    else box lh lh ll top :: box hh hh bot hl
+         :: (if Z.succ lh <? hh then [box (Z.succ lh) (Z.pred hh) bot top] else nil).
+
+(** [raw] on the two halves, recombined: [h ↦ 2^K·h + l] is monotone in
+    both arguments, so the bounds combine bound by bound. *)
+Definition zic_box_pair
+    (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+    (K : nat) (b2 b1 : zic_box) : interval :=
+  let ih := fst (raw (fst b2, top_cong) (fst b1, top_cong)) in
+  let il := fst (raw (snd b2) (snd b1)) in
+  let f h l := pow2_nat K * h + l in
+  (WithTop.lift2 f (fst ih) (fst il), WithTop.lift2 f (snd ih) (snd il)).
+
+(** A non-empty join: [itv] has no best abstraction of [∅], so the fold
+    starts from an element, not from [bottom]. *)
+Fixpoint zic_join_list (x : interval) (xs : list interval) : interval :=
+  match xs with
+  | nil => x
+  | y :: ys => ZInterval.join x (zic_join_list y ys)
+  end.
+
+Definition zic_box_cell
+    (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+    (K : nat) (bs2 bs1 : list zic_box) : interval :=
+  match map (fun b => zic_box_pair raw K (fst b) (snd b)) (list_prod bs2 bs1) with
+  | nil => ZInterval.bottom
+  | x :: xs => zic_join_list x xs
+  end.
 
 (** One cell of the quadrant grid: [raw] on the two pieces where the scan
     cannot beat it, the scan otherwise.

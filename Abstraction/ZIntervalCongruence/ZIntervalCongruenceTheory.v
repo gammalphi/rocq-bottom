@@ -775,6 +775,17 @@ Lemma rawzic_gammaE (a : rawzic) (c : Z) :
   c ∈ γ[rawzic] a <-> c ∈ γ[itv] (fst a) /\ c ∈ γ[cong_ad] (snd a).
 Proof. case: a => ia ca. exact: (Conjunction.gammaE itv cong_ajsl c ia ca). Qed.
 
+(** Membership of an explicit finite pair, in the plain vocabulary. *)
+Lemma rawzic_gamma_finE (l h r m : Z) (Hm : 0 <= m) (z : Z) :
+  z ∈ γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), ZCongruence.mk_cong r m Hm)
+  <-> (l <= z <= h) /\ (m | z - r).
+Proof.
+  rewrite rawzic_gammaE. cbn [fst snd]. rewrite ZCongruenceTheory.cong_gammaE. split.
+  - move=> [Hi Hc]. split; last exact: Hc.
+    split; [exact: gamma_itv_low Hi | exact: gamma_itv_high Hi].
+  - move=> [[Hl Hh] Hc]. split; last exact: Hc. by split; unfold_set; simpl; lia.
+Qed.
+
 Lemma gamma_fst_itv (a : rawzic) (c : Z) :
   c ∈ γ[rawzic] a -> c ∈ γ[itv] (fst a).
 Proof. by move/rawzic_gammaE => [Hi _]. Qed.

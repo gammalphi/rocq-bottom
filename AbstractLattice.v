@@ -1,5 +1,6 @@
 Require Import Abstraction.
 Require Import ssreflect.
+From Stdlib Require Import List.
 
 (** * AbstractLattice: Abstractions with join semilattice and lattice operations. *)
 
@@ -265,6 +266,40 @@ Proof.
   move=> [Hsub Hsup] Ha Hb.
   apply: (is_alpha_set_equiv _ (S_a ∪ S_b) S _ (is_alpha_join _ _ _ _ _ Ha Hb)).
   by split.
+Qed.
+
+(** The join of a non-empty list. Non-empty because a domain need not have
+    a best abstraction of [∅] ([itv] has none), so the fold starts from an
+    element, not from a bottom. *)
+Fixpoint fold_join {A : Type} (join : A -> A -> A) (x : A) (xs : list A) : A :=
+  match xs with
+  | nil => x
+  | y :: ys => join x (fold_join join y ys)
+  end.
+
+(** [is_alpha_join_split] for a list of pieces. [join] is a function equal to
+    the lattice's, so a computational join can be used as it is. *)
+Lemma is_alpha_fold_join {C} (AJSL: abstract_join_semilattice C) `{!JoinIsLUB AJSL}
+  (join : AJSL -> AJSL -> AJSL) {T : Type} (a : T -> AJSL) (S : T -> propset C)
+  (t : T) (ts : list T) :
+  (forall x y, join x y = x ⊔[ AJSL] y) ->
+  (forall u, In u (t :: ts) -> IsAlpha (A:=AJSL) (a u) (S u)) ->
+  IsAlpha (A:=AJSL) (fold_join join (a t) (map a ts)) (list_union (t :: ts) S).
+Proof.
+  move=> Hj. elim: ts t => [|t' ts IH] t H /=.
+  - apply: (is_alpha_set_equiv _ _ _ _ (H t (or_introl eq_refl))).
+    unfold_set_equiv => z; rewrite /list_union; unfold_set; split.
+    + move=> Hz. exists t. by split; first left.
+    + by move=> [u [[<- | []] Hu]].
+  - rewrite Hj.
+    apply: (is_alpha_join_split AJSL (a t) (fold_join join (a t') (map a ts))
+              _ (S t) (list_union (t' :: ts) S)).
+    + unfold_set_equiv => z; rewrite /list_union; unfold_set; split.
+      * move=> [u [[<- | Hu] Hz]]; [left | right] => //. by exists u.
+      * move=> [Hz | [u [Hu Hz]]]; first by exists t; split; first left.
+        exists u. by split; first right.
+    + exact: (H t (or_introl eq_refl)).
+    + apply: IH => u Hu. apply: H. by right.
 Qed.
 
 (** A corollary is that the result of join is maximally reduced: apply
