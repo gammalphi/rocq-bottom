@@ -2,8 +2,7 @@
     interval x known-bits product, as a digit DP.
 
     The executable core; its optimality is [BitwiseForwardProductTheory.v].
-    Extracted 1:1, so nothing here goes through the [abstraction] coercion —
-    [ZIntervalKnownBits.top] is the carrier-level [⊤], not [rawzikb]'s. *)
+    Extracted 1:1, so nothing here goes through the [abstraction] coercion. *)
 
 From Stdlib Require Import ZArith.
 Require Import AbstractionCombination Split
@@ -20,13 +19,14 @@ Open Scope Z_scope.
     [must0]'s word and its [mst] is [must1]'s ([digit_ok_gammaE]), so the two
     fields are copied.
 
-    **Total, widening to [⊤] where the DP has nothing to say.** [Z.lor] and
-    friends are total, so the abstract operation is; there is no [option]. A
-    [Top] bound declines — truncating [Top] under a mask needs a cofinality
-    argument that is not proved — and a decline widens to [⊤] rather than reporting failure.
-    [⊤] and not something tighter because an [nbzikb] member must be the best
-    abstraction of its own γ ([zikb_top_maximally_reduced] is what makes [⊤]
-    legal), and there is no [reduce] here to make a merely sound pair legal.
+    **Total; closed form where the DP has nothing to say.** A [Top] bound
+    declines the DP — truncating [Top] under a mask needs a cofinality
+    argument that is not proved — and falls back to [itvop], the closed-form
+    interval operation, paired with [kbop] and passed through [reduce_ne]:
+    an [nbzikb] member must be the best abstraction of its own γ, and the
+    unreduced pair is merely sound. The pair's γ holds the image of the
+    operands', hence is non-empty, which is all [reduce_ne] assumes.
+    Sound there, not best: [interval_lor] is not α-complete.
     On four finite bounds the [None] branch is unreachable, which is why
     [zikb_bitop_dp_is_alpha] needs no side condition about it. *)
 Definition fwin_of_zikb (l2 h2 : Z) (kb2 : must0_must1)
@@ -61,6 +61,7 @@ Definition zikb_cell (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
 (* [Split.split_join], nested twice, is the join over the (at most four)
    sign-uniform quadrants of the operand pair. *)
 Definition zikb_bitop_dp (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
+    (itvop : interval -> interval -> interval)
     (kbop : must0_must1 -> must0_must1 -> must0_must1)
     (a2 a1 : ZIntervalKnownBits.t) : ZIntervalKnownBits.t :=
   let (i2, kb2) := a2 in
@@ -74,9 +75,9 @@ Definition zikb_bitop_dp (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
        split_join ZInterval.join quadrants quadrants
          ZInterval.bottom (zikb_split l2 h2 kb2),
        kbop kb2 kb1)
-  | _, _, _, _ => ZIntervalKnownBits.top
+  | _, _, _, _ => ZIntervalKnownBits.reduce_ne (itvop i2 i1, kbop kb2 kb1)
   end.
 
-Definition zikb_lor  := zikb_bitop_dp Z.lor  orb  kb_lor.
-Definition zikb_land := zikb_bitop_dp Z.land andb kb_land.
-Definition zikb_lxor := zikb_bitop_dp Z.lxor xorb kb_lxor.
+Definition zikb_lor  := zikb_bitop_dp Z.lor  orb  interval_lor  kb_lor.
+Definition zikb_land := zikb_bitop_dp Z.land andb interval_land kb_land.
+Definition zikb_lxor := zikb_bitop_dp Z.lxor xorb interval_lxor kb_lxor.

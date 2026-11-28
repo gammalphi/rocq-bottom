@@ -21,7 +21,8 @@
      ([{lor,land,lxor}_nbzikb_sound]) and best — unconditionally on the pair,
      no exactness hypothesis — on four finite bounds
      ([{lor,land,lxor}_nbzikb_best], and [zikb_{lor,land,lxor}_best] on
-     [rawzikb]). A [Top] bound widens to [⊤]. Not α-complete, and provably so:
+     [rawzikb]). A [Top] bound falls back to the reduced closed-form pair.
+     Not α-complete, and provably so:
      [zikb_{lor,land,lxor}_no_alpha_complete] at the end. *)
 
 From Stdlib Require Import ZArith Lia Bool.
@@ -259,6 +260,7 @@ Qed.
     instantiate it below and nothing in the proof looks at the truth table. *)
 Theorem zikb_bitop_dp_is_alpha
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
+  (itvop : interval -> interval -> interval)
   (kbop : must0_must1 -> must0_must1 -> must0_must1)
   (l2 h2 : Z) (kb2 : must0_must1) (l1 h1 : Z) (kb1 : must0_must1) :
   bitop_agree opZ op -> op false false = false ->
@@ -269,7 +271,7 @@ Theorem zikb_bitop_dp_is_alpha
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l2, WithTop.NotTop h2), kb2) ->
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l1, WithTop.NotTop h1), kb1) ->
   IsAlpha (A:=rawzikb)
-    (zikb_bitop_dp opZ op kbop ((WithTop.NotTop l2, WithTop.NotTop h2), kb2)
+    (zikb_bitop_dp opZ op itvop kbop ((WithTop.NotTop l2, WithTop.NotTop h2), kb2)
                                ((WithTop.NotTop l1, WithTop.NotTop h1), kb1))
     (collecting_binary_forward opZ
        (γ[rawzikb] ((WithTop.NotTop l2, WithTop.NotTop h2), kb2))
@@ -327,6 +329,7 @@ Qed.
 
 Corollary zikb_bitop_dp_best
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
+  (itvop : interval -> interval -> interval)
   (kbop : must0_must1 -> must0_must1 -> must0_must1)
   (l2 h2 : Z) (kb2 : must0_must1) (l1 h1 : Z) (kb1 : must0_must1) :
   bitop_agree opZ op -> op false false = false ->
@@ -337,59 +340,139 @@ Corollary zikb_bitop_dp_best
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l2, WithTop.NotTop h2), kb2) ->
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l1, WithTop.NotTop h1), kb1) ->
   BestAbstraction (A:=rawzikb)
-    (zikb_bitop_dp opZ op kbop ((WithTop.NotTop l2, WithTop.NotTop h2), kb2)
+    (zikb_bitop_dp opZ op itvop kbop ((WithTop.NotTop l2, WithTop.NotTop h2), kb2)
                                ((WithTop.NotTop l1, WithTop.NotTop h1), kb1))
     (collecting_binary_forward opZ
        (γ[rawzikb] ((WithTop.NotTop l2, WithTop.NotTop h2), kb2))
        (γ[rawzikb] ((WithTop.NotTop l1, WithTop.NotTop h1), kb1))).
 Proof.
   move=> Hag Hff Hkba Hmr2 Hmr1. apply: is_alpha_is_best_abstraction.
-  exact: (zikb_bitop_dp_is_alpha opZ op kbop _ _ _ _ _ _ Hag Hff Hkba Hmr2 Hmr1).
+  exact: (zikb_bitop_dp_is_alpha opZ op itvop kbop _ _ _ _ _ _ Hag Hff Hkba Hmr2 Hmr1).
+Qed.
+
+(** * Off the DP: the closed-form pair, reduced.
+
+    Both halves are sound for the image of the operands' γ, so the pair is,
+    and that image is non-empty — what [reduce_ne] assumes. The mask half
+    enters through the α-completeness hypothesis of [zikb_bitop_dp_is_alpha],
+    so the generic statements take one hypothesis on [kbop], not two. *)
+Lemma zikb_bitop_pair_sound
+  (opZ : Z -> Z -> Z) (itvop : interval -> interval -> interval)
+  (kbop : must0_must1 -> must0_must1 -> must0_must1) (a2 a1 : rawzikb) :
+  binary_overapproximation itv itv itv itvop (collecting_binary_forward opZ) ->
+  (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
+     kb_non_bottom k2 -> kb_non_bottom k1 ->
+     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
+     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+  MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
+  Overapproximates (A:=rawzikb) (itvop (fst a2) (fst a1), kbop (snd a2) (snd a1))
+    (collecting_binary_forward opZ (γ[rawzikb] a2) (γ[rawzikb] a1)).
+Proof.
+  move=> Hitv Hkba Hmr2 Hmr1 c Hc.
+  apply/rawzikb_gammaE. split.
+  - apply: (Hitv (fst a2) (fst a1)).
+    case: Hc => c2 [c1 [Hc2 [Hc1 Hc0]]].
+    exists c2, c1. split; [exact: gamma_fst_itv Hc2 | split => //].
+    exact: gamma_fst_itv Hc1.
+  - apply: (is_alpha_overapproximates _ _
+      (Hkba (snd a2) (snd a1) _ _
+         (nb_kb_non_bottom _ Hmr2) (nb_kb_non_bottom _ Hmr1)
+         (proj2 (mr_is_alpha_split _ Hmr2)) (proj2 (mr_is_alpha_split _ Hmr1)))).
+    exact: Hc.
+Qed.
+
+Lemma zikb_bitop_fallback_sound
+  (opZ : Z -> Z -> Z) (itvop : interval -> interval -> interval)
+  (kbop : must0_must1 -> must0_must1 -> must0_must1) (a2 a1 : rawzikb) :
+  binary_overapproximation itv itv itv itvop (collecting_binary_forward opZ) ->
+  (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
+     kb_non_bottom k2 -> kb_non_bottom k1 ->
+     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
+     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+  MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
+  Overapproximates (A:=rawzikb)
+    (ZIntervalKnownBits.reduce_ne (itvop (fst a2) (fst a1), kbop (snd a2) (snd a1)))
+    (collecting_binary_forward opZ (γ[rawzikb] a2) (γ[rawzikb] a1)).
+Proof.
+  move=> Hitv Hkba Hmr2 Hmr1 c Hc.
+  have Hp := zikb_bitop_pair_sound opZ itvop kbop a2 a1 Hitv Hkba Hmr2 Hmr1 c Hc.
+  have Hne : NonEmpty.pred rawzikb
+               (itvop (fst a2) (fst a1), kbop (snd a2) (snd a1)) by exists c.
+  have E := reduce_ne_preserves_gamma _ Hne.
+  exact: (proj2 (proj1 (propset_equiv_iff _ _) E c) Hp).
+Qed.
+
+Lemma zikb_bitop_fallback_maximally_reduced
+  (opZ : Z -> Z -> Z) (itvop : interval -> interval -> interval)
+  (kbop : must0_must1 -> must0_must1 -> must0_must1) (a2 a1 : rawzikb) :
+  binary_overapproximation itv itv itv itvop (collecting_binary_forward opZ) ->
+  (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
+     kb_non_bottom k2 -> kb_non_bottom k1 ->
+     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
+     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+  MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
+  MaximallyReduced (A:=rawzikb)
+    (ZIntervalKnownBits.reduce_ne (itvop (fst a2) (fst a1), kbop (snd a2) (snd a1))).
+Proof.
+  move=> Hitv Hkba Hmr2 Hmr1.
+  (* The operand witnesses are [¬¬]; spend them on the stable [IsAlpha] form. *)
+  apply/is_alpha_iff_best_abstraction.
+  apply: (rawzikb_maximally_reduced_nonempty_witness a2 Hmr2) => -[c2 Hc2].
+  apply: (rawzikb_maximally_reduced_nonempty_witness a1 Hmr1) => -[c1 Hc1].
+  apply/is_alpha_iff_best_abstraction. apply: reduce_ne_maximally_reduced.
+  exists (opZ c2 c1).
+  apply: (zikb_bitop_pair_sound opZ itvop kbop a2 a1 Hitv Hkba Hmr2 Hmr1).
+  by exists c2, c1.
 Qed.
 
 (** Membership in [nbzikb], everywhere. On four finite bounds it falls out of
     the optimality proof ([is_alpha_maximally_reduced] reads it off the
     α-witness — a transfer function owes membership, not reduction); on the
-    declining branches the answer is [⊤], which is maximally reduced outright.
-    No reduction step is performed, and none is defined. *)
+    declining branches [reduce_ne] supplies it. *)
 Corollary zikb_bitop_dp_maximally_reduced
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
+  (itvop : interval -> interval -> interval)
   (kbop : must0_must1 -> must0_must1 -> must0_must1) (a2 a1 : rawzikb) :
   bitop_agree opZ op -> op false false = false ->
+  binary_overapproximation itv itv itv itvop (collecting_binary_forward opZ) ->
   (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
      kb_non_bottom k2 -> kb_non_bottom k1 ->
      IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
      IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
   MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
-  MaximallyReduced (A:=rawzikb) (zikb_bitop_dp opZ op kbop a2 a1).
+  MaximallyReduced (A:=rawzikb) (zikb_bitop_dp opZ op itvop kbop a2 a1).
 Proof.
-  move=> Hag Hff Hkba.
-  case: a2 => [[b2l b2h] kb2]; case: a1 => [[b1l b1h] kb1].
-  case: b2l => [|l2]; case: b2h => [|h2]; case: b1l => [|l1]; case: b1h => [|h1];
-    move=> Hmr2 Hmr1; try exact: zikb_top_maximally_reduced.
-  apply: (is_alpha_maximally_reduced _ _
-    (zikb_bitop_dp_is_alpha opZ op kbop _ _ _ _ _ _ Hag Hff Hkba Hmr2 Hmr1)).
-Qed.
-
-(** Soundness, everywhere. The declining branches concretize to all of [Z]. *)
-Corollary zikb_bitop_dp_sound
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
-  (kbop : must0_must1 -> must0_must1 -> must0_must1) (a2 a1 : rawzikb) :
-  bitop_agree opZ op -> op false false = false ->
-  (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
-     kb_non_bottom k2 -> kb_non_bottom k1 ->
-     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
-     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
-  MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
-  Overapproximates (A:=rawzikb) (zikb_bitop_dp opZ op kbop a2 a1)
-    (collecting_binary_forward opZ (γ[rawzikb] a2) (γ[rawzikb] a1)).
-Proof.
-  move=> Hag Hff Hkba.
+  move=> Hag Hff Hitv Hkba.
   case: a2 => [[b2l b2h] kb2]; case: a1 => [[b1l b1h] kb1].
   case: b2l => [|l2]; case: b2h => [|h2]; case: b1l => [|l1]; case: b1h => [|h1];
     move=> Hmr2 Hmr1;
-    try by move=> c _; apply: (proj2 zikb_top_gamma); apply/propset_elem_of_iff.
-  have HB := zikb_bitop_dp_best opZ op kbop _ _ _ _ _ _ Hag Hff Hkba Hmr2 Hmr1.
+    try exact: (zikb_bitop_fallback_maximally_reduced opZ itvop kbop _ _
+                  Hitv Hkba Hmr2 Hmr1).
+  apply: (is_alpha_maximally_reduced _ _
+    (zikb_bitop_dp_is_alpha opZ op itvop kbop _ _ _ _ _ _ Hag Hff Hkba Hmr2 Hmr1)).
+Qed.
+
+(** Soundness, everywhere. *)
+Corollary zikb_bitop_dp_sound
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
+  (itvop : interval -> interval -> interval)
+  (kbop : must0_must1 -> must0_must1 -> must0_must1) (a2 a1 : rawzikb) :
+  bitop_agree opZ op -> op false false = false ->
+  binary_overapproximation itv itv itv itvop (collecting_binary_forward opZ) ->
+  (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
+     kb_non_bottom k2 -> kb_non_bottom k1 ->
+     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
+     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+  MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
+  Overapproximates (A:=rawzikb) (zikb_bitop_dp opZ op itvop kbop a2 a1)
+    (collecting_binary_forward opZ (γ[rawzikb] a2) (γ[rawzikb] a1)).
+Proof.
+  move=> Hag Hff Hitv Hkba.
+  case: a2 => [[b2l b2h] kb2]; case: a1 => [[b1l b1h] kb1].
+  case: b2l => [|l2]; case: b2h => [|h2]; case: b1l => [|l1]; case: b1h => [|h1];
+    move=> Hmr2 Hmr1;
+    try exact: (zikb_bitop_fallback_sound opZ itvop kbop _ _ Hitv Hkba Hmr2 Hmr1).
+  have HB := zikb_bitop_dp_best opZ op itvop kbop _ _ _ _ _ _ Hag Hff Hkba Hmr2 Hmr1.
   exact: (best_abstraction_overapproximates (A:=rawzikb)).
 Qed.
 
@@ -408,24 +491,24 @@ Corollary zikb_lor_maximally_reduced (a2 a1 : rawzikb) :
   MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
   MaximallyReduced (A:=rawzikb) (zikb_lor a2 a1).
 Proof.
-  exact: (zikb_bitop_dp_maximally_reduced _ _ _ _ _
-            orb_agree orb_ff kb_lor_alpha_complete).
+  exact: (zikb_bitop_dp_maximally_reduced _ _ _ _ _ _
+            orb_agree orb_ff interval_lor_sound kb_lor_alpha_complete).
 Qed.
 
 Corollary zikb_land_maximally_reduced (a2 a1 : rawzikb) :
   MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
   MaximallyReduced (A:=rawzikb) (zikb_land a2 a1).
 Proof.
-  exact: (zikb_bitop_dp_maximally_reduced _ _ _ _ _
-            andb_agree andb_ff kb_land_alpha_complete).
+  exact: (zikb_bitop_dp_maximally_reduced _ _ _ _ _ _
+            andb_agree andb_ff interval_land_sound kb_land_alpha_complete).
 Qed.
 
 Corollary zikb_lxor_maximally_reduced (a2 a1 : rawzikb) :
   MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
   MaximallyReduced (A:=rawzikb) (zikb_lxor a2 a1).
 Proof.
-  exact: (zikb_bitop_dp_maximally_reduced _ _ _ _ _
-            xorb_agree xorb_ff kb_lxor_alpha_complete).
+  exact: (zikb_bitop_dp_maximally_reduced _ _ _ _ _ _
+            xorb_agree xorb_ff interval_lxor_sound kb_lxor_alpha_complete).
 Qed.
 
 Corollary zikb_lor_best (l2 h2 : Z) (kb2 : must0_must1)
@@ -439,7 +522,7 @@ Corollary zikb_lor_best (l2 h2 : Z) (kb2 : must0_must1)
        (γ[rawzikb] ((WithTop.NotTop l2, WithTop.NotTop h2), kb2))
        (γ[rawzikb] ((WithTop.NotTop l1, WithTop.NotTop h1), kb1))).
 Proof.
-  exact: (zikb_bitop_dp_best _ _ _ _ _ _ _ _ _
+  exact: (zikb_bitop_dp_best _ _ _ _ _ _ _ _ _ _
             orb_agree orb_ff kb_lor_alpha_complete).
 Qed.
 
@@ -454,7 +537,7 @@ Corollary zikb_land_best (l2 h2 : Z) (kb2 : must0_must1)
        (γ[rawzikb] ((WithTop.NotTop l2, WithTop.NotTop h2), kb2))
        (γ[rawzikb] ((WithTop.NotTop l1, WithTop.NotTop h1), kb1))).
 Proof.
-  exact: (zikb_bitop_dp_best _ _ _ _ _ _ _ _ _
+  exact: (zikb_bitop_dp_best _ _ _ _ _ _ _ _ _ _
             andb_agree andb_ff kb_land_alpha_complete).
 Qed.
 
@@ -469,7 +552,7 @@ Corollary zikb_lxor_best (l2 h2 : Z) (kb2 : must0_must1)
        (γ[rawzikb] ((WithTop.NotTop l2, WithTop.NotTop h2), kb2))
        (γ[rawzikb] ((WithTop.NotTop l1, WithTop.NotTop h1), kb1))).
 Proof.
-  exact: (zikb_bitop_dp_best _ _ _ _ _ _ _ _ _
+  exact: (zikb_bitop_dp_best _ _ _ _ _ _ _ _ _ _
             xorb_agree xorb_ff kb_lxor_alpha_complete).
 Qed.
 
@@ -499,7 +582,8 @@ Theorem lor_nbzikb_sound (x2 x1 : nbzikb) :
     (collecting_binary_forward Z.lor (γ[nbzikb] x2) (γ[nbzikb] x1)).
 Proof.
   apply: Subset.Transport.over. rewrite !nb_gamma_car.
-  exact: (zikb_bitop_dp_sound _ _ _ _ _ orb_agree orb_ff kb_lor_alpha_complete
+  exact: (zikb_bitop_dp_sound _ _ _ _ _ _ orb_agree orb_ff
+            interval_lor_sound kb_lor_alpha_complete
             (nb_maximally_reduced x2) (nb_maximally_reduced x1)).
 Qed.
 
@@ -508,7 +592,8 @@ Theorem land_nbzikb_sound (x2 x1 : nbzikb) :
     (collecting_binary_forward Z.land (γ[nbzikb] x2) (γ[nbzikb] x1)).
 Proof.
   apply: Subset.Transport.over. rewrite !nb_gamma_car.
-  exact: (zikb_bitop_dp_sound _ _ _ _ _ andb_agree andb_ff kb_land_alpha_complete
+  exact: (zikb_bitop_dp_sound _ _ _ _ _ _ andb_agree andb_ff
+            interval_land_sound kb_land_alpha_complete
             (nb_maximally_reduced x2) (nb_maximally_reduced x1)).
 Qed.
 
@@ -517,7 +602,8 @@ Theorem lxor_nbzikb_sound (x2 x1 : nbzikb) :
     (collecting_binary_forward Z.lxor (γ[nbzikb] x2) (γ[nbzikb] x1)).
 Proof.
   apply: Subset.Transport.over. rewrite !nb_gamma_car.
-  exact: (zikb_bitop_dp_sound _ _ _ _ _ xorb_agree xorb_ff kb_lxor_alpha_complete
+  exact: (zikb_bitop_dp_sound _ _ _ _ _ _ xorb_agree xorb_ff
+            interval_lxor_sound kb_lxor_alpha_complete
             (nb_maximally_reduced x2) (nb_maximally_reduced x1)).
 Qed.
 

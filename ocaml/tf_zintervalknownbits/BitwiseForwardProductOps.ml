@@ -30,23 +30,23 @@ let zikb_cell opZ op w kb2 kb1 p2 p1 =
   | None -> itv_top
 
 (** val zikb_bitop_dp :
-    (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> (must0_must1 ->
-    must0_must1 -> must0_must1) -> t -> t -> t **)
+    (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> (interval -> interval ->
+    interval) -> (must0_must1 -> must0_must1 -> must0_must1) -> t -> t -> t **)
 
-let zikb_bitop_dp opZ op kbop a2 a1 =
+let zikb_bitop_dp opZ op itvop kbop a2 a1 =
   let (i2, kb2) = a2 in
   let (i1, kb1) = a1 in
   (match fst i2 with
-   | WithTop.Top -> top
+   | WithTop.Top -> reduce_ne ((itvop i2 i1), (kbop kb2 kb1))
    | WithTop.NotTop l2 ->
      (match snd i2 with
-      | WithTop.Top -> top
+      | WithTop.Top -> reduce_ne ((itvop i2 i1), (kbop kb2 kb1))
       | WithTop.NotTop h2 ->
         (match fst i1 with
-         | WithTop.Top -> top
+         | WithTop.Top -> reduce_ne ((itvop i2 i1), (kbop kb2 kb1))
          | WithTop.NotTop l1 ->
            (match snd i1 with
-            | WithTop.Top -> top
+            | WithTop.Top -> reduce_ne ((itvop i2 i1), (kbop kb2 kb1))
             | WithTop.NotTop h1 ->
               ((let cell = fun p2 ->
                   zikb_cell opZ op (zikb_dp_width i2 i1) kb2 kb1 p2
@@ -62,14 +62,14 @@ let zikb_bitop_dp opZ op kbop a2 a1 =
 (** val zikb_lor : t -> t -> t **)
 
 let zikb_lor =
-  zikb_bitop_dp Z.logor (||) kb_lor
+  zikb_bitop_dp Z.logor (||) interval_lor kb_lor
 
 (** val zikb_land : t -> t -> t **)
 
 let zikb_land =
-  zikb_bitop_dp Z.logand (&&) kb_land
+  zikb_bitop_dp Z.logand (&&) interval_land kb_land
 
 (** val zikb_lxor : t -> t -> t **)
 
 let zikb_lxor =
-  zikb_bitop_dp Z.logxor (<>) kb_lxor
+  zikb_bitop_dp Z.logxor (<>) interval_lxor kb_lxor

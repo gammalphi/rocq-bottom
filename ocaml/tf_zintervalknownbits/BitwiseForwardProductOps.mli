@@ -17,8 +17,8 @@ val zikb_cell :
   must0_must1 -> (Z.t * Z.t) -> (Z.t * Z.t) -> interval
 
 val zikb_bitop_dp :
-  (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> (must0_must1 ->
-  must0_must1 -> must0_must1) -> t -> t -> t
+  (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> (interval -> interval ->
+  interval) -> (must0_must1 -> must0_must1 -> must0_must1) -> t -> t -> t
 
 val zikb_lor : t -> t -> t
 
