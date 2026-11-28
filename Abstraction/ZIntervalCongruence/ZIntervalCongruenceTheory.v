@@ -637,6 +637,233 @@ Proof.
   case=> j Hj. exists j; lia.
 Qed.
 
+(** ** [reduce] by halves.
+
+    [reduce] is [Conjunction.reduce_by_halves] of its two directions, and
+    is best as such: the cong → itv direction is a best Granger reduction,
+    and the itv → cong one is best on what it is handed. *)
+
+Lemma low_bound_reduce_reduced (l : WithTop.with_top Z) (r m : Z) (Hm : 0 < m) :
+  bound_reduced r m (low_bound_reduce l r m Hm).
+Proof. case: l => [|lz] //=. exact: low_bound_reduce_z_cong. Qed.
+
+Lemma high_bound_reduce_reduced (h : WithTop.with_top Z) (r m : Z) (Hm : 0 < m) :
+  bound_reduced r m (high_bound_reduce h r m Hm).
+Proof. case: h => [|hz] //=. exact: high_bound_reduce_z_cong. Qed.
+
+(** Between bounds on the class, the class points nearest to a member are
+    members too. *)
+#[local] Lemma class_bracket (l h : WithTop.with_top Z) (r m y : Z) (Hm : 0 < m) :
+  bound_reduced r m l -> bound_reduced r m h -> y ∈ γ[itv] (l, h) ->
+  high_bound_reduce_z y r m Hm ∈ γ[itv] (l, h) /\
+  low_bound_reduce_z y r m Hm ∈ γ[itv] (l, h).
+Proof.
+  move=> Hl Hh /itv_gamma_halves [Hyl Hyh].
+  have := high_bound_reduce_z_le y r m Hm. have := low_bound_reduce_z_ge y r m Hm.
+  have Hlo : forall lz, l = WithTop.NotTop lz -> lz <= high_bound_reduce_z y r m Hm.
+  { move=> lz El. subst l. apply: high_bound_reduce_z_largest Hl.
+    exact: gamma_itv_low Hyl. }
+  have Hhi : forall hz, h = WithTop.NotTop hz -> low_bound_reduce_z y r m Hm <= hz.
+  { move=> hz Eh. subst h. apply: low_bound_reduce_z_smallest Hh.
+    exact: gamma_itv_high Hyh. }
+  move: Hyl Hyh Hlo Hhi {Hl Hh}.
+  case: l h => [|lz] [|hz]; unfold_set; simpl => Hyl Hyh Hlo Hhi Hge Hle.
+  all: try have := Hlo _ eq_refl; try have := Hhi _ eq_refl; intuition lia.
+Qed.
+
+(** The meet with the class is unchanged by the cong → itv direction... *)
+Lemma itv_reduce_from_cong_sound (i : ZInterval.interval) (c : ZCongruence.zcongruence) z :
+  z ∈ γ[itv] i -> z ∈ γ[cong_ad] c -> z ∈ γ[itv] (itv_reduce_from_cong i c).
+Proof.
+  case: i c => l h [[r m] Hm] Hz Hc. rewrite /itv_reduce_from_cong.
+  case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm0.
+  - move/Z.eqb_eq: Hm0 => ?. subst m. have Ezr : z = r by case: Hc => k; lia.
+    subst z. have -> : ZInterval.itv_gammab (l, h) r by apply/itv_gammaP.
+    by unfold_set; simpl; lia.
+  - set Hpos := modulus_pos m Hm Hm0. clearbody Hpos.
+    have E := gamma_pair_bounds_reduced_eq (l, h) r m Hm Hpos _ _ eq_refl eq_refl.
+    exact: (proj1 (proj2 (proj1 (propset_equiv_iff _ _) E z) (conj Hz Hc))).
+Qed.
+
+(** ... and every member of its result is bracketed by two members of the
+    meet. *)
+Lemma itv_reduce_from_cong_between (i : ZInterval.interval) (c : ZCongruence.zcongruence) y :
+  y ∈ γ[itv] (itv_reduce_from_cong i c) ->
+  exists lo hi, (lo ∈ γ[itv] i /\ lo ∈ γ[cong_ad] c) /\
+                (hi ∈ γ[itv] i /\ hi ∈ γ[cong_ad] c) /\ lo <= y <= hi.
+Proof.
+  case: i c => l h [[r m] Hm]. rewrite /itv_reduce_from_cong.
+  case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm0.
+  - move/Z.eqb_eq: Hm0 => ?. subst m.
+    case Hin: (ZInterval.itv_gammab (l, h) r); last by unfold_set; simpl; lia.
+    move=> Hy. have Ey : y = r by unfold_set in Hy; simpl in Hy; lia.
+    subst y. have Hr : r ∈ γ[itv] (l, h) by apply/itv_gammaP.
+    have Hrc : r ∈ γ[cong_ad] (exist _ (r, 0) Hm) by exists 0; lia.
+    exists r, r. repeat split=> //; lia.
+  - set Hpos := modulus_pos m Hm Hm0. clearbody Hpos.
+    have E := gamma_pair_bounds_reduced_eq (l, h) r m Hm Hpos _ _ eq_refl eq_refl.
+    move=> Hy.
+    have [Hlo Hhi] := class_bracket _ _ r m y Hpos (low_bound_reduce_reduced l r m Hpos)
+                        (high_bound_reduce_reduced h r m Hpos) Hy.
+    have Hc : forall x, (m | x - r) -> x ∈ γ[cong_ad] (exist _ (r, m) Hm) by [].
+    exists (high_bound_reduce_z y r m Hpos), (low_bound_reduce_z y r m Hpos).
+    split; [|split].
+    + apply: (proj1 (proj1 (propset_equiv_iff _ _) E _)). split=> //.
+      apply: Hc. exact: high_bound_reduce_z_cong.
+    + apply: (proj1 (proj1 (propset_equiv_iff _ _) E _)). split=> //.
+      apply: Hc. exact: low_bound_reduce_z_cong.
+    + split; [exact: high_bound_reduce_z_le | exact: low_bound_reduce_z_ge].
+Qed.
+
+(** The cong → itv direction is the best interval for the meet, flagging an
+    empty one. *)
+Global Instance itv_reduce_from_cong_best :
+  Conjunction.BestGrangerReduction (X:=itv) (Y:=cong_ad) itv_reduce_from_cong.
+Proof.
+  move=> i c. rewrite /BestAbstractionOrBottom. case Hb: (bottomb _).
+  - split; last by move=> ? [].
+    move=> z [Hz Hc].
+    exact: (proj1 (bottomb_empty _ Hb) z (itv_reduce_from_cong_sound i c z Hz Hc)).
+  - apply: most_precise_maximally_reduced_best.
+    + apply: non_bottom_MaximallyReduced. apply/non_bottombP. exact: negbFE Hb.
+    + apply: (most_precise_itv_of_between _ (fun z => z ∈ γ[itv] i /\ z ∈ γ[cong_ad] c)).
+      * move=> z [Hz Hc]. exact: itv_reduce_from_cong_sound.
+      * exact: itv_reduce_from_cong_between.
+Qed.
+
+Global Instance itv_reduce_from_cong_granger :
+  Conjunction.GrangerReduction (X:=itv) (Y:=cong_ad) itv_reduce_from_cong :=
+  Conjunction.best_granger_reduction_granger _ itv_reduce_from_cong_best.
+
+#[local] Lemma cong_singleton_best (z : Z) (S : ℘ Z) :
+  z ∈ S -> (forall x, x ∈ S -> x = z) ->
+  BestAbstraction (A:=cong_ad) (ZCongruence.singleton z) S.
+Proof.
+  move=> Hz Huniq. apply: most_precise_is_best_abstraction. split.
+  - move=> x /Huniq ->. exact/gamma_singleton.
+  - move=> b Hb x /gamma_singleton ->. exact: Hb.
+Qed.
+
+(** The itv → cong direction is best on what the cong → itv one hands it:
+    a singleton is pinned, and otherwise the class has two consecutive
+    points in the snapped interval. *)
+Theorem cong_reduce_from_itv_best_after (i : ZInterval.interval) (c : ZCongruence.zcongruence) :
+  bottomb (A:=itv) (itv_reduce_from_cong i c) = false ->
+  BestAbstraction (A:=cong_ad) (cong_reduce_from_itv c (itv_reduce_from_cong i c))
+                  (γ[cong_ad] c ∩ γ[itv] (itv_reduce_from_cong i c)).
+Proof.
+  case: i c => l h [[r m] Hm]. rewrite /itv_reduce_from_cong.
+  case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm0.
+  - move/Z.eqb_eq: Hm0 => ?. subst m.
+    case: (ZInterval.itv_gammab (l, h) r) => // _. rewrite cong_reduce_from_itv_singleton.
+    apply: cong_singleton_best.
+    + split; [by exists 0; lia | by unfold_set; simpl; lia].
+    + by move=> x [_ Hx]; unfold_set in Hx; simpl in Hx; lia.
+  - set Hpos := modulus_pos m Hm Hm0. clearbody Hpos.
+    have Hl := low_bound_reduce_reduced l r m Hpos.
+    have Hh := high_bound_reduce_reduced h r m Hpos.
+    move: (low_bound_reduce l r m Hpos) (high_bound_reduce h r m Hpos) Hl Hh
+      => l' h' Hl Hh Hb.
+    have Hnb : ZInterval.non_bottom (l', h') by apply/non_bottombP; exact: negbFE Hb.
+    clear Hb.
+    have Hc : forall x, (m | x - r) -> x ∈ γ[cong_ad] (exist _ (r, m) Hm) by [].
+    have Htwo : (exists y, y ∈ γ[itv] (l', h') /\ (y + 1) ∈ γ[itv] (l', h')) ->
+        BestAbstraction (A:=cong_ad) (exist _ (r, m) Hm)
+          (γ[cong_ad] (exist _ (r, m) Hm) ∩ γ[itv] (l', h')).
+    { move=> [y [Hy Hy1]]. split; first by move=> x [].
+      move=> a Ha. set x := high_bound_reduce_z y r m Hpos.
+      have Hx := high_bound_reduce_z_cong y r m Hpos.
+      have [Hxi _] := class_bracket _ _ r m y Hpos Hl Hh Hy.
+      have Hxmi : (x + m) ∈ γ[itv] (l', h').
+      { have Hxy := high_bound_reduce_z_le y r m Hpos. rewrite -/x in Hxy.
+        move/itv_gamma_halves: Hxi => [Hxl _]. apply/itv_gamma_halves. split.
+        - apply: (itv_gamma_low_ge _ _ x); [exact: Hxl | lia].
+        - case Eh: h' Hh Hy1 => [|hz] Hh Hy1; first by unfold_set.
+          have Hyh := gamma_itv_high _ _ _ Hy1.
+          have := cong_gap_ge r m x hz Hpos Hx Hh ltac:(lia). unfold_set; simpl; lia. }
+      have Hxmc : (m | x + m - r) by case: Hx => k Hk; exists (k + 1); lia.
+      apply: (cong_le_via_two_pts r m Hm a x Hpos Hx); apply: Ha; split=> //;
+        exact: Hc. }
+    rewrite /cong_reduce_from_itv.
+    case: l' h' Hl Hh Hnb Htwo => [|lz] [|hz] Hl Hh Hnb Htwo.
+    + apply: Htwo. exists 0. by unfold_set.
+    + apply: Htwo. exists (hz - 1). unfold_set; simpl; lia.
+    + apply: Htwo. exists lz. unfold_set; simpl; lia.
+    + have Hlh : lz <= hz := Hnb.
+      case: (Z.eqb_spec lz hz) => Elh.
+      * subst hz. apply: cong_singleton_best.
+        -- split; [exact: Hc | unfold_set; simpl; lia].
+        -- by move=> x [_ Hx]; unfold_set in Hx; simpl in Hx; lia.
+      * apply: Htwo. exists lz. unfold_set; simpl; lia.
+Qed.
+
+(** Only "after": on its own, the itv → cong direction is not a Granger
+    reduction, since it pins a singleton interval without checking it
+    against the class. So γ is kept by [gamma_alpha_idempotent], not by
+    [Conjunction.reduce_by_halves_gamma]. *)
+Lemma cong_reduce_from_itv_not_granger :
+  ~ Conjunction.GrangerReduction (X:=cong_ad) (Y:=itv) cong_reduce_from_itv.
+Proof.
+  move=> [Hpres _].
+  have E := Hpres (ZCongruence.singleton 0) (ZInterval.singleton 1).
+  rewrite cong_reduce_from_itv_singleton in E.
+  have Hi : 1 ∈ γ[itv] (ZInterval.singleton 1) by unfold_set; simpl; lia.
+  have [/gamma_singleton] := proj1 (proj1 (propset_equiv_iff _ _) E 1)
+    (conj (proj2 (gamma_singleton 1 1) eq_refl) Hi).
+  lia.
+Qed.
+
+#[local] Lemma reduce_by_halvesE (p : collapsbot_rawzic) :
+  reduce p = Conjunction.reduce_by_halves itv cong_ad
+               itv_reduce_from_cong cong_reduce_from_itv p.
+Proof. by case: p. Qed.
+
+Lemma reduce_best_abstraction_halves (p : collapsbot_rawzic) :
+  BestAbstraction (A := collapsbot_rawzic) (reduce p) (γ[collapsbot_rawzic] p).
+Proof.
+  rewrite reduce_by_halvesE.
+  exact: (Conjunction.reduce_by_halves_collapsed_best _ _ _ _
+            itv_reduce_from_cong_best cong_reduce_from_itv_best_after).
+Qed.
+
+Lemma reduce_preserves_gamma_halves (p : collapsbot_rawzic) :
+  γ[collapsbot_rawzic] (reduce p) ⊆⊇ γ[collapsbot_rawzic] p.
+Proof.
+  apply: gamma_alpha_idempotent. apply/is_alpha_iff_best_abstraction.
+  exact: reduce_best_abstraction_halves.
+Qed.
+
+Lemma reduce_maximally_reduced_halves (p : collapsbot_rawzic) :
+  MaximallyReduced (A := collapsbot_rawzic) (reduce p).
+Proof.
+  apply: best_abstraction_equiv; first exact: reduce_best_abstraction_halves.
+  symmetry. exact: reduce_preserves_gamma_halves.
+Qed.
+
+(** A [reduce]d pair is γ-non-empty or [is_bottom]: the bottom test on the
+    interval decides, and a non-bottom one brackets members of the meet. *)
+Lemma reduce_nonempty_or_bottom (p : collapsbot_rawzic) :
+  (exists c, c ∈ γ[rawzic] (reduce p)) \/ is_bottom (reduce p).
+Proof.
+  case: p => i c. case: (non_bottombP (itv_reduce_from_cong i c)) => Hnb; last by right.
+  left. have [y Hy] := proj1 (non_bottom_non_empty _) Hnb.
+  have [lo [_ [[Hlo Hloc] _]]] := itv_reduce_from_cong_between i c y Hy.
+  exists lo. apply: (proj2 (proj1 (propset_equiv_iff _ _) (reduce_preserves_gamma_halves (i, c)) lo)).
+  by split.
+Qed.
+
+(** An [RS_interval] pair is a fixpoint of [reduce]. *)
+Lemma reduce_RS_interval_id l h r m (Hmge : 0 <= m) :
+  0 < m -> bound_reduced r m l -> bound_reduced r m h -> lt_with_top l h ->
+  reduce ((l, h), ZCongruence.mk_cong r m Hmge) = ((l, h), ZCongruence.mk_cong r m Hmge).
+Proof.
+  move=> Hm Hl Hh Hlh. rewrite /reduce /itv_reduce_from_cong /ZCongruence.mk_cong.
+  case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm0; first by move/Z.eqb_eq: Hm0; lia.
+  rewrite (proj2 (low_bound_reduce_id l r m _) Hl) (proj2 (high_bound_reduce_id h r m _) Hh).
+  rewrite /cong_reduce_from_itv.
+  case: l h Hlh {Hl Hh} => [|lz] [|hz] //= Hlh. by rewrite (proj2 (Z.eqb_neq _ _)) //; lia.
+Qed.
+
 Lemma gamma_lubtop_le (c : Z) (b : WithTop.with_top Z) :
   c ∈ γ[lubtop] b -> WithTop.NotTop c ⊑[lubtop] b.
 Proof. by case: b => [|hh] /=. Qed.
