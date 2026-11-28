@@ -271,6 +271,21 @@ Proof.
   - by rewrite Bool.orb_false_r.
 Qed.
 
+(** Sufficient condition for γ-membership by computation on the masks:
+    [v] is in [γ kb] as soon as [v] is bitwise below [must0] and above
+    [must1]. Converse of [kb_gamma_land_must0] / [kb_gamma_lor_must1];
+    for literal [v] and [kb] both premises are closed computations. *)
+Lemma kb_gamma_of_land_lor (kb : must0_must1) (v : Z) :
+  Z.land v kb.(must0) = v -> Z.lor v kb.(must1) = v ->
+  v ∈ γ[kb_abs] kb.
+Proof.
+  move=> Hland Hlor. rewrite kb_gamma_impl => i. split.
+  - move=> Hm0. have H := f_equal (fun z => testbit z i) Hland.
+    rewrite testbit_land Hm0 andbF in H. by rewrite -H.
+  - move=> Hm1. have H := f_equal (fun z => testbit z i) Hlor.
+    rewrite testbit_lor Hm1 orbT in H. by rewrite -H.
+Qed.
+
 (** ** Top and bottom elements *)
 
 Lemma kb_top_full (v : Z) : v ∈ γ[kb_abs] kb_top.
@@ -578,6 +593,20 @@ Require Import AbstractionCombination.
 
 Definition nbkb : abstract_domain Z := NonEmpty.ad kb_ad kb_non_bottom.
 
+
+(** Generalization of [kb_gamma_set_free_bit]: bit [i] of [v ∈ γ kb]
+    can be replaced by any [b ∈ γ_qv (kb_testbit kb i)] and the result
+    stays in [γ kb]. *)
+Lemma kb_gamma_setbit (kb : must0_must1) (v : Z) (i : nat) (b : bool) :
+  v ∈ γ[kb_abs] kb ->
+  b ∈ γ[qv_abs] (kb_testbit kb i) ->
+  setbit_to v i b ∈ γ[kb_abs] kb.
+Proof.
+  move=> Hv Hb j. unfold_set.
+  case (Nat.eq_dec i j) => [<- | Hneq].
+  - by rewrite testbit_over_setbit_same; move: Hb; unfold_set.
+  - rewrite testbit_over_setbit_different //. by have := (Hv j); unfold_set.
+Qed.
 
 (** If bit i is free (QTop) in kb, we can set it to any value
     and stay in gamma. *)

@@ -574,20 +574,6 @@ Qed.
     input bits) and then of [result_bit]. The argument is constructive
     and goes by induction on the bit position. *)
 
-(** Generalization of [kb_gamma_set_free_bit]: bit [i] of [v ∈ γ kb]
-    can be replaced by any [b ∈ γ_qv (kb_testbit kb i)] and the result
-    stays in [γ kb]. *)
-Lemma kb_gamma_setbit (kb : must0_must1) (v : Z) (i : nat) (b : bool) :
-  v ∈ γ[kb_abs] kb ->
-  b ∈ γ[qv_abs] (kb_testbit kb i) ->
-  setbit_to v i b ∈ γ[kb_abs] kb.
-Proof.
-  move=> Hv Hb j. unfold_set.
-  case (Nat.eq_dec i j) => [<- | Hneq].
-  - by rewrite testbit_over_setbit_same; move: Hb; unfold_set.
-  - rewrite testbit_over_setbit_different //. by have := (Hv j); unfold_set.
-Qed.
-
 (** Locality of the carry sequence: bit [i] of [carry_seq p q] only
     depends on bits strictly below [i] of [p] and [q]. *)
 Lemma testbit_carry_seq_low_invariant (p q p' q' : Z) (i : nat) :
@@ -1465,21 +1451,6 @@ Lemma testbit_small (v : Z) (n i : nat) :
 Proof.
   move=> H0 Hlog Hle. rewrite /testbit. apply Z.bits_above_log2 => //.
   apply: (Z.lt_le_trans _ (Z.of_nat n)) => //. lia.
-Qed.
-
-(** Sufficient condition for γ-membership by computation on the masks:
-    [v] is in [γ kb] as soon as [v] is bitwise below [must0] and above
-    [must1]. Converse of [kb_gamma_land_must0] / [kb_gamma_lor_must1];
-    for literal [v] and [kb] both premises are closed computations. *)
-Lemma kb_gamma_of_land_lor (kb : must0_must1) (v : Z) :
-  Z.land v kb.(must0) = v -> Z.lor v kb.(must1) = v ->
-  v ∈ γ[kb_abs] kb.
-Proof.
-  move=> Hland Hlor. rewrite kb_gamma_impl => i. split.
-  - move=> Hm0. have H := f_equal (fun z => testbit z i) Hland.
-    rewrite testbit_land Hm0 andbF in H. by rewrite -H.
-  - move=> Hm1. have H := f_equal (fun z => testbit z i) Hlor.
-    rewrite testbit_lor Hm1 orbT in H. by rewrite -H.
 Qed.
 
 (** The three shapes of a per-bit exactness obligation over a set [S]:
