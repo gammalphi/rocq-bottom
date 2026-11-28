@@ -629,10 +629,7 @@ Proof.
     by split; apply: Hmem; lia.
   case: (Nat.lt_ge_cases j p) => Hjp; last first.
   { have -> : j = p by lia.
-    case: Hlh_mem => Hlm Hhm.
-    case Elb: (testbit l p) Hlh => Hlh.
-    - exists h, l. by case: (testbit h p) Hlh.
-    - exists l, h. by case: (testbit h p) Hlh. }
+    case: Hlh_mem => Hlm Hhm. exact: bit_takes_both_differ Hlm Hhm Hlh. }
   have Hp : 0 < 2 ^ Z.of_nat p by apply: Z.pow_pos_nonneg; lia.
   have Hdiv := span_width_div l h H p (Z.le_trans _ _ _ Hl Hh) Hnp.
   set m := h / 2 ^ Z.of_nat p * 2 ^ Z.of_nat p.
@@ -1134,11 +1131,11 @@ Proof.
   have Hnb : kb_non_bottom kb by apply/kb_non_bottom_non_empty; exists l.
   have := kb_must1_nonneg kb h Hh Hh0. have := kb_must1_least kb h Hh Hh0.
   have := kb_must0_neg kb l Hl Hl0. have := kb_must0_greatest kb l Hl Hl0.
-  move=> ? ? ? ?. exists kb.(must1), kb.(must0).
-  move: Hj. rewrite /kb_testbit.
-  case: (testbit kb.(must0) j); case: (testbit kb.(must1) j) => // _.
-  split; first by split; [exact: kb_must1_member | unfold_set; simpl; lia].
-  do 2 (split=> //). split; [exact: kb_must0_member | unfold_set; simpl; lia].
+  move=> ? ? ? ?. apply: (bit_takes_both_differ _ _ kb.(must1) kb.(must0)).
+  - split; [exact: kb_must1_member | unfold_set; simpl; lia].
+  - split; [exact: kb_must0_member | unfold_set; simpl; lia].
+  - move: Hj. rewrite /kb_testbit.
+    by case: (testbit kb.(must0) j); case: (testbit kb.(must1) j).
 Qed.
 
 (** Bounds of one sign, [j] below [span_width]: [l] and [h] themselves when
@@ -1163,12 +1160,9 @@ Proof.
   have Hjp : testbit l j = testbit h j -> (j < p)%nat.
   { move=> E. case: (Nat.lt_ge_cases j p) => // Hj. have Ej : j = p by lia.
     by move: Htopb; rewrite -Ej E. }
-  case El: (testbit l j); case Eh: (testbit h j).
-  2: { exists h, l. split; first by split; [exact: Hh | apply: Hmem; lia].
-       split=> //. by split; first by split; [exact: Hl | apply: Hmem; lia]. }
-  2: { exists l, h. split; first by split; [exact: Hl | apply: Hmem; lia].
-       split=> //. by split; first by split; [exact: Hh | apply: Hmem; lia]. }
-  all: have {}Hjp := Hjp ltac:(by rewrite El Eh).
+  case: (Bool.bool_dec (testbit l j) (testbit h j)) => E; last first.
+  { by apply: (bit_takes_both_differ _ _ l h _ _ E); split=> //; apply: Hmem; lia. }
+  have {}Hjp := Hjp E. case Eh: (testbit h j) E => El.
   - apply: (kb_flip_bit_takes_both _ _ h) => //; first by apply: Hmem; lia.
     have Hd := lxor_pow2_div_high h j p Hjp. apply: Hmem. split.
     + case: (Z.le_gt_cases (Z.lxor h (2 ^ Z.of_nat j)) l) => Hle; last lia.
