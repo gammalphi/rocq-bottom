@@ -602,70 +602,19 @@ Section Bitop_no_alpha_complete.
     that lets a small witness set share the pair's abstraction. *)
 Local Definition lw_mask : must0_must1 := {| must0 := 7; must1 := 0 |}.
 
-Local Lemma lw_mask_non_bottom : kb_non_bottom lw_mask.
-Proof.
-  move=> i. rewrite /kb_testbit /lw_mask /testbit /= Z.bits_0.
-  by case: (Z.testbit 7 (Z.of_nat i)).
-Qed.
-
-(** Bit 3 and up of [lw_mask] are [QFalse]. *)
-Local Lemma lw_mask_high (i : nat) :
-  kb_testbit lw_mask (S (S (S i))) = QFalse.
-Proof.
-  rewrite /kb_testbit /lw_mask.
-  have H0 : testbit 0 (S (S (S i))) = false by apply: Z.bits_0.
-  have H7 : testbit 7 (S (S (S i))) = false.
-  { rewrite /testbit. apply: (Z.bits_above_log2 7 _ ltac:(lia)).
-    have -> : Z.log2 7 = 2 by vm_compute.
-    rewrite Nat2Z.inj_succ Nat2Z.inj_succ Nat2Z.inj_succ.
-    pose (m := Z.of_nat i). lia. }
-  by rewrite H0 H7.
-Qed.
-
 (** [lw_mask] abstracts any [T] inside the window that realises both
-    polarities at each of its three free bits. The three low bits are [QTop]
-    by the witnesses; bit 3 up is [QFalse] purely because every member is below
-    [8], and the bit-0 false-witness already inhabits [T] for the forced-bit
-    obligation. *)
+    polarities at each of its three free bits. *)
 Local Lemma lw_mask_is_alpha (T : ℘ Z)
     (H8 : forall v, v ∈ T -> 0 <= v < 8)
-    (Hpol : forall i, (i < 3)%nat ->
-       (exists v, v ∈ T /\ testbit v i = true) /\
-       (exists v, v ∈ T /\ testbit v i = false)) :
+    (Hpol : forall i, (i < 3)%nat -> bit_takes_both T i) :
   IsAlpha (A:=kb_ad) lw_mask T.
 Proof.
-  apply: (kb_is_alpha_of_perbit (exist _ lw_mask lw_mask_non_bottom)) => i.
-  have Hhi : forall v (k : nat), v ∈ T -> (3 <= k)%nat -> testbit v k = false.
-  { move=> v k Hv Hk. rewrite /testbit.
-    apply: (bits_high 3 v (Z.of_nat k)).
-    - have -> : (2:Z) ^ Z.of_nat 3 = 8 by vm_compute. exact: H8 v Hv.
-    - rewrite /pow2_nat in Hk. have Hk' : (3 <= Z.of_nat k)%Z by lia. exact Hk'. }
-  case: i => [|i]; last case: i => [|i]; last case: i => [|i].
-  - change (ExactlyRepresents (A:=qv_abs) (to_quadrivalent true true)
-              (collecting_forward (fun v : Z => testbit v 0) T)).
-    apply: to_quadrivalent_exact.
-    + split; [by []|]. move=> _. exact: (proj1 (Hpol 0%nat ltac:(lia))).
-    + split; [by []|]. move=> _. exact: (proj2 (Hpol 0%nat ltac:(lia))).
-  - change (ExactlyRepresents (A:=qv_abs) (to_quadrivalent true true)
-              (collecting_forward (fun v : Z => testbit v 1) T)).
-    apply: to_quadrivalent_exact.
-    + split; [by []|]. move=> _. exact: (proj1 (Hpol 1%nat ltac:(lia))).
-    + split; [by []|]. move=> _. exact: (proj2 (Hpol 1%nat ltac:(lia))).
-  - change (ExactlyRepresents (A:=qv_abs) (to_quadrivalent true true)
-              (collecting_forward (fun v : Z => testbit v 2) T)).
-    apply: to_quadrivalent_exact.
-    + split; [by []|]. move=> _. exact: (proj1 (Hpol 2%nat ltac:(lia))).
-    + split; [by []|]. move=> _. exact: (proj2 (Hpol 2%nat ltac:(lia))).
-  - rewrite lw_mask_high.
-    change (ExactlyRepresents (A:=qv_abs) (to_quadrivalent false true)
-              (collecting_forward (fun v : Z => testbit v (S (S (S i)))) T)).
-    apply: to_quadrivalent_exact.
-    + split; last by [].
-      move=> [v [Hv Ht]]. have Hf := Hhi v (S (S (S i))) Hv ltac:(lia).
-      by rewrite Hf in Ht.
-    + split; [by []|]. move=> _.
-      destruct (proj2 (Hpol 0%nat ltac:(lia))) as [v [Hv _]].
-      exists v. split; [exact Hv|]. exact: (Hhi v (S (S (S i))) Hv ltac:(lia)).
+  have [v0 [_ [Hv0 _]]] := Hpol 0%nat ltac:(lia).
+  apply: (kb_is_alpha_of_free_bits _ _ v0 Hv0) => [v /H8 Hv | j Hj].
+  - apply: kb_gamma_of_land_lor; last exact: Z.lor_0_r.
+    rewrite /lw_mask /= (_ : 7 = Z.ones 3) // Z.land_ones; first lia.
+    exact: Z.mod_small.
+  - apply: Hpol. exact: (kb_free_bit_lt lw_mask 3).
 Qed.
 
 (** * [Z.lor].
@@ -682,16 +631,9 @@ Proof.
   - move=> v Hv. rewrite /lorT in Hv. move: Hv; rewrite propset_elem_of_iff.
     move=> [->|[->|->]]; lia.
   - move=> i Hi. have Hi' : i = 0%nat \/ i = 1%nat \/ i = 2%nat by lia.
-    move: Hi' => [->|[->|->]].
-    + split.
-      * exists 1. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
-      * exists 2. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
-    + split.
-      * exists 2. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
-      * exists 1. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
-    + split.
-      * exists 4. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
-      * exists 1. split; [|by vm_compute]. rewrite /lorT; unfold_set; tauto.
+    move: Hi' => [->|[->|->]]; [apply: (bit_takes_both_differ _ _ 1 2)
+      | apply: (bit_takes_both_differ _ _ 1 2) | apply: (bit_takes_both_differ _ _ 1 4)];
+      first [by vm_compute | rewrite /lorT; unfold_set; tauto].
 Qed.
 
 Local Lemma lorT_alpha : IsAlpha (A:=rawzikb)
@@ -752,16 +694,9 @@ Proof.
   - move=> v Hv. rewrite /landT in Hv. move: Hv; rewrite propset_elem_of_iff.
     move=> [->|[->|->]]; lia.
   - move=> i Hi. have Hi' : i = 0%nat \/ i = 1%nat \/ i = 2%nat by lia.
-    move: Hi' => [->|[->|->]].
-    + split.
-      * exists 3. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
-      * exists 6. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
-    + split.
-      * exists 3. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
-      * exists 5. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
-    + split.
-      * exists 5. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
-      * exists 3. split; [|by vm_compute]. rewrite /landT; unfold_set; tauto.
+    move: Hi' => [->|[->|->]]; [apply: (bit_takes_both_differ _ _ 3 6)
+      | apply: (bit_takes_both_differ _ _ 3 5) | apply: (bit_takes_both_differ _ _ 3 5)];
+      first [by vm_compute | rewrite /landT; unfold_set; tauto].
 Qed.
 
 Local Lemma landT_alpha : IsAlpha (A:=rawzikb)
