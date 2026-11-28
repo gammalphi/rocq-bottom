@@ -88,3 +88,71 @@ Definition kb_of_itv (i : interval) : must0_must1 :=
       end
   | _ => kb_top
   end.
+
+(** Bit [i] is set exactly when [z] violates the mask at [i], from either
+    field: [z] has a [1] where [must0] has a [0], or a [0] where [must1] has a
+    [1]. Zero exactly on members. *)
+Definition kb_violations (kb : must0_must1) (z : Z) : Z :=
+  Z.lor (Z.ldiff z (must0 kb)) (Z.ldiff (must1 kb) z).
+
+(** * Snapping a bound to the mask: the kb → itv half of the reduction. *)
+
+(** Bit by bit: bit [i] of the result is bit [i] of [l] for [i > p], [1] for
+    [i = p], and bit [i] of [must1] for [i < p]. It is the least value that
+    agrees with [l] on the bits above [p], has a [1] at [p], and has [must1]'s
+    [1]s below [p]. *)
+Definition kb_raise_at (kb : must0_must1) (l : Z) (p : nat) : Z :=
+  Z.lor (Z.ldiff l (ones_nat p))
+        (Z.lor (pow2_nat p) (Z.land (must1 kb) (ones_nat p))).
+
+(** The answer when no member at or above [l] has [l]'s sign. If [l] is
+    negative, the members above it are the non-negative ones. They exist iff
+    [0 <= must1], i.e. the mask does not force the sign bit to [1], and then
+    the least is [must1] itself ([kb_must1_least]). Otherwise there is none. *)
+Definition kb_snap_escape (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z :=
+  if ((l <? 0) && (0 <=? must1 kb))%bool then WithBottom.NotBot (must1 kb)
+  else WithBottom.Bot.
+
+(** [kb_snap_up kb l] is the least member of [γ kb] at or above [l], or [Bot]
+    if there is none, computed in constant time.
+
+    - If [l] is a member, it is the answer.
+    - Otherwise let [t] be the most significant violated bit, the [log2] of
+      [kb_violations]. The answer must change [l] at or above [t], since
+      keeping [l]'s bits from [t] up keeps the violation. It cannot lower a
+      bit there without dropping below [l], so the most significant bit where
+      it departs from [l] is a [0] of [l] turned into a [1]. The least such
+      member departs at the least significant such bit [p >= t] that [must0]
+      allows to be [1], and is [kb_raise_at kb l p].
+    - With no such [p], or no highest violation ([kb_violations] negative: the
+      mask fixes the sign against [l]'s), see [kb_snap_escape].
+
+    For example, with [must0 = 0b1011] and [must1 = 0b0001] the members are
+    [1, 3, 9, 11]. From [l = 6 = 0b0110], bits 2 and 0 are violated, so
+    [t = 2]; bit 3 is the lowest [0] of [l] at or above it that [must0]
+    allows, so [p = 3], and the answer is [0b1001 = 9]. *)
+Definition kb_snap_up (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z :=
+  if negb (kb_non_bottomb kb) then WithBottom.Bot else
+  let viol := kb_violations kb l in
+  match Z_lt_le_dec 0 viol with
+  | right _ => if viol =? 0 then WithBottom.NotBot l else kb_snap_escape kb l
+  | left Hv =>
+      let cand := Z.ldiff (Z.ldiff (must0 kb) l)
+                          (ones_nat (log2_nat_positive viol Hv)) in
+      match Z.eq_dec cand 0 with
+      | left _ => kb_snap_escape kb l
+      | right Hc => WithBottom.NotBot (kb_raise_at kb l (trailing_zeros_nonzero cand Hc))
+      end
+  end.
+
+(** [Z.lnot] reverses the order and maps [γ kb] onto the mask with the fields
+    complemented and swapped, so the greatest member at or below [h] is the
+    conjugate of [kb_snap_up]. *)
+Definition kb_lnot (kb : must0_must1) : must0_must1 :=
+  {| must0 := Z.lnot (must1 kb); must1 := Z.lnot (must0 kb) |}.
+
+Definition kb_snap_down (kb : must0_must1) (h : Z) : WithBottom.with_bottom Z :=
+  match kb_snap_up (kb_lnot kb) (Z.lnot h) with
+  | WithBottom.Bot => WithBottom.Bot
+  | WithBottom.NotBot v => WithBottom.NotBot (Z.lnot v)
+  end.

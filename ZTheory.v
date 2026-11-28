@@ -177,6 +177,22 @@ Proof.
   lia.
 Qed.
 
+(** A bitwise subset is below its superset, except a non-negative subset of a
+    negative one. *)
+Lemma land_subset_le (x y : Z) :
+  Z.land x y = x -> x < 0 \/ 0 <= y -> x <= y.
+Proof.
+  move=> E [Hx|Hy]; last by have := land_le_nonneg y x Hy; rewrite Z.land_comm E.
+  have E' : Z.land (Z.lnot y) (Z.lnot x) = Z.lnot y.
+  { apply: Z.bits_inj' => n Hn. rewrite Z.land_spec !Z.lnot_spec // -E Z.land_spec.
+    by case: (Z.testbit x n); case: (Z.testbit y n). }
+  have Hn : 0 <= Z.lnot x by apply/Z.lnot_nonneg.
+  have := land_le_nonneg _ (Z.lnot y) Hn. rewrite Z.land_comm E' /Z.lnot. lia.
+Qed.
+
+Lemma ldiff_neg (a b : Z) : Z.ldiff a b < 0 <-> a < 0 /\ 0 <= b.
+Proof. by rewrite Z.ldiff_land Z.land_neg Z.lnot_neg. Qed.
+
 Lemma land_opp_odd (q : Z) : Z.odd q = true -> Z.land q (- q) = 1.
 Proof.
   move=> Hq. apply: Z.bits_inj' => i Hi.
@@ -319,6 +335,15 @@ Proof.
   have [q Hq] : (pow2_nat (trailing_zeros_nonzero m Hm) | m)
     by rewrite trailing_zeros_nonzero_E; exact: low_mask_divides_nonzero.
   rewrite Hq /pow2_nat. apply: Z.mul_pow2_bits_low. lia.
+Qed.
+
+Lemma trailing_zeros_nonzero_bit (m : Z) (Hm : m <> 0) :
+  Z.testbit m (Z.of_nat (trailing_zeros_nonzero m Hm)) = true.
+Proof.
+  have := f_equal (fun w => Z.testbit w (Z.of_nat (trailing_zeros_nonzero m Hm)))
+                  (trailing_zeros_nonzero_E m Hm).
+  rewrite /low_mask /pow2_nat Z.land_spec Z.pow2_bits_eqb; first lia.
+  rewrite Z.eqb_refl. by case: (Z.testbit m _).
 Qed.
 
 Lemma pow2_nat_add (a b : nat) : pow2_nat (a + b) = pow2_nat a * pow2_nat b.
