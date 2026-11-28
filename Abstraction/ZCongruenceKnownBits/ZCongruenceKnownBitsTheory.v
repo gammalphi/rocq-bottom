@@ -296,3 +296,79 @@ Proof.
     by rewrite (Z.bits_m1 _ Hi) Z.bits_0. }
   rewrite Hkt in H. by have [z Hz] := H 1 Hk; lia.
 Qed.
+
+(** * From known bits back to a class: [cong_of_kb]. *)
+
+(** Where neither field leaves a bit unknown, every member has [must1]'s bit:
+    the two fields agree there and one of them pins it. No non-bottom
+    hypothesis — a bottom bit has no member to speak of. *)
+#[local] Lemma kb_member_known_bit (kb : must0_must1) (v : Z) (i : nat) :
+  v ∈ γ[kb_abs] kb -> testbit (unknown_bits kb) i = false ->
+  testbit v i = testbit kb.(must1) i.
+Proof.
+  move=> Hv. rewrite /unknown_bits testbit_lxor.
+  case E1: (testbit kb.(must1) i); case E0: (testbit kb.(must0) i) => //= _.
+  - exact: (kb_gamma_must1 _ _ i Hv E1).
+  - exact: (kb_gamma_must0 _ _ i Hv E0).
+Qed.
+
+(** Every member is congruent to the residue modulo [low_mask u]. *)
+#[local] Lemma cong_of_kb_divides (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_abs] kb ->
+  (low_mask (unknown_bits kb) | v - Z.land kb.(must1) (Z.pred (low_mask (unknown_bits kb)))).
+Proof.
+  move=> Hv. case: (Z.eq_dec (unknown_bits kb) 0) => [Hu|Hu].
+  - have -> : v = kb.(must1).
+    { apply: Z_testbit_ext => i. apply: kb_member_known_bit Hv _.
+      by rewrite Hu /testbit Z.bits_0. }
+    rewrite Hu /low_mask /= Z.land_m1_r Z.sub_diag. exact: Z.divide_0_r.
+  - rewrite -(trailing_zeros_nonzero_E _ Hu).
+    apply: (cong_divides_of_bits_below (trailing_zeros_nonzero _ Hu)) => // k Hk.
+    rewrite /testbit_nat /pow2_nat -Z.ones_equiv Z.land_spec Z.ones_spec_low;
+      first lia.
+    rewrite Bool.andb_true_r.
+    exact: (kb_member_known_bit kb v k Hv
+              (trailing_zeros_nonzero_bits_low _ Hu k Hk)).
+Qed.
+
+Theorem cong_of_kb_sound (kb : must0_must1) :
+  γ[kb_abs] kb ⊆ γ[cong_ad] (cong_of_kb kb).
+Proof. move=> v Hv. exact: cong_of_kb_divides. Qed.
+
+(** The second witness: [must1] with its lowest unknown bit set, which
+    [must1] has clear. At [u = 0] it is [must1] again. *)
+#[local] Lemma cong_of_kb_step_member (kb : must0_must1) :
+  kb_non_bottom kb ->
+  kb.(must1) + low_mask (unknown_bits kb) ∈ γ[kb_abs] kb.
+Proof.
+  move=> Hnb. have Hm1 := kb_must1_member kb Hnb.
+  case: (Z.eq_dec (unknown_bits kb) 0) => [Hu|Hu].
+  { by rewrite Hu /low_mask /= Z.add_0_r. }
+  set T := trailing_zeros_nonzero _ Hu.
+  have HT : kb_testbit kb T = QTop
+    by apply/(kb_unknown kb T Hnb); exact: trailing_zeros_nonzero_bit.
+  have H1 : testbit kb.(must1) T = false
+    by move: HT; rewrite /kb_testbit; case: (testbit kb.(must1) T);
+       case: (testbit kb.(must0) T).
+  have := kb_gamma_set_free_bit kb kb.(must1) T (~~ testbit kb.(must1) T) Hm1 HT.
+  rewrite setbit_to_flip lxor_pow2_value H1 -(trailing_zeros_nonzero_E _ Hu).
+  by [].
+Qed.
+
+(** Best among all classes, not only power-of-two ones: any class holding
+    [must1] and [must1 + low_mask u] has a modulus dividing [low_mask u]. *)
+Theorem cong_of_kb_best (kb : must0_must1) :
+  kb_non_bottom kb ->
+  BestAbstraction (A := cong_ad) (cong_of_kb kb) (γ[kb_abs] kb).
+Proof.
+  move=> Hnb. split; first exact: cong_of_kb_sound.
+  move=> [[r' m'] Hm'] Hover.
+  have Hm1 := kb_must1_member kb Hnb.
+  have [k1 Hk1] : (m' | kb.(must1) - r') := Hover _ Hm1.
+  have [k2 Hk2] : (m' | kb.(must1) + low_mask (unknown_bits kb) - r')
+    := Hover _ (cong_of_kb_step_member kb Hnb).
+  have [k3 Hk3] := cong_of_kb_divides kb _ Hm1.
+  rewrite /cong_of_kb /=. split.
+  - by exists (k2 - k1); lia.
+  - by exists (k1 - k3 * (k2 - k1)); nia.
+Qed.

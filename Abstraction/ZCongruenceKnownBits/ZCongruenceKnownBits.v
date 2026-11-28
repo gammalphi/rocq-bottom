@@ -36,3 +36,13 @@ Definition cong_must0 (r m : Z) : Z := Z.lnot (cong_must0_position_mask r m).
 Definition kb_from_cong (c : zcongruence) : must0_must1 :=
   let (r, m) := proj1_sig c in
   {| must0 := cong_must0 r m; must1 := cong_must1 r m |}.
+
+(** The class of the low known run: modulo [2^T], [T] the lowest unknown
+    bit, the residue [must1]'s bits below [T]; with no bit unknown, the point
+    [must1]. One formula for both, [low_mask 0] being [0] — [cong_must1]'s
+    mask read the other way. Best for every non-bottom element
+    ([cong_of_kb_best]), odd moduli included: [must1] and [must1 + 2^T] are
+    both members. *)
+Definition cong_of_kb (kb : must0_must1) : zcongruence :=
+  let m := low_mask (unknown_bits kb) in
+  mk_cong (Z.land kb.(must1) (Z.pred m)) m (low_mask_nonneg (unknown_bits kb)).

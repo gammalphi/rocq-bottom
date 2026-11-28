@@ -39,6 +39,10 @@ Proof. unfold ones_nat, pow2_nat. rewrite Z.ones_equiv. reflexivity. Qed.
     extraction of its own, only an [Extraction Inline] ([extract.v]). *)
 Definition low_mask (m : Z) : Z := Z.land m (Z.opp m).
 
+(** One of [m], [-m] is non-negative, so their [Z.land] is: a modulus. *)
+Lemma low_mask_nonneg (m : Z) : 0 <= low_mask m.
+Proof. apply Z.land_nonneg. lia. Qed.
+
 (** [m]'s 2-adic valuation: the number of trailing zero bits, i.e. the
     exponent of [low_mask m]. zarith answers [max_int] at [0], so 
     we add the [> 0] precondition. We return an [nat] as this is the typed
