@@ -18,9 +18,9 @@ Open Scope Z_scope.
 
     No derivation step between the pair and the window: [digit_ok]'s [may] is
     [must0]'s word and its [mst] is [must1]'s ([digit_ok_gammaE]), so the two
-    fields are copied. That is where the congruence route spends
-    [DerivedMasksOps.operand_may] and the exactness hypothesis that goes with
-    it.
+    fields are copied. The congruence route copies [kb_from_cong]'s the same
+    way ([BitopDpOps.fwin_of_zic]); what it spends instead is the exactness
+    hypothesis ([BitopDpTheory.operand_mask_exact]).
 
     **Total, widening to [⊤] where the DP has nothing to say.** [Z.lor] and
     friends are total, so the abstract operation is; there is no [option]. A

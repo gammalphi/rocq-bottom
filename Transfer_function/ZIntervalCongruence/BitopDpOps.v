@@ -1,0 +1,120 @@
+(** * BitopDpOps.v - the forward digit DP as a transfer function on
+    interval x congruence.
+
+    The DP is best on an interval x known-bits window
+    ([ZIntervalKnownBits/UnsignedBitwiseForwardTheory.v]) and the masks a congruence
+    induces are [Abstraction/ZCongruenceKnownBits/]'s. This file joins the
+    two: derive a window from the pair, run the signed finite DP, read the
+    answer back as an interval.
+
+    **Guarded on finite bounds.** [BitwiseForwardTheory.v]'s [Top] layer
+    compares against the mask-free scans, so it is available for
+    [interval_lor_dp] and not for a masked window: truncating [Top] is sound
+    only with a cofinality argument, and none is proved with masks in play. A
+    [Top] operand therefore declines ([None]) and the caller keeps its
+    existing route. That is the "DP as fallback" shape of
+    [todo/bitop_forward_dp_as_bounded_fallback.md], with the guard on the
+    other side.
+
+    **Split at zero on the class, and only then scan.** Each operand is cut
+    into its sign-uniform halves at the extreme *class members*
+    ([ZIntervalCongruenceTheory.zic_split]) and the DP is run on every
+    combination, the answers joined. Two things follow, and the second is why
+    the split is here rather than inside the scan:
+
+    - The scan never sees a sign-crossing operand, so [fsplit_fin] never fires
+      and the manufactured bounds [-1] / [0] never exist. A manufactured bound
+      need not be on the class, which is what used to force a full-width scan
+      through a guard; the early start ([bitop_forward_fin_early]) is now
+      unconditional, its obligation discharged by the piece's low bound being
+      a member ([BitopDpTheory.zic_cellE]).
+    - The halves are *tighter* than the sign cut. A class can have a hole
+      straddling zero, and the derived mask cannot see it when the modulus has
+      an odd part ([ZCongruenceKnownBitsTheory.cong_kb_not_exact_odd]) — so
+      cutting at [-1] and [0] leaves the scan walking through values the class
+      excludes.
+
+    **What the split asks of the caller.** That both bounds sit on the class —
+    [bound_reduced], the reduced product's cong → itv invariant, which is why a
+    maximally-reduced operand pays nothing. It is a hypothesis of
+    [zic_bitop_dp_sound], not a runtime test.
+
+    Not in the extraction closure: no root in [extract.v] reaches it. *)
+
+From Stdlib Require Import ZArith Bool Lia.
+Require Import
+  base Primitives ZTheory Split AbstractLattice
+  AbstractionCombination BoundAbstraction
+  ZInterval ZIntervalTheory KnownBits ZCongruence ZCongruenceKnownBits
+  ZIntervalCongruence ZIntervalCongruenceTheory
+  Transfer_function.ZInterval.BitwiseOps
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
+  Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps.
+
+Open Scope Z_scope.
+
+(** * The window.
+
+    [ZIntervalKnownBits/UnsignedBitwiseForwardOps.v]'s digit DP takes a bound pair and a
+    mask pair per operand and is indifferent to where the masks came from.
+    Here they are the congruence's known bits ([kb_from_cong], its low [v2 m]
+    bits). The interval's own known bits ([kb_of_itv], its common high prefix)
+    would add nothing: the scan never reads them, its early start skipping
+    exactly that prefix, and where it does read one the tight bounds force
+    the same digit. *)
+
+(**     Bounds are plain [Z]: only a finite box has a window at all, and
+    truncating [Top] is the caller's job — the forward counterpart of
+    [ZInterval/BitOpBackwardTheory.v]'s [Top] layer, which does not exist yet.
+    So this takes the two bound pairs already split and truncated. *)
+Definition fwin_of_zic (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongruence)
+  : FWin :=
+  let kb2 := kb_from_cong c2 in
+  let kb1 := kb_from_cong c1 in
+  {| fw_lo2 := l2; fw_hi2 := h2; fw_may2 := kb2.(must0); fw_mst2 := kb2.(must1);
+     fw_lo1 := l1; fw_hi1 := h1; fw_may1 := kb1.(must0); fw_mst1 := kb1.(must1) |}.
+
+(** The window width. [bitw_exp] is [BitwiseOps]' choice and is reused
+    unchanged: [2 ^ bitw_exp] exceeds every finite bound in absolute value,
+    and the DP wants one more bit for the sign and one for the quadrant
+    encoding. *)
+Definition zic_dp_width (i2 i1 : interval) : nat := (bitw_exp i2 i1 + 2)%nat.
+
+(** One cell of the quadrant grid.
+
+    The concrete operation joins the truth table for the same reason
+    [bitop_forward_early] takes both: the skipped prefix is [opZ] of the two
+    bounds' prefixes, and rebuilding it from the table would re-scan the bits
+    being skipped.
+
+    [None] means the masks emptied the window, which on a reduced pair cannot
+    happen — the piece's low bound is in the window. *)
+Definition zic_cell (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
+    (c2 c1 : zcongruence) (p2 p1 : Z * Z) : interval :=
+  match bitop_forward_fin_early opZ op W
+          (fwin_of_zic (fst p2) (snd p2) c2 (fst p1) (snd p1) c1) with
+  | Some (lo, hi) => (WithTop.NotTop lo, WithTop.NotTop hi)
+  | None => ZInterval.bottom
+  end.
+
+Definition zic_bitop_dp (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
+    (a2 a1 : ZIntervalCongruence.t) : option interval :=
+  let (i2, c2) := a2 in
+  let (i1, c1) := a1 in
+  match fst i2, snd i2, fst i1, snd i1 with
+  | WithTop.NotTop l2, WithTop.NotTop h2, WithTop.NotTop l1, WithTop.NotTop h1 =>
+      let cell p2 := zic_cell opZ op (zic_dp_width i2 i1) c2 c1 p2 in
+      let d2 := zic_split l2 h2 (fst (`c2)) (snd (`c2)) (proj2_sig c2) in
+      let d1 := zic_split l1 h1 (fst (`c1)) (snd (`c1)) (proj2_sig c1) in
+      let quadrants p2 :=
+        split_join ZInterval.join (cell p2) (cell p2) ZInterval.bottom d1 in
+      Some (split_join ZInterval.join quadrants quadrants ZInterval.bottom d2)
+  | _, _, _, _ => None
+  end.
+
+Definition zic_lor_dp  (a2 a1 : ZIntervalCongruence.t) :=
+  zic_bitop_dp Z.lor  orb  a2 a1.
+Definition zic_land_dp (a2 a1 : ZIntervalCongruence.t) :=
+  zic_bitop_dp Z.land andb a2 a1.
+Definition zic_lxor_dp (a2 a1 : ZIntervalCongruence.t) :=
+  zic_bitop_dp Z.lxor xorb a2 a1.

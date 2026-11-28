@@ -143,7 +143,7 @@ Open Scope Z_scope.
     known-bits carrier, [todo/bitop_forward_kb_view.md] declines one — and what
     it means is one set of values per operand, [fwin_operand2] /
     [fwin_operand1] in [UnsignedBitwiseForwardTheory.v]. Built by [mkfwin_itv] mask-free,
-    or by [fwin_of_zic] ([ZIntervalCongruence/DerivedMasksOps.v]) with the
+    or by [fwin_of_zic] ([ZIntervalCongruence/BitopDpOps.v]) with the
     masks derived from a congruence.
 
     Masks follow [BitOpBackwardOps.BitWin]'s convention — the two fields of
