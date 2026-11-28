@@ -570,6 +570,10 @@ Class ExactBottomTest {C : Type} (A : abstract_domain C) (bottomb : A -> bool) :
   bottombP : forall a, reflect (CollapsedBottom.is_empty A a) (bottomb a).
 Global Hint Mode ExactBottomTest - ! ! : typeclass_instances.
 
+Global Instance exact_bottom_test_sound {C : Type} {A : abstract_domain C}
+    {bottomb : A -> bool} `{!ExactBottomTest A bottomb} : BottomTest A bottomb.
+Proof. move=> a. exact: elimT (bottombP a). Qed.
+
 Section BottomTest.
   Context {C : Type} {A : abstract_domain C} (bottomb : A -> bool).
 
@@ -1361,7 +1365,7 @@ Module Conjunction.
     Definition fst_bottomb (bottomb : A -> bool) (p : ad A B) : bool :=
       bottomb (fst p).
 
-    Lemma fst_bottom_test (bottomb : A -> bool) `{!BottomTest A bottomb} :
+    Global Instance fst_bottom_test (bottomb : A -> bool) `{!BottomTest A bottomb} :
       BottomTest (ad A B) (fst_bottomb bottomb).
     Proof.
       move=> [a b] /= Hb. split; last by move=> ? [].
@@ -1416,8 +1420,7 @@ Module Conjunction.
         BestAbstraction (A := CollapsedBottom.ad (ad A B))
           (reduce_by_halves r1 r2 p) (γ[ad A B] p).
       Proof using Hr1 BTA Hb1 Hb2.
-        apply: (best_abstraction_or_bottom_collapsedbottom (fst_bottomb bottomb)
-                  (BT := fst_bottom_test bottomb)).
+        apply: (best_abstraction_or_bottom_collapsedbottom (fst_bottomb bottomb)).
         exact: reduce_by_halves_best.
       Qed.
 
