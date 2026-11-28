@@ -1821,37 +1821,10 @@ Proof.
 Qed.
 
 
-(** * Split according to the sign, based on congruence information.
+(** * The sign split on the class.
 
-    This is [Split.split_at] at the [(-1, 0)] cut, and the arithmetic already
-    exists: [high_bound_reduce_z hz r m] is the greatest class member at or
-    below [hz] — the cut point at [hz := -1], and [reduce]'s cong → itv
-    direction at the operand's own bound. *)
-
-(** The singleton class [m = 0] is [{r}]: it has a member on a side exactly
-    when [r] is on that side, so the test is on [r] and the snap is [r]. A
-    positive modulus always has one on each side, hence no test. *)
-Definition zic_snap_strictly_negative (l h r m : Z) (Hm : 0 <= m)
-  : WithBottom.with_bottom Z :=
-  match Sumbool.sumbool_of_bool (Z.eqb m 0) with
-  | left _ => if r <? 0 then snap_strictly_negative l h r else WithBottom.Bot
-  | right Hnz =>
-      snap_strictly_negative l h
-        (high_bound_reduce_z (-1) r m (modulus_pos m Hm Hnz))
-  end.
-
-Definition zic_snap_positive_or_zero (l h r m : Z) (Hm : 0 <= m)
-  : WithBottom.with_bottom Z :=
-  match Sumbool.sumbool_of_bool (Z.eqb m 0) with
-  | left _ => if 0 <=? r then snap_positive_or_zero l h r else WithBottom.Bot
-  | right Hnz =>
-      snap_positive_or_zero l h
-        (low_bound_reduce_z 0 r m (modulus_pos m Hm Hnz))
-  end.
-
-Definition zic_split (l h r m : Z) (Hm : 0 <= m) : sign_split (Z * Z) (Z * Z) :=
-  split_at l h (zic_snap_strictly_negative l h r m Hm)
-               (zic_snap_positive_or_zero l h r m Hm).
+    [zic_split] is defined in [ZIntervalCongruence.v]; what follows is what
+    its pieces satisfy. *)
 
 (** A piece is the class cut to the piece's bounds, because γ of the product
     is the intersection of the components' and the split moves bounds only. *)

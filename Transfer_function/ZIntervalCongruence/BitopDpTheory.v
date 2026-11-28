@@ -5,7 +5,7 @@
     [gamma_zic_sub_fwin_operand2] / [_operand1] say a piece's γ sits inside its
     derived window, [bitop_forward_fin_ocovers] says the DP brackets the
     window's image, and [covers] is a bracket. The split
-    ([ZIntervalCongruenceTheory.zic_split]) turns one scan over a
+    ([ZIntervalCongruence.zic_split]) turns one scan over a
     sign-crossing operand into a join over sign-uniform pieces, and
     [ZTheory]'s [split_join_over] / [split_join_is_alpha] are what carry each
     piece's statement to the join.

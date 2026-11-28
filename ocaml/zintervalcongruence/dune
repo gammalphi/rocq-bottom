@@ -13,12 +13,14 @@
 (library
  (name rocqbottom_zintervalcongruence)
  ; abstractioncombination for [WithTop.with_top], the interval's bounds;
- ; the two component domains for the pair's own components.
- (libraries zarith rocqbottom_abstractioncombination
+ ; the two component domains for the pair's own components; split for
+ ; the sign split on the class.
+ (libraries zarith rocqbottom_abstractioncombination rocqbottom_split
             rocqbottom_zcongruence rocqbottom_zinterval)
  (modules ZIntervalCongruence ZIntervalCongruenceAPI)
  (flags (:standard -w -a
          -open Rocqbottom_abstractioncombination
+         -open Rocqbottom_split
          -open Rocqbottom_zcongruence
          -open Rocqbottom_zinterval)))
 

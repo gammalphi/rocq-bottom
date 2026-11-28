@@ -1,4 +1,5 @@
 open AbstractionCombination
+open Split
 open ZCongruence
 open ZInterval
 
@@ -105,11 +106,6 @@ let reduce = function
 | (i, c) ->
   let i' = itv_reduce_from_cong i c in (i', (cong_reduce_from_itv c i'))
 
-(** val reduce_ne_cong_only : t -> t **)
-
-let reduce_ne_cong_only p =
-  ((fst p), (cong_reduce_from_itv (snd p) (fst p)))
-
 (** val meet : t -> t -> t **)
 
 let meet a2 a1 =
@@ -133,3 +129,26 @@ let disjointb a2 a1 =
         | WithBottom.Bot -> true
         | WithBottom.NotBot c -> not (non_bottomb (itv_reduce_from_cong i c)))
   else true
+
+(** val zic_snap_strictly_negative :
+    Z.t -> Z.t -> Z.t -> Z.t -> Z.t WithBottom.with_bottom **)
+
+let zic_snap_strictly_negative l h r m =
+  if Z.equal m Z.zero
+  then if Z.lt r Z.zero then snap_strictly_negative l h r else WithBottom.Bot
+  else snap_strictly_negative l h (high_bound_reduce_z (Z.neg Z.one) r m)
+
+(** val zic_snap_positive_or_zero :
+    Z.t -> Z.t -> Z.t -> Z.t -> Z.t WithBottom.with_bottom **)
+
+let zic_snap_positive_or_zero l h r m =
+  if Z.equal m Z.zero
+  then if Z.leq Z.zero r then snap_positive_or_zero l h r else WithBottom.Bot
+  else snap_positive_or_zero l h (low_bound_reduce_z Z.zero r m)
+
+(** val zic_split :
+    Z.t -> Z.t -> Z.t -> Z.t -> (Z.t * Z.t, Z.t * Z.t) sign_split **)
+
+let zic_split l h r m =
+  split_at l h (zic_snap_strictly_negative l h r m)
+    (zic_snap_positive_or_zero l h r m)

@@ -12,7 +12,7 @@
    no bridging lemmas. *)
 
 From Stdlib Require Import ZArith Bool Lia.
-Require Import AbstractionCombination ZInterval ZCongruence.
+Require Import AbstractionCombination ZInterval ZCongruence Split.
 (* [base] for the [`x] notation on [proj1_sig]. *)
 Require Import base.
 
@@ -279,3 +279,43 @@ Definition collapsbot_rawzic_maximally_reducedb (a : t) : bool :=
     shape. *)
 Definition canonbot_rawzic_maximally_reducedb (a : t) : bool :=
   reduced_shapeb a.
+
+(** * The sign split on the class.
+
+    [zic_split l h r m] cuts the members of [[l, h]] in the class [r + mℤ] at
+    zero: the negative piece runs from [l] to the greatest member [≤ -1], the
+    non-negative one from the least member [≥ 0] to [h], and a side with no
+    member is absent. The inner bounds are members, which is what a scan
+    over the pieces relies on ([zic_split_bounds]); the outer ones are the
+    operand's, members when it is reduced.
+
+    This is [Split.split_at] at the [(-1, 0)] cut, and the snaps are the
+    bound reduction above, taken at the cut point instead of at the
+    operand's bound. *)
+
+(** The greatest member at or below [-1], kept inside [[l, h]] by
+    [snap_strictly_negative]. The singleton class [m = 0] is [{r}]: it has a
+    member below zero exactly when [r] is, and that member is [r]. A positive
+    modulus always has one, hence no test. *)
+Definition zic_snap_strictly_negative (l h r m : Z) (Hm : 0 <= m)
+  : WithBottom.with_bottom Z :=
+  match Sumbool.sumbool_of_bool (Z.eqb m 0) with
+  | left _ => if r <? 0 then snap_strictly_negative l h r else WithBottom.Bot
+  | right Hnz =>
+      snap_strictly_negative l h
+        (high_bound_reduce_z (-1) r m (modulus_pos m Hm Hnz))
+  end.
+
+(** The least member at or above [0], symmetrically. *)
+Definition zic_snap_positive_or_zero (l h r m : Z) (Hm : 0 <= m)
+  : WithBottom.with_bottom Z :=
+  match Sumbool.sumbool_of_bool (Z.eqb m 0) with
+  | left _ => if 0 <=? r then snap_positive_or_zero l h r else WithBottom.Bot
+  | right Hnz =>
+      snap_positive_or_zero l h
+        (low_bound_reduce_z 0 r m (modulus_pos m Hm Hnz))
+  end.
+
+Definition zic_split (l h r m : Z) (Hm : 0 <= m) : sign_split (Z * Z) (Z * Z) :=
+  split_at l h (zic_snap_strictly_negative l h r m Hm)
+               (zic_snap_positive_or_zero l h r m Hm).

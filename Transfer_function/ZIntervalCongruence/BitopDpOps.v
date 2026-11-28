@@ -18,7 +18,7 @@
 
     **Split at zero on the class, and only then scan.** Each operand is cut
     into its sign-uniform halves at the extreme *class members*
-    ([ZIntervalCongruenceTheory.zic_split]) and the DP is run on every
+    ([ZIntervalCongruence.zic_split]) and the DP is run on every
     combination, the answers joined. Two things follow, and the second is why
     the split is here rather than inside the scan:
 
@@ -43,10 +43,10 @@
 
 From Stdlib Require Import ZArith Bool Lia.
 Require Import
-  base Primitives ZTheory Split AbstractLattice
+  base Primitives Split AbstractLattice
   AbstractionCombination BoundAbstraction
-  ZInterval ZIntervalTheory KnownBits ZCongruence ZCongruenceKnownBits
-  ZIntervalCongruence ZIntervalCongruenceTheory
+  ZInterval KnownBits ZCongruence ZCongruenceKnownBits
+  ZIntervalCongruence
   Transfer_function.ZInterval.BitwiseOps
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps.

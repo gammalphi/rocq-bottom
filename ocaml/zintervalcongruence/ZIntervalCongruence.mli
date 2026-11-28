@@ -1,4 +1,5 @@
 open AbstractionCombination
+open Split
 open ZCongruence
 open ZInterval
 
@@ -36,8 +37,14 @@ val reduce_ne : t -> t
 
 val reduce : t -> t
 
-val reduce_ne_cong_only : t -> t
-
 val meet : t -> t -> t
 
 val disjointb : t -> t -> bool
+
+val zic_snap_strictly_negative :
+  Z.t -> Z.t -> Z.t -> Z.t -> Z.t WithBottom.with_bottom
+
+val zic_snap_positive_or_zero :
+  Z.t -> Z.t -> Z.t -> Z.t -> Z.t WithBottom.with_bottom
+
+val zic_split : Z.t -> Z.t -> Z.t -> Z.t -> (Z.t * Z.t, Z.t * Z.t) sign_split
