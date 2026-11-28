@@ -606,6 +606,37 @@ Proof.
   exact: (Hemp v Hv).
 Qed.
 
+(** γ as the conjunction of the two fields' constraints: [must0] bounds [z]'s
+    [1] bits from above, [must1] from below. *)
+Lemma kb_gamma_fields (kb : must0_must1) :
+  γ[kb_ad] kb ⊆⊇ {[ z | Z.ldiff z (must0 kb) = 0 ]} ∩ {[ z | Z.ldiff (must1 kb) z = 0 ]}.
+Proof.
+  apply/propset_equiv_iff => z. split.
+  - move=> H. have Hb := proj1 (kb_gamma_impl kb z) H.
+    split; apply: Z.bits_inj' => n Hn; rewrite Z.bits_0 Z.ldiff_spec;
+      have [H0 H1] := Hb (Z.to_nat n); move: H0 H1; rewrite /testbit Z2Nat.id //;
+      by case: (Z.testbit z _); case: (Z.testbit (must0 kb) _);
+         case: (Z.testbit (must1 kb) _) => //=; intuition.
+  - move=> [H0 H1]. apply/kb_gamma_impl => i.
+    have := f_equal (fun w => Z.testbit w (Z.of_nat i)) H0.
+    have := f_equal (fun w => Z.testbit w (Z.of_nat i)) H1.
+    rewrite !Z.bits_0 !Z.ldiff_spec /testbit.
+    by case: (Z.testbit z _); case: (Z.testbit (must0 kb) _);
+       case: (Z.testbit (must1 kb) _).
+Qed.
+
+Lemma kb_gammaP (kb : must0_must1) (z : Z) :
+  reflect (z ∈ γ[kb_ad] kb) (kb_gammab kb z).
+Proof.
+  have /propset_equiv_iff E := kb_gamma_fields kb.
+  apply: (iffP andP) => [[/Z.eqb_spec H0 /Z.eqb_spec H1] | /E [H0 H1]].
+  - by apply/E.
+  - by split; apply/Z.eqb_spec.
+Qed.
+
+Global Instance kb_decide_membership : DecideMembership kb_ad :=
+  Build_DecideMembership _ kb_ad kb_gammab kb_gammaP.
+
 Lemma kb_eqbP (kb1 kb2 : must0_must1) : reflect (kb1 = kb2) (kb_eqb kb1 kb2).
 Proof.
   case: kb1 kb2 => [m0 m1] [m0' m1']. rewrite /kb_eqb /=.

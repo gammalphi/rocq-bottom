@@ -58,6 +58,14 @@ Definition kb_meet (kb1 kb2 : must0_must1) : must0_must1 :=
   {| must0 := Z.land (must0 kb1) (must0 kb2);
      must1 := Z.lor (must1 kb1) (must1 kb2) |}.
 
+(** Membership, one field at a time: [z]'s [1] bits are allowed by [must0],
+    and [must1]'s are among [z]'s. *)
+Definition must0_gammab (m0 z : Z) : bool := Z.ldiff z m0 =? 0.
+Definition must1_gammab (m1 z : Z) : bool := Z.ldiff m1 z =? 0.
+
+Definition kb_gammab (kb : must0_must1) (z : Z) : bool :=
+  must0_gammab (must0 kb) z && must1_gammab (must1 kb) z.
+
 Definition kb_non_bottom (kb : must0_must1) : Prop :=
   forall i : nat, kb_testbit kb i <> QBottom.
 

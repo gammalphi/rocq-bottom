@@ -182,6 +182,9 @@ Proof.
       by apply (Z.mod_divide _ _ Hm0).
 Qed.
 
+Global Instance cong_decide_membership : DecideMembership cong_ad :=
+  Build_DecideMembership _ cong_ad ZCongruence.gammab cong_gammaP.
+
 (** * Stability.
 
     Both leaves of an [IsAlpha (A:=cong_ad) …] are decided by the

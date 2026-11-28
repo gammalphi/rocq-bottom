@@ -1171,6 +1171,12 @@ Class DecideMaximallyReduced {C} (A : abstract_domain C) :=
     maximally_reducedP : forall a : A, reflect (MaximallyReduced a) (maximally_reducedb a) }.
 Global Notation "'maximally_reducedb[' D ']'" := (maximally_reducedb (A:=D)) (at level 10, only parsing) : rocq_bottom_scope.
 
+(** A decision procedure for membership in γ. *)
+Class DecideMembership {C} (A : abstraction C) :=
+  { gammab : A -> C -> bool;
+    gammaP : forall a c, reflect (c ∈ γ[A] a) (gammab a c) }.
+Global Notation "'gammab[' D ']'" := (gammab (A:=D)) (at level 10, only parsing) : rocq_bottom_scope.
+
 (** ExactOrder is Injectivity plus a weak form of galois connection:
     we only need at least one best element for every possible
     concretization (usual galois connection is exactly one best

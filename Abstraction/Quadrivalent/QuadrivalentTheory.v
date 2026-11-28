@@ -164,6 +164,9 @@ Proof.
     first [ apply: (H true); unfold_set; by [] | apply: (H false); unfold_set; by [] ].
 Qed.
 
+Global Instance qv_decide_membership : DecideMembership ad :=
+  Build_DecideMembership _ ad qv_gammab qv_gammaP.
+
 
 Lemma in_QTrue_iff b : b ∈ γ QTrue <-> b = true.
 Proof. unfold_set; reflexivity. Qed.

@@ -809,6 +809,9 @@ Proof.
   move=> /itv_is_empty_iff E. by rewrite /= E.
 Qed.
 
+Global Instance itv_decide_membership : DecideMembership itv :=
+  Build_DecideMembership _ itv itv_gammab itv_gammaP.
+
 (** The decision procedure [CollapsedBottom] takes as a parameter. Must be
     transparent. *)
 Definition itv_is_empty_dec (i : itv) :
