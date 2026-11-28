@@ -91,10 +91,10 @@ We have defined a reduced product of the interval × congruence domain, where a 
 | Operation      | Forward                                                       |
 |----------------+---------------------------------------------------------------|
 | =add=            | O(1), best (α-complete); not γ-exact                          |
-| =sub=, =mul=       | O(1), best (α-complete)                                       |
+| =sub=, =mul=, =times= | O(1), best (α-complete)                                    |
 | =quot=           | O(1), sound; interval component best on every nonzero divisor |
 | =rem=            | O(1), sound; interval component best on three detected cases  |
-| =lor=, =land=      | O(W), sound; interval component best on aligned moduli        |
+| =lor=, =land=, =lxor= | O(W), sound; best when considering only 2^k moduli            |
 | =shiftl=, =shiftr= | O(1), α-complete (if fits); =shiftr= exact in two regimes       |
 | =eqb=            | O(1), best; provably not α-complete                           |
 | =leb=, =ltb=       | O(1), best (α-complete)                                       |
@@ -107,6 +107,12 @@ domain's own meet, and best is its ceiling because equality asks whether two γ'
 without it). =sub= and =mul= are best by the same componentwise argument as
 =add=. The shifts' "if fits" is the same cap as on the interval side: a count
 past the shift limit degrades to a sound, non-α-complete fallback.
+
+For =lor=, =land= and =lxor=, when both moduli are powers of two and the
+bounds are finite, the interval is the best one, and the congruence is the best
+one among those with a power-of-two modulus. A congruence with an odd modulus
+can sometimes describe the result better, and we do not look for it: =[3,4] lor 2=
+is ={3,6}=, a multiple of 3 (=zic_lor_cong_not_best=).
 
 *** Known bits
 
@@ -128,7 +134,7 @@ The =API.v= layer is thus incomplete.
 |-----------------+---------------------------------------------------------------------|
 | =lor=, =land=, =lxor= | O(W), best on finite bounds; sound with a =Top= bound; provably not α-complete |
 
-The algorithm is a digit dynamic programming over the =W= low bits, run on each sign-uniform quadrant of the operand pair and joined, with optimization for the high bits that are determined. There may be faster algorithms in some cases that may be worth implementing. The Top cases are not yet implemented.
+The algorithm is a digit dynamic programming over the =W= low bits, run on each sign-uniform quadrant of the operand pair and joined, with optimization for the high bits that are determined. There may be faster algorithms in some cases that may be worth implementing. With an infinite bound, the result is sound but not proved best.
 
 
 *** DONE Quadrivalent

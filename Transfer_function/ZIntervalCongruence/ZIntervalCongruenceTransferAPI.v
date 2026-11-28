@@ -26,9 +26,8 @@
    one comparison, neither predicate is recoverable from the value — maximal
    reduction is a fact about how the value was produced.
 
-   STATUS. Implemented below: [const], [add], [sub], [mul], [land], [lor],
-   [lxor], [shiftl], [shiftr], [quot], [rem], [eqb], [leb], [ltb]. Not yet
-   written, though the component transfer functions exist: [times]. The
+   STATUS. Implemented below: [const], [add], [sub], [mul], [times], [land],
+   [lor], [lxor], [shiftl], [shiftr], [quot], [rem], [eqb], [leb], [ltb]. The
    backward direction is entirely absent. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
    [APICheck.v] pin the domain to [NONEMPTY_ABSTRACT_LATTICE]. *)
 
@@ -126,6 +125,10 @@ Module Forward.
     exist _ (mul_raw (`a) (`b))
             (mul_raw_preserves_maximally_reduced (`a) (`b)
                (proj2_sig a) (proj2_sig b)).
+
+  (** [k * a]. O(1), best: [mul] is α-complete and a singleton is an exact
+      abstraction. *)
+  Definition times (k : Z) (a : non_empty) : non_empty := mul (const k) a.
 
   (** [Z.lor] / [Z.land], with negative integers read as prefixed by
       infinitely many ones. O(W) for the bit scan, plus one [Z.gcd] of

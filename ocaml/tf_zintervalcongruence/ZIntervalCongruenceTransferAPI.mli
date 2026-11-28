@@ -18,6 +18,8 @@ module Forward :
 
   val mul : non_empty -> non_empty -> non_empty
 
+  val times : Z.t -> non_empty -> non_empty
+
   val coq_lor : non_empty -> non_empty -> non_empty
 
   val coq_land : non_empty -> non_empty -> non_empty
