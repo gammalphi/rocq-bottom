@@ -463,8 +463,8 @@ Qed.
 
     So the shipped core is the early one, and the two are proved equal here.
     The obligation [bitop_forward_early_E] carries is the legality of each low
-    bound; a caller with derived masks discharges it through
-    [BitopDpTheory.zic_cellE], on the reduced bounds. *)
+    bound; a caller with derived masks discharges it on bounds that are
+    members. *)
 
 (** The early start is the plain scan on a window that does not cross zero.
     Nothing has to be complemented to reach the negative quadrant: the

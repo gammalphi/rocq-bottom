@@ -1,30 +1,39 @@
 open AbstractionCombination
-open BitwiseOps
-open KnownBits
 open Split
-open UnsignedBitwiseForwardOps
 open ZCongruence
-open ZCongruenceKnownBits
 open ZInterval
 open ZIntervalCongruence
 open ZIntervalCongruenceOps
-
-val fwin_of_zic :
-  Z.t -> Z.t -> zcongruence -> Z.t -> Z.t -> zcongruence -> coq_FWin
-
-val zic_dp_width : interval -> interval -> int
 
 val zic_dp_valuations_differ : zcongruence -> zcongruence -> bool
 
 val zic_piece_cong : zcongruence -> (Z.t * Z.t) -> zcongruence
 
-val zic_cell :
-  (t -> t -> t) -> (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> int ->
-  zcongruence -> zcongruence -> (Z.t * Z.t) -> (Z.t * Z.t) -> interval
+val zic_val : zcongruence -> int
 
-val zic_bitop_dp :
-  (t -> t -> t) -> (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> t -> t ->
+type zic_box = interval * t
+
+val zic_cut : int -> zcongruence -> (Z.t * Z.t) -> zic_box list
+
+val zic_box_pair : (t -> t -> t) -> int -> zic_box -> zic_box -> interval
+
+val zic_join_opt : interval -> interval option -> interval
+
+val zic_box_row :
+  (t -> t -> t) -> int -> zic_box -> zic_box list -> interval option ->
   interval option
+
+val zic_box_grid :
+  (t -> t -> t) -> int -> zic_box list -> zic_box list -> interval option
+
+val zic_box_cell :
+  (t -> t -> t) -> int -> zic_box list -> zic_box list -> interval
+
+val zic_cell :
+  (t -> t -> t) -> zcongruence -> zcongruence -> (Z.t * Z.t) -> (Z.t * Z.t)
+  -> interval
+
+val zic_bitop_dp : (t -> t -> t) -> t -> t -> interval option
 
 val zic_lor_dp : t -> t -> interval option
 

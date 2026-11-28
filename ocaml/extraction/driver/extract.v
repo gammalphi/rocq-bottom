@@ -45,7 +45,7 @@ From RocqBottom Require Import ZIntervalCongruence ZIntervalCongruenceTheory
   ZIntervalCongruenceAPI ZIntervalCongruenceOps.
 From RocqBottom Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceTransferAPI.
-From RocqBottom Require Import Split KnownBits ZIntervalKnownBits.
+From RocqBottom Require Import Split KnownBits ZIntervalKnownBits ZCongruenceKnownBits.
 From RocqBottom Require Import Transfer_function.KnownBits.KnownBitsOps.
 From RocqBottom Require Import
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps
@@ -222,6 +222,9 @@ Separate Extraction
   ZCongruenceAPI.singleton ZCongruenceAPI.is_included
   ZCongruenceAPI.is_non_empty ZCongruenceAPI.to_non_empty
   ZCongruenceAPI.equiv ZCongruenceAPI.join ZCongruenceAPI.meet
+
+  (* ZCongruenceKnownBits: what a congruence class knows bit by bit. *)
+  ZCongruenceKnownBits.kb_from_cong
 
   (* ZCongruence / ZIntervalCongruence raw ops. *)
   ZCongruenceOps.cong_add ZCongruenceOps.cong_opp ZCongruenceOps.cong_sub

@@ -18,15 +18,12 @@ Open Scope Z_scope.
 
     No derivation step between the pair and the window: [digit_ok]'s [may] is
     [must0]'s word and its [mst] is [must1]'s ([digit_ok_gammaE]), so the two
-    fields are copied. The congruence route copies [kb_from_cong]'s the same
-    way ([BitopDpOps.fwin_of_zic]); what it spends instead is the exactness
-    hypothesis ([BitopDpTheory.operand_mask_exact]).
+    fields are copied.
 
     **Total, widening to [⊤] where the DP has nothing to say.** [Z.lor] and
     friends are total, so the abstract operation is; there is no [option]. A
     [Top] bound declines — truncating [Top] under a mask needs a cofinality
-    argument that is not proved, the same guard [BitopDpOps.zic_bitop_dp]
-    carries — and a decline widens to [⊤] rather than reporting failure.
+    argument that is not proved — and a decline widens to [⊤] rather than reporting failure.
     [⊤] and not something tighter because an [nbzikb] member must be the best
     abstraction of its own γ ([zikb_top_maximally_reduced] is what makes [⊤]
     legal), and there is no [reduce] here to make a merely sound pair legal.
@@ -38,8 +35,7 @@ Definition fwin_of_zikb (l2 h2 : Z) (kb2 : must0_must1)
      fw_lo1 := l1; fw_hi1 := h1; fw_may1 := kb1.(must0); fw_mst1 := kb1.(must1) |}.
 
 (** [BitwiseOps.bitw_exp]'s choice, one bit for the sign and one for the
-    quadrant encoding — [BitopDpOps.zic_dp_width]'s formula, restated rather
-    than imported so that nothing here depends on the congruence product. *)
+    quadrant encoding. *)
 Definition zikb_dp_width (i2 i1 : interval) : nat := (bitw_exp i2 i1 + 2)%nat.
 
 (** One cell of the quadrant grid: the DP over one piece of each operand.

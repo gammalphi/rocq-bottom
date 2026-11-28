@@ -16,30 +16,27 @@
  (name rocqbottom_tf_zintervalcongruence)
  ; abstractioncombination for [WithTop.with_top], the interval's bounds;
  ; the two component domains for the pair's own components; the component
- ; transfer functions for the raw operations; known bits, the split and
- ; the forward digit DP for [BitopDpOps].
+ ; transfer functions for the raw operations; a congruence's known bits;
+ ; the split for [BitopDpOps].
  (libraries zarith rocqbottom_abstractioncombination
             rocqbottom_quadrivalent rocqbottom_tf_quadrivalent
-            rocqbottom_split rocqbottom_knownbits
+            rocqbottom_split
             rocqbottom_zcongruence rocqbottom_zcongruenceknownbits
             rocqbottom_zinterval
             rocqbottom_zintervalcongruence
-            rocqbottom_tf_zcongruence rocqbottom_tf_zinterval
-            rocqbottom_tf_zintervalknownbits)
+            rocqbottom_tf_zcongruence rocqbottom_tf_zinterval)
  (modules ZIntervalCongruenceOps BitopDpOps ZIntervalCongruenceTransferAPI)
  (flags (:standard -w -a
          -open Rocqbottom_abstractioncombination
          -open Rocqbottom_quadrivalent
          -open Rocqbottom_tf_quadrivalent
          -open Rocqbottom_split
-         -open Rocqbottom_knownbits
          -open Rocqbottom_zcongruence
          -open Rocqbottom_zcongruenceknownbits
          -open Rocqbottom_zinterval
          -open Rocqbottom_zintervalcongruence
          -open Rocqbottom_tf_zcongruence
-         -open Rocqbottom_tf_zinterval
-         -open Rocqbottom_tf_zintervalknownbits)))
+         -open Rocqbottom_tf_zinterval)))
 
 ; Extraction writes into _build; this copies our modules into the source
 ; tree on every build. (mode promote) means `dune build` overwrites them,

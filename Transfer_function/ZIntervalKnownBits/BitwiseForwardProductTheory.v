@@ -9,9 +9,8 @@
     the result is [MaximallyReduced], i.e. an [nbzikb].
 
     **What this buys over [BitopDpTheory.zic_bitop_dp_best].** That theorem
-    pays [operand_mask_exact] on both operands, and it holds only on the
-    power-of-two fragment of a congruence, a mask being blind to an odd
-    modulus ([ZCongruenceKnownBitsTheory.cong_kb_not_exact_odd]). Here the
+    holds only on the power-of-two fragment of a congruence, the boxes seeing
+    a class through its known low bits only. Here the
     mask *is* the component, so exactness is not a hypothesis but the theorem
     [zikb_window_gamma], and maximal reduction is what pays for it.
 
@@ -81,8 +80,6 @@ Qed.
     [W - 1] up — with the low bound if it is negative, with the high one
     otherwise ([sign_bits_high], both bounds fitting the window) — and that
     bound is a member, so the mask has already accepted the value's bit there.
-    This is what [operand_mask_exact] stands in for on the congruence side,
-    where it is a hypothesis and false off the power-of-two fragment.
 
     The members are the hypothesis rather than [MaximallyReduced] because the
     scan is run on the *pieces* of a sign split, which are not reduced pairs:

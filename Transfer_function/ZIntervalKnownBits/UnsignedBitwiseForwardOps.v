@@ -143,8 +143,8 @@ Open Scope Z_scope.
     known-bits carrier, [todo/bitop_forward_kb_view.md] declines one — and what
     it means is one set of values per operand, [fwin_operand2] /
     [fwin_operand1] in [UnsignedBitwiseForwardTheory.v]. Built by [mkfwin_itv] mask-free,
-    or by [fwin_of_zic] ([ZIntervalCongruence/BitopDpOps.v]) with the
-    masks derived from a congruence.
+    or by [fwin_of_zikb] ([BitwiseForwardProductOps.v]) with a known-bits
+    pair's masks.
 
     Masks follow [BitOpBackwardOps.BitWin]'s convention — the two fields of
     [Abstraction/KnownBits/KnownBits.v]'s carrier read as _position masks_:
@@ -334,8 +334,7 @@ Definition lxor_forward (nbits : nat) (w : FWin) : option (Z * Z) :=
     Exact only where the masks accept the skipped prefix: a mask rejecting a
     _forced_ digit empties a window the narrow run reports as non-empty. That
     is [bitop_forward_early_E]'s remaining obligation, discharged outright on a
-    mask-free window and not on a derived one — see
-    [ZIntervalCongruence/BitopDpOps.v], which runs the plain core for it. *)
+    mask-free window and not on a derived one. *)
 
 (** A value's bits below [k]. *)
 Definition lo_part (k : nat) (x : Z) : Z := Z.land x (ones_nat k).

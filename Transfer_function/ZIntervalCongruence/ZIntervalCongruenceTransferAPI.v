@@ -140,9 +140,10 @@ Module Forward.
       [land] is the De Morgan conjugate, [Z.lnot] being exact on both
       components.
 
-      With finite bounds the interval component is replaced by the digit
-      DP's ([BitopDpOps.zic_bitop_dp_raw]): O(64 · W) bit steps, each
-      operand split at zero on its class first. Its bounds need not sit on
+      With finite bounds the interval component is recomputed per pair of
+      pieces ([BitopDpOps.zic_bitop_dp_raw]): each operand split at zero on
+      its class, each pair [raw]'s or, where the valuations differ, at most
+      nine pairs of boxes, two [raw] calls each. Its bounds need not sit on
       the class, so the result lands through the full [reduce_ne].
 
       Sound on the reduced operands the carrier holds

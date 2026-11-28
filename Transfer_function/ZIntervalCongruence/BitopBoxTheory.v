@@ -164,10 +164,29 @@ Proof.
   - move=> a z. exists (z - p * a). lia.
 Qed.
 
-(** The extracted join is the generic fold. *)
-Lemma zic_join_list_E (x : interval) (xs : list interval) :
-  zic_join_list x xs = fold_join ZInterval.join x xs.
-Proof. by elim: xs x => [|y ys IH] x //=; rewrite IH. Qed.
+(** The extracted grid is the generic fold over the product list. *)
+#[local] Definition join_all (xs : list interval) : option interval :=
+  match xs with nil => None | x :: xs' => Some (fold_join (⊔[itv]) x xs') end.
+
+#[local] Lemma join_all_cons (x : interval) (xs : list interval) :
+  join_all (x :: xs) = Some (zic_join_opt x (join_all xs)).
+Proof. by case: xs. Qed.
+
+#[local] Lemma zic_box_row_E raw K b2 bs1 (xs : list interval) :
+  zic_box_row raw K b2 bs1 (join_all xs)
+  = join_all (map (zic_box_pair raw K b2) bs1 ++ xs).
+Proof.
+  elim: bs1 => [|b1 bs1 IH] //. cbn [zic_box_row map app].
+  by rewrite IH join_all_cons.
+Qed.
+
+Lemma zic_box_grid_E raw K bs2 bs1 :
+  zic_box_grid raw K bs2 bs1
+  = join_all (map (fun b => zic_box_pair raw K (fst b) (snd b)) (list_prod bs2 bs1)).
+Proof.
+  elim: bs2 => [|b2 bs2 IH] //. cbn [zic_box_grid list_prod].
+  by rewrite IH zic_box_row_E map_app map_map.
+Qed.
 
 (** * A pair of boxes, and a cell. *)
 
@@ -258,7 +277,7 @@ Lemma zic_box_cell_is_alpha
 Proof.
   move=> Hag Hff Hun Hn2 Hn1 Hok2 Hok1 Hv.
   apply: (is_alpha_set_equiv _ _ _ (symmetry (collecting_binary_forward_list_union opZ _ _ _ _))).
-  rewrite /zic_box_cell.
+  rewrite /zic_box_cell zic_box_grid_E.
   have Hin : forall u, In u (list_prod bs2 bs1) ->
       IsAlpha (A:=itv) (zic_box_pair raw K (fst u) (snd u))
         (collecting_binary_forward opZ (box_gamma K (fst u)) (box_gamma K (snd u))).
@@ -272,7 +291,7 @@ Proof.
               (fun b => zic_box_pair raw K (fst b) (snd b))
               (fun u => collecting_binary_forward opZ (box_gamma K (fst u)) (box_gamma K (snd u)))
               u us Hin).
-    rewrite -zic_join_list_E in H. exact: H.
+    exact: H.
 Qed.
 
 (** * A piece is a union of boxes. *)

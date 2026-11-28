@@ -94,6 +94,7 @@ Extract Inductive nat => "int" [ "0" "succ" ]
 
 (** Avoid polymorphic comparison *)
 Extract Inlined Constant Nat.eqb => "(fun (x:int) (y:int) -> x = y)".
+Extract Inlined Constant Nat.leb => "(fun (x:int) (y:int) -> x <= y)".
 
 (** Spelled [Init.Nat.add] and not [Nat.add]: with [ZArith] imported (as the
     transfer-function sources do), the [+] notation elaborates to [Init.Nat.add].
