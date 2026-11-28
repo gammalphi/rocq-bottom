@@ -565,12 +565,12 @@ Qed.
 (** The cong → itv direction is the best interval for the meet, flagging an
     empty one. *)
 Global Instance itv_reduce_from_cong_best :
-  Conjunction.BestGrangerReduction (X:=itv) (Y:=cong_ad) itv_reduce_from_cong.
+  Conjunction.BestGrangerReduction (X:=itv) (Y:=cong_ad) itv_bottomb itv_reduce_from_cong.
 Proof.
-  move=> i c. rewrite /BestAbstractionOrBottom. case Hb: (bottomb _).
+  move=> i c. rewrite /BestAbstractionOrBottom. case Hb: (itv_bottomb _).
   - split; last by move=> ? [].
     move=> z [Hz Hc].
-    exact: (proj1 (bottomb_empty _ Hb) z (itv_reduce_from_cong_sound i c z Hz Hc)).
+    exact: (proj1 (bottomb_empty (A:=itv) _ Hb) z (itv_reduce_from_cong_sound i c z Hz Hc)).
   - apply: most_precise_maximally_reduced_best.
     + apply: non_bottom_MaximallyReduced. apply/non_bottombP. exact: negbFE Hb.
     + apply: (most_precise_itv_of_between _ (fun z => z ∈ γ[itv] i /\ z ∈ γ[cong_ad] c)).
@@ -595,7 +595,7 @@ Qed.
     a singleton is pinned, and otherwise the class has two consecutive
     points in the snapped interval. *)
 Theorem cong_reduce_from_itv_best_after (i : ZInterval.interval) (c : ZCongruence.zcongruence) :
-  bottomb (A:=itv) (itv_reduce_from_cong i c) = false ->
+  itv_bottomb (itv_reduce_from_cong i c) = false ->
   BestAbstraction (A:=cong_ad) (cong_reduce_from_itv c (itv_reduce_from_cong i c))
                   (γ[cong_ad] c ∩ γ[itv] (itv_reduce_from_cong i c)).
 Proof.
@@ -952,8 +952,8 @@ Lemma is_bottomb_gamma_empty (a : rawzic) :
   is_bottomb a -> γ[rawzic] a ⊆⊇ ∅.
 Proof. move=> Hb. exact: (is_bottom_gamma_empty a (elimT (is_bottomP a) Hb)). Qed.
 
-Global Instance rawzic_bottom_test : BottomTest rawzic :=
-  Build_BottomTest _ rawzic is_bottomb is_bottomb_gamma_empty.
+Global Instance rawzic_bottom_test : BottomTest rawzic is_bottomb :=
+  is_bottomb_gamma_empty.
 
 (* TODO: Rename. *)
 Lemma nonempty_join_canonbot (a1 a2 : rawzic) :

@@ -555,18 +555,23 @@ End CollapsedBottom.
     test is sound, not complete: what it flags is γ-empty, but it may miss
     γ-empty elements, since deciding emptiness can be hard (feasibility).
     It lets bestness be stated on every set: a flagged element answers an
-    empty set, an unflagged one is the best abstraction. *)
-Class BottomTest {C : Type} (A : abstract_domain C) :=
-  { bottomb : A -> bool;
-    bottomb_empty : forall a, bottomb a -> γ[A] a ⊆⊇ ∅ }.
-Global Notation "'bottomb[' D ']'" := (bottomb (A:=D)) (at level 10, only parsing) : rocq_bottom_scope.
+    empty set, an unflagged one is the best abstraction.
+
+    The test is an argument, not a field: a sound test is part of the
+    meaning of what is stated with it, and one domain can have several (a
+    product: either component's, or their disjunction). The modes make a
+    search that would have to invent the test fail at once. *)
+Class BottomTest {C : Type} (A : abstract_domain C) (bottomb : A -> bool) : Prop :=
+  bottomb_empty : forall a, bottomb a -> γ[A] a ⊆⊇ ∅.
+Global Hint Mode BottomTest - ! ! : typeclass_instances.
 
 (** Optional: the test misses no γ-empty element. *)
-Class ExactBottomTest {C : Type} (A : abstract_domain C) `{!BottomTest A} :=
+Class ExactBottomTest {C : Type} (A : abstract_domain C) (bottomb : A -> bool) :=
   bottombP : forall a, reflect (CollapsedBottom.is_empty A a) (bottomb a).
+Global Hint Mode ExactBottomTest - ! ! : typeclass_instances.
 
 Section BottomTest.
-  Context {C : Type} {A : abstract_domain C} {BT : BottomTest A}.
+  Context {C : Type} {A : abstract_domain C} (bottomb : A -> bool).
 
   (** On an empty [S], the unflagged case would ask for a best abstraction
       of [∅], which [A] need not have: the test must catch it. *)
@@ -580,7 +585,7 @@ Section BottomTest.
     case: (bottomb a) => // /propset_equiv_iff H. by case: (proj1 (H c) Hc).
   Qed.
 
-  Lemma best_abstraction_or_bottom_collapsedbottom a S :
+  Lemma best_abstraction_or_bottom_collapsedbottom {BT : BottomTest A bottomb} a S :
     BestAbstractionOrBottom a S ->
     BestAbstraction (A := CollapsedBottom.ad A) a S.
   Proof.
@@ -1310,14 +1315,14 @@ Module Conjunction.
         BestAbstraction (A := X) (r x y) (γ[X] x ∩ γ[Y] y).
 
     (** The same on every meet, an empty one being flagged by [bottomb]. *)
-    Class BestGrangerReduction {X Y : abstract_domain C} `{!BottomTest X}
+    Class BestGrangerReduction {X Y : abstract_domain C} (bottomb : X -> bool)
         (r : X -> Y -> X) : Prop :=
       granger_best : forall x y,
-        BestAbstractionOrBottom (r x y) (γ[X] x ∩ γ[Y] y).
+        BestAbstractionOrBottom bottomb (r x y) (γ[X] x ∩ γ[Y] y).
 
     Lemma best_granger_reduction_nonempty {X Y : abstract_domain C}
-        `{!BottomTest X} (r : X -> Y -> X) :
-      BestGrangerReduction r -> NonEmptyBestGrangerReduction r.
+        {bottomb : X -> bool} (r : X -> Y -> X) :
+      BestGrangerReduction bottomb r -> NonEmptyBestGrangerReduction r.
     Proof.
       move=> Hb x y Hne. by apply: best_abstraction_or_bottom_nonempty.
     Qed.
@@ -1326,8 +1331,8 @@ Module Conjunction.
         nothing to keep, and otherwise [x] is one of the candidates [r x y] is
         best among. *)
     Lemma best_granger_reduction_granger {X Y : abstract_domain C}
-        `{!BottomTest X} (r : X -> Y -> X) :
-      BestGrangerReduction r -> GrangerReduction r.
+        {bottomb : X -> bool} `{!BottomTest X bottomb} (r : X -> Y -> X) :
+      BestGrangerReduction bottomb r -> GrangerReduction r.
     Proof.
       move=> Hb. split=> x y; have := Hb x y; rewrite /BestAbstractionOrBottom;
         case Hbot: (bottomb (r x y)) => H.
@@ -1352,14 +1357,16 @@ Module Conjunction.
       let '(a, b) := p in
       let a' := r1 a b in (a', r2 b a').
 
-    (** A pair is bottom when its first component is. Not an instance:
-        the second component may have a test too. *)
-    Definition fst_bottom_test `{!BottomTest A} : BottomTest (ad A B).
+    (** A pair is bottom when its first component is. *)
+    Definition fst_bottomb (bottomb : A -> bool) (p : ad A B) : bool :=
+      bottomb (fst p).
+
+    Lemma fst_bottom_test (bottomb : A -> bool) `{!BottomTest A bottomb} :
+      BottomTest (ad A B) (fst_bottomb bottomb).
     Proof.
-      refine {| bottomb := fun p : ad A B => bottomb (fst p) |}.
       move=> [a b] /= Hb. split; last by move=> ? [].
       move=> c [Ha _]. exact: (proj1 (bottomb_empty a Hb) c Ha).
-    Defined.
+    Qed.
 
     Context (r1 : A -> B -> A) (r2 : B -> A -> B)
             `{Hr1 : !GrangerReduction r1} `{Hr2 : !GrangerReduction r2}.
@@ -1384,18 +1391,19 @@ Module Conjunction.
     Section Best.
       (** Best without iterating, when [r1] is best and [r2] is best on what
           [r1] hands it: α of a pair is componentwise. *)
-      Context `{BTA : !BottomTest A} (Hb1 : BestGrangerReduction r1)
+      Context {bottomb : A -> bool} `{BTA : !BottomTest A bottomb}
+              (Hb1 : BestGrangerReduction bottomb r1)
               (Hb2 : forall a b, bottomb (r1 a b) = false ->
                  BestAbstraction (A := B) (r2 b (r1 a b)) (γ[B] b ∩ γ[A] (r1 a b))).
 
       (** The test on [r1]'s result decides the case, and [r2] is consulted
           only when it does not fire. *)
       Theorem reduce_by_halves_best (p : ad A B) :
-        BestAbstractionOrBottom (BT := fst_bottom_test)
+        BestAbstractionOrBottom (fst_bottomb bottomb)
           (reduce_by_halves r1 r2 p) (γ[ad A B] p).
       Proof using Hr1 Hb1 Hb2.
         case: p => a b. have := Hb1 a b.
-        rewrite /BestAbstractionOrBottom /=.
+        rewrite /BestAbstractionOrBottom /fst_bottomb /=.
         case Hbot: (bottomb (r1 a b)) => H //.
         apply/best_abstraction_pair_iff. split; first exact: H.
         eapply best_abstraction_equiv; first exact: (Hb2 a b Hbot).
@@ -1407,8 +1415,9 @@ Module Conjunction.
       Corollary reduce_by_halves_collapsed_best (p : ad A B) :
         BestAbstraction (A := CollapsedBottom.ad (ad A B))
           (reduce_by_halves r1 r2 p) (γ[ad A B] p).
-      Proof using Hr1 Hb1 Hb2.
-        apply: (best_abstraction_or_bottom_collapsedbottom (BT := fst_bottom_test)).
+      Proof using Hr1 BTA Hb1 Hb2.
+        apply: (best_abstraction_or_bottom_collapsedbottom (fst_bottomb bottomb)
+                  (BT := fst_bottom_test bottomb)).
         exact: reduce_by_halves_best.
       Qed.
 
@@ -1420,7 +1429,7 @@ Module Conjunction.
       Proof using Hr1 Hb1 Hb2.
         move=> Hne. apply: (is_alpha_maximally_reduced _ (γ[ad A B] p)).
         apply/is_alpha_iff_best_abstraction.
-        apply: (best_abstraction_or_bottom_nonempty (BT := fst_bottom_test)) => //.
+        apply: (best_abstraction_or_bottom_nonempty (fst_bottomb bottomb)) => //.
         exact: reduce_by_halves_best.
       Qed.
     End Best.

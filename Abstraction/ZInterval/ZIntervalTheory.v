@@ -797,16 +797,15 @@ Proof.
   - by move: H => /non_bottombP; rewrite E.
 Qed.
 
-Global Instance itv_bottom_test : BottomTest itv.
-Proof.
-  refine (Build_BottomTest _ itv (fun i => ~~ non_bottomb i) _) => i Hb.
-  apply/itv_is_empty_iff. exact: negbTE.
-Defined.
+Definition itv_bottomb (i : interval) : bool := ~~ non_bottomb i.
 
-Global Instance itv_exact_bottom_test : ExactBottomTest itv.
+Global Instance itv_bottom_test : BottomTest itv itv_bottomb.
+Proof. move=> i Hb. apply/itv_is_empty_iff. exact: negbTE. Qed.
+
+Global Instance itv_exact_bottom_test : ExactBottomTest itv itv_bottomb.
 Proof.
   move=> i. apply: (iffP idP); first exact: bottomb_empty.
-  move=> /itv_is_empty_iff E. by rewrite /= E.
+  move=> /itv_is_empty_iff E. by rewrite /itv_bottomb E.
 Qed.
 
 Global Instance itv_decide_membership : DecideMembership itv :=

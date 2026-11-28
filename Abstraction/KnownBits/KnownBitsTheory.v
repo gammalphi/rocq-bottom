@@ -672,14 +672,16 @@ Proof.
     by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _).
 Qed.
 
-Global Instance kb_bottom_test : BottomTest kb_ad.
+Definition kb_bottomb (kb : must0_must1) : bool := ~~ kb_non_bottomb kb.
+
+Global Instance kb_bottom_test : BottomTest kb_ad kb_bottomb.
 Proof.
-  refine (Build_BottomTest _ kb_ad (fun kb => ~~ kb_non_bottomb kb) _) => kb /negP Hnb.
+  move=> kb /negP Hnb.
   split=> v Hv; last by case: Hv. exfalso. apply: Hnb.
   apply/kb_non_bottomP. apply/kb_non_bottom_non_empty. by exists v.
-Defined.
+Qed.
 
-Global Instance kb_exact_bottom_test : ExactBottomTest kb_ad.
+Global Instance kb_exact_bottom_test : ExactBottomTest kb_ad kb_bottomb.
 Proof.
   move=> kb. apply: (iffP idP); first exact: bottomb_empty.
   move=> [Hemp _] /=. apply/negP => /kb_non_bottomP /kb_non_bottom_non_empty [v Hv].

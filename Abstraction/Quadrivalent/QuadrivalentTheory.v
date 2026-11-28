@@ -152,13 +152,12 @@ Proof. by move=> q1 q2; case: q1; case: q2. Qed.
     [QuadrivalentOps.v] says why. *)
 Definition nbqv : abstract_domain concr := NonEmpty.ad ad (fun q => q <> QBottom).
 
-Global Instance qv_bottom_test : BottomTest ad.
-Proof.
-  refine (Build_BottomTest _ ad (fun q => if q is QBottom then true else false) _).
-  case=> //= _. split=> b Hb; by case: Hb.
-Defined.
+Definition qv_bottomb (q : quadrivalent) : bool := if q is QBottom then true else false.
 
-Global Instance qv_exact_bottom_test : ExactBottomTest ad.
+Global Instance qv_bottom_test : BottomTest ad qv_bottomb.
+Proof. case=> //= _. split=> b Hb; by case: Hb. Qed.
+
+Global Instance qv_exact_bottom_test : ExactBottomTest ad qv_bottomb.
 Proof.
   case; constructor; first [ split=> b Hb; by case: Hb | move=> [H _] ];
     first [ apply: (H true); unfold_set; by [] | apply: (H false); unfold_set; by [] ].

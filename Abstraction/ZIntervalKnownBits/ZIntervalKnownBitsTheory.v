@@ -45,14 +45,15 @@ Instance rawzikb_join_is_lub : JoinIsLUB rawzikb.
 Proof. apply Conjunction.Conjunction_JoinIsLUB; apply _. Qed.
 
 (** Bottom when either component is. *)
-Global Instance rawzikb_bottom_test : BottomTest rawzikb.
+Definition rawzikb_bottomb (p : interval * must0_must1) : bool :=
+  itv_bottomb (fst p) || kb_bottomb (snd p).
+
+Global Instance rawzikb_bottom_test : BottomTest rawzikb rawzikb_bottomb.
 Proof.
-  refine (Build_BottomTest _ rawzikb
-            (fun p => bottomb (A:=itv) (fst p) || bottomb (A:=kb_ad) (snd p)) _).
   move=> [i kb] /orP [H|H]; split=> c Hc; try by case: Hc.
-  - case: Hc => Hi _. exact: (proj1 (bottomb_empty i H) c Hi).
+  - case: Hc => Hi _. exact: (proj1 (bottomb_empty (A:=itv) i H) c Hi).
   - case: Hc => _ Hk. exact: (proj1 (bottomb_empty (A:=kb_ad) kb H) c Hk).
-Defined.
+Qed.
 
 Lemma rawzikb_is_alpha_split (i : interval) (kb : must0_must1) (S : ℘ Z) :
   IsAlpha (A:=rawzikb) (i, kb) S <->
@@ -1064,7 +1065,7 @@ Qed.
     one: each bound is tight against the meet by itself, so the pair is
     [MostPrecise], and the two sides' witnesses never need to agree. *)
 Global Instance itv_reduce_from_kb_best :
-  Conjunction.BestGrangerReduction (X:=itv) (Y:=kb_ad) itv_reduce_from_kb.
+  Conjunction.BestGrangerReduction (X:=itv) (Y:=kb_ad) itv_bottomb itv_reduce_from_kb.
 Proof.
   move=> [l h] kb. rewrite /itv_reduce_from_kb.
   case: (kb_non_bottomP kb) => Hnb /=; last first.
@@ -1096,9 +1097,9 @@ Proof.
         split; last lia.
         split=> //. apply/itv_gamma_halves. split=> //.
         exact: (itv_gamma_low_ge _ _ c (HLr c Hl)). }
-    rewrite /BestAbstractionOrBottom. case Hb: (bottomb _).
+    rewrite /BestAbstractionOrBottom. case Hb: (itv_bottomb _).
     + split; last by move=> ? [].
-      move=> c [Hc Hk]. exact: (proj1 (bottomb_empty _ Hb) c (Hsound c Hc Hk)).
+      move=> c [Hc Hk]. exact: (proj1 (bottomb_empty (A:=itv) _ Hb) c (Hsound c Hc Hk)).
     + apply: most_precise_maximally_reduced_best Hmp.
       apply: non_bottom_MaximallyReduced. apply/non_bottombP. exact: negbFE Hb.
 Qed.
@@ -1226,7 +1227,7 @@ Qed.
     bounds attained ([kb_reduce_low_neP]'s tightness at the bound itself) and
     members beyond any infinite one. *)
 Theorem kb_reduce_from_itv_best_after (i : interval) (kb : must0_must1) :
-  bottomb (A:=itv) (itv_reduce_from_kb i kb) = false ->
+  itv_bottomb (itv_reduce_from_kb i kb) = false ->
   BestAbstraction (A:=kb_ad) (kb_reduce_from_itv kb (itv_reduce_from_kb i kb))
                   (γ[kb_ad] kb ∩ γ[itv] (itv_reduce_from_kb i kb)).
 Proof.
