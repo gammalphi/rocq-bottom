@@ -49,6 +49,13 @@ Module WithTop.
       - apply/H.
     Qed.
     
+    (** [Top] contains everything. *)
+    Global Instance decide_membership `{!DecideMembership A} : DecideMembership abs.
+    Proof.
+      refine (Build_DecideMembership _ abs
+                (fun a c => if a is NotTop a then gammab a c else true) _).
+      by move=> [|a] c; [constructor | exact: Abstraction.gammaP].
+    Defined.
   End Abs.
 
   (** *** Abstract domain. *)  
@@ -220,6 +227,14 @@ Module WithBottom.
 
     Definition abs : abstraction C :=
       BuildAbstraction gamma.
+
+    (** [Bot] contains nothing. *)
+    Global Instance decide_membership `{!DecideMembership A} : DecideMembership abs.
+    Proof.
+      refine (Build_DecideMembership _ abs
+                (fun a c => if a is NotBot a then gammab a c else false) _).
+      by move=> [|a] c; [constructor; case | exact: Abstraction.gammaP].
+    Defined.
   End Abs.
 
   (** *** Abstract domain. *)
@@ -354,6 +369,10 @@ Module CollapsedBottom.
 
     Definition ad : abstract_domain C :=
       BuildAbstractDomain (γ[A] ) is_included laws.
+
+    (** No [DecideMembership] instance: [γ] is [A]'s, so [A]'s instance
+        already applies by conversion, and one stated here would unify with
+        every domain and loop on its own premise. *)
 
     (** Any γ-empty element is MaximallyReduced in the new order:
         every element with the same (empty) concretization is above. *)
@@ -588,6 +607,13 @@ Module Subset.
     (*   BuildAbstraction  (γ[A]). *)
 
     
+
+    (** [P] does not enter [γ]: the base test, no decision of [P] needed. *)
+    Global Instance decide_membership `{!DecideMembership A} : DecideMembership abs.
+    Proof.
+      refine (Build_DecideMembership _ abs (fun a c => gammab (`a) c) _).
+      by move=> [a Ha] c; exact: Abstraction.gammaP.
+    Defined.
   End Abs.
   Global Hint Unfold gamma : unfold_gamma.
 
@@ -1073,6 +1099,16 @@ Module Conjunction.
       move=> HA HB x [a b].
       by apply: (iffP (andPP (HA x a) (HB x b))).
     Qed.
+
+    (** Membership in both components. *)
+    Global Instance decide_membership `{!DecideMembership A} `{!DecideMembership B} :
+      DecideMembership abs.
+    Proof.
+      refine (Build_DecideMembership _ abs
+                (fun ab c => let (a, b) := ab in gammab a c && gammab b c) _).
+      move=> [a b] c.
+      by apply: (iffP (andPP (Abstraction.gammaP a c) (Abstraction.gammaP b c))).
+    Defined.
 
     Lemma gammaE c aa ab:
       c ∈ γ[abs] (aa,ab) <-> c ∈ γ[A] aa /\ c ∈ γ[B] ab.
