@@ -862,23 +862,14 @@ Proof.
     exact Hinc.
 Qed.
 
-(** The order need only be exact above [αS]: a domain with γ-empty elements,
-    which are [⊑γ] everything without being [⊑] it, still qualifies at a
-    γ-non-empty [αS]. *)
-Lemma most_precise_is_best_abstraction_at `{A:abstract_domain C}
-  (αS : A) (S : propset C) :
-  (forall a, αS ⊑γ[A] a -> αS ⊑[A] a) ->
-  MostPrecise αS S -> BestAbstraction αS S.
-Proof.
-  move=> H [Hsound Hbest]. split=> // a Hle. apply: H. exact: Hbest.
-Qed.
-
 Lemma most_precise_is_best_abstraction `{A:abstract_domain C}
   `{H:!ExactOrder A} 
   (* `{H:@OrderEmbedding C A (ad_gamma A) (ad_sqsubseteq A)} *) (αS : A) (S : propset C) :
   MostPrecise αS S -> BestAbstraction αS S.
 Proof.
-  apply: most_precise_is_best_abstraction_at => a. apply H.
+  move=> [Hsound Hbest].  split.
+  - apply Hsound.
+  - move=> a Hle. apply H. apply Hbest. apply Hle.
 Qed.
 
 
@@ -920,6 +911,15 @@ Proof.
   - move=> a' Ha'. apply (Ha a'). transitivity (γ[A] a).
     + exact: (is_alpha_overapproximates _ _ Ha).
     + exact: Ha'.
+Qed.
+
+(** [most_precise_is_best_abstraction] at one element: [MaximallyReduced] is
+    [ExactOrder] there ([exact_order_is_all_maximally_reduced]), which is all
+    it uses. *)
+Lemma most_precise_maximally_reduced_best `{A: abstract_domain C} (a : A) (S : ℘ C) :
+  MaximallyReduced a -> MostPrecise a S -> BestAbstraction a S.
+Proof.
+  move=> [_ Hmr] [Hsound Hopt]. split=> // b Hb. apply: Hmr. exact: Hopt.
 Qed.
 
 

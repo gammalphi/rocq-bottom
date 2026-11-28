@@ -1196,15 +1196,6 @@ Proof.
   apply: (itv_gamma_convex b lo hi c _ _ Hle); apply: Hb; by unfold_set.
 Qed.
 
-(** On a non-bottom interval, [MostPrecise] is [BestAbstraction]: [⊑[itv]]
-    is the order on γ there ([non_bottom_is_alpha_gamma]). *)
-Lemma itv_most_precise_best (i : interval) (S : ℘ Z) :
-  non_bottom i -> MostPrecise (A:=itv) i S -> BestAbstraction (A:=itv) i S.
-Proof.
-  move=> Hnb. apply: most_precise_is_best_abstraction_at => a.
-  exact: (proj1 (non_bottom_is_alpha_gamma i Hnb a)).
-Qed.
-
 (** [itv_remove_point] never grows its argument. *)
 Lemma itv_remove_point_gamma_sub (i : interval) (x z : Z) :
   z ∈ γ[itv] (ZInterval.itv_remove_point i x) -> z ∈ γ[itv] i.

@@ -1082,8 +1082,8 @@ Proof.
     rewrite /BestAbstractionOrBottom. case Hb: (bottomb _).
     + split; last by move=> ? [].
       move=> c [Hc Hk]. exact: (proj1 (bottomb_empty _ Hb) c (Hsound c Hc Hk)).
-    + apply: itv_most_precise_best => //.
-      apply/non_bottombP. exact: negbFE Hb.
+    + apply: most_precise_maximally_reduced_best Hmp.
+      apply: non_bottom_MaximallyReduced. apply/non_bottombP. exact: negbFE Hb.
 Qed.
 
 Lemma itv_reduce_from_kb_neE (i : interval) (kb : must0_must1) :
