@@ -407,6 +407,12 @@ Proof.
   by case_kb2_testbit kb1 kb2 i.
 Qed.
 
+Lemma kb_meet_le_l (kb1 kb2 : must0_must1) : kb_sqsubseteq (kb_meet kb1 kb2) kb1.
+Proof.
+  move=> i. rewrite kb_testbit_meet.
+  by case: (kb_testbit kb1 i); case: (kb_testbit kb2 i).
+Qed.
+
 Lemma kb_meet_gammaE (kb1 kb2 : must0_must1) (c : Z) :
   c ∈ γ[kb_ad] (kb_meet kb1 kb2) <-> c ∈ γ[kb_ad] kb1 /\ c ∈ γ[kb_ad] kb2.
 Proof.

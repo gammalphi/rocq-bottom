@@ -121,7 +121,7 @@ We define it as a pair =(must0, must1)=, where at each bit index w =must0[w] = 0
 
 *** Interval × known bits
 
-The product of the two domains above, an interval paired with a =(must0, must1)= mask, with γ the intersection of the components'. We maintain the invariant that elements of the product are maximally reduced, even if =reduce= itself is not yet implemented (the implemented operations do not need it).
+The product of the two domains above, an interval paired with a =(must0, must1)= mask, with γ the intersection of the components'. We maintain the invariant that elements of the product are maximally reduced. =reduce= is best in one pass of two Granger halves: the interval snapped to the mask, then the mask refined by the snapped interval.
 The =API.v= layer is thus incomplete.
 
 | Operation       | Forward                                                             |

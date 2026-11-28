@@ -218,3 +218,16 @@ Definition itv_reduce_from_kb (i : interval) (kb : must0_must1) : interval :=
     interval shares. *)
 Definition kb_reduce_from_itv (kb : must0_must1) (i : interval) : must0_must1 :=
   kb_meet kb (kb_of_itv i).
+
+(** The reduction: the interval snapped to the mask, then the mask refined by
+    the snapped interval. One pass of each half is best
+    ([ZIntervalKnownBitsTheory.reduce_best]). *)
+Definition reduce (p : t) : t :=
+  let (i, kb) := p in
+  let i' := itv_reduce_from_kb i kb in (i', kb_reduce_from_itv kb i').
+
+(** [reduce] for a γ-non-empty pair, which the results of total operations
+    are: the mask's emptiness test is skipped. *)
+Definition reduce_ne (p : t) : t :=
+  let (i, kb) := p in
+  let i' := itv_reduce_from_kb_ne i kb in (i', kb_reduce_from_itv kb i').

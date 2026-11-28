@@ -14,8 +14,8 @@
    | [rawzikb] | ajsl | every pair                   |
    | [nbzikb]  | ajsl | the [MaximallyReduced] pairs |
 
-   No bottom layer of either kind. [CollapsedBottom] is what [reduce]'s theory
-   runs on and there is no [reduce] here; [CanonicalBottom] is what a partial
+   No named bottom layer. [reduce]'s bestness is stated on
+   [CollapsedBottom.ad rawzikb] directly; [CanonicalBottom] is what a partial
    operation lands in and there is no partial operation. Maximal reduction
    already excludes every γ-empty pair
    ([rawzikb_maximally_reduced_nonempty_nn]), the γ-empty *mask* pairs
@@ -24,8 +24,9 @@
    STATUS: [nbzikb]: sound + JoinIsLUB. Members are γ-non-empty, have both
    components α of the pair's γ ([rawzikb_is_alpha_split]), and have their
    finite bounds attained ([maximally_reduced_low_member] / [_high_member]).
-   The optimality statements for the forward digit DP are in
-   [Transfer_function/ZIntervalKnownBits/]. *)
+   [reduce] is best ([reduce_best]), and [reduce_nb] lands a γ-non-empty
+   pair in [nbzikb]. The optimality statements for the forward digit DP are
+   in [Transfer_function/ZIntervalKnownBits/]. *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool.
@@ -1256,3 +1257,56 @@ Proof.
     have [hi [Hhi [_ Hchi]]] := HHt c ltac:(by unfold_set). by exists hi.
   - apply/non_bottombP. exact: negbFE Hb.
 Qed.
+
+(** * The reduction: the two halves, one pass each ([Conjunction.Halves]). *)
+
+Global Instance kb_reduce_from_itv_granger :
+  Conjunction.GrangerReduction (X:=kb_ad) (Y:=itv) kb_reduce_from_itv.
+Proof.
+  split=> kb i; last by left; exact: kb_meet_le_l.
+  apply/propset_equiv_iff => c. rewrite /kb_reduce_from_itv.
+  split=> [[/kb_meet_gammaE [Hk _] Hi] | [Hk Hi]]; first by split.
+  split=> //. apply/kb_meet_gammaE. split=> //. exact: kb_of_itv_sound.
+Qed.
+
+Lemma reduce_halvesE (p : rawzikb) :
+  reduce p = Conjunction.reduce_by_halves itv kb_ad
+               itv_reduce_from_kb kb_reduce_from_itv p.
+Proof. by case: p. Qed.
+
+Lemma reduce_preserves_gamma (p : rawzikb) :
+  γ[rawzikb] (reduce p) ⊆⊇ γ[rawzikb] p.
+Proof. rewrite reduce_halvesE. exact: Conjunction.reduce_by_halves_gamma. Qed.
+
+Theorem reduce_best (p : rawzikb) :
+  BestAbstraction (A:=CollapsedBottom.ad rawzikb) (reduce p) (γ[rawzikb] p).
+Proof.
+  rewrite reduce_halvesE.
+  exact: (Conjunction.reduce_by_halves_collapsed_best _ _ _ _
+            itv_reduce_from_kb_best kb_reduce_from_itv_best_after).
+Qed.
+
+Lemma reduce_ne_eq_reduce (p : rawzikb) :
+  NonEmpty.pred rawzikb p -> reduce_ne p = reduce p.
+Proof.
+  case: p => i kb [c [_ Hc]].
+  have Hnb : kb_non_bottom kb by apply/kb_non_bottom_non_empty; exists c.
+  by rewrite /reduce_ne /reduce (itv_reduce_from_kb_neE i kb Hnb).
+Qed.
+
+Lemma reduce_ne_preserves_gamma (p : rawzikb) :
+  NonEmpty.pred rawzikb p -> γ[rawzikb] (reduce_ne p) ⊆⊇ γ[rawzikb] p.
+Proof. move=> Hne. rewrite reduce_ne_eq_reduce //. exact: reduce_preserves_gamma. Qed.
+
+Lemma reduce_ne_maximally_reduced (p : rawzikb) :
+  NonEmpty.pred rawzikb p -> MaximallyReduced (A:=rawzikb) (reduce_ne p).
+Proof.
+  move=> Hne. rewrite reduce_ne_eq_reduce // reduce_halvesE.
+  exact: (Conjunction.reduce_by_halves_maximally_reduced _ _ _ _
+            itv_reduce_from_kb_best kb_reduce_from_itv_best_after p Hne).
+Qed.
+
+(** Landing a γ-non-empty pair in [nbzikb]: what a total operation's result
+    needs. *)
+Definition reduce_nb (p : rawzikb) (H : NonEmpty.pred rawzikb p) : nbzikb :=
+  exist _ (reduce_ne p) (reduce_ne_maximally_reduced p H).
