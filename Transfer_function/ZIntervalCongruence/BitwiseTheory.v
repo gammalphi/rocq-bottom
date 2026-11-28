@@ -44,7 +44,7 @@
      extra known low bits, and a surviving odd part leaves the shifted half a
      congruence class rather than an interval.
 
-     COST / PRECISION (todo §14). A [ZInterval × KnownBits] product subsumes
+     COST / PRECISION. A [ZInterval × KnownBits] product subsumes
      this on *precision*: [kb_lor] is exact on the masks and the reduction pulls
      the interval onto them, which is the split's entire content — measured, the
      split is never strictly tighter (0 of 60000 pairs) and loses on 16%.
@@ -448,7 +448,7 @@ End Affine.
     the answer by being fed to a stronger lemma; it tightens it by changing what
     [interval_lor] is *applied to*, and that change of variables is an
     isomorphism onto the operand exactly when the modulus is the whole [2^k].
-    Hence the hypothesis, and hence (measured, §8 of the todo) 100% bestness
+    Hence the hypothesis, and hence (measured) 100% bestness
     here against 90.9% in general. *)
 
 Section Aligned.
@@ -581,7 +581,8 @@ Section Aligned.
       component is the best interval abstraction of the collecting set over the
       operands relaxed to their common 2-power congruence. Discarding the odd
       part of the modulus is the only gap between this and true bestness, and it
-      is deliberate — exploiting it needs enumeration (§6/§12 of the todo). *)
+      is deliberate — exploiting it needs enumeration: the odd part is not
+      expressible as known bits. *)
   Theorem bitop_raw_itv_best_gen (op : Z -> Z -> Z)
     (iop : interval -> interval -> interval)
     (Hdiv : forall n x y, 0 <= n -> (op x y) / 2^n = op (x / 2^n) (y / 2^n))
@@ -838,10 +839,10 @@ End Aligned.
     [γ ([1,4], 1 mod 3) = {1,4}], whose [Z.lor] image is [{1,4,5}] — best
     interval [[1,5]]. But [lor_shift 3 3 = 0], so the split degenerates to
     [interval_lor [1,4] [1,4] = [1,7]], the [7] coming from [3|4] with [3 ∉ γ].
-    Recovering the [5] needs the residue carried through the bit scan (the digit
-    DP of todo §4), which is deliberately out of scope: see §12 (the odd part is
-    genuinely not expressible as known bits) and §14 (everything the 2-power
-    part gives is subsumed once known bits exist). *)
+    Recovering the [5] needs the residue carried through the bit scan (a digit
+    DP), which is deliberately out of scope: the odd part is genuinely not
+    expressible as known bits, and everything the 2-power part gives is
+    subsumed once known bits exist. *)
 
 Section Odd_not_best.
 

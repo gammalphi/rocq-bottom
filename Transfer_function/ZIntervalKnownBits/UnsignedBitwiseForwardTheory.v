@@ -28,8 +28,7 @@
    came from the operand's window.
 
    The table is [BitOpBackwardOps.v]'s sparse association list. A flat 16-slot
-   record is the shape that should ship ([todo/prove_dpe_route.md] measures it
-   at 3-8x); it changes only the four merge lemmas below, since nothing after
+   record is the shape that should ship (measured at 3-8x); it changes only the four merge lemmas below, since nothing after
    [step_ftable_ok] mentions [In]. *)
 
 Require Import ssreflect ssrbool ssrfun.

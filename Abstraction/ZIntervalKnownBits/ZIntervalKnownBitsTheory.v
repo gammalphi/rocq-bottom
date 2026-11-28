@@ -360,8 +360,9 @@ Qed.
     contains all of [Z] is [⊤] itself, so there is no competitor to be beaten
     by. That makes it a member of [nbzikb], and it is what a transfer function
     widens to where it has nothing better — membership here is "best
-    abstraction of my own γ", so a merely sound pair is not a legal answer and
-    there is no [reduce] to make one legal. *)
+    abstraction of my own γ", so a merely sound pair is not a legal answer
+    until [reduce_ne] makes it one, as [zikb_bitop_dp] does on a [Top]
+    bound. *)
 
 Definition zikb_top : rawzikb := ZIntervalKnownBits.top.
 

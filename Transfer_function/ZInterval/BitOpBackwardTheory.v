@@ -41,8 +41,8 @@
    STATUS: executable core and [Top] layer are complete, including masks
    (below, "The known-bits half of the window") and packaging into
    [impl_backward_interval_{iand,ior,ixor}] at the end. What is *not* done is
-   the product answer (OR/AND aggregates per state — [todo] note
-   [bitop_backward_product.md]); the intervals shipped today are the interval
+   the product answer (the per-state OR/AND aggregates, [masks_of], are not
+   wired to a known-bits result); the intervals shipped today are the interval
    component only. The window width and the [lo/hi] bounds are arguments, so
    the finite non-negative core is separated from the sign/[Top] handling
    layered on at the top level (there).

@@ -69,6 +69,6 @@ Definition one_step (el eh lb hb b : bool) : option (bool * bool) :=
 
    Split on [b] like [one_step], and for the same reason: each digit answers to
    one mask only. The remaining [negb] goes away if the window carries "may be
-   0" in place of "must be 1" — [todo/digit_ok_allow_masks.md]. *)
+   0" in place of "must be 1". *)
 Definition digit_ok (may mst b : bool) : bool :=
   if b then may else negb mst.

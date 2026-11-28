@@ -139,8 +139,7 @@ Open Scope Z_scope.
     operand 2 first, per the library's downward operand numbering. Eight bare
     [Z]: the bounds are not [WithTop] and the masks are not the [KnownBits]
     carrier, the [Top] and sign layers having been stripped before the scan.
-    It is a window, not a point of a domain — the tree has no interval ×
-    known-bits carrier, [todo/bitop_forward_kb_view.md] declines one — and what
+    It is a window, not a point of a domain, and what
     it means is one set of values per operand, [fwin_operand2] /
     [fwin_operand1] in [UnsignedBitwiseForwardTheory.v]. Built by [mkfwin_itv] mask-free,
     or by [fwin_of_zikb] ([BitwiseForwardProductOps.v]) with a known-bits
@@ -327,8 +326,8 @@ Definition lxor_forward (nbits : nat) (w : FWin) : option (Z * Z) :=
     the reach is [op] of the two constant prefixes. So the scan may start
     there, and [bitop_forward_early] does — running [bitop_forward] on
     [fwin_weff] bits and putting the skipped prefix back. Measured, this is
-    what makes the DP beat every other route on operands narrow in a wide word
-    ([todo/bitop_forward_dp_as_bounded_fallback.md]); it is exact, not an
+    what makes the DP beat every other route on operands narrow in a wide word;
+    it is exact, not an
     approximation ([bitop_forward_early_E] in [UnsignedBitwiseForwardTheory.v]).
 
     Exact only where the masks accept the skipped prefix: a mask rejecting a
