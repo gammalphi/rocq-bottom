@@ -233,3 +233,16 @@ Definition disjointb (a2 a1 : t) : bool :=
        | WithBottom.NotBot c => negb (non_bottomb (itv_reduce_from_cong i c))
        end
   else true.
+
+(** ** Deciding maximal reduction, through [reduce]. *)
+
+Definition rawzic_maximally_reducedb (a : t) : bool :=
+  negb (is_bottomb (reduce a)) && is_included a (reduce a).
+
+(** [CollapsedBottom] adds every γ-empty element. *)
+Definition collapsbot_rawzic_maximally_reducedb (a : t) : bool :=
+  is_bottomb (reduce a) || rawzic_maximally_reducedb a.
+
+(** [CanonicalBottom] adds only the [is_bottomb] elements. *)
+Definition canonbot_rawzic_maximally_reducedb (a : t) : bool :=
+  is_bottomb a || rawzic_maximally_reducedb a.

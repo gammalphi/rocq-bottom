@@ -32,6 +32,19 @@ Definition kb_testbit (kb : must0_must1) (i : nat) : quadrivalent :=
 Definition kb_top : must0_must1 := {| must0 := -1; must1 := 0 |}.
 Definition kb_bottom : must0_must1 := {| must0 := 0; must1 := -1 |}.
 
+Definition kb_eqb (kb1 kb2 : must0_must1) : bool :=
+  (must0 kb1 =? must0 kb2) && (must1 kb1 =? must1 kb2).
+
+(** No bit is contradictory ([must1] set, [must0] clear). *)
+Definition kb_non_bottomb (kb : must0_must1) : bool :=
+  Z.ldiff (must1 kb) (must0 kb) =? 0.
+
+(** The γ-empty elements are not all equivalent: the order is bitwise, so
+    [kb_bottom], with every bit contradictory, is below the others and is
+    the only maximally reduced one. *)
+Definition kb_maximally_reducedb (kb : must0_must1) : bool :=
+  kb_non_bottomb kb || kb_eqb kb kb_bottom.
+
 (** Every bit forced to [k]'s: the two fields coincide, so no bit is left
     unknown and none is contradictory. Used qualified, as
     [KnownBits.singleton], alongside [ZInterval.singleton]. *)

@@ -1165,6 +1165,12 @@ Proof.
     + move=> b Hab. apply H. exact Hab.
 Qed.
 
+(** Maximal reduction decided by a boolean. *)
+Class DecideMaximallyReduced {C} (A : abstract_domain C) :=
+  { maximally_reducedb : A -> bool;
+    maximally_reducedP : forall a : A, reflect (MaximallyReduced a) (maximally_reducedb a) }.
+Global Notation "'maximally_reducedb[' D ']'" := (maximally_reducedb (A:=D)) (at level 10, only parsing) : rocq_bottom_scope.
+
 (** ExactOrder is Injectivity plus a weak form of galois connection:
     we only need at least one best element for every possible
     concretization (usual galois connection is exactly one best

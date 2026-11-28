@@ -1032,6 +1032,24 @@ Proof.
   exact: non_bottom_MaximallyReduced.
 Qed.
 
+(** Conversely, a crossed interval is not maximally reduced: [⊑[itv]] is
+    the pointwise bound order, so [(l+1, h)] is equally empty and not
+    above [(l, h)]. *)
+Lemma itv_maximally_reducedP (i : interval) :
+  reflect (MaximallyReduced (A:=itv) i) (non_bottomb i).
+Proof.
+  case: (non_bottombP i) => Hnb; constructor; first exact: non_bottom_MaximallyReduced.
+  case: i Hnb => [[|l] [|h]] //= Hlh [_ Hopt].
+  have Hle := Hopt (WithTop.NotTop (l + 1), WithTop.NotTop h).
+  have /is_includedP : (WithTop.NotTop l, WithTop.NotTop h)
+                         ⊑[itv] (WithTop.NotTop (l + 1), WithTop.NotTop h).
+  { apply: Hle. to_set. unfold_set => c /=. lia. }
+  rewrite /=. case/andP => /Z.leb_spec0. lia.
+Qed.
+
+Global Instance itv_decide_maximally_reduced : DecideMaximallyReduced itv :=
+  @Build_DecideMaximallyReduced Z itv non_bottomb itv_maximally_reducedP.
+
 (** * Building a best abstraction, one bound at a time.
 
     Instantiations at [Z] of the generic lemmas of [BoundAbstraction]: an

@@ -1358,6 +1358,88 @@ Proof.
   exact: (CollapsedBottom.collapsedbottom_is_alpha rawzic p (γ[rawzic] p) Hne).
 Qed.
 
+(** ** Deciding maximal reduction.
+
+    On [rawzic], [a] is maximally reduced iff it is γ-non-empty and below
+    its own reduction, which is the best abstraction of [γ a]
+    ([reduce_best_abstraction]). The non-emptiness test is not redundant:
+    a crossed interval can sit below the [is_bottom] value [reduce]
+    returns. *)
+
+Lemma rawzic_is_includedP (a b : rawzic) :
+  reflect (a ⊑[rawzic] b) (ZIntervalCongruence.is_included a b).
+Proof.
+  case: a b => [i2 c2] [i1 c1] /=.
+  apply: (iffP andP) => -[H1 H2]; split;
+    by [apply/is_includedP | apply/cong_is_includedP].
+Qed.
+
+Lemma rawzic_maximally_reducedP (a : rawzic) :
+  reflect (MaximallyReduced (A:=rawzic) a) (rawzic_maximally_reducedb a).
+Proof.
+  apply: (iffP andP).
+  - move=> [/nonempty_predP Hne /rawzic_is_includedP Hle].
+    have [_ Hopt] : MaximallyReduced (A:=rawzic) (reduce a).
+    { apply/collapsbot_rawzic_maximally_reduced_nonempty;
+        last exact: reduce_maximally_reduced.
+      have [c Hc] := Hne. exists c. exact: (proj2 (reduce_preserves_gamma a) c Hc). }
+    split; first done. move=> a' Ha'.
+    transitivity (reduce a); first exact: Hle.
+    apply: Hopt => c /(proj1 (reduce_preserves_gamma a) c). exact: Ha'.
+  - move=> Hmr. split.
+    + apply/nonempty_predP. exact: rawzic_maximally_reduced_nonempty.
+    + apply/rawzic_is_includedP. case: Hmr => _ Hopt. apply: Hopt => c Hc.
+      exact: (proj2 (reduce_preserves_gamma a) c Hc).
+Qed.
+
+Global Instance rawzic_decide_maximally_reduced : DecideMaximallyReduced rawzic :=
+  @Build_DecideMaximallyReduced Z rawzic rawzic_maximally_reducedb
+    rawzic_maximally_reducedP.
+
+Lemma collapsbot_rawzic_maximally_reducedP (a : collapsbot_rawzic) :
+  reflect (MaximallyReduced (A:=collapsbot_rawzic) a)
+          (collapsbot_rawzic_maximally_reducedb a).
+Proof.
+  rewrite /collapsbot_rawzic_maximally_reducedb.
+  case Hb : (is_bottomb (reduce a)) => /=.
+  - constructor. apply: CollapsedBottom.is_empty_maximally_reduced.
+    have Hne : ~ nonempty_pred a by move/nonempty_predP; rewrite Hb.
+    split=> c Hc; last by []. exfalso. apply: Hne. by exists c.
+  - have Hne : nonempty_pred a by apply/nonempty_predP; rewrite Hb.
+    apply: (iffP (rawzic_maximally_reducedP a)) => H.
+    + exact: (proj2 (collapsbot_rawzic_maximally_reduced_nonempty a Hne) H).
+    + exact: (proj1 (collapsbot_rawzic_maximally_reduced_nonempty a Hne) H).
+Qed.
+
+Global Instance collapsbot_rawzic_decide_maximally_reduced :
+  DecideMaximallyReduced collapsbot_rawzic :=
+  @Build_DecideMaximallyReduced Z collapsbot_rawzic
+    collapsbot_rawzic_maximally_reducedb collapsbot_rawzic_maximally_reducedP.
+
+Lemma canonbot_rawzic_maximally_reducedP (x : canonbot_rawzic) :
+  reflect (MaximallyReduced (A:=canonbot_rawzic) x)
+          (canonbot_rawzic_maximally_reducedb (`x)).
+Proof.
+  rewrite /canonbot_rawzic_maximally_reducedb.
+  case Hb : (is_bottomb (`x)) => /=.
+  - constructor. exact: canonbot_rawzic_is_bottomb_maximally_reduced.
+  - have Hne : exists c, c ∈ γ[rawzic] (`x).
+    { case: x Hb => a [Hne | Hb'] /= Hb; first exact: Hne. by rewrite Hb in Hb'. }
+    apply: (iffP (rawzic_maximally_reducedP (`x))); last first.
+    { exact: canonbot_rawzic_maximally_reduced_nonempty x Hne. }
+    case: x {Hb Hne} => a Hp /= Hmr.
+    have [_ Hopt] := proj1 (best_abstraction_iff _ _) Hmr.
+    apply/best_abstraction_iff. split; first by [].
+    move=> [a' Hp'] Ha'.
+    rewrite /(_ ⊑[canonbot_rawzic] _) /= /CanonicalBottom.is_included /=.
+    right. exact: (Hopt a' Ha').
+Qed.
+
+Global Instance canonbot_rawzic_decide_maximally_reduced :
+  DecideMaximallyReduced canonbot_rawzic :=
+  @Build_DecideMaximallyReduced Z canonbot_rawzic
+    (fun x => canonbot_rawzic_maximally_reducedb (`x)) canonbot_rawzic_maximally_reducedP.
+
 (** [reduce p] satisfies [zic_pred]: it is [is_bottom], or maximally
     reduced (the latter transported from [collapsbot_rawzic] to [rawzic]
     by [collapsbot_rawzic_maximally_reduced_nonempty], which needs the

@@ -580,10 +580,6 @@ Proof.
     have := Hsub v Hv. unfold_set. move /(_ i). by rewrite Hvi.
 Qed.
 
-(** No bit is contradictory ([must1] set, [must0] clear). *)
-Definition kb_non_bottomb (kb : must0_must1) : bool :=
-  Z.ldiff (must1 kb) (must0 kb) =? 0.
-
 Lemma kb_non_bottomP (kb : must0_must1) :
   reflect (kb_non_bottom kb) (kb_non_bottomb kb).
 Proof.
@@ -609,6 +605,42 @@ Proof.
   move=> [Hemp _] /=. apply/negP => /kb_non_bottomP /kb_non_bottom_non_empty [v Hv].
   exact: (Hemp v Hv).
 Qed.
+
+Lemma kb_eqbP (kb1 kb2 : must0_must1) : reflect (kb1 = kb2) (kb_eqb kb1 kb2).
+Proof.
+  case: kb1 kb2 => [m0 m1] [m0' m1']. rewrite /kb_eqb /=.
+  apply: (iffP andP) => [[/Z.eqb_spec -> /Z.eqb_spec ->] // | [-> ->]].
+  by split; apply/Z.eqb_spec.
+Qed.
+
+Lemma kb_maximally_reducedP (kb : must0_must1) :
+  reflect (MaximallyReduced (A:=kb_ad) kb) (kb_maximally_reducedb kb).
+Proof.
+  rewrite /kb_maximally_reducedb.
+  case: (kb_non_bottomP kb) => Hnb /=.
+  - constructor. split; first done. move=> a' Ha'.
+    have Ha'nb : kb_non_bottom a'.
+    { apply/kb_non_bottom_non_empty.
+      have [v Hv] := proj1 (kb_non_bottom_non_empty kb) Hnb.
+      exists v. exact: Ha' v Hv. }
+    exact: (proj2 (nbkb_exact_order (exist _ kb Hnb) (exist _ a' Ha'nb)) Ha').
+  - have Hempty : forall v, ~ v ∈ γ[kb_ad] kb.
+    { move=> v Hv. apply: Hnb. apply/kb_non_bottom_non_empty. by exists v. }
+    apply: (iffP (kb_eqbP kb kb_bottom)) => [-> | [_ Hopt]].
+    + split; first done. move=> a' _ i.
+      by rewrite /kb_testbit /kb_bottom /= testbit_0 testbit_m1.
+    + have Hle : kb ⊑[kb_ad] kb_bottom.
+      { apply: Hopt. move=> v /Hempty []. }
+      have Hbits i : testbit (must0 kb) i = false /\ testbit (must1 kb) i = true.
+      { move: (Hle i). rewrite /kb_testbit /kb_bottom /= testbit_0 testbit_m1.
+        by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i). }
+      case: kb Hnb Hempty Hopt Hle Hbits => m0 m1 /= _ _ _ _ Hbits.
+      rewrite /kb_bottom. f_equal; apply: Z_testbit_ext => i;
+        [rewrite testbit_0 | rewrite testbit_m1]; apply (Hbits i).
+Qed.
+
+Global Instance kb_decide_maximally_reduced : DecideMaximallyReduced kb_ad :=
+  @Build_DecideMaximallyReduced Z kb_ad kb_maximally_reducedb kb_maximally_reducedP.
 
 (** ** Gamma-injectivity for non-bottom known-bits *)
 
