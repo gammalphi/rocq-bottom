@@ -20,3 +20,9 @@ let cong_must0 r m =
 
 let kb_from_cong = function
 | (r, m) -> { must0 = (cong_must0 r m); must1 = (cong_must1 r m) }
+
+(** val cong_of_kb : must0_must1 -> zcongruence **)
+
+let cong_of_kb kb =
+  let m = let m = unknown_bits kb in Z.logand m (Z.neg m) in
+  ((Z.logand kb.must1 (Z.pred m)), m)

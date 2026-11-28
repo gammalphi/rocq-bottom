@@ -17,10 +17,12 @@
  ; abstractioncombination for [WithTop.with_top], the interval's bounds;
  ; the two component domains for the pair's own components; the component
  ; transfer functions for the raw operations; a congruence's known bits;
- ; the split for [BitopSplitOps].
+ ; the split for [BitopSplitOps]; known bits, the interval's and the
+ ; operations', for the result's congruence.
  (libraries zarith rocqbottom_abstractioncombination
             rocqbottom_quadrivalent rocqbottom_tf_quadrivalent
             rocqbottom_split
+            rocqbottom_knownbits rocqbottom_tf_knownbits rocqbottom_zintervalknownbits
             rocqbottom_zcongruence rocqbottom_zcongruenceknownbits
             rocqbottom_zinterval
             rocqbottom_zintervalcongruence
@@ -31,6 +33,9 @@
          -open Rocqbottom_quadrivalent
          -open Rocqbottom_tf_quadrivalent
          -open Rocqbottom_split
+         -open Rocqbottom_knownbits
+         -open Rocqbottom_tf_knownbits
+         -open Rocqbottom_zintervalknownbits
          -open Rocqbottom_zcongruence
          -open Rocqbottom_zcongruenceknownbits
          -open Rocqbottom_zinterval

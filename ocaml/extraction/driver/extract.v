@@ -122,10 +122,11 @@ Extraction Inline
 Extraction Inline ZCongruence.mk_cong.
 Extraction Inline ZCongruenceOps.cong_shiftl_gcd.
 
-(** [zic_bitop_split_raw] takes the DP and the raw operation as arguments;
-    inlined, each [zic_*_dp_raw] is a direct two-argument function rather
-    than a partial application carrying two closures. *)
-Extraction Inline BitopSplitOps.zic_bitop_split_raw.
+(** [zic_bitop_split_raw] takes the split, the raw operation and the
+    known-bits one as arguments; inlined, each [zic_*_split_raw] is a direct
+    two-argument function rather than a partial application carrying three
+    closures. *)
+Extraction Inline BitopSplitOps.zic_bitop_split_raw BitopSplitOps.zic_bitop_cong.
 
 (** [Primitives.ones_nat] is an ordinary Rocq definition, not a realized
     primitive — it is [Z.pred (pow2_nat k)]. *)

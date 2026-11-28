@@ -28,7 +28,9 @@ Require Import
   Transfer_function.ZInterval.BitAutomatonTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.BitopSplitOps
-  Transfer_function.ZIntervalCongruence.BitopBoxTheory.
+  Transfer_function.ZIntervalCongruence.BitopBoxTheory
+  Transfer_function.ZIntervalCongruence.BitopCongTheory.
+Require KnownBits KnownBitsTheory Transfer_function.KnownBits.BitwiseTheory.
 (* Not imported: its names would shadow [ZInterval.BitwiseTheory]'s. *)
 Require Transfer_function.ZIntervalCongruence.BitwiseTheory.
 Module ZicBitwise := Transfer_function.ZIntervalCongruence.BitwiseTheory.
@@ -577,31 +579,34 @@ Qed.
 Lemma zic_bitop_split_raw_sound (opZ : Z -> Z -> Z)
   (split : ZIntervalCongruence.t -> ZIntervalCongruence.t -> option interval)
   (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+  (kb_op : KnownBits.must0_must1 -> KnownBits.must0_must1 -> KnownBits.must0_must1)
   (a2 a1 : rawzic) :
   binary_overapproximation rawzic rawzic rawzic raw (collecting_binary_forward opZ) ->
+  binary_overapproximation KnownBitsTheory.kb_ad KnownBitsTheory.kb_ad
+    KnownBitsTheory.kb_ad kb_op (collecting_binary_forward opZ) ->
   (forall j, split a2 a1 = Some j ->
      Overapproximates (A:=itv) j
        (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1))) ->
-  Overapproximates (A:=rawzic) (zic_bitop_split_raw split raw a2 a1)
+  Overapproximates (A:=rawzic) (zic_bitop_split_raw split raw kb_op a2 a1)
     (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> Hraw Hs. rewrite /zic_bitop_split_raw.
-  have Hr := Hraw a2 a1.
-  case: (zic_boxes_needed _ _); last exact: Hr.
-  case Ed: (split a2 a1) => [j|]; last exact: Hr.
-  have Hj := Hs j Ed.
-  move: Hr. case: (raw a2 a1) => i c Hr z Hz.
-  have [_ Hc] := Hr z Hz. by split; [exact: Hj | exact: Hc].
+  move=> Hraw Hkb Hs z Hz. rewrite /zic_bitop_split_raw.
+  split; last exact: (zic_bitop_cong_sound opZ kb_op Hkb a2 a1 z Hz).
+  have Hr : z ∈ γ[itv] (fst (raw a2 a1))
+    by move: (Hraw a2 a1 z Hz); case: (raw a2 a1) => ? ? [].
+  case: (zic_boxes_needed _ _) => //.
+  case Ed: (split a2 a1) => [j|] //. exact: (Hs j Ed z Hz).
 Qed.
 
 Lemma zic_bitop_split_raw_nonempty (opZ : Z -> Z -> Z)
   (split : ZIntervalCongruence.t -> ZIntervalCongruence.t -> option interval)
   (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+  (kb_op : KnownBits.must0_must1 -> KnownBits.must0_must1 -> KnownBits.must0_must1)
   (a2 a1 : rawzic) :
   MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
-  Overapproximates (A:=rawzic) (zic_bitop_split_raw split raw a2 a1)
+  Overapproximates (A:=rawzic) (zic_bitop_split_raw split raw kb_op a2 a1)
     (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)) ->
-  nonempty_pred (zic_bitop_split_raw split raw a2 a1).
+  nonempty_pred (zic_bitop_split_raw split raw kb_op a2 a1).
 Proof.
   move=> H2 H1 Hov.
   have [x2 Hx2] := rawzic_maximally_reduced_nonempty _ H2.
@@ -638,18 +643,21 @@ Qed.
     the one. *)
 Theorem zic_bitop_split_raw_itv_best (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+  (kb_op : KnownBits.must0_must1 -> KnownBits.must0_must1 -> KnownBits.must0_must1)
   (a2 a1 : rawzic) (j : interval) :
   bitop_agree opZ op -> op false false = false ->
   binary_overapproximation rawzic rawzic rawzic raw (collecting_binary_forward opZ) ->
+  binary_overapproximation KnownBitsTheory.kb_ad KnownBitsTheory.kb_ad
+    KnownBitsTheory.kb_ad kb_op (collecting_binary_forward opZ) ->
   raw_best_unneeded opZ raw ->
   MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
   pow2_fragment (snd a2) -> pow2_fragment (snd a1) ->
   zic_bitop_split raw a2 a1 = Some j ->
   BestAbstraction (A:=itv)
-    (fst (reduce_ne (zic_bitop_split_raw (zic_bitop_split raw) raw a2 a1)))
+    (fst (reduce_ne (zic_bitop_split_raw (zic_bitop_split raw) raw kb_op a2 a1)))
     (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> Hag Hff Hraw Hun H2 H1 Hf2 Hf1 Hres.
+  move=> Hag Hff Hraw Hkb Hun H2 H1 Hf2 Hf1 Hres.
   have Hunneeded : zic_boxes_needed a2 a1 = false ->
     BestAbstraction (A:=itv) (fst (raw a2 a1))
       (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
@@ -660,13 +668,13 @@ Proof.
     have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
     move=> /norP [/norP [/negbTE Hv _] _].
     exact: (Hun l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hnb2 Hl2 Hh2 Hnb1 Hl1 Hh1 Hf2 Hf1 Hv). }
-  have Hov := zic_bitop_split_raw_sound opZ (zic_bitop_split raw) raw a2 a1 Hraw
+  have Hov := zic_bitop_split_raw_sound opZ (zic_bitop_split raw) raw kb_op a2 a1 Hraw Hkb
                 (fun j' => zic_bitop_split_sound_mr raw opZ op a2 a1 j' Hraw Hun Hag Hff H2 H1).
-  have Hne := zic_bitop_split_raw_nonempty opZ _ _ a2 a1 H2 H1 Hov.
+  have Hne := zic_bitop_split_raw_nonempty opZ _ _ _ a2 a1 H2 H1 Hov.
   have Hbest : BestAbstraction (A:=itv)
-                 (fst (zic_bitop_split_raw (zic_bitop_split raw) raw a2 a1))
+                 (fst (zic_bitop_split_raw (zic_bitop_split raw) raw kb_op a2 a1))
                  (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
-  { rewrite /zic_bitop_split_raw.
+  { rewrite /zic_bitop_split_raw. cbn [fst].
     case Eg: (zic_boxes_needed _ _); last exact: Hunneeded.
     rewrite Hres.
     exact: zic_bitop_split_best_mr raw opZ op a2 a1 j Hun Hag Hff H2 H1 Hf2 Hf1 Hres. }
@@ -686,7 +694,8 @@ Lemma zic_lor_split_raw_sound (a2 a1 : rawzic) :
   Overapproximates (A:=rawzic) (zic_lor_split_raw a2 a1)
     (collecting_binary_forward Z.lor (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> H2 H1. apply: (zic_bitop_split_raw_sound _ _ _ _ _ ZicBitwise.lor_raw_sound).
+  move=> H2 H1. apply: (zic_bitop_split_raw_sound _ _ _ _ _ _ ZicBitwise.lor_raw_sound
+             Transfer_function.KnownBits.BitwiseTheory.kb_lor_sound).
   move=> j. exact: (zic_bitop_split_sound_mr _ _ _ _ _ j ZicBitwise.lor_raw_sound
                       (raw_itv_best_unneeded _ _ ZicBitwise.lor_raw_itv_best_gen) orb_agree orb_ff H2 H1).
 Qed.
@@ -696,7 +705,8 @@ Lemma zic_land_split_raw_sound (a2 a1 : rawzic) :
   Overapproximates (A:=rawzic) (zic_land_split_raw a2 a1)
     (collecting_binary_forward Z.land (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> H2 H1. apply: (zic_bitop_split_raw_sound _ _ _ _ _ ZicBitwise.land_raw_sound).
+  move=> H2 H1. apply: (zic_bitop_split_raw_sound _ _ _ _ _ _ ZicBitwise.land_raw_sound
+             Transfer_function.KnownBits.BitwiseTheory.kb_land_sound).
   move=> j. exact: (zic_bitop_split_sound_mr _ _ _ _ _ j ZicBitwise.land_raw_sound
                       land_raw_itv_best_unneeded andb_agree andb_ff H2 H1).
 Qed.
@@ -706,7 +716,8 @@ Lemma zic_lxor_split_raw_sound (a2 a1 : rawzic) :
   Overapproximates (A:=rawzic) (zic_lxor_split_raw a2 a1)
     (collecting_binary_forward Z.lxor (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> H2 H1. apply: (zic_bitop_split_raw_sound _ _ _ _ _ ZicBitwise.lxor_raw_sound).
+  move=> H2 H1. apply: (zic_bitop_split_raw_sound _ _ _ _ _ _ ZicBitwise.lxor_raw_sound
+             Transfer_function.KnownBits.BitwiseTheory.kb_lxor_sound).
   move=> j. exact: (zic_bitop_split_sound_mr _ _ _ _ _ j ZicBitwise.lxor_raw_sound
                       (raw_itv_best_unneeded _ _ ZicBitwise.lxor_raw_itv_best_gen) xorb_agree xorb_ff H2 H1).
 Qed.
@@ -714,17 +725,17 @@ Qed.
 Lemma zic_lor_split_raw_nonempty (a2 a1 : rawzic)
   (H2 : MaximallyReduced (A:=rawzic) a2) (H1 : MaximallyReduced (A:=rawzic) a1) :
   nonempty_pred (zic_lor_split_raw a2 a1).
-Proof. exact: (zic_bitop_split_raw_nonempty _ _ _ _ _ H2 H1 (zic_lor_split_raw_sound _ _ H2 H1)). Qed.
+Proof. exact: (zic_bitop_split_raw_nonempty _ _ _ _ _ _ H2 H1 (zic_lor_split_raw_sound _ _ H2 H1)). Qed.
 
 Lemma zic_land_split_raw_nonempty (a2 a1 : rawzic)
   (H2 : MaximallyReduced (A:=rawzic) a2) (H1 : MaximallyReduced (A:=rawzic) a1) :
   nonempty_pred (zic_land_split_raw a2 a1).
-Proof. exact: (zic_bitop_split_raw_nonempty _ _ _ _ _ H2 H1 (zic_land_split_raw_sound _ _ H2 H1)). Qed.
+Proof. exact: (zic_bitop_split_raw_nonempty _ _ _ _ _ _ H2 H1 (zic_land_split_raw_sound _ _ H2 H1)). Qed.
 
 Lemma zic_lxor_split_raw_nonempty (a2 a1 : rawzic)
   (H2 : MaximallyReduced (A:=rawzic) a2) (H1 : MaximallyReduced (A:=rawzic) a1) :
   nonempty_pred (zic_lxor_split_raw a2 a1).
-Proof. exact: (zic_bitop_split_raw_nonempty _ _ _ _ _ H2 H1 (zic_lxor_split_raw_sound _ _ H2 H1)). Qed.
+Proof. exact: (zic_bitop_split_raw_nonempty _ _ _ _ _ _ H2 H1 (zic_lxor_split_raw_sound _ _ H2 H1)). Qed.
 
 (** Best on the fragment, finite bounds being where the split answers. *)
 Corollary zic_lor_split_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongruence) :
@@ -739,8 +750,9 @@ Corollary zic_lor_split_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1))).
 Proof.
   move=> H2 H1 Hf2 Hf1.
-  exact: (zic_bitop_split_raw_itv_best _ _ _ _ _ _ orb_agree orb_ff
+  exact: (zic_bitop_split_raw_itv_best _ _ _ _ _ _ _ orb_agree orb_ff
             ZicBitwise.lor_raw_sound
+            Transfer_function.KnownBits.BitwiseTheory.kb_lor_sound
             (raw_itv_best_unneeded _ _ ZicBitwise.lor_raw_itv_best_gen)
             H2 H1 Hf2 Hf1 eq_refl).
 Qed.
@@ -757,8 +769,9 @@ Corollary zic_land_split_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1))).
 Proof.
   move=> H2 H1 Hf2 Hf1.
-  exact: (zic_bitop_split_raw_itv_best _ _ _ _ _ _ andb_agree andb_ff
+  exact: (zic_bitop_split_raw_itv_best _ _ _ _ _ _ _ andb_agree andb_ff
             ZicBitwise.land_raw_sound
+            Transfer_function.KnownBits.BitwiseTheory.kb_land_sound
             land_raw_itv_best_unneeded
             H2 H1 Hf2 Hf1 eq_refl).
 Qed.
@@ -775,8 +788,9 @@ Corollary zic_lxor_split_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1))).
 Proof.
   move=> H2 H1 Hf2 Hf1.
-  exact: (zic_bitop_split_raw_itv_best _ _ _ _ _ _ xorb_agree xorb_ff
+  exact: (zic_bitop_split_raw_itv_best _ _ _ _ _ _ _ xorb_agree xorb_ff
             ZicBitwise.lxor_raw_sound
+            Transfer_function.KnownBits.BitwiseTheory.kb_lxor_sound
             (raw_itv_best_unneeded _ _ ZicBitwise.lxor_raw_itv_best_gen)
             H2 H1 Hf2 Hf1 eq_refl).
 Qed.

@@ -146,12 +146,19 @@ Module Forward.
       nine pairs of boxes, two [raw] calls each. Its bounds need not sit on
       the class, so the result lands through the full [reduce_ne].
 
+      The congruence component is the low known run of the known-bits
+      operation on each operand's class and interval prefix
+      ([BitopSplitOps.zic_bitop_cong]): [24..30 | 7] is [31 mod 32] where the
+      residues alone know no bit.
+
       Sound on the reduced operands the carrier holds
       ([zic_lor_split_raw_sound], [zic_land_split_raw_sound]). The interval
       component is best when both moduli are [0] or powers of two
       ([zic_lor_split_itv_best], [zic_land_split_itv_best]) — where [lor_raw]
       alone was not: [{0,8} | {8,10}] returned [[8,14]] where the exact
-      answer is [[8,10]]. *)
+      answer is [[8,10]]. The congruence component is best for the operands
+      relaxed to their known bits, among all classes
+      ([zic_lor_split_raw_cong_best_kb], [zic_land_split_raw_cong_best_kb]). *)
   Definition lor (a b : non_empty) : non_empty :=
     exist _ (reduce_ne (zic_lor_split_raw (`a) (`b)))
             (reduce_nonempty_maximally_reduced (zic_lor_split_raw (`a) (`b))
@@ -180,7 +187,8 @@ Module Forward.
       With finite bounds the interval component is the split's, as for
       [lor]: sound ([zic_lxor_split_raw_sound]), and best when both moduli are
       [0] or powers of two ([zic_lxor_split_itv_best]), not only when they are
-      the same one. *)
+      the same one; the congruence is the known bits', as for [lor]
+      ([zic_lxor_split_raw_cong_best_kb]). *)
   Definition lxor (a b : non_empty) : non_empty :=
     exist _ (reduce_ne (zic_lxor_split_raw (`a) (`b)))
             (reduce_nonempty_maximally_reduced (zic_lxor_split_raw (`a) (`b))

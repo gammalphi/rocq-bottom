@@ -16,3 +16,14 @@ let singleton k =
 let join kb1 kb2 =
   { must0 = (Z.logor kb1.must0 kb2.must0); must1 =
     (Z.logand kb1.must1 kb2.must1) }
+
+(** val kb_meet : must0_must1 -> must0_must1 -> must0_must1 **)
+
+let kb_meet kb1 kb2 =
+  { must0 = (Z.logand kb1.must0 kb2.must0); must1 =
+    (Z.logor kb1.must1 kb2.must1) }
+
+(** val unknown_bits : must0_must1 -> Z.t **)
+
+let unknown_bits kb =
+  Z.logxor kb.must0 kb.must1

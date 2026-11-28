@@ -1,5 +1,6 @@
-(** * BitopSplitOps.v - the interval of forward [lor] / [land] / [lxor] on
-    interval x congruence: [raw] or the boxes, per pair of pieces.
+(** * BitopSplitOps.v - forward [lor] / [land] / [lxor] on interval x
+    congruence: the interval from [raw] or the boxes, per pair of pieces; the
+    congruence from the operands' known bits.
 
     **Guarded on finite bounds.** The split and the boxes need both bounds; a
     [Top] operand declines ([None]) and the caller keeps [raw]'s interval.
@@ -29,6 +30,8 @@ Require Import
   AbstractionCombination BoundAbstraction
   ZInterval ZCongruence ZIntervalCongruence ZTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
+Require KnownBits ZIntervalKnownBits ZCongruenceKnownBits
+  Transfer_function.KnownBits.KnownBitsOps.
 
 Open Scope Z_scope.
 
@@ -187,21 +190,41 @@ Definition zic_boxes_needed (a2 a1 : ZIntervalCongruence.t) : bool :=
   || zic_crosses_off_pow2 (fst a2) (snd a2)
   || zic_crosses_off_pow2 (fst a1) (snd a1).
 
+(** * The congruence of the result.
+
+    Each operand's known bits — its class's low ones met with its interval's
+    common prefix ([zic_kb]) — go through the known-bits operation, and the
+    result's low known run is the class ([cong_of_kb]). Known zeros extend
+    the run as well as known ones, and a bit the *interval* pins counts: [24..30
+    lor 7] knows its five low bits, [31 mod 32], where the residues alone know
+    none. Best for the operands relaxed to their known bits
+    ([zic_bitop_cong_best_kb]): the known-bits operation is exact there, and
+    [cong_of_kb] best. Computed once per call, not per cell. *)
+Definition zic_kb (a : ZIntervalCongruence.t) : KnownBits.must0_must1 :=
+  ZIntervalKnownBits.kb_reduce_from_itv (ZCongruenceKnownBits.kb_from_cong (snd a)) (fst a).
+
+Definition zic_bitop_cong
+    (kb_op : KnownBits.must0_must1 -> KnownBits.must0_must1 -> KnownBits.must0_must1)
+    (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
+  ZCongruenceKnownBits.cong_of_kb (kb_op (zic_kb a2) (zic_kb a1)).
+
 (** The split's interval where it is needed and answers, [raw]'s otherwise (a
-    [Top] bound makes the split decline); the congruence is [raw]'s either way.
-    Not reduced: the split's bounds need not sit on that class, so a caller goes
-    through [reduce_ne]. *)
+    [Top] bound makes the split decline); the congruence is [zic_bitop_cong]'s.
+    Not reduced: neither need sit on the other, so a caller goes through
+    [reduce_ne]. *)
 Definition zic_bitop_split_raw (split : ZIntervalCongruence.t -> ZIntervalCongruence.t -> option interval)
     (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+    (kb_op : KnownBits.must0_must1 -> KnownBits.must0_must1 -> KnownBits.must0_must1)
     (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
-  let r := raw a2 a1 in
-  if zic_boxes_needed a2 a1 then
-    match split a2 a1 with
-    | Some j => (j, snd r)
-    | None => r
-    end
-  else r.
+  let i :=
+    if zic_boxes_needed a2 a1 then
+      match split a2 a1 with
+      | Some j => j
+      | None => fst (raw a2 a1)
+      end
+    else fst (raw a2 a1) in
+  (i, zic_bitop_cong kb_op a2 a1).
 
-Definition zic_lor_split_raw  := zic_bitop_split_raw zic_lor_split  lor_raw.
-Definition zic_land_split_raw := zic_bitop_split_raw zic_land_split land_raw.
-Definition zic_lxor_split_raw := zic_bitop_split_raw zic_lxor_split lxor_raw.
+Definition zic_lor_split_raw  := zic_bitop_split_raw zic_lor_split  lor_raw  KnownBitsOps.kb_lor.
+Definition zic_land_split_raw := zic_bitop_split_raw zic_land_split land_raw KnownBitsOps.kb_land.
+Definition zic_lxor_split_raw := zic_bitop_split_raw zic_lxor_split lxor_raw KnownBitsOps.kb_lxor.
