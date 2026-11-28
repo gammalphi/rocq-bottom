@@ -79,26 +79,61 @@ let zic_land_dp a2 a1 =
 let zic_lxor_dp a2 a1 =
   zic_bitop_dp Z.logxor (<>) a2 a1
 
+(** val zic_dp_valuations_differ : zcongruence -> zcongruence -> bool **)
+
+let zic_dp_valuations_differ c2 c1 =
+  let m2 = snd c2 in
+  let m1 = snd c1 in
+  (&&) ((&&) (not (Z.equal m2 Z.zero)) (not (Z.equal m1 Z.zero)))
+    (not (Z.equal (Z.logand m2 (Z.neg m2)) (Z.logand m1 (Z.neg m1))))
+
+(** val zic_crosses_off_pow2 : interval -> zcongruence -> bool **)
+
+let zic_crosses_off_pow2 i c =
+  let (w, w0) = i in
+  (match w with
+   | WithTop.Top -> false
+   | WithTop.NotTop l ->
+     (match w0 with
+      | WithTop.Top -> false
+      | WithTop.NotTop h ->
+        (&&) ((&&) (Z.lt l Z.zero) (Z.leq Z.zero h))
+          (not (Z.equal (snd c) (let m = snd c in Z.logand m (Z.neg m))))))
+
+(** val zic_dp_needed : t -> t -> bool **)
+
+let zic_dp_needed a2 a1 =
+  (||)
+    ((||) (zic_dp_valuations_differ (snd a2) (snd a1))
+      (zic_crosses_off_pow2 (fst a2) (snd a2)))
+    (zic_crosses_off_pow2 (fst a1) (snd a1))
+
 (** val zic_lor_dp_raw : t -> t -> t **)
 
 let zic_lor_dp_raw a2 a1 =
   let r = lor_raw a2 a1 in
-  (match zic_lor_dp a2 a1 with
-   | Some j -> (j, (snd r))
-   | None -> r)
+  if zic_dp_needed a2 a1
+  then (match zic_lor_dp a2 a1 with
+        | Some j -> (j, (snd r))
+        | None -> r)
+  else r
 
 (** val zic_land_dp_raw : t -> t -> t **)
 
 let zic_land_dp_raw a2 a1 =
   let r = land_raw a2 a1 in
-  (match zic_land_dp a2 a1 with
-   | Some j -> (j, (snd r))
-   | None -> r)
+  if zic_dp_needed a2 a1
+  then (match zic_land_dp a2 a1 with
+        | Some j -> (j, (snd r))
+        | None -> r)
+  else r
 
 (** val zic_lxor_dp_raw : t -> t -> t **)
 
 let zic_lxor_dp_raw a2 a1 =
   let r = lxor_raw a2 a1 in
-  (match zic_lxor_dp a2 a1 with
-   | Some j -> (j, (snd r))
-   | None -> r)
+  if zic_dp_needed a2 a1
+  then (match zic_lxor_dp a2 a1 with
+        | Some j -> (j, (snd r))
+        | None -> r)
+  else r

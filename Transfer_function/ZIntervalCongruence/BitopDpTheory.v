@@ -629,6 +629,7 @@ Lemma zic_bitop_dp_raw_sound (opZ : Z -> Z -> Z)
 Proof.
   move=> Hraw Hdp. rewrite /zic_bitop_dp_raw.
   have Hr := Hraw a2 a1.
+  case: (zic_dp_needed _ _); last exact: Hr.
   case Ed: (dp a2 a1) => [j|]; last exact: Hr.
   have Hj := Hdp j Ed.
   move: Hr. case: (raw a2 a1) => i c Hr z Hz.
@@ -738,8 +739,166 @@ Proof.
   - exact: (operand_mask_exact_mr _ l1 h1 r1 m1 Hm1 Hmr1 HW F1l F1h Hf1).
 Qed.
 
+(** ** Where the DP is not needed.
+
+    There [raw]'s interval is already best: [lor_raw_itv_best_gen] makes it
+    best for the operands relaxed to [2^(lor_shift m2 m1)], and on the
+    fragment that relaxation moves neither operand. *)
+
+#[local] Lemma gamma_finE (l h r m : Z) (Hm : 0 <= m) (z : Z) :
+  z ∈ γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), mk_cong r m Hm)
+  <-> (l <= z <= h) /\ (m | z - r).
+Proof.
+  rewrite rawzic_gammaE. cbn [fst snd]. rewrite cong_gammaE. split.
+  - move=> [Hi Hc]. split; last exact: Hc.
+    split; [exact: gamma_itv_low Hi | exact: gamma_itv_high Hi].
+  - move=> [[Hl Hh] Hc]. split; last exact: Hc. by split; unfold_set; simpl; lia.
+Qed.
+
+(** A modulus [0] (on a reduced operand, a singleton) or equal to the power
+    of two relaxes to it without moving γ. *)
+#[local] Lemma relax_gamma (l h r m : Z) (Hm : 0 <= m) (k : nat) :
+  l <= h -> (m | l - r) -> (m | h - r) -> m = 0 \/ m = pow2_nat k ->
+  γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), mk_cong r (pow2_nat k) (pow2_nat_nonneg k))
+  ⊆⊇ γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), mk_cong r m Hm).
+Proof.
+  move=> Hlh Hl Hh Hm'. apply/propset_equiv_iff => z. rewrite !gamma_finE.
+  case: Hm' => E.
+  - subst m. have El : l - r = 0 by apply: Z.divide_0_l.
+    have Eh : h - r = 0 by apply: Z.divide_0_l.
+    split => -[Hb _]; split => //; have -> : z - r = 0 by lia.
+    all: exact: Z.divide_0_r.
+  - by rewrite -E.
+Qed.
+
+(** On the fragment, an unneeded DP means each modulus is [0] or the shift's
+    power of two. *)
+Lemma zic_dp_unneeded_shift (r2 m2 r1 m1 : Z) (Hm2 : 0 <= m2) (Hm1 : 0 <= m1) :
+  pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
+  zic_dp_valuations_differ (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) = false ->
+  (m2 = 0 \/ m2 = pow2_nat (lor_shift m2 m1))
+  /\ (m1 = 0 \/ m1 = pow2_nat (lor_shift m2 m1)).
+Proof.
+  rewrite /zic_dp_valuations_differ /pow2_fragment. cbn [proj1_sig snd mk_cong].
+  move=> Hf2 Hf1 Hg.
+  have Hshift : forall n, Z.gcd m2 m1 = pow2_nat n -> pow2_nat (lor_shift m2 m1) = pow2_nat n.
+  { move=> n Hgn.
+    have Hpos : 0 < Z.gcd m2 m1 by rewrite Hgn; exact: pow2_nat_pos.
+    rewrite (ZicBitwise.lor_shift_E _ _ Hpos) Hgn. exact: low_mask_pow2_id. }
+  case: Hf2 => [E2 | [n2 E2]]; case: Hf1 => [E1 | [n1 E1]].
+  - by split; left.
+  - have Hgn : Z.gcd m2 m1 = pow2_nat n1.
+    { rewrite E2 E1 Z.gcd_0_l. apply: Z.abs_eq. exact: pow2_nat_nonneg. }
+    split; first by left.
+    right. rewrite (Hshift n1 Hgn). exact: E1.
+  - have Hgn : Z.gcd m2 m1 = pow2_nat n2.
+    { rewrite E2 E1 Z.gcd_0_r. apply: Z.abs_eq. exact: pow2_nat_nonneg. }
+    split; last by left.
+    right. rewrite (Hshift n2 Hgn). exact: E2.
+  - have Hn2 : (m2 =? 0) = false
+      by apply/Z.eqb_neq; rewrite E2; have := pow2_nat_pos n2; lia.
+    have Hn1 : (m1 =? 0) = false
+      by apply/Z.eqb_neq; rewrite E1; have := pow2_nat_pos n1; lia.
+    rewrite Hn2 Hn1 /= in Hg.
+    have Em : m2 = m1.
+    { move: Hg. rewrite E2 E1 !low_mask_pow2_id.
+      by case: Z.eqb_spec. }
+    have Hgn : Z.gcd m2 m1 = pow2_nat n2.
+    { rewrite -Em Z.gcd_diag E2. apply: Z.abs_eq. exact: pow2_nat_nonneg. }
+    split; right; rewrite (Hshift n2 Hgn); [exact: E2 | rewrite -Em; exact: E2].
+Qed.
+
+(** [raw]'s interval is best where the DP is not needed, given its bestness
+    for the relaxed operands — the shape of [lor_raw_itv_best_gen]. *)
+Lemma raw_itv_best_unneeded (opZ : Z -> Z -> Z)
+  (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+  (Hgen : forall (i2 i1 : interval) (r2 r1 m2 m1 : Z) (H2ge : 0 <= m2) (H1ge : 0 <= m1),
+     non_bottom i2 -> non_bottom i1 ->
+     bound_reduced r2 m2 (fst i2) -> bound_reduced r2 m2 (snd i2) ->
+     bound_reduced r1 m1 (fst i1) -> bound_reduced r1 m1 (snd i1) ->
+     BestAbstraction (A:=itv)
+       (fst (raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)))
+       (collecting_binary_forward opZ
+          (γ[rawzic] (i2, mk_cong r2 (pow2_nat (lor_shift m2 m1))
+                            (pow2_nat_nonneg (lor_shift m2 m1))))
+          (γ[rawzic] (i1, mk_cong r1 (pow2_nat (lor_shift m2 m1))
+                            (pow2_nat_nonneg (lor_shift m2 m1))))))
+  (l2 h2 r2 m2 : Z) (Hm2 : 0 <= m2) (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1) :
+  l2 <= h2 -> (m2 | l2 - r2) -> (m2 | h2 - r2) ->
+  l1 <= h1 -> (m1 | l1 - r1) -> (m1 | h1 - r1) ->
+  pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
+  zic_dp_valuations_differ (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) = false ->
+  BestAbstraction (A:=itv)
+    (fst (raw ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
+              ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)))
+    (collecting_binary_forward opZ
+       (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
+       (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
+Proof.
+  move=> Hlh2 Hl2 Hh2 Hlh1 Hl1 Hh1 Hf2 Hf1 Hg.
+  have [E2 E1] := zic_dp_unneeded_shift _ _ _ _ Hm2 Hm1 Hf2 Hf1 Hg.
+  have Hb := Hgen (WithTop.NotTop l2, WithTop.NotTop h2) (WithTop.NotTop l1, WithTop.NotTop h1)
+               r2 r1 m2 m1 Hm2 Hm1 Hlh2 Hlh1 Hl2 Hh2 Hl1 Hh1.
+  apply: (best_abstraction_equiv _ _ _ Hb).
+  rewrite (relax_gamma l2 h2 r2 m2 Hm2 _ Hlh2 Hl2 Hh2 E2)
+          (relax_gamma l1 h1 r1 m1 Hm1 _ Hlh1 Hl1 Hh1 E1).
+  reflexivity.
+Qed.
+
+#[local] Lemma fst_zic_lnot (p : ZIntervalCongruence.t) :
+  fst (zic_lnot p) = interval_lnot (fst p).
+Proof. by case: p. Qed.
+
+(** [land_raw]'s, by De Morgan from [lor_raw]'s: the guard reads only the
+    moduli, which [zic_lnot] keeps. *)
+Lemma land_raw_itv_best_unneeded
+  (l2 h2 r2 m2 : Z) (Hm2 : 0 <= m2) (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1) :
+  l2 <= h2 -> (m2 | l2 - r2) -> (m2 | h2 - r2) ->
+  l1 <= h1 -> (m1 | l1 - r1) -> (m1 | h1 - r1) ->
+  pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
+  zic_dp_valuations_differ (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) = false ->
+  BestAbstraction (A:=itv)
+    (fst (land_raw ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
+                   ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)))
+    (collecting_binary_forward Z.land
+       (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
+       (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
+Proof.
+  move=> Hlh2 Hl2 Hh2 Hlh1 Hl1 Hh1 Hf2 Hf1 Hg.
+  have Hneg : forall m x y, (m | x - y) -> (m | Z.lnot x - Z.lnot y).
+  { move=> m x y Hd. rewrite !Zlnot_alt.
+    have -> : - x - 1 - (- y - 1) = - (x - y) by lia.
+    by apply/Z.divide_opp_r. }
+  have Hlor := raw_itv_best_unneeded Z.lor lor_raw ZicBitwise.lor_raw_itv_best_gen
+                 (Z.lnot h2) (Z.lnot l2) (Z.lnot r2) m2 Hm2
+                 (Z.lnot h1) (Z.lnot l1) (Z.lnot r1) m1 Hm1
+                 (Zlnot_antitone _ _ Hlh2) (Hneg _ _ _ Hh2) (Hneg _ _ _ Hl2)
+                 (Zlnot_antitone _ _ Hlh1) (Hneg _ _ _ Hh1) (Hneg _ _ _ Hl1)
+                 Hf2 Hf1 Hg.
+  rewrite /land_raw fst_zic_lnot.
+  apply: (best_abstraction_equiv _ _ _ (best_abstraction_lnot _ _ Hlor)).
+  apply/propset_equiv_iff => z. split.
+  - move=> [x2 [x1 [Hx2 [Hx1 Ez]]]].
+    move/gamma_finE: Hx2 => [Hb2 Hd2]. move/gamma_finE: Hx1 => [Hb1 Hd1].
+    exists (Z.lnot x2), (Z.lnot x1). split; [|split].
+    + apply/gamma_finE. split; first by rewrite Zlnot_alt; rewrite !Zlnot_alt in Hb2; lia.
+      have := Hneg _ _ _ Hd2. by rewrite !Zlnot_involutive.
+    + apply/gamma_finE. split; first by rewrite Zlnot_alt; rewrite !Zlnot_alt in Hb1; lia.
+      have := Hneg _ _ _ Hd1. by rewrite !Zlnot_involutive.
+    + by rewrite -lnot_lor Ez Zlnot_involutive.
+  - move=> [y2 [y1 [Hy2 [Hy1 Ez]]]].
+    move/gamma_finE: Hy2 => [Hb2 Hd2]. move/gamma_finE: Hy1 => [Hb1 Hd1].
+    exists (Z.lnot y2), (Z.lnot y1). split; [|split].
+    + apply/gamma_finE. split; first by rewrite !Zlnot_alt; lia.
+      exact: Hneg.
+    + apply/gamma_finE. split; first by rewrite !Zlnot_alt; lia.
+      exact: Hneg.
+    + by rewrite -lnot_land Ez.
+Qed.
+
 (** The interval of the landed result: [reduce_ne] moves it down and keeps the
-    set, so it stays best. *)
+    set, so it stays best. Where the DP is not needed, [raw]'s interval is
+    the one, and the caller supplies its bestness. *)
 Theorem zic_bitop_dp_raw_itv_best (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
   (a2 a1 : rawzic) (j : interval) :
@@ -748,23 +907,29 @@ Theorem zic_bitop_dp_raw_itv_best (opZ : Z -> Z -> Z) (op : bool -> bool -> bool
   MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
   pow2_fragment (snd a2) -> pow2_fragment (snd a1) ->
   zic_bitop_dp opZ op a2 a1 = Some j ->
+  (zic_dp_needed a2 a1 = false ->
+     BestAbstraction (A:=itv) (fst (raw a2 a1))
+       (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1))) ->
   BestAbstraction (A:=itv)
     (fst (reduce_ne (zic_bitop_dp_raw (zic_bitop_dp opZ op) raw a2 a1)))
     (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> Hag Hff Hraw H2 H1 Hf2 Hf1 Hres.
+  move=> Hag Hff Hraw H2 H1 Hf2 Hf1 Hres Hunneeded.
   have Hov := zic_bitop_dp_raw_sound opZ (zic_bitop_dp opZ op) raw a2 a1 Hraw
                 (fun j' => zic_bitop_dp_sound_mr opZ op a2 a1 j' Hag Hff H2 H1).
   have Hne := zic_bitop_dp_raw_nonempty opZ _ _ a2 a1 H2 H1 Hov.
-  have Hj := zic_bitop_dp_best_mr opZ op a2 a1 j Hag Hff H2 H1 Hf2 Hf1 Hres.
-  have Ej : fst (zic_bitop_dp_raw (zic_bitop_dp opZ op) raw a2 a1) = j
-    by rewrite /zic_bitop_dp_raw Hres.
+  have Hbest : BestAbstraction (A:=itv)
+                 (fst (zic_bitop_dp_raw (zic_bitop_dp opZ op) raw a2 a1))
+                 (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
+  { rewrite /zic_bitop_dp_raw.
+    case Eg: (zic_dp_needed _ _); last exact: Hunneeded.
+    rewrite Hres. exact: zic_bitop_dp_best_mr opZ op a2 a1 j Hag Hff H2 H1 Hf2 Hf1 Hres. }
   have Hfst : forall p p' : rawzic, p' ⊑[rawzic] p -> fst p' ⊑[itv] fst p
     by move=> [? ?] [? ?] [].
   have Hmem : forall (p : rawzic) z, z ∈ γ[rawzic] p -> z ∈ γ[itv] (fst p)
     by move=> [? ?] z [].
-  apply: (best_abstraction_below Hj).
-  - rewrite -Ej. exact: Hfst (reduce_ne_refines _ Hne).
+  apply: (best_abstraction_below Hbest).
+  - exact: Hfst (reduce_ne_refines _ Hne).
   - move=> z Hz. apply: Hmem. exact: (proj2 (reduce_ne_preserves_gamma _ Hne) z (Hov z Hz)).
 Qed.
 
@@ -825,8 +990,14 @@ Corollary zic_lor_dp_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : z
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1))).
 Proof.
   move=> H2 H1 Hf2 Hf1.
-  exact: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ orb_agree orb_ff
+  apply: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ orb_agree orb_ff
             ZicBitwise.lor_raw_sound H2 H1 Hf2 Hf1 eq_refl).
+  have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
+  have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
+  move=> /norP [/norP [/negbTE Hv _] _].
+  move: Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv {H2 H1}.
+  case: c2 => [[r2 m2] Hm2]; case: c1 => [[r1 m1] Hm1] => Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv.
+  exact: ((raw_itv_best_unneeded _ _ ZicBitwise.lor_raw_itv_best_gen) l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hnb2 Hl2 Hh2 Hnb1 Hl1 Hh1 Hf2 Hf1 Hv).
 Qed.
 
 Corollary zic_land_dp_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongruence) :
@@ -841,8 +1012,14 @@ Corollary zic_land_dp_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : 
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1))).
 Proof.
   move=> H2 H1 Hf2 Hf1.
-  exact: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ andb_agree andb_ff
+  apply: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ andb_agree andb_ff
             ZicBitwise.land_raw_sound H2 H1 Hf2 Hf1 eq_refl).
+  have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
+  have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
+  move=> /norP [/norP [/negbTE Hv _] _].
+  move: Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv {H2 H1}.
+  case: c2 => [[r2 m2] Hm2]; case: c1 => [[r1 m1] Hm1] => Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv.
+  exact: (land_raw_itv_best_unneeded l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hnb2 Hl2 Hh2 Hnb1 Hl1 Hh1 Hf2 Hf1 Hv).
 Qed.
 
 Corollary zic_lxor_dp_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongruence) :
@@ -857,6 +1034,12 @@ Corollary zic_lxor_dp_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : 
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1))).
 Proof.
   move=> H2 H1 Hf2 Hf1.
-  exact: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ xorb_agree xorb_ff
+  apply: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ xorb_agree xorb_ff
             ZicBitwise.lxor_raw_sound H2 H1 Hf2 Hf1 eq_refl).
+  have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
+  have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
+  move=> /norP [/norP [/negbTE Hv _] _].
+  move: Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv {H2 H1}.
+  case: c2 => [[r2 m2] Hm2]; case: c1 => [[r1 m1] Hm1] => Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv.
+  exact: ((raw_itv_best_unneeded _ _ ZicBitwise.lxor_raw_itv_best_gen) l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hnb2 Hl2 Hh2 Hnb1 Hl1 Hh1 Hf2 Hf1 Hv).
 Qed.

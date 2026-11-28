@@ -27,6 +27,12 @@ val zic_land_dp : t -> t -> interval option
 
 val zic_lxor_dp : t -> t -> interval option
 
+val zic_dp_valuations_differ : zcongruence -> zcongruence -> bool
+
+val zic_crosses_off_pow2 : interval -> zcongruence -> bool
+
+val zic_dp_needed : t -> t -> bool
+
 val zic_lor_dp_raw : t -> t -> t
 
 val zic_land_dp_raw : t -> t -> t

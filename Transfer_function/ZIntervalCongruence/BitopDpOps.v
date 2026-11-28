@@ -121,17 +121,44 @@ Definition zic_lxor_dp (a2 a1 : ZIntervalCongruence.t) :=
 
 (** * The raw result of a transfer function.
 
-    The DP's interval where it answers, [raw]'s where it declines (a [Top]
-    bound); the congruence is [raw]'s either way. Not reduced: the DP's bounds
-    need not sit on that class, so a caller goes through [reduce_ne]. *)
+    [zic_dp_needed a2 a1] is false where [raw]'s interval is already the
+    DP's: the moduli have the same lowest set bit or one is [0], and no
+    operand crosses zero with a modulus other than a power of two. The DP
+    reads a modulus through that bit only ([kb_from_cong]), except in its
+    sign split, which snaps on the whole class. Proved on the fragment
+    ([raw_itv_best_unneeded]), measured elsewhere. *)
+Definition zic_dp_valuations_differ (c2 c1 : zcongruence) : bool :=
+  let m2 := snd (`c2) in
+  let m1 := snd (`c1) in
+  negb (Z.eqb m2 0) && negb (Z.eqb m1 0)
+  && negb (Z.eqb (low_mask m2) (low_mask m1)).
+
+Definition zic_crosses_off_pow2 (i : interval) (c : zcongruence) : bool :=
+  match i with
+  | (WithTop.NotTop l, WithTop.NotTop h) =>
+      (l <? 0) && (0 <=? h) && negb (Z.eqb (snd (`c)) (low_mask (snd (`c))))
+  | _ => false
+  end.
+
+Definition zic_dp_needed (a2 a1 : ZIntervalCongruence.t) : bool :=
+  zic_dp_valuations_differ (snd a2) (snd a1)
+  || zic_crosses_off_pow2 (fst a2) (snd a2)
+  || zic_crosses_off_pow2 (fst a1) (snd a1).
+
+(** The DP's interval where it is needed and answers, [raw]'s otherwise (a
+    [Top] bound makes the DP decline); the congruence is [raw]'s either way.
+    Not reduced: the DP's bounds need not sit on that class, so a caller goes
+    through [reduce_ne]. *)
 Definition zic_bitop_dp_raw (dp : ZIntervalCongruence.t -> ZIntervalCongruence.t -> option interval)
     (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
     (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let r := raw a2 a1 in
-  match dp a2 a1 with
-  | Some j => (j, snd r)
-  | None => r
-  end.
+  if zic_dp_needed a2 a1 then
+    match dp a2 a1 with
+    | Some j => (j, snd r)
+    | None => r
+    end
+  else r.
 
 Definition zic_lor_dp_raw  := zic_bitop_dp_raw zic_lor_dp  lor_raw.
 Definition zic_land_dp_raw := zic_bitop_dp_raw zic_land_dp land_raw.
