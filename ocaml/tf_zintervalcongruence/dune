@@ -17,7 +17,7 @@
  ; abstractioncombination for [WithTop.with_top], the interval's bounds;
  ; the two component domains for the pair's own components; the component
  ; transfer functions for the raw operations; a congruence's known bits;
- ; the split for [BitopDpOps].
+ ; the split for [BitopSplitOps].
  (libraries zarith rocqbottom_abstractioncombination
             rocqbottom_quadrivalent rocqbottom_tf_quadrivalent
             rocqbottom_split
@@ -25,7 +25,7 @@
             rocqbottom_zinterval
             rocqbottom_zintervalcongruence
             rocqbottom_tf_zcongruence rocqbottom_tf_zinterval)
- (modules ZIntervalCongruenceOps BitopDpOps ZIntervalCongruenceTransferAPI)
+ (modules ZIntervalCongruenceOps BitopSplitOps ZIntervalCongruenceTransferAPI)
  (flags (:standard -w -a
          -open Rocqbottom_abstractioncombination
          -open Rocqbottom_quadrivalent
@@ -42,4 +42,4 @@
 ; tree on every build. (mode promote) means `dune build` overwrites them,
 ; so a hand-edit does not survive and a proof change shows up as a plain
 ; `git diff` — git is the record of what the OCaml is supposed to be.
-(copy_files (mode promote) (files ../extraction/driver/{ZIntervalCongruenceOps,BitopDpOps,ZIntervalCongruenceTransferAPI}.ml*))
+(copy_files (mode promote) (files ../extraction/driver/{ZIntervalCongruenceOps,BitopSplitOps,ZIntervalCongruenceTransferAPI}.ml*))

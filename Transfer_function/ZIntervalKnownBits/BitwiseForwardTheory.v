@@ -477,7 +477,7 @@ Qed.
     What this does *not* reach is a sign-crossing operand. There the split
     manufactures the bound [0] for the upper half, [0] need not be a member,
     and that half can be γ-empty — the [[0,3]] against [4 mod 8] case in
-    [BitopDpOps.v]'s note, where an early run reports [{0}] for an empty
+    [BitopSplitOps.v]'s note, where an early run reports [{0}] for an empty
     window. *)
 Lemma bitop_forward_q_earlyE
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin) :

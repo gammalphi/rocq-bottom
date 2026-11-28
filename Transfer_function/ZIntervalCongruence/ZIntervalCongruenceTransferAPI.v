@@ -46,8 +46,8 @@ Require Import Transfer_function.ZIntervalCongruence.BitwiseTheory.
 Require Import Transfer_function.ZIntervalCongruence.ShiftTheory.
 Require Import Transfer_function.ZIntervalCongruence.QuotTheory.
 Require Import Transfer_function.ZIntervalCongruence.RemTheory.
-Require Import Transfer_function.ZIntervalCongruence.BitopDpOps.
-Require Import Transfer_function.ZIntervalCongruence.BitopDpTheory.
+Require Import Transfer_function.ZIntervalCongruence.BitopSplitOps.
+Require Import Transfer_function.ZIntervalCongruence.BitopSplitTheory.
 
 Open Scope Z_scope.
 
@@ -141,26 +141,26 @@ Module Forward.
       components.
 
       With finite bounds the interval component is recomputed per pair of
-      pieces ([BitopDpOps.zic_bitop_dp_raw]): each operand split at zero on
-      its class, each pair [raw]'s or, where the valuations differ, at most
+      pieces ([BitopSplitOps.zic_bitop_split_raw]): each operand split at zero
+      on its class, each pair [raw]'s or, where the valuations differ, at most
       nine pairs of boxes, two [raw] calls each. Its bounds need not sit on
       the class, so the result lands through the full [reduce_ne].
 
       Sound on the reduced operands the carrier holds
-      ([zic_lor_dp_raw_sound], [zic_land_dp_raw_sound]). The interval
+      ([zic_lor_split_raw_sound], [zic_land_split_raw_sound]). The interval
       component is best when both moduli are [0] or powers of two
-      ([zic_lor_dp_itv_best], [zic_land_dp_itv_best]) — where [lor_raw]
+      ([zic_lor_split_itv_best], [zic_land_split_itv_best]) — where [lor_raw]
       alone was not: [{0,8} | {8,10}] returned [[8,14]] where the exact
       answer is [[8,10]]. *)
   Definition lor (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne (zic_lor_dp_raw (`a) (`b)))
-            (reduce_nonempty_maximally_reduced (zic_lor_dp_raw (`a) (`b))
-               (zic_lor_dp_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
+    exist _ (reduce_ne (zic_lor_split_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (zic_lor_split_raw (`a) (`b))
+               (zic_lor_split_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
 
   Definition land (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne (zic_land_dp_raw (`a) (`b)))
-            (reduce_nonempty_maximally_reduced (zic_land_dp_raw (`a) (`b))
-               (zic_land_dp_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
+    exist _ (reduce_ne (zic_land_split_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (zic_land_split_raw (`a) (`b))
+               (zic_land_split_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
 
   (** [Z.lxor] takes the same route and none of [Z.land]'s: De Morgan gives it
       nothing, since [x ^ y] is not [Z.lnot] of anything built from itself. But
@@ -177,14 +177,14 @@ Module Forward.
       both inputs are, so the result's known low run stops at the common
       valuation.
 
-      With finite bounds the interval component is the digit DP's, as for
-      [lor]: sound ([zic_lxor_dp_raw_sound]), and best when both moduli are
-      [0] or powers of two ([zic_lxor_dp_itv_best]), not only when they are
+      With finite bounds the interval component is the split's, as for
+      [lor]: sound ([zic_lxor_split_raw_sound]), and best when both moduli are
+      [0] or powers of two ([zic_lxor_split_itv_best]), not only when they are
       the same one. *)
   Definition lxor (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne (zic_lxor_dp_raw (`a) (`b)))
-            (reduce_nonempty_maximally_reduced (zic_lxor_dp_raw (`a) (`b))
-               (zic_lxor_dp_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
+    exist _ (reduce_ne (zic_lxor_split_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (zic_lxor_split_raw (`a) (`b))
+               (zic_lxor_split_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
 
   (** [Z.shiftl] / [Z.shiftr] as Rocq defines them — total, a negative count
       shifting the other way; a client whose source language leaves that

@@ -8,7 +8,7 @@
     this file is the upgrade — operands are pairs, the answer is a pair, and
     the result is [MaximallyReduced], i.e. an [nbzikb].
 
-    **What this buys over [BitopDpTheory.zic_bitop_dp_best].** That theorem
+    **What this buys over [BitopSplitTheory.zic_bitop_split_best].** That theorem
     holds only on the power-of-two fragment of a congruence, the boxes seeing
     a class through its known low bits only. Here the
     mask *is* the component, so exactness is not a hypothesis but the theorem

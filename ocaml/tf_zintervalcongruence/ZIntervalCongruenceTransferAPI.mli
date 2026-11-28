@@ -1,4 +1,4 @@
-open BitopDpOps
+open BitopSplitOps
 open Quadrivalent
 open ZIntervalCongruence
 open ZIntervalCongruenceAPI

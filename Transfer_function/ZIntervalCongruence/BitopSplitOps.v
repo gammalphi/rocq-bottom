@@ -1,4 +1,4 @@
-(** * BitopDpOps.v - the interval of forward [lor] / [land] / [lxor] on
+(** * BitopSplitOps.v - the interval of forward [lor] / [land] / [lxor] on
     interval x congruence: [raw] or the boxes, per pair of pieces.
 
     **Guarded on finite bounds.** The split and the boxes need both bounds; a
@@ -20,7 +20,7 @@
     **What the split asks of the caller.** That both bounds sit on the class —
     [bound_reduced], the reduced product's cong → itv invariant, which is why a
     maximally-reduced operand pays nothing. It is a hypothesis of
-    [zic_bitop_dp_sound], not a runtime test. *)
+    [zic_bitop_split_sound], not a runtime test. *)
 
 From Stdlib Require Import ZArith Bool Lia List.
 Import ListNotations.
@@ -32,10 +32,10 @@ Require Import
 
 Open Scope Z_scope.
 
-(** [zic_dp_valuations_differ c2 c1] is false where [raw]'s interval needs
+(** [zic_valuations_differ c2 c1] is false where [raw]'s interval needs
     no boxes: the moduli have the same lowest set bit or one is [0]. Proved
     on the fragment ([raw_best_unneeded]), measured elsewhere. *)
-Definition zic_dp_valuations_differ (c2 c1 : zcongruence) : bool :=
+Definition zic_valuations_differ (c2 c1 : zcongruence) : bool :=
   let m2 := snd (`c2) in
   let m1 := snd (`c1) in
   negb (Z.eqb m2 0) && negb (Z.eqb m1 0)
@@ -138,13 +138,13 @@ Definition zic_cell
     (c2 c1 : zcongruence) (p2 p1 : Z * Z) : interval :=
   let c2' := zic_piece_cong c2 p2 in
   let c1' := zic_piece_cong c1 p1 in
-  if zic_dp_valuations_differ c2' c1' then
+  if zic_valuations_differ c2' c1' then
     let K := Nat.max (zic_val c2') (zic_val c1') in
     zic_box_cell raw K (zic_cut K c2' p2) (zic_cut K c1' p1)
   else fst (raw ((WithTop.NotTop (fst p2), WithTop.NotTop (snd p2)), c2')
                 ((WithTop.NotTop (fst p1), WithTop.NotTop (snd p1)), c1')).
 
-Definition zic_bitop_dp
+Definition zic_bitop_split
     (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
     (a2 a1 : ZIntervalCongruence.t) : option interval :=
   let (i2, c2) := a2 in
@@ -160,17 +160,17 @@ Definition zic_bitop_dp
   | _, _, _, _ => None
   end.
 
-Definition zic_lor_dp  (a2 a1 : ZIntervalCongruence.t) :=
-  zic_bitop_dp lor_raw a2 a1.
-Definition zic_land_dp (a2 a1 : ZIntervalCongruence.t) :=
-  zic_bitop_dp land_raw a2 a1.
-Definition zic_lxor_dp (a2 a1 : ZIntervalCongruence.t) :=
-  zic_bitop_dp lxor_raw a2 a1.
+Definition zic_lor_split  (a2 a1 : ZIntervalCongruence.t) :=
+  zic_bitop_split lor_raw a2 a1.
+Definition zic_land_split (a2 a1 : ZIntervalCongruence.t) :=
+  zic_bitop_split land_raw a2 a1.
+Definition zic_lxor_split (a2 a1 : ZIntervalCongruence.t) :=
+  zic_bitop_split lxor_raw a2 a1.
 
 (** * The raw result of a transfer function.
 
-    [zic_dp_needed a2 a1] is false where [raw]'s interval is already the
-    split's: the valuations agree ([zic_dp_valuations_differ]) and no operand
+    [zic_boxes_needed a2 a1] is false where [raw]'s interval is already the
+    split's: the valuations agree ([zic_valuations_differ]) and no operand
     crosses zero with a modulus other than a power of two. Such a crossing is
     where the split, which snaps on the whole class, can beat [raw]; each
     piece pair then takes [raw] or the boxes ([zic_cell]). Proved on the
@@ -182,26 +182,26 @@ Definition zic_crosses_off_pow2 (i : interval) (c : zcongruence) : bool :=
   | _ => false
   end.
 
-Definition zic_dp_needed (a2 a1 : ZIntervalCongruence.t) : bool :=
-  zic_dp_valuations_differ (snd a2) (snd a1)
+Definition zic_boxes_needed (a2 a1 : ZIntervalCongruence.t) : bool :=
+  zic_valuations_differ (snd a2) (snd a1)
   || zic_crosses_off_pow2 (fst a2) (snd a2)
   || zic_crosses_off_pow2 (fst a1) (snd a1).
 
-(** The DP's interval where it is needed and answers, [raw]'s otherwise (a
-    [Top] bound makes the DP decline); the congruence is [raw]'s either way.
-    Not reduced: the DP's bounds need not sit on that class, so a caller goes
+(** The split's interval where it is needed and answers, [raw]'s otherwise (a
+    [Top] bound makes the split decline); the congruence is [raw]'s either way.
+    Not reduced: the split's bounds need not sit on that class, so a caller goes
     through [reduce_ne]. *)
-Definition zic_bitop_dp_raw (dp : ZIntervalCongruence.t -> ZIntervalCongruence.t -> option interval)
+Definition zic_bitop_split_raw (split : ZIntervalCongruence.t -> ZIntervalCongruence.t -> option interval)
     (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
     (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let r := raw a2 a1 in
-  if zic_dp_needed a2 a1 then
-    match dp a2 a1 with
+  if zic_boxes_needed a2 a1 then
+    match split a2 a1 with
     | Some j => (j, snd r)
     | None => r
     end
   else r.
 
-Definition zic_lor_dp_raw  := zic_bitop_dp_raw zic_lor_dp  lor_raw.
-Definition zic_land_dp_raw := zic_bitop_dp_raw zic_land_dp land_raw.
-Definition zic_lxor_dp_raw := zic_bitop_dp_raw zic_lxor_dp lxor_raw.
+Definition zic_lor_split_raw  := zic_bitop_split_raw zic_lor_split  lor_raw.
+Definition zic_land_split_raw := zic_bitop_split_raw zic_land_split land_raw.
+Definition zic_lxor_split_raw := zic_bitop_split_raw zic_lxor_split lxor_raw.

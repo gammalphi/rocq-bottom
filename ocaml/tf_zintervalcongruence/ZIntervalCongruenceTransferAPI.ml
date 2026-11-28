@@ -1,4 +1,4 @@
-open BitopDpOps
+open BitopSplitOps
 open Quadrivalent
 open ZIntervalCongruence
 open ZIntervalCongruenceAPI
@@ -39,17 +39,17 @@ module Forward =
   (** val coq_lor : non_empty -> non_empty -> non_empty **)
 
   let coq_lor a b =
-    reduce_ne (zic_lor_dp_raw a b)
+    reduce_ne (zic_lor_split_raw a b)
 
   (** val coq_land : non_empty -> non_empty -> non_empty **)
 
   let coq_land a b =
-    reduce_ne (zic_land_dp_raw a b)
+    reduce_ne (zic_land_split_raw a b)
 
   (** val coq_lxor : non_empty -> non_empty -> non_empty **)
 
   let coq_lxor a b =
-    reduce_ne (zic_lxor_dp_raw a b)
+    reduce_ne (zic_lxor_split_raw a b)
 
   (** val shiftl : non_empty -> non_empty -> non_empty **)
 

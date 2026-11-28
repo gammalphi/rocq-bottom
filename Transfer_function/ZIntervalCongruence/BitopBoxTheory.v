@@ -27,7 +27,7 @@ Require Import
   ZIntervalCongruence ZIntervalCongruenceTheory
   Transfer_function.ZInterval.BitAutomatonTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
-  Transfer_function.ZIntervalCongruence.BitopDpOps.
+  Transfer_function.ZIntervalCongruence.BitopSplitOps.
 Import ListNotations.
 
 Open Scope Z_scope.
@@ -47,7 +47,7 @@ Definition raw_best_unneeded (opZ : Z -> Z -> Z)
   l2 <= h2 -> (m2 | l2 - r2) -> (m2 | h2 - r2) ->
   l1 <= h1 -> (m1 | l1 - r1) -> (m1 | h1 - r1) ->
   pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
-  zic_dp_valuations_differ (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) = false ->
+  zic_valuations_differ (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) = false ->
   BestAbstraction (A:=itv)
     (fst (raw ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
               ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)))
@@ -223,7 +223,7 @@ Lemma zic_box_pair_is_alpha
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : nat) (b2 b1 : zic_box) :
   bitop_agree opZ op -> op false false = false -> raw_best_unneeded opZ raw ->
   box_ok K b2 -> box_ok K b1 ->
-  zic_dp_valuations_differ (snd (snd b2)) (snd (snd b1)) = false ->
+  zic_valuations_differ (snd (snd b2)) (snd (snd b1)) = false ->
   IsAlpha (A:=itv) (zic_box_pair raw K b2 b1)
     (collecting_binary_forward opZ (box_gamma K b2) (box_gamma K b1)).
 Proof.
@@ -270,7 +270,7 @@ Lemma zic_box_cell_is_alpha
   bs2 <> [] -> bs1 <> [] ->
   (forall b, In b bs2 -> box_ok K b) -> (forall b, In b bs1 -> box_ok K b) ->
   (forall b2 b1, In b2 bs2 -> In b1 bs1 ->
-     zic_dp_valuations_differ (snd (snd b2)) (snd (snd b1)) = false) ->
+     zic_valuations_differ (snd (snd b2)) (snd (snd b1)) = false) ->
   IsAlpha (A:=itv) (zic_box_cell raw K bs2 bs1)
     (collecting_binary_forward opZ (list_union bs2 (box_gamma K))
                                    (list_union bs1 (box_gamma K))).
@@ -563,9 +563,9 @@ Proof.
   by move=> [<- | []].
 Qed.
 
-Lemma zic_dp_valuations_differ_zero (c2 c1 : zcongruence) :
-  snd (` c2) = 0 \/ snd (` c1) = 0 -> zic_dp_valuations_differ c2 c1 = false.
-Proof. rewrite /zic_dp_valuations_differ. by case=> ->; rewrite /= ?andbF. Qed.
+Lemma zic_valuations_differ_zero (c2 c1 : zcongruence) :
+  snd (` c2) = 0 \/ snd (` c1) = 0 -> zic_valuations_differ c2 c1 = false.
+Proof. rewrite /zic_valuations_differ. by case=> ->; rewrite /= ?andbF. Qed.
 
 (** The boxes are best for the two pieces relaxed to their known low bits,
     with [K] the larger count. *)
@@ -590,7 +590,7 @@ Proof.
   apply: (is_alpha_set_equiv _ _ _
             (symmetry (collecting_binary_forward_proper opZ _ _ E2 _ _ E1))).
   apply: zic_box_cell_is_alpha => // b2 b1 H2 H1.
-  apply: zic_dp_valuations_differ_zero.
+  apply: zic_valuations_differ_zero.
   case: (Nat.le_ge_cases (zic_val (mk_cong r1 m1 Hm1)) (zic_val (mk_cong r2 m2 Hm2))) => Hv.
   - left. apply: (zic_cut_single_low K r2 m2 Hm2 (l2, h2)) => //.
     right. rewrite /K. lia.

@@ -5,9 +5,9 @@ open ZInterval
 open ZIntervalCongruence
 open ZIntervalCongruenceOps
 
-(** val zic_dp_valuations_differ : zcongruence -> zcongruence -> bool **)
+(** val zic_valuations_differ : zcongruence -> zcongruence -> bool **)
 
-let zic_dp_valuations_differ c2 c1 =
+let zic_valuations_differ c2 c1 =
   let m2 = snd c2 in
   let m1 = snd c1 in
   (&&) ((&&) (not (Z.equal m2 Z.zero)) (not (Z.equal m1 Z.zero)))
@@ -110,16 +110,16 @@ let zic_box_cell raw k bs2 bs1 =
 let zic_cell raw c2 c1 p2 p1 =
   let c2' = zic_piece_cong c2 p2 in
   let c1' = zic_piece_cong c1 p1 in
-  if zic_dp_valuations_differ c2' c1'
+  if zic_valuations_differ c2' c1'
   then let k = Int.max (zic_val c2') (zic_val c1') in
        zic_box_cell raw k (zic_cut k c2' p2) (zic_cut k c1' p1)
   else fst
          (raw (((WithTop.NotTop (fst p2)), (WithTop.NotTop (snd p2))), c2')
            (((WithTop.NotTop (fst p1)), (WithTop.NotTop (snd p1))), c1'))
 
-(** val zic_bitop_dp : (t -> t -> t) -> t -> t -> interval option **)
+(** val zic_bitop_split : (t -> t -> t) -> t -> t -> interval option **)
 
-let zic_bitop_dp raw a2 a1 =
+let zic_bitop_split raw a2 a1 =
   let (i2, c2) = a2 in
   let (i1, c1) = a1 in
   (match fst i2 with
@@ -145,20 +145,20 @@ let zic_bitop_dp raw a2 a1 =
               (split_join ZInterval.join quadrants quadrants ZInterval.bottom
                 d2)))))
 
-(** val zic_lor_dp : t -> t -> interval option **)
+(** val zic_lor_split : t -> t -> interval option **)
 
-let zic_lor_dp a2 a1 =
-  zic_bitop_dp lor_raw a2 a1
+let zic_lor_split a2 a1 =
+  zic_bitop_split lor_raw a2 a1
 
-(** val zic_land_dp : t -> t -> interval option **)
+(** val zic_land_split : t -> t -> interval option **)
 
-let zic_land_dp a2 a1 =
-  zic_bitop_dp land_raw a2 a1
+let zic_land_split a2 a1 =
+  zic_bitop_split land_raw a2 a1
 
-(** val zic_lxor_dp : t -> t -> interval option **)
+(** val zic_lxor_split : t -> t -> interval option **)
 
-let zic_lxor_dp a2 a1 =
-  zic_bitop_dp lxor_raw a2 a1
+let zic_lxor_split a2 a1 =
+  zic_bitop_split lxor_raw a2 a1
 
 (** val zic_crosses_off_pow2 : interval -> zcongruence -> bool **)
 
@@ -173,40 +173,40 @@ let zic_crosses_off_pow2 i c =
         (&&) ((&&) (Z.lt l Z.zero) (Z.leq Z.zero h))
           (not (Z.equal (snd c) (let m = snd c in Z.logand m (Z.neg m))))))
 
-(** val zic_dp_needed : t -> t -> bool **)
+(** val zic_boxes_needed : t -> t -> bool **)
 
-let zic_dp_needed a2 a1 =
+let zic_boxes_needed a2 a1 =
   (||)
-    ((||) (zic_dp_valuations_differ (snd a2) (snd a1))
+    ((||) (zic_valuations_differ (snd a2) (snd a1))
       (zic_crosses_off_pow2 (fst a2) (snd a2)))
     (zic_crosses_off_pow2 (fst a1) (snd a1))
 
-(** val zic_lor_dp_raw : t -> t -> t **)
+(** val zic_lor_split_raw : t -> t -> t **)
 
-let zic_lor_dp_raw a2 a1 =
+let zic_lor_split_raw a2 a1 =
   let r = lor_raw a2 a1 in
-  if zic_dp_needed a2 a1
-  then (match zic_lor_dp a2 a1 with
+  if zic_boxes_needed a2 a1
+  then (match zic_lor_split a2 a1 with
         | Some j -> (j, (snd r))
         | None -> r)
   else r
 
-(** val zic_land_dp_raw : t -> t -> t **)
+(** val zic_land_split_raw : t -> t -> t **)
 
-let zic_land_dp_raw a2 a1 =
+let zic_land_split_raw a2 a1 =
   let r = land_raw a2 a1 in
-  if zic_dp_needed a2 a1
-  then (match zic_land_dp a2 a1 with
+  if zic_boxes_needed a2 a1
+  then (match zic_land_split a2 a1 with
         | Some j -> (j, (snd r))
         | None -> r)
   else r
 
-(** val zic_lxor_dp_raw : t -> t -> t **)
+(** val zic_lxor_split_raw : t -> t -> t **)
 
-let zic_lxor_dp_raw a2 a1 =
+let zic_lxor_split_raw a2 a1 =
   let r = lxor_raw a2 a1 in
-  if zic_dp_needed a2 a1
-  then (match zic_lxor_dp a2 a1 with
+  if zic_boxes_needed a2 a1
+  then (match zic_lxor_split a2 a1 with
         | Some j -> (j, (snd r))
         | None -> r)
   else r
