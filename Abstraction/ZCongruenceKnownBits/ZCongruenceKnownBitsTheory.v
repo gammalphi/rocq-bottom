@@ -245,48 +245,27 @@ Proof.
   by move: Hnr; rewrite testbit_nat_lnot Hr.
 Qed.
 
-(** Bit by bit, the mask says exactly what the class does: a pinned bit is the
-    residue's, an unpinned one is both. The only case that is not soundness
-    read backwards is the unpinned one, where [cong_bit_free] supplies the
-    second witness. *)
-Lemma cong_kb_perbit_exact (r m : Z) (Hm : 0 <= m) (i : nat) :
-  ExactlyRepresents (A := qv_abs)
-    (kb_testbit (kb_from_cong (mk_cong r m Hm)) i)
-    (collecting_forward (fun v => testbit v i) (γ[cong_ad] (mk_cong r m Hm))).
+(** An unpinned bit takes both values: the mask leaves [i] free only where
+    [2^(i+1)] does not divide [m], and there [cong_bit_free] supplies a
+    member disagreeing with [r]. *)
+Lemma cong_kb_free_bit_takes_both (r m : Z) (Hm : 0 <= m) (i : nat) :
+  kb_testbit (kb_from_cong (mk_cong r m Hm)) i = QTop ->
+  bit_takes_both (γ[cong_ad] (mk_cong r m Hm)) i.
 Proof.
-  have Hr : r ∈ γ[cong_ad] (mk_cong r m Hm)
-    by apply/cong_gammaE; rewrite Z.sub_diag; exact: Z.divide_0_r.
-  rewrite /ExactlyRepresents. split; last first.
-  - move=> b. unfold_set => -[d [Hd Heq]]. subst.
-    by have := cong_kb_sound r m Hm d Hd; unfold_set; apply.
-  - move=> b.
-    rewrite /kb_testbit /kb_from_cong /= /cong_must0 /cong_must0_position_mask
-            !testbitE testbit_nat_lnot.
-    case E0: (testbit_nat (cong_must1 (Z.lnot r) m) i) => /=.
-    + (* the class pins bit [i] to 0 *)
-      have [Hdvd Hnr] := proj1 (cong_must1_bit (Z.lnot r) m i Hm) E0.
-      have Hri : testbit_nat r i = false by move: Hnr; rewrite testbit_nat_lnot; case: (testbit_nat r i).
-      have E1 : testbit_nat (cong_must1 r m) i = false.
-      { case E: (testbit_nat (cong_must1 r m) i) => //.
-        by have [_ H] := proj1 (cong_must1_bit r m i Hm) E; rewrite H in Hri. }
-      rewrite E1. unfold_set => ->. by exists r.
-    + case E1: (testbit_nat (cong_must1 r m) i) => /=.
-      * have [_ Hri] := proj1 (cong_must1_bit r m i Hm) E1.
-        unfold_set => ->. by exists r.
-      * (* [i] is free: both polarities occur, and [cong_bit_free] names one *)
-        have Hnd : ~ (pow2_nat (S i) | m).
-        { move=> Hdvd. case Er: (testbit_nat r i).
-          - by rewrite (proj2 (cong_must1_bit r m i Hm) (conj Hdvd Er)) in E1.
-          - have Hnr : testbit_nat (Z.lnot r) i = true by rewrite testbit_nat_lnot Er.
-            by rewrite (proj2 (cong_must1_bit (Z.lnot r) m i Hm)
-                          (conj Hdvd Hnr)) in E0. }
-        have [d [Hd Hdi]] := cong_bit_free r m i Hm Hnd.
-        move=> _. unfold_set.
-        case Er: (testbit_nat r i); case: b.
-        -- by exists r; split=> //; rewrite testbitE Er.
-        -- by exists d; split=> //; rewrite testbitE Hdi Er.
-        -- by exists d; split=> //; rewrite testbitE Hdi Er.
-        -- by exists r; split=> //; rewrite testbitE Er.
+  rewrite /kb_testbit /kb_from_cong /= /cong_must0 /cong_must0_position_mask
+          !testbitE testbit_nat_lnot.
+  case E0: (testbit_nat (cong_must1 (Z.lnot r) m) i);
+    case E1: (testbit_nat (cong_must1 r m) i) => //= _.
+  have Hnd : ~ (pow2_nat (S i) | m).
+  { move=> Hdvd. case Er: (testbit_nat r i).
+    - by rewrite (proj2 (cong_must1_bit r m i Hm) (conj Hdvd Er)) in E1.
+    - have Hnr : testbit_nat (Z.lnot r) i = true by rewrite testbit_nat_lnot Er.
+      by rewrite (proj2 (cong_must1_bit (Z.lnot r) m i Hm)
+                    (conj Hdvd Hnr)) in E0. }
+  have [d [Hd Hdi]] := cong_bit_free r m i Hm Hnd.
+  apply: (bit_takes_both_differ _ _ r d _ Hd).
+  - by apply/cong_gammaE; rewrite Z.sub_diag; exact: Z.divide_0_r.
+  - rewrite !testbitE Hdi. by case: (testbit_nat r i).
 Qed.
 
 (** [kb_from_cong] is the best known-bits abstraction of a congruence class —
@@ -296,9 +275,9 @@ Theorem cong_kb_best (r m : Z) (Hm : 0 <= m) :
     (γ[cong_ad] (mk_cong r m Hm)).
 Proof.
   apply/is_alpha_iff_best_abstraction.
-  exact: (kb_is_alpha_of_perbit
-            (exist _ (kb_from_cong (mk_cong r m Hm)) (cong_kb_non_bottom r m Hm))
-            _ (cong_kb_perbit_exact r m Hm)).
+  apply: (kb_is_alpha_of_free_bits _ _ r); last exact: cong_kb_free_bit_takes_both.
+  - by apply/cong_gammaE; rewrite Z.sub_diag; exact: Z.divide_0_r.
+  - exact: cong_kb_sound.
 Qed.
 
 (** Off the fragment the correspondence is not merely lossy, it is empty: a
