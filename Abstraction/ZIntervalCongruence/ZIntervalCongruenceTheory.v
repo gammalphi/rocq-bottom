@@ -1493,6 +1493,19 @@ Proof.
   move=> [a' m'] Ha'. exact: (Hopt a' Ha').
 Qed.
 
+(** [reduce_ne] refines its input: the reduced pair is the best abstraction
+    of the input's γ, and the input is one candidate. *)
+Lemma reduce_ne_refines (p : collapsbot_rawzic) (H : nonempty_pred p) :
+  reduce_ne p ⊑[rawzic] p.
+Proof.
+  have Hprod : BestAbstraction (A:=rawzic) (reduce_ne p) (γ[collapsbot_rawzic] p)
+    by apply: best_abstraction_equiv;
+       [exact: reduce_nonempty_maximally_reduced p H
+       | exact: reduce_ne_preserves_gamma p H].
+  have [_ Hopt] := proj1 (best_abstraction_iff _ _) Hprod.
+  apply: Hopt. by move=> z Hz.
+Qed.
+
 (** Every [nbzic] element is maximally reduced *as an [nbzic] element*, not
     merely as the raw pair its carrier proof is about. [Subset] only removes
     competitors, so [Subset.Transport.best] is the whole proof. *)

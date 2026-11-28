@@ -118,3 +118,21 @@ Definition zic_land_dp (a2 a1 : ZIntervalCongruence.t) :=
   zic_bitop_dp Z.land andb a2 a1.
 Definition zic_lxor_dp (a2 a1 : ZIntervalCongruence.t) :=
   zic_bitop_dp Z.lxor xorb a2 a1.
+
+(** * The raw result of a transfer function.
+
+    The DP's interval where it answers, [raw]'s where it declines (a [Top]
+    bound); the congruence is [raw]'s either way. Not reduced: the DP's bounds
+    need not sit on that class, so a caller goes through [reduce_ne]. *)
+Definition zic_bitop_dp_raw (dp : ZIntervalCongruence.t -> ZIntervalCongruence.t -> option interval)
+    (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+    (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
+  let r := raw a2 a1 in
+  match dp a2 a1 with
+  | Some j => (j, snd r)
+  | None => r
+  end.
+
+Definition zic_lor_dp_raw  := zic_bitop_dp_raw zic_lor_dp  lor_raw.
+Definition zic_land_dp_raw := zic_bitop_dp_raw zic_land_dp land_raw.
+Definition zic_lxor_dp_raw := zic_bitop_dp_raw zic_lxor_dp lxor_raw.

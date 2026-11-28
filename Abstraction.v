@@ -645,6 +645,15 @@ Proof.
   - move=> b Hb; apply Hopt => z Hz; apply Hb, Heq, Hz.
 Qed.
 
+(** Below a best abstraction, anything that still over-approximates is best
+    too. *)
+Lemma best_abstraction_below `{A:abstract_domain C} {a b : A} {S : propset C} :
+  BestAbstraction a S -> b ⊑[A] a -> Overapproximates b S -> BestAbstraction b S.
+Proof.
+  move=> /best_abstraction_iff [_ Hopt] Hba Hov. apply/best_abstraction_iff.
+  split; first exact: Hov. move=> c Hc. transitivity a; [exact: Hba | exact: Hopt].
+Qed.
+
 (** [IsAlpha] is invariant under extensional set equality. Provided in
     two forms — pointwise ([forall z, z ∈ S1 <-> z ∈ S2]) and propset-equiv
     ([⊆⊇]) — since both shapes arise naturally at call sites. *)
