@@ -1077,21 +1077,8 @@ Lemma RS_interval_maximally_reduced l h r m (Hmge : 0 <= m) :
   MaximallyReduced (A := collapsbot_rawzic)
     ((l, h), ZCongruence.mk_cong r m Hmge).
 Proof.
-  move=> Hm Hl Hh Hlh.
-  unfold MaximallyReduced. split; first by [].
-  move=> [ai ac] Ha.
-  have Hl_le := RS_interval_glbtop_le l h r m Hmge ai ac Hm Hl Hh Hlh Ha.
-  have Hh_le := RS_interval_lubtop_le l h r m Hmge ai ac Hm Hl Hh Hlh Ha.
-  have [x [Hxr [HxS HxmS]]] := RS_interval_witness l h r m Hmge Hm Hl Hh Hlh.
-  have [_ Hxc] := Ha _ HxS.
-  have [_ Hxmc] := Ha _ HxmS.
-  have Hcong_le : ZCongruence.mk_cong r m Hmge ⊑[cong_ajsl] ac
-    := cong_le_via_two_pts r m Hmge ac x Hm Hxr Hxc Hxmc.
-  right. split; last exact Hcong_le.
-  (* itv side: ⊑[itv] directly (no inner collapse). *)
-  case Eai : ai => [la ha].
-  rewrite Eai /= in Hl_le Hh_le.
-  by split.
+  move=> Hm Hl Hh Hlh. rewrite -(reduce_RS_interval_id l h r m Hmge) //.
+  exact: reduce_maximally_reduced_halves.
 Qed.
 
 (** *** [reduce p] always satisfies [reduced_shape]. *)
@@ -1168,8 +1155,9 @@ Proof.
 Qed.
 
 (** Every [reduced_shape] value is either γ-non-empty or [is_bottom]:
-    [RS_bottom] is the latter; [RS_singleton]/[RS_interval] exhibit a witness
-    via [RS_interval_witness]. This means that cases where the intersection
+    [RS_bottom] is the latter; [RS_singleton] exhibits its point, and an
+    [RS_interval] is a fixpoint of [reduce] ([reduce_nonempty_or_bottom]).
+    This means that cases where the intersection
     between interval and congruence are empty (without the interval being empty)
     are ruled out. *)
 Lemma reduced_shape_nonempty_or_bottom (p : collapsbot_rawzic) :
@@ -1182,8 +1170,10 @@ Proof.
       rewrite /ZInterval.itv_gammab /=. apply/andP; split; apply/Z.leb_spec0; lia.
     + by apply/(proj1 (is_singleton_spec c r) Hc).
   - move=> l h r m Hmge Hm Hl Hh Hlh. left.
-    have [x [_ [Hx _]]] := RS_interval_witness l h r m Hmge Hm Hl Hh Hlh.
-    by exists x.
+    rewrite -(reduce_RS_interval_id l h r m Hmge) //.
+    case: (reduce_nonempty_or_bottom ((l, h), ZCongruence.mk_cong r m Hmge)) => //.
+    rewrite (reduce_RS_interval_id l h r m Hmge) // /is_bottom /ZInterval.non_bottom.
+    by case: l h Hlh {Hl Hh} => [|lz] [|hz] /= Hlh []; lia.
 Qed.
 
 (** *** [BestAbstraction] of [reduce p] via the two halves above. *)
@@ -1278,7 +1268,7 @@ Definition nbzic : abstract_join_semilattice Z :=
     a [zic] element. The [reduce] machinery above is left intact. *)
 
 (** [nonempty_pred] on the product is decided by [reduce]'s own output
-    shape: [is_bottom (reduce a)] decides it. [reduced_shape_nonempty_or_bottom]
+    shape: [is_bottom (reduce a)] decides it. [reduce_nonempty_or_bottom]
     gives the forward direction (a non-bottom reduced value is γ-non-empty),
     and [is_bottom_gamma_empty] the backward one. *)
 Lemma nonempty_predP (a : rawzic) :
@@ -1286,8 +1276,7 @@ Lemma nonempty_predP (a : rawzic) :
 Proof.
   apply: (iffP (negPP (is_bottomP (reduce a)))).
   - move=> Hnb.
-    have [Hne | Hbot] := reduced_shape_nonempty_or_bottom (reduce a)
-                           (reduce_reduced_shape a).
+    have [Hne | Hbot] := reduce_nonempty_or_bottom a.
     + case: Hne => [c Hc]. exists c.
       exact: (proj1 (reduce_preserves_gamma a) c Hc).
     + exfalso. exact: Hnb Hbot.
@@ -1793,10 +1782,10 @@ Global Instance canonbot_rawzic_decide_maximally_reduced :
     reduced (the latter transported from [collapsbot_rawzic] to [rawzic]
     by [collapsbot_rawzic_maximally_reduced_nonempty], which needs the
     γ-witness that
-    [reduced_shape_nonempty_or_bottom] supplies). *)
+    [reduce_nonempty_or_bottom] supplies). *)
 Lemma reduce_zic_pred (p : collapsbot_rawzic) : zic_pred (reduce p).
 Proof.
-  case: (reduced_shape_nonempty_or_bottom (reduce p) (reduce_reduced_shape p))
+  case: (reduce_nonempty_or_bottom p)
     => [Hne | Hbot].
   - left. apply/(collapsbot_rawzic_maximally_reduced_nonempty (reduce p) Hne).
     exact: reduce_maximally_reduced p.
@@ -1827,7 +1816,7 @@ Proof.
     rewrite /(_ ⊑[zic] _) /= /CanonicalBottom.is_included /=.
     case: (Hopt a'0 Ha') => [Hemp | Hle']; last by right.
     left. apply/is_bottomP.
-    case: (reduced_shape_nonempty_or_bottom (reduce p) (reduce_reduced_shape p))
+    case: (reduce_nonempty_or_bottom p)
       => [Hne | //].
     exfalso. case: Hne => c Hc. exact: (proj1 Hemp c Hc).
 Qed.
@@ -2186,7 +2175,7 @@ Qed.
 
 (** [meet]'s output is a [reduce] or the canonical [bottom], so it is already
     in the shape [zic] asks for. Everything below reads the meet through this
-    one case split rather than re-running [reduce_reduced_shape]. *)
+    one case split rather than re-running [reduce_nonempty_or_bottom]. *)
 Lemma meet_zic_pred (a2 a1 : rawzic) : zic_pred (meet a2 a1).
 Proof.
   move: a2 a1 => [i2 c2] [i1 c1]. rewrite /meet.
@@ -2221,7 +2210,7 @@ Qed.
 (** [disjointb] is [meet]'s bottom test, computed without the meet. One
     algorithm, so the two optimality results below are stated once and read
     through this equation; the interval-first test is sound because reducing a
-    γ-empty interval leaves it γ-empty, which [reduced_shape_nonempty_or_bottom]
+    γ-empty interval leaves it γ-empty, which [reduce_nonempty_or_bottom]
     already says. *)
 Lemma disjointb_E (a2 a1 : rawzic) :
   is_bottomb (meet a2 a1) = disjointb a2 a1.

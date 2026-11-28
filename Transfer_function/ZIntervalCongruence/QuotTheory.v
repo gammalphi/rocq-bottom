@@ -407,7 +407,7 @@ Qed.
 
 (** A [reduce]d element is γ-empty exactly when its interval component is:
     [reduce]'s output is either γ-non-empty or [is_bottom]
-    ([reduce_reduced_shape]), and [is_bottom] is a γ-empty interval. So the
+    ([reduce_nonempty_or_bottom]), and [is_bottom] is a γ-empty interval. So the
     [non_bottomb] test in [quot_itv_envelope] decides whether that sign
     half of the divisor exists. *)
 Lemma reduced_non_bottomb_nonempty (p : rawzic) :
@@ -415,7 +415,7 @@ Lemma reduced_non_bottomb_nonempty (p : rawzic) :
   exists z, z ∈ γ[rawzic] (reduce p).
 Proof.
   move=> H.
-  case: (reduced_shape_nonempty_or_bottom (reduce p) (reduce_reduced_shape p))
+  case: (reduce_nonempty_or_bottom p)
     => [Hne|Hbot]; first exact: Hne.
   exfalso; move: Hbot H; case: (reduce p) => [i c] /= Hbot H.
   exact: (Hbot (elimT (non_bottombP i) H)).
