@@ -234,15 +234,48 @@ Definition disjointb (a2 a1 : t) : bool :=
        end
   else true.
 
-(** ** Deciding maximal reduction, through [reduce]. *)
+(** ** Deciding maximal reduction.
 
+    By the shape of the pair, without reducing: crossed bounds, a
+    singleton interval on a singleton class, or finite bounds in a class
+    of positive modulus with [l < h]. *)
+
+Definition bound_reducedb (r m : Z) (Hm : m <> 0) (b : WithTop.with_top Z) : bool :=
+  match b with
+  | WithTop.Top => true
+  | WithTop.NotTop z => Primitives.divisible (z - r) m Hm
+  end.
+
+Definition lt_with_topb (l h : WithTop.with_top Z) : bool :=
+  match l, h with
+  | WithTop.NotTop lz, WithTop.NotTop hz => lz <? hz
+  | _, _ => true
+  end.
+
+Definition reduced_shapeb (a : t) : bool :=
+  is_bottomb a ||
+  let '((l, h), exist _ (r, m) _) := a in
+  match Sumbool.sumbool_of_bool (Z.eqb m 0) with
+  | left _ =>
+      match l, h with
+      | WithTop.NotTop lz, WithTop.NotTop hz => (lz =? r) && (hz =? r)
+      | _, _ => false
+      end
+  | right Hnz =>
+      let Hm := proj1 (Z.eqb_neq m 0) Hnz in
+      bound_reducedb r m Hm l && bound_reducedb r m Hm h && lt_with_topb l h
+  end.
+
+(** Crossed bounds are γ-empty, and not maximally reduced in the raw order. *)
 Definition rawzic_maximally_reducedb (a : t) : bool :=
-  negb (is_bottomb (reduce a)) && is_included a (reduce a).
+  negb (is_bottomb a) && reduced_shapeb a.
 
-(** [CollapsedBottom] adds every γ-empty element. *)
+(** [CollapsedBottom] adds every γ-empty element; deciding emptiness takes
+    [reduce]. *)
 Definition collapsbot_rawzic_maximally_reducedb (a : t) : bool :=
   is_bottomb (reduce a) || rawzic_maximally_reducedb a.
 
-(** [CanonicalBottom] adds only the [is_bottomb] elements. *)
+(** [CanonicalBottom] adds only the [is_bottomb] elements: exactly the
+    shape. *)
 Definition canonbot_rawzic_maximally_reducedb (a : t) : bool :=
-  is_bottomb a || rawzic_maximally_reducedb a.
+  reduced_shapeb a.

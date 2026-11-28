@@ -1360,36 +1360,155 @@ Qed.
 
 (** ** Deciding maximal reduction.
 
-    On [rawzic], [a] is maximally reduced iff it is γ-non-empty and below
-    its own reduction, which is the best abstraction of [γ a]
-    ([reduce_best_abstraction]). The non-emptiness test is not redundant:
-    a crossed interval can sit below the [is_bottom] value [reduce]
-    returns. *)
+    [reduced_shape], read as a boolean. Without crossed bounds it is
+    exactly maximal reduction on [rawzic]: the shape implies it
+    ([reduced_shape_maximally_reduced]), and conversely a maximally reduced
+    pair has its finite bounds in its class ([maximally_reduced_low_member])
+    and is a singleton only on a singleton class. *)
 
-Lemma rawzic_is_includedP (a b : rawzic) :
-  reflect (a ⊑[rawzic] b) (ZIntervalCongruence.is_included a b).
+Lemma bound_reducedbP (r m : Z) (Hm : m <> 0) (b : WithTop.with_top Z) :
+  reflect (bound_reduced r m b) (bound_reducedb r m Hm b).
 Proof.
-  case: a b => [i2 c2] [i1 c1] /=.
-  apply: (iffP andP) => -[H1 H2]; split;
-    by [apply/is_includedP | apply/cong_is_includedP].
+  case: b => [|z] /=; first by constructor.
+  rewrite /Primitives.divisible. apply: (iffP (Z.eqb_spec _ _)).
+  - exact: (proj1 (Z.mod_divide _ _ Hm)).
+  - exact: (proj2 (Z.mod_divide _ _ Hm)).
+Qed.
+
+Lemma lt_with_topbP (l h : WithTop.with_top Z) :
+  reflect (lt_with_top l h) (lt_with_topb l h).
+Proof. case: l h => [|lz] [|hz] /=; try by constructor. exact: Z.ltb_spec0. Qed.
+
+Lemma reduced_shapeP (a : collapsbot_rawzic) :
+  reflect (reduced_shape a) (reduced_shapeb a).
+Proof.
+  apply: (iffP idP).
+  - case: a => [[l h] [[r m] Hm]]. rewrite /reduced_shapeb.
+    case/orP => [/is_bottomP Hb | ]; first exact: RS_bottom.
+    cbn beta iota zeta.
+    case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm0.
+    + move/Z.eqb_spec: Hm0 => ?; subst m.
+      case: l h => [|lz] [|hz] //= /andP [/Z.eqb_spec -> /Z.eqb_spec ->].
+      apply: RS_singleton. by rewrite /ZCongruence.is_singleton /=.
+    + move=> /andP [/andP [Hl Hh] Hlt].
+      have Hmpos : 0 < m by have := proj1 (Z.eqb_neq m 0) Hm0; cbn [snd] in Hm; lia.
+      apply: (RS_interval l h r m Hm Hmpos).
+      * exact: (elimT (bound_reducedbP _ _ _ _) Hl).
+      * exact: (elimT (bound_reducedbP _ _ _ _) Hh).
+      * exact/lt_with_topbP.
+  - case=> {a}.
+    + move=> p /is_bottomP Hb. by rewrite /reduced_shapeb Hb.
+    + move=> r [[r0 m0] H] /=. rewrite /ZCongruence.is_singleton /=.
+      case E: (m0 =? 0) => //= -[<-]. rewrite /reduced_shapeb. apply/orP; right.
+      cbn beta iota zeta.
+      case: (Sumbool.sumbool_of_bool (m0 =? 0)) => Hm0; last by exfalso; move: E; rewrite Hm0.
+      by rewrite !Z.eqb_refl.
+    + move=> l h r m Hm Hmpos Hl Hh Hlt. rewrite /reduced_shapeb. apply/orP; right.
+      rewrite /ZCongruence.mk_cong. cbn beta iota zeta.
+      case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm0.
+      * exfalso. move/Z.eqb_spec: Hm0. lia.
+      * apply/andP; split; first (apply/andP; split).
+        -- exact/bound_reducedbP.
+        -- exact/bound_reducedbP.
+        -- exact/lt_with_topbP.
+Qed.
+
+(** In a maximally reduced pair, a positive-modulus class holds the finite
+    bounds: they are members. *)
+Lemma maximally_reduced_bound_reduced (l h : WithTop.with_top Z) (r m : Z)
+      (Hm : 0 <= m) :
+  MaximallyReduced (A:=rawzic) ((l, h), exist _ (r, m) Hm) -> 0 < m ->
+  bound_reduced r m l /\ bound_reduced r m h.
+Proof.
+  move=> Hmr Hmpos. have Hm0 : m <> 0 by lia.
+  have Hst : forall x, Stable (m | x).
+  { move=> x Hnn. case: (Z.eq_dec (x mod m) 0) => E.
+    - exact: (proj1 (Z.mod_divide _ _ Hm0) E).
+    - exfalso. apply: Hnn => Hd. apply: E. exact: (proj2 (Z.mod_divide _ _ Hm0) Hd). }
+  split.
+  - case: l Hmr => [|lz] Hmr //=.
+    apply: (maximally_reduced_low_member _ lz Hmr eq_refl) => -[_ Hc]. exact: Hc.
+  - case: h Hmr => [|hz] Hmr //=.
+    apply: (maximally_reduced_high_member _ hz Hmr eq_refl) => -[_ Hc]. exact: Hc.
+Qed.
+
+(** In a maximally reduced pair, a singleton in one component forces the
+    same singleton in the other. *)
+Lemma maximally_reduced_singleton_cong (z : Z) (c : ZCongruence.zcongruence) :
+  MaximallyReduced (A:=rawzic) ((WithTop.NotTop z, WithTop.NotTop z), c) ->
+  ZCongruence.is_singleton c = Some z.
+Proof.
+  move=> Hmr. have [x [Hxi Hxc]] := rawzic_maximally_reduced_nonempty _ Hmr.
+  have Hxz : x = z.
+  { have := gamma_itv_low _ _ _ Hxi. have := gamma_itv_high _ _ _ Hxi. lia. }
+  subst x. have [_ Hopt] := Hmr.
+  have Hle : ((WithTop.NotTop z, WithTop.NotTop z), c) ⊑[rawzic]
+             ((WithTop.NotTop z, WithTop.NotTop z), ZCongruence.singleton z).
+  { apply: Hopt => y [Hyi _]. split; first exact: Hyi. apply/gamma_singleton.
+    have := gamma_itv_low _ _ _ Hyi. have := gamma_itv_high _ _ _ Hyi. lia. }
+  case: Hle => _ Hc.
+  have Hsub : γ[cong_ad] c ⊆ γ[cong_ad] (ZCongruence.singleton z)
+    by apply: (sound_order (A:=cong_ad) _ _ Hc).
+  apply/ZCongruenceTheory.is_singleton_spec => y.
+  split=> [/Hsub /gamma_singleton // | ->]. exact: Hxc.
+Qed.
+
+Lemma maximally_reduced_singleton_itv (i : ZInterval.interval)
+      (c : ZCongruence.zcongruence) (r : Z) :
+  MaximallyReduced (A:=rawzic) (i, c) -> ZCongruence.is_singleton c = Some r ->
+  i = (WithTop.NotTop r, WithTop.NotTop r).
+Proof.
+  move=> Hmr Hc. have Hg := proj1 (ZCongruenceTheory.is_singleton_spec c r) Hc.
+  have [x [Hxi Hxc]] := rawzic_maximally_reduced_nonempty _ Hmr.
+  have Hxr : x = r := proj1 (Hg x) Hxc. subst x.
+  have [_ Hopt] := Hmr.
+  have Hle : (i, c) ⊑[rawzic] ((WithTop.NotTop r, WithTop.NotTop r), c).
+  { apply: Hopt => y [_ Hyc]. split; last exact: Hyc.
+    rewrite (proj1 (Hg y) Hyc). by unfold_set; split; simpl; lia. }
+  case: Hle => /is_includedP Hi _. clear Hmr Hopt.
+  case: i Hxi Hi => [[|lz] [|hz]] Hxi;
+    rewrite /ZInterval.is_included /ZInterval.glbtop_is_includedb
+            /ZInterval.lubtop_is_includedb /= ?andbF //.
+  have H1 := gamma_itv_low _ _ _ Hxi. have H2 := gamma_itv_high _ _ _ Hxi.
+  case/andP => /Z.leb_spec0 H3 /Z.leb_spec0 H4.
+  have -> : lz = r by lia. by have -> : hz = r by lia.
+Qed.
+
+(** The converse of [reduced_shape_maximally_reduced]. *)
+Lemma maximally_reduced_reduced_shapeb (a : rawzic) :
+  MaximallyReduced (A:=rawzic) a -> reduced_shapeb a.
+Proof.
+  move=> Hmr. apply/reduced_shapeP.
+  case: a Hmr => [[l h] [[r m] Hm]] Hmr.
+  case: (Z.eq_dec m 0) => Hm0.
+  - subst m.
+    have Hc : ZCongruence.is_singleton (exist _ (r, 0) Hm) = Some r by [].
+    case: (maximally_reduced_singleton_itv _ _ _ Hmr Hc) => -> ->.
+    exact: RS_singleton.
+  - have Hmpos : 0 < m by cbn [snd] in Hm; lia.
+    have [Hbl Hbh] := maximally_reduced_bound_reduced _ _ _ _ _ Hmr Hmpos.
+    apply: (RS_interval l h r m Hm Hmpos Hbl Hbh).
+    case: l h Hmr {Hbl Hbh} => [|lz] [|hz] Hmr //=.
+    have [z [Hzi _]] := rawzic_maximally_reduced_nonempty _ Hmr.
+    have H1 := gamma_itv_low _ _ _ Hzi. have H2 := gamma_itv_high _ _ _ Hzi.
+    suff : lz <> hz by lia. move=> E. subst hz.
+    have := maximally_reduced_singleton_cong _ _ Hmr.
+    by rewrite /ZCongruence.is_singleton /= (proj2 (Z.eqb_neq m 0) Hm0).
 Qed.
 
 Lemma rawzic_maximally_reducedP (a : rawzic) :
   reflect (MaximallyReduced (A:=rawzic) a) (rawzic_maximally_reducedb a).
 Proof.
   apply: (iffP andP).
-  - move=> [/nonempty_predP Hne /rawzic_is_includedP Hle].
-    have [_ Hopt] : MaximallyReduced (A:=rawzic) (reduce a).
-    { apply/collapsbot_rawzic_maximally_reduced_nonempty;
-        last exact: reduce_maximally_reduced.
-      have [c Hc] := Hne. exists c. exact: (proj2 (reduce_preserves_gamma a) c Hc). }
-    split; first done. move=> a' Ha'.
-    transitivity (reduce a); first exact: Hle.
-    apply: Hopt => c /(proj1 (reduce_preserves_gamma a) c). exact: Ha'.
-  - move=> Hmr. split.
-    + apply/nonempty_predP. exact: rawzic_maximally_reduced_nonempty.
-    + apply/rawzic_is_includedP. case: Hmr => _ Hopt. apply: Hopt => c Hc.
-      exact: (proj2 (reduce_preserves_gamma a) c Hc).
+  - move=> [Hnb /reduced_shapeP Hs].
+    case: (reduced_shape_nonempty_or_bottom a Hs) => [Hne | /is_bottomP Hb].
+    + exact: (proj1 (collapsbot_rawzic_maximally_reduced_nonempty a Hne)
+                    (reduced_shape_maximally_reduced a Hs)).
+    + by rewrite Hb in Hnb.
+  - move=> Hmr. split; last exact: maximally_reduced_reduced_shapeb.
+    apply/negP => /is_bottomP Hb.
+    have [z Hz] := rawzic_maximally_reduced_nonempty a Hmr.
+    exact: (proj1 (is_bottom_gamma_empty a Hb) z Hz).
 Qed.
 
 Global Instance rawzic_decide_maximally_reduced : DecideMaximallyReduced rawzic :=
@@ -1420,7 +1539,10 @@ Lemma canonbot_rawzic_maximally_reducedP (x : canonbot_rawzic) :
   reflect (MaximallyReduced (A:=canonbot_rawzic) x)
           (canonbot_rawzic_maximally_reducedb (`x)).
 Proof.
-  rewrite /canonbot_rawzic_maximally_reducedb.
+  have -> : canonbot_rawzic_maximally_reducedb (`x)
+            = is_bottomb (`x) || rawzic_maximally_reducedb (`x).
+  { rewrite /canonbot_rawzic_maximally_reducedb /rawzic_maximally_reducedb.
+    case E: (is_bottomb (`x)) => //=. by rewrite /reduced_shapeb E. }
   case Hb : (is_bottomb (`x)) => /=.
   - constructor. exact: canonbot_rawzic_is_bottomb_maximally_reduced.
   - have Hne : exists c, c ∈ γ[rawzic] (`x).
