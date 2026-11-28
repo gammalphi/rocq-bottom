@@ -131,8 +131,7 @@ Definition kb_snap_escape (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z 
     [1, 3, 9, 11]. From [l = 6 = 0b0110], bits 2 and 0 are violated, so
     [t = 2]; bit 3 is the lowest [0] of [l] at or above it that [must0]
     allows, so [p = 3], and the answer is [0b1001 = 9]. *)
-Definition kb_snap_up (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z :=
-  if negb (kb_non_bottomb kb) then WithBottom.Bot else
+Definition kb_snap_up_ne (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z :=
   let viol := kb_violations kb l in
   match Z_lt_le_dec 0 viol with
   | right _ => if viol =? 0 then WithBottom.NotBot l else kb_snap_escape kb l
@@ -145,14 +144,72 @@ Definition kb_snap_up (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z :=
       end
   end.
 
+(** The total form: [kb_snap_up_ne] assumes a non-empty [γ kb]. *)
+Definition kb_snap_up (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z :=
+  if negb (kb_non_bottomb kb) then WithBottom.Bot else kb_snap_up_ne kb l.
+
 (** [Z.lnot] reverses the order and maps [γ kb] onto the mask with the fields
     complemented and swapped, so the greatest member at or below [h] is the
     conjugate of [kb_snap_up]. *)
 Definition kb_lnot (kb : must0_must1) : must0_must1 :=
   {| must0 := Z.lnot kb.(must1); must1 := Z.lnot kb.(must0) |}.
 
-Definition kb_snap_down (kb : must0_must1) (h : Z) : WithBottom.with_bottom Z :=
-  match kb_snap_up (kb_lnot kb) (Z.lnot h) with
+Definition kb_snap_down_ne (kb : must0_must1) (h : Z) : WithBottom.with_bottom Z :=
+  match kb_snap_up_ne (kb_lnot kb) (Z.lnot h) with
   | WithBottom.Bot => WithBottom.Bot
   | WithBottom.NotBot v => WithBottom.NotBot (Z.lnot v)
   end.
+
+Definition kb_snap_down (kb : must0_must1) (h : Z) : WithBottom.with_bottom Z :=
+  if negb (kb_non_bottomb kb) then WithBottom.Bot else kb_snap_down_ne kb h.
+
+(** The mask allows members of both signs: they are then unbounded on both
+    sides, and an infinite bound stays infinite. *)
+Definition kb_both_signsb (kb : must0_must1) : bool :=
+  ((kb.(must0) <? 0) && (0 <=? kb.(must1)))%bool.
+
+(** The least member of [γ kb] within the lower bound [l], as a lower bound;
+    [Bot] if there is none. Under [Top], the least member overall: [must1],
+    unless the mask allows both signs. Assumes a non-empty [γ kb]. *)
+Definition kb_reduce_low_ne (kb : must0_must1) (l : WithTop.with_top Z)
+  : WithBottom.with_bottom (WithTop.with_top Z) :=
+  match l with
+  | WithTop.NotTop l =>
+      match kb_snap_up_ne kb l with
+      | WithBottom.Bot => WithBottom.Bot
+      | WithBottom.NotBot v => WithBottom.NotBot (WithTop.NotTop v)
+      end
+  | WithTop.Top =>
+      if kb_both_signsb kb then WithBottom.NotBot WithTop.Top
+      else WithBottom.NotBot (WithTop.NotTop kb.(must1))
+  end.
+
+(** Dually, the greatest member within the upper bound [h]. *)
+Definition kb_reduce_high_ne (kb : must0_must1) (h : WithTop.with_top Z)
+  : WithBottom.with_bottom (WithTop.with_top Z) :=
+  match h with
+  | WithTop.NotTop h =>
+      match kb_snap_down_ne kb h with
+      | WithBottom.Bot => WithBottom.Bot
+      | WithBottom.NotBot v => WithBottom.NotBot (WithTop.NotTop v)
+      end
+  | WithTop.Top =>
+      if kb_both_signsb kb then WithBottom.NotBot WithTop.Top
+      else WithBottom.NotBot (WithTop.NotTop kb.(must0))
+  end.
+
+(** The kb → itv half of the reduction: each bound moved in to the nearest
+    member of [γ kb]. A γ-empty meet comes out crossed, or as
+    [ZInterval.bottom] when a side has no member at all.
+
+    [itv_reduce_from_kb_ne] assumes a non-empty [γ kb], which the operands of
+    a total operation give for free; [itv_reduce_from_kb] tests it. *)
+Definition itv_reduce_from_kb_ne (i : interval) (kb : must0_must1) : interval :=
+  let (l, h) := i in
+  match kb_reduce_low_ne kb l, kb_reduce_high_ne kb h with
+  | WithBottom.NotBot l', WithBottom.NotBot h' => (l', h')
+  | _, _ => ZInterval.bottom
+  end.
+
+Definition itv_reduce_from_kb (i : interval) (kb : must0_must1) : interval :=
+  if negb (kb_non_bottomb kb) then ZInterval.bottom else itv_reduce_from_kb_ne i kb.

@@ -694,7 +694,7 @@ Theorem kb_snap_upP : kb_least_above kb l (kb_snap_up kb l).
 Proof.
   rewrite /kb_snap_up. case: (kb_non_bottomP kb) => Hnb /=; last first.
   { move=> c Hc. exfalso. apply: Hnb. apply/kb_non_bottom_non_empty. by exists c. }
-  set viol := kb_violations kb l.
+  rewrite /kb_snap_up_ne. set viol := kb_violations kb l.
   case: (Z_lt_le_dec 0 viol) => Hv; last first.
   { case: (Z.eqb_spec viol 0) => Hv0.
     - split; last by split; [lia | done].
@@ -845,6 +845,12 @@ Proof.
       * have H2 : P * (QL + 2) <= P * QC by apply: Z.mul_le_mono_nonneg_l; lia.
         rewrite EA EM. have -> : QL * P = P * QL by ring. lia.
 Qed.
+
+Lemma kb_snap_up_neP :
+  kb_non_bottom kb -> kb_least_above kb l (kb_snap_up_ne kb l).
+Proof.
+  move=> Hnb. have := kb_snap_upP. by rewrite /kb_snap_up (introT (kb_non_bottomP kb) Hnb).
+Qed.
 End SnapUp.
 
 Definition kb_greatest_below (kb : must0_must1) (h : Z) (o : WithBottom.with_bottom Z) : Prop :=
@@ -863,14 +869,24 @@ Proof.
        case: (Z.testbit kb.(must1) _); intuition.
 Qed.
 
+Lemma kb_lnot_non_bottom (kb : must0_must1) :
+  kb_non_bottom kb -> kb_non_bottom (kb_lnot kb).
+Proof.
+  move=> Hnb. apply/kb_non_bottom_non_empty. exists (Z.lnot kb.(must1)).
+  apply/kb_lnot_gamma. exact: kb_must1_member.
+Qed.
+
 Theorem kb_snap_downP (kb : must0_must1) (h : Z) :
   kb_greatest_below kb h (kb_snap_down kb h).
 Proof.
   have Hn : forall z, Z.lnot z = - z - 1 by move=> z; rewrite /Z.lnot; lia.
   have Hg : forall z, z ∈ γ[kb_ad] kb <-> Z.lnot z ∈ γ[kb_ad] (kb_lnot kb)
     by move=> z; rewrite kb_lnot_gamma.
-  rewrite /kb_snap_down. have := kb_snap_upP (kb_lnot kb) (Z.lnot h).
-  case: (kb_snap_up _ _) => [|v] /=.
+  rewrite /kb_snap_down. case: (kb_non_bottomP kb) => Hnb /=; last first.
+  { move=> c Hc. exfalso. apply: Hnb. apply/kb_non_bottom_non_empty. by exists c. }
+  rewrite /kb_snap_down_ne.
+  have := kb_snap_up_neP (kb_lnot kb) (Z.lnot h) (kb_lnot_non_bottom kb Hnb).
+  case: (kb_snap_up_ne _ _) => [|v] /=.
   - move=> H c Hc. have := H _ (proj1 (Hg c) Hc). rewrite !Hn. lia.
   - move=> [Hv [Hle Hleast]]. split; last split.
     + apply/Hg. by rewrite Z.lnot_involutive.
@@ -878,3 +894,210 @@ Proof.
     + move=> c Hc Hch. have := Hleast _ (proj1 (Hg c) Hc). rewrite !Hn.
       move=> H. have := H ltac:(lia). lia.
 Qed.
+
+Lemma kb_snap_down_neP (kb : must0_must1) (h : Z) :
+  kb_non_bottom kb -> kb_greatest_below kb h (kb_snap_down_ne kb h).
+Proof.
+  move=> Hnb. have := kb_snap_downP kb h.
+  by rewrite /kb_snap_down (introT (kb_non_bottomP kb) Hnb).
+Qed.
+
+(** * The kb → itv half of the reduction. *)
+
+(** Without both signs, [must1] and [must0] are the least and greatest
+    members. *)
+Lemma kb_must1_le_member (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> kb_both_signsb kb = false -> kb.(must1) <= v.
+Proof.
+  move=> Hv Hs. apply: kb_must1_le => //.
+  case: (Z.leb_spec 0 v) => Hv0; [by right | left].
+  have := kb_must0_neg kb v Hv Hv0. move: Hs. rewrite /kb_both_signsb.
+  case: (Z.ltb_spec kb.(must0) 0); case: (Z.leb_spec 0 kb.(must1)) => //; lia.
+Qed.
+
+Lemma kb_member_le_must0 (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> kb_both_signsb kb = false -> v <= kb.(must0).
+Proof.
+  move=> Hv Hs. apply: kb_le_must0 => //.
+  case: (Z.ltb_spec v 0) => Hv0; [by left | right].
+  have := kb_must1_nonneg kb v Hv Hv0. move: Hs. rewrite /kb_both_signsb.
+  case: (Z.ltb_spec kb.(must0) 0); case: (Z.leb_spec 0 kb.(must1)) => //; lia.
+Qed.
+
+(** With both signs, members go arbitrarily low: [must1 - 2^n] for [n] past
+    every bit [must1] sets and every bit [must0] clears. *)
+Lemma kb_both_signs_below (kb : must0_must1) (M : Z) :
+  kb_non_bottom kb -> kb_both_signsb kb = true ->
+  exists z, z ∈ γ[kb_ad] kb /\ z < M.
+Proof.
+  move=> Hnb. rewrite /kb_both_signsb => /andP [/Z.ltb_lt Hm0 /Z.leb_le Hm1].
+  set N := Z.lnot kb.(must0) + kb.(must1) + Z.abs M + 1.
+  have Hl : 0 <= Z.lnot kb.(must0) by rewrite /Z.lnot; lia.
+  have HN : 0 < N by rewrite /N; lia.
+  set n := Z.succ (Z.log2 N).
+  have Hn : 0 <= n by have := Z.log2_nonneg N; rewrite /n; lia.
+  have [_ Hp] := Z.log2_spec N HN. rewrite -/n in Hp.
+  have Hdiv : (kb.(must1) - 2 ^ n) / 2 ^ n = -1
+    by symmetry; apply: (Z.div_unique_pos _ _ _ kb.(must1)); lia.
+  have Hmod : (kb.(must1) - 2 ^ n) mod 2 ^ n = kb.(must1).
+  { rewrite (_ : kb.(must1) - 2 ^ n = kb.(must1) + (-1) * 2 ^ n); first lia.
+    rewrite Z_mod_plus_full. apply: Z.mod_small. lia. }
+  exists (kb.(must1) - 2 ^ n). split; last by move: Hp Hl; rewrite /N; lia.
+  have Hm1g := proj1 (kb_gamma_impl kb _) (kb_must1_member kb Hnb).
+  apply/kb_gamma_impl => i. rewrite /testbit.
+  have Hi := Nat2Z.is_nonneg i.
+  case: (Z.lt_ge_cases (Z.of_nat i) n) => Hin.
+  - rewrite -(Z.mod_pow2_bits_low (kb.(must1) - 2 ^ n) n) // Hmod. exact: Hm1g.
+  - have -> : Z.testbit (kb.(must1) - 2 ^ n) (Z.of_nat i) = true.
+    { rewrite (_ : Z.of_nat i = (Z.of_nat i - n) + n); first lia.
+      rewrite -Z.div_pow2_bits; try lia. by rewrite Hdiv Z.bits_m1; lia. }
+    have : Z.testbit (Z.lnot kb.(must0)) (Z.of_nat i) = false.
+    { rewrite -(Z.mod_small (Z.lnot kb.(must0)) (2 ^ n)); first lia.
+      exact: Z.mod_pow2_bits_high. }
+    rewrite Z.lnot_spec //. by case: (Z.testbit kb.(must0) _).
+Qed.
+
+Lemma kb_both_signs_above (kb : must0_must1) (M : Z) :
+  kb_non_bottom kb -> kb_both_signsb kb = true ->
+  exists z, z ∈ γ[kb_ad] kb /\ M < z.
+Proof.
+  move=> Hnb Hs.
+  have Hn : forall z, Z.lnot z = - z - 1 by move=> z; rewrite /Z.lnot; lia.
+  have Hnb' := kb_lnot_non_bottom kb Hnb.
+  have Hs' : kb_both_signsb (kb_lnot kb) = true.
+  { move: Hs. rewrite /kb_both_signsb /kb_lnot /= !Hn.
+    case: (Z.ltb_spec kb.(must0) 0); case: (Z.leb_spec 0 kb.(must1));
+      case: (Z.ltb_spec (- kb.(must1) - 1) 0); case: (Z.leb_spec 0 (- kb.(must0) - 1));
+      lia. }
+  have [z [Hz Hlt]] := kb_both_signs_below (kb_lnot kb) (Z.lnot M) Hnb' Hs'.
+  exists (Z.lnot z). split; last by move: Hlt; rewrite !Hn; lia.
+  apply/kb_lnot_gamma. by rewrite Z.lnot_involutive.
+Qed.
+
+(** What a lower bound owes the meet with [γ kb]: it keeps every member
+    ([Bot]: there is none), it lies within [l], and it is tight — each point
+    within it has a member at or below it, within [l]. *)
+Lemma kb_reduce_low_neP (kb : must0_must1) (l : WithTop.with_top Z) :
+  kb_non_bottom kb ->
+  match kb_reduce_low_ne kb l with
+  | WithBottom.Bot =>
+      forall c, c ∈ γ[kb_ad] kb -> c ∈ γ[itv] (l, WithTop.Top) -> False
+  | WithBottom.NotBot l' =>
+      (forall c, c ∈ γ[kb_ad] kb -> c ∈ γ[itv] (l, WithTop.Top) ->
+                 c ∈ γ[itv] (l', WithTop.Top)) /\
+      (forall c, c ∈ γ[itv] (l', WithTop.Top) -> c ∈ γ[itv] (l, WithTop.Top)) /\
+      (forall c, c ∈ γ[itv] (l', WithTop.Top) ->
+         exists lo, lo ∈ γ[kb_ad] kb /\ lo ∈ γ[itv] (l, WithTop.Top) /\ lo <= c)
+  end.
+Proof.
+  move=> Hnb. case: l => [|l] /=.
+  - case Hs: (kb_both_signsb kb).
+    + split; first by move=> *; unfold_set.
+      split=> // c _. have [z [Hz Hlt]] := kb_both_signs_below kb (c + 1) Hnb Hs.
+      exists z. split=> //. split; [by unfold_set | lia].
+    + split; first by move=> c Hc _; unfold_set; simpl; split=> //; exact: kb_must1_le_member.
+      split; first by move=> *; unfold_set.
+      move=> c Hc. exists kb.(must1). split; first exact: kb_must1_member.
+      split; first by unfold_set. by unfold_set in Hc; simpl in Hc; lia.
+  - have := kb_snap_up_neP kb l Hnb. case: (kb_snap_up_ne kb l) => [|v] /=.
+    + move=> H c Hc Hl. have := H c Hc. unfold_set in Hl; simpl in Hl. lia.
+    + move=> [Hv [Hlv Hleast]]. split.
+      { move=> c Hc Hl. unfold_set in Hl; simpl in Hl. unfold_set; simpl.
+        split=> //. apply: Hleast; tauto. }
+      split.
+      { move=> c Hc. unfold_set in Hc; simpl in Hc. unfold_set; simpl. lia. }
+      move=> c Hc. exists v. split=> //. unfold_set in Hc; simpl in Hc.
+      split; [unfold_set; simpl; lia | lia].
+Qed.
+
+Lemma kb_reduce_high_neP (kb : must0_must1) (h : WithTop.with_top Z) :
+  kb_non_bottom kb ->
+  match kb_reduce_high_ne kb h with
+  | WithBottom.Bot =>
+      forall c, c ∈ γ[kb_ad] kb -> c ∈ γ[itv] (WithTop.Top, h) -> False
+  | WithBottom.NotBot h' =>
+      (forall c, c ∈ γ[kb_ad] kb -> c ∈ γ[itv] (WithTop.Top, h) ->
+                 c ∈ γ[itv] (WithTop.Top, h')) /\
+      (forall c, c ∈ γ[itv] (WithTop.Top, h') -> c ∈ γ[itv] (WithTop.Top, h)) /\
+      (forall c, c ∈ γ[itv] (WithTop.Top, h') ->
+         exists hi, hi ∈ γ[kb_ad] kb /\ hi ∈ γ[itv] (WithTop.Top, h) /\ c <= hi)
+  end.
+Proof.
+  move=> Hnb. case: h => [|h] /=.
+  - case Hs: (kb_both_signsb kb).
+    + split; first by move=> *; unfold_set.
+      split=> // c _. have [z [Hz Hlt]] := kb_both_signs_above kb (c - 1) Hnb Hs.
+      exists z. split=> //. split; [by unfold_set | lia].
+    + split; first by move=> c Hc _; unfold_set; simpl; split=> //; exact: kb_member_le_must0.
+      split; first by move=> *; unfold_set.
+      move=> c Hc. exists kb.(must0). split; first exact: kb_must0_member.
+      split; first by unfold_set. by unfold_set in Hc; simpl in Hc; lia.
+  - have := kb_snap_down_neP kb h Hnb. case: (kb_snap_down_ne kb h) => [|v] /=.
+    + move=> H c Hc Hh. have := H c Hc. unfold_set in Hh; simpl in Hh. lia.
+    + move=> [Hv [Hvh Hgreatest]]. split.
+      { move=> c Hc Hh. unfold_set in Hh; simpl in Hh. unfold_set; simpl.
+        split=> //. apply: Hgreatest; tauto. }
+      split.
+      { move=> c Hc. unfold_set in Hc; simpl in Hc. unfold_set; simpl. lia. }
+      move=> c Hc. exists v. split=> //. unfold_set in Hc; simpl in Hc.
+      split; [unfold_set; simpl; lia | lia].
+Qed.
+
+(** [itv_reduce_from_kb] is the best interval for the meet, flagging an empty
+    one: each bound is tight against the meet by itself, so the pair is
+    [MostPrecise], and the two sides' witnesses never need to agree. *)
+Global Instance itv_reduce_from_kb_best :
+  Conjunction.BestGrangerReduction (X:=itv) (Y:=kb_ad) itv_reduce_from_kb.
+Proof.
+  move=> [l h] kb. rewrite /itv_reduce_from_kb.
+  case: (kb_non_bottomP kb) => Hnb /=; last first.
+  { split; last by move=> ? [].
+    move=> c [_ Hc]. apply: Hnb. apply/kb_non_bottom_non_empty. by exists c. }
+  rewrite /itv_reduce_from_kb_ne.
+  have HL := kb_reduce_low_neP kb l Hnb. have HH := kb_reduce_high_neP kb h Hnb.
+  case: (kb_reduce_low_ne kb l) HL => [|l'] HL;
+    [| case: (kb_reduce_high_ne kb h) HH => [|h'] HH].
+  - split; last by move=> ? [].
+    move=> c [/itv_gamma_halves [Hl _] Hk]. exact: HL c Hk Hl.
+  - split; last by move=> ? [].
+    move=> c [/itv_gamma_halves [_ Hh] Hk]. exact: HH c Hk Hh.
+  - case: HL => [HLs [HLr HLt]]. case: HH => [HHs [HHr HHt]].
+    have Hsound : forall c, c ∈ γ[itv] (l, h) -> c ∈ γ[kb_ad] kb ->
+                            c ∈ γ[itv] (l', h').
+    { move=> c /itv_gamma_halves [Hl Hh] Hk.
+      apply/itv_gamma_halves. split; [exact: HLs | exact: HHs]. }
+    have Hmp : MostPrecise (A:=itv) (l', h') (γ[itv] (l, h) ∩ γ[kb_ad] kb).
+    { apply: (most_precise_itv_of_between _
+                (fun z => z ∈ γ[itv] (l, h) /\ z ∈ γ[kb_ad] kb)).
+      - move=> z [Hz Hk]. exact: Hsound.
+      - move=> c /itv_gamma_halves [Hl Hh].
+        have [lo [Hlo [Hlol Hloc]]] := HLt c Hl.
+        have [hi [Hhi [Hhih Hchi]]] := HHt c Hh.
+        exists lo, hi. split.
+        { split=> //. apply/itv_gamma_halves. split=> //.
+          exact: (itv_gamma_high_le _ _ c (HHr c Hh)). }
+        split; last lia.
+        split=> //. apply/itv_gamma_halves. split=> //.
+        exact: (itv_gamma_low_ge _ _ c (HLr c Hl)). }
+    rewrite /BestAbstractionOrBottom. case Hb: (bottomb _).
+    + split; last by move=> ? [].
+      move=> c [Hc Hk]. exact: (proj1 (bottomb_empty _ Hb) c (Hsound c Hc Hk)).
+    + apply: itv_most_precise_best => //.
+      apply/non_bottombP. exact: negbFE Hb.
+Qed.
+
+Lemma itv_reduce_from_kb_neE (i : interval) (kb : must0_must1) :
+  kb_non_bottom kb -> itv_reduce_from_kb i kb = itv_reduce_from_kb_ne i kb.
+Proof. move=> Hnb. by rewrite /itv_reduce_from_kb (introT (kb_non_bottomP kb) Hnb). Qed.
+
+Global Instance itv_reduce_from_kb_ne_best :
+  Conjunction.NonEmptyBestGrangerReduction (X:=itv) (Y:=kb_ad) itv_reduce_from_kb_ne.
+Proof.
+  move=> i kb Hne. have [c [_ Hc]] := Hne.
+  rewrite -itv_reduce_from_kb_neE; first by apply/kb_non_bottom_non_empty; exists c.
+  exact: (Conjunction.best_granger_reduction_nonempty _ itv_reduce_from_kb_best i kb Hne).
+Qed.
+
+Global Instance itv_reduce_from_kb_granger :
+  Conjunction.GrangerReduction (X:=itv) (Y:=kb_ad) itv_reduce_from_kb :=
+  Conjunction.best_granger_reduction_granger _ itv_reduce_from_kb_best.

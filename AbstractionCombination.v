@@ -1321,6 +1321,26 @@ Module Conjunction.
     Proof.
       move=> Hb x y Hne. by apply: best_abstraction_or_bottom_nonempty.
     Qed.
+
+    (** A best reduction is a reduction: on a flagged empty meet there is
+        nothing to keep, and otherwise [x] is one of the candidates [r x y] is
+        best among. *)
+    Lemma best_granger_reduction_granger {X Y : abstract_domain C}
+        `{!BottomTest X} (r : X -> Y -> X) :
+      BestGrangerReduction r -> GrangerReduction r.
+    Proof.
+      move=> Hb. split=> x y; have := Hb x y; rewrite /BestAbstractionOrBottom;
+        case Hbot: (bottomb (r x y)) => H.
+      - have E := bottomb_empty _ Hbot. rewrite H E.
+        apply/propset_equiv_iff => c. split=> [[[]] | []].
+      - case: H => Hover Hopt. have Hle := Hopt x (fun c Hc => proj1 Hc).
+        have Hγ := ad_sqsubseteq_order_preserving X _ _ Hle.
+        apply/propset_equiv_iff => c. split=> [[Hc Hy] | Hc].
+        + split=> //. exact: Hγ.
+        + split; [exact: Hover | exact: proj2 Hc].
+      - right. exact: H.
+      - left. case: H => _ Hopt. exact: Hopt x (fun c Hc => proj1 Hc).
+    Qed.
   End Granger.
   (** *** Abstract join semilattice (unreduced product). *)
   Section AJSL.

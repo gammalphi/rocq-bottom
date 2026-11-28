@@ -1161,6 +1161,20 @@ Lemma itv_gamma_convex (b : interval) (lo hi c : Z) :
   lo ∈ γ[itv] b -> hi ∈ γ[itv] b -> lo <= c <= hi -> c ∈ γ[itv] b.
 Proof. move: b => [[|lb] [|hb]]; unfold_set; simpl; lia. Qed.
 
+(** An interval's γ is the meet of its two half-lines. *)
+Lemma itv_gamma_halves (l h : WithTop.with_top Z) (c : Z) :
+  c ∈ γ[itv] (l, h) <-> c ∈ γ[itv] (l, WithTop.Top) /\ c ∈ γ[itv] (WithTop.Top, h).
+Proof. case: l h => [|l] [|h]; unfold_set; simpl; intuition. Qed.
+
+(** A half-line is closed downwards (upwards). *)
+Lemma itv_gamma_high_le (h : WithTop.with_top Z) (x c : Z) :
+  c ∈ γ[itv] (WithTop.Top, h) -> x <= c -> x ∈ γ[itv] (WithTop.Top, h).
+Proof. case: h => [|h]; unfold_set; simpl; intuition lia. Qed.
+
+Lemma itv_gamma_low_ge (l : WithTop.with_top Z) (x c : Z) :
+  c ∈ γ[itv] (l, WithTop.Top) -> c <= x -> x ∈ γ[itv] (l, WithTop.Top).
+Proof. case: l => [|l]; unfold_set; simpl; intuition lia. Qed.
+
 (** [is_alpha_itv_attained] above wants *one* pair of extremes attained, which
     a set with a [Top] side cannot supply.  This is the same argument without
     that restriction: it is enough that every point of the candidate is
@@ -1180,6 +1194,15 @@ Proof.
   move=> b Hb c Hc.
   have [lo [hi [Hlo [Hhi Hle]]]] := Hbtw c Hc.
   apply: (itv_gamma_convex b lo hi c _ _ Hle); apply: Hb; by unfold_set.
+Qed.
+
+(** On a non-bottom interval, [MostPrecise] is [BestAbstraction]: [⊑[itv]]
+    is the order on γ there ([non_bottom_is_alpha_gamma]). *)
+Lemma itv_most_precise_best (i : interval) (S : ℘ Z) :
+  non_bottom i -> MostPrecise (A:=itv) i S -> BestAbstraction (A:=itv) i S.
+Proof.
+  move=> Hnb [Hover Hopt]. split=> // a Ha.
+  apply/(non_bottom_is_alpha_gamma i Hnb a). exact: Hopt.
 Qed.
 
 (** [itv_remove_point] never grows its argument. *)

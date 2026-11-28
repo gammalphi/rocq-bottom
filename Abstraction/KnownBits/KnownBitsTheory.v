@@ -802,35 +802,29 @@ Qed.
     [0]: a bound placed at [must0] / [must1] is a *member*, so nothing outside
     γ is scanned and the bound is legal against the mask by construction. *)
 
-Lemma kb_must1_least (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> 0 <= v -> kb.(must1) <= v.
+(** The general comparison: a member's [1] bits include [must1]'s and lie
+    within [must0]'s, which orders them as numbers unless the two straddle
+    zero ([land_subset_le]). *)
+Lemma kb_must1_le (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> kb.(must1) < 0 \/ 0 <= v -> kb.(must1) <= v.
 Proof.
-  move=> Hv Hnn. case: (Z.leb_spec 0 kb.(must1)) => Hm; last lia.
-  have E : Z.land v kb.(must1) = kb.(must1).
-  { move: Hv => /kb_gammaE Hv. apply: Z_testbit_ext => i.
-    move: (Hv i). rewrite /kb_testbit testbit_land.
-    by case: (testbit kb.(must0) i); case: (testbit kb.(must1) i);
-       case: (testbit v i); unfold_set. }
-  have := land_le_nonneg v kb.(must1) Hnn. by rewrite E.
+  move=> Hv. apply: land_subset_le.
+  have E := kb_lor_must1 kb v Hv.
+  apply: Z.bits_inj' => n Hn. rewrite Z.land_spec -E Z.lor_spec.
+  by case: (Z.testbit v n); case: (Z.testbit kb.(must1) n).
 Qed.
 
-(** The negative side, by [Z.lnot]: complementing swaps the two fields and
-    turns "greatest below zero" into "least at or above it". *)
+Lemma kb_le_must0 (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> v < 0 \/ 0 <= kb.(must0) -> v <= kb.(must0).
+Proof. move=> Hv. apply: land_subset_le. exact: kb_land_must0. Qed.
+
+Lemma kb_must1_least (kb : must0_must1) (v : Z) :
+  v ∈ γ[kb_ad] kb -> 0 <= v -> kb.(must1) <= v.
+Proof. move=> Hv Hnn. apply: kb_must1_le => //. by right. Qed.
+
 Lemma kb_must0_greatest (kb : must0_must1) (v : Z) :
   v ∈ γ[kb_ad] kb -> v < 0 -> v <= kb.(must0).
-Proof.
-  move=> Hv Hneg. case: (Z.ltb_spec kb.(must0) 0) => Hm; last lia.
-  have E : Z.land (Z.lnot v) (Z.lnot kb.(must0)) = Z.lnot kb.(must0).
-  { move: Hv => /kb_gammaE Hv. apply: Z_testbit_ext => i.
-    move: (Hv i). rewrite /kb_testbit /testbit !Z.land_spec !Z.lnot_spec;
-      try lia.
-    by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _);
-       case: (Z.testbit v _); unfold_set. }
-  have Halt : forall z : Z, Z.lnot z = - z - 1 by move=> z; rewrite /Z.lnot; lia.
-  have Hn : 0 <= Z.lnot v by rewrite Halt; lia.
-  have := land_le_nonneg (Z.lnot v) (Z.lnot kb.(must0)) Hn.
-  rewrite E !Halt. lia.
-Qed.
+Proof. move=> Hv Hneg. apply: kb_le_must0 => //. by left. Qed.
 
 (** The contrapositives of the two above, and the other half of the headline:
     a field's sign decides whether its side of zero is inhabited. Stated from
