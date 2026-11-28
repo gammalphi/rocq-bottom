@@ -46,6 +46,8 @@ Require Import Transfer_function.ZIntervalCongruence.BitwiseTheory.
 Require Import Transfer_function.ZIntervalCongruence.ShiftTheory.
 Require Import Transfer_function.ZIntervalCongruence.QuotTheory.
 Require Import Transfer_function.ZIntervalCongruence.RemTheory.
+Require Import Transfer_function.ZIntervalCongruence.BitopDpOps.
+Require Import Transfer_function.ZIntervalCongruence.BitopDpTheory.
 
 Open Scope Z_scope.
 
@@ -138,29 +140,26 @@ Module Forward.
       [land] is the De Morgan conjugate, [Z.lnot] being exact on both
       components.
 
-      Sound ([lor_raw_sound], [land_raw_sound]). The raw result is *not*
-      maximally reduced in general ([lor_raw_not_best_odd]), so these land
-      through [reduce_ne_cong_only], which leaves γ unchanged
-      ([reduce_preserves_gamma]) and is best ([reduce_nb_best]). Half that
-      reduction is a no-op: the raw bounds are [t*z + c], already on the
-      stored class, so the cong → itv direction is the identity
-      ([lor_raw_itv_reduce_id], [land_raw_itv_reduce_id]) and only the itv →
-      cong direction runs. Unequal 2-adic valuations are where this stops
-      being best: [{0,8} | {8,10}] returns [[8,14]] where the exact answer
-      is [[8,10]]. *)
+      With finite bounds the interval component is replaced by the digit
+      DP's ([BitopDpOps.zic_bitop_dp_raw]): O(64 · W) bit steps, each
+      operand split at zero on its class first. Its bounds need not sit on
+      the class, so the result lands through the full [reduce_ne].
+
+      Sound on the reduced operands the carrier holds
+      ([zic_lor_dp_raw_sound], [zic_land_dp_raw_sound]). The interval
+      component is best when both moduli are [0] or powers of two
+      ([zic_lor_dp_itv_best], [zic_land_dp_itv_best]) — where [lor_raw]
+      alone was not: [{0,8} | {8,10}] returned [[8,14]] where the exact
+      answer is [[8,10]]. *)
   Definition lor (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne_cong_only (lor_raw (`a) (`b)))
-            (reduce_ne_cong_only_maximally_reduced (lor_raw (`a) (`b))
-               (reduce_ne_cong_only_eq _ (lor_raw_itv_reduce_id (`a) (`b)))
-               (lor_raw_nonempty _ _ (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
-                                        (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
+    exist _ (reduce_ne (zic_lor_dp_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (zic_lor_dp_raw (`a) (`b))
+               (zic_lor_dp_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
 
   Definition land (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne_cong_only (land_raw (`a) (`b)))
-            (reduce_ne_cong_only_maximally_reduced (land_raw (`a) (`b))
-               (reduce_ne_cong_only_eq _ (land_raw_itv_reduce_id (`a) (`b)))
-               (land_raw_nonempty _ _ (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
-                                        (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
+    exist _ (reduce_ne (zic_land_dp_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (zic_land_dp_raw (`a) (`b))
+               (zic_land_dp_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
 
   (** [Z.lxor] takes the same route and none of [Z.land]'s: De Morgan gives it
       nothing, since [x ^ y] is not [Z.lnot] of anything built from itself. But
@@ -175,13 +174,16 @@ Module Forward.
       ([lxor_raw_itv_refines]). Unlike [lor] and [land] it gains nothing from
       the operands' *unequal* 2-adic valuations: a xor bit is known only where
       both inputs are, so the result's known low run stops at the common
-      valuation. *)
+      valuation.
+
+      With finite bounds the interval component is the digit DP's, as for
+      [lor]: sound ([zic_lxor_dp_raw_sound]), and best when both moduli are
+      [0] or powers of two ([zic_lxor_dp_itv_best]), not only when they are
+      the same one. *)
   Definition lxor (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne_cong_only (lxor_raw (`a) (`b)))
-            (reduce_ne_cong_only_maximally_reduced (lxor_raw (`a) (`b))
-               (reduce_ne_cong_only_eq _ (lxor_raw_itv_reduce_id (`a) (`b)))
-               (lxor_raw_nonempty _ _ (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
-                                        (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
+    exist _ (reduce_ne (zic_lxor_dp_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (zic_lxor_dp_raw (`a) (`b))
+               (zic_lxor_dp_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
 
   (** [Z.shiftl] / [Z.shiftr] as Rocq defines them — total, a negative count
       shifting the other way; a client whose source language leaves that

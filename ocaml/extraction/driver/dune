@@ -21,10 +21,11 @@
                     BitAutomatonOps BitOpBackwardOps
                     BackwardInterface BackwardMulOps BackwardRemOps
                     BackwardShiftOps BitwiseOps
-                    ZCongruence ZCongruenceAPI
+                    ZCongruence ZCongruenceAPI ZCongruenceKnownBits
                     ZCongruenceOps ZCongruenceTransferAPI
                     ZIntervalCongruence ZIntervalCongruenceAPI
                     ZIntervalCongruenceOps ZIntervalCongruenceTransferAPI
+                    BitopDpOps
                     Split KnownBits KnownBitsOps
                     ZIntervalKnownBits
                     UnsignedBitwiseForwardOps BitwiseForwardProductOps

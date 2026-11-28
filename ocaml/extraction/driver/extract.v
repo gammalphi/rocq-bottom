@@ -50,6 +50,7 @@ From RocqBottom Require Import Transfer_function.KnownBits.KnownBitsOps.
 From RocqBottom Require Import
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps
   Transfer_function.ZIntervalKnownBits.BitwiseForwardProductOps.
+From RocqBottom Require Import Transfer_function.ZIntervalCongruence.BitopDpOps.
 
 
 (** * Generic inlining
@@ -120,6 +121,11 @@ Extraction Inline
     of the emitted code and out of [ZCongruence.mli]. *)
 Extraction Inline ZCongruence.mk_cong.
 Extraction Inline ZCongruenceOps.cong_shiftl_gcd.
+
+(** [zic_bitop_dp_raw] takes the DP and the raw operation as arguments;
+    inlined, each [zic_*_dp_raw] is a direct two-argument function rather
+    than a partial application carrying two closures. *)
+Extraction Inline BitopDpOps.zic_bitop_dp_raw.
 
 (** [Primitives.ones_nat] is an ordinary Rocq definition, not a realized
     primitive — it is [Z.pred (pow2_nat k)]. *)
