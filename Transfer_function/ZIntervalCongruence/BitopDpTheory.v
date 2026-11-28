@@ -179,14 +179,45 @@ Proof.
   - by split; unfold_set; simpl; lia.
   - exact: (Hex d Hb' Hkb).
 Qed.
+(** The fragment: a modulus [0] or a power of two. *)
+Definition pow2_fragment (c : zcongruence) : Prop :=
+  let (_, m) := proj1_sig c in m = 0 \/ exists n : nat, m = pow2_nat n.
+
+#[local] Lemma gamma_finE (l h r m : Z) (Hm : 0 <= m) (z : Z) :
+  z ∈ γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), mk_cong r m Hm)
+  <-> (l <= z <= h) /\ (m | z - r).
+Proof.
+  rewrite rawzic_gammaE. cbn [fst snd]. rewrite cong_gammaE. split.
+  - move=> [Hi Hc]. split; last exact: Hc.
+    split; [exact: gamma_itv_low Hi | exact: gamma_itv_high Hi].
+  - move=> [[Hl Hh] Hc]. split; last exact: Hc. by split; unfold_set; simpl; lia.
+Qed.
+
+(** [raw]'s interval is best on reduced finite operands of the fragment
+    whose valuations agree: [raw_itv_best_unneeded] for [lor_raw] and
+    [lxor_raw], [land_raw_itv_best_unneeded] for [land_raw]. *)
+Definition raw_best_unneeded (opZ : Z -> Z -> Z)
+    (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t) : Prop :=
+  forall (l2 h2 r2 m2 : Z) (Hm2 : 0 <= m2) (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1),
+  l2 <= h2 -> (m2 | l2 - r2) -> (m2 | h2 - r2) ->
+  l1 <= h1 -> (m1 | l1 - r1) -> (m1 | h1 - r1) ->
+  pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
+  zic_dp_valuations_differ (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) = false ->
+  BestAbstraction (A:=itv)
+    (fst (raw ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
+              ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)))
+    (collecting_binary_forward opZ
+       (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
+       (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
+
 (** * One cell.
 
-    Everything the scan asks of a piece: it fits the window, it is inhabited,
-    its low bound is on the class, and it does not cross zero.
+    Everything a cell asks of a piece: it fits the window, it is inhabited,
+    its bounds are on the class, and it does not cross zero.
     [ZIntervalCongruenceTheory.zic_split_bounds] produces all four. *)
 Definition zic_piece_ok (W : nat) (r m : Z) (p : Z * Z) : Prop :=
   - pow2_nat (W - 1) <= fst p /\ fst p <= snd p /\ snd p < pow2_nat (W - 1)
-  /\ (m | fst p - r) /\ (0 <= fst p \/ snd p < 0).
+  /\ (m | fst p - r) /\ (m | snd p - r) /\ (0 <= fst p \/ snd p < 0).
 
 Lemma zic_piece_sfits (W : nat) (r2 m2 : Z) (Hm2 : 0 <= m2) (r1 m1 : Z) (Hm1 : 0 <= m1)
   (p2 p1 : Z * Z) :
@@ -204,7 +235,7 @@ Lemma zic_piece_quadrant (W : nat) (r2 m2 : Z) (Hm2 : 0 <= m2) (r1 m1 : Z) (Hm1 
   fwin_quadrant (fwin_of_zic (fst p2) (snd p2) (mk_cong r2 m2 Hm2)
                      (fst p1) (snd p1) (mk_cong r1 m1 Hm1)).
 Proof.
-  move=> [_ [_ [_ [_ F2]]]] [_ [_ [_ [_ F1]]]].
+  move=> [_ [_ [_ [_ [_ F2]]]]] [_ [_ [_ [_ [_ F1]]]]].
   by rewrite /fwin_quadrant /fwin_of_zic /=.
 Qed.
 
@@ -235,20 +266,59 @@ Proof.
   exact: (bitop_forward_fin_earlyE opZ op W _ Hag Hff HW Hsf Hq K2 K1).
 Qed.
 
+(** The piece's own class has the same members on the piece. *)
+Lemma zic_piece_cong_gamma (r m : Z) (Hm : 0 <= m) (p : Z * Z) :
+  (m | fst p - r) ->
+  zic_piece_gamma (zic_piece_cong (mk_cong r m Hm) p) p
+  ⊆⊇ zic_piece_gamma (mk_cong r m Hm) p.
+Proof.
+  move=> Hd. rewrite /zic_piece_cong. case: Z.eqb_spec => E; last reflexivity.
+  apply/propset_equiv_iff => z.
+  rewrite /zic_piece_gamma /ZCongruence.singleton !gamma_finE.
+  split=> -[Hb _]; split=> //; have -> : z = fst p by lia.
+  - exact: Hd.
+  - rewrite Z.sub_diag. exact: Z.divide_0_r.
+Qed.
+
+Lemma zic_piece_cong_shape (r m : Z) (Hm : 0 <= m) (p : Z * Z) :
+  (m | fst p - r) -> (m | snd p - r) -> pow2_fragment (mk_cong r m Hm) ->
+  exists r' m' (Hm' : 0 <= m'),
+    zic_piece_cong (mk_cong r m Hm) p = mk_cong r' m' Hm'
+    /\ (m' | fst p - r') /\ (m' | snd p - r') /\ pow2_fragment (mk_cong r' m' Hm').
+Proof.
+  move=> Hl Hh Hf. rewrite /zic_piece_cong. case: Z.eqb_spec => E.
+  - exists (fst p), 0, (Z.le_refl 0). rewrite -E Z.sub_diag.
+    split=> //. split; first exact: Z.divide_0_r.
+    split; first exact: Z.divide_0_r. by left.
+  - by exists r, m, Hm.
+Qed.
+
 Lemma zic_cell_over
+  (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
   (r2 m2 : Z) (Hm2 : 0 <= m2) (r1 m1 : Z) (Hm1 : 0 <= m1) (p2 p1 : Z * Z) :
+  binary_overapproximation rawzic rawzic rawzic raw (collecting_binary_forward opZ) ->
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
   zic_piece_ok W r2 m2 p2 -> zic_piece_ok W r1 m1 p1 ->
-  Overapproximates (A:=itv) (zic_cell opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2 p1)
+  Overapproximates (A:=itv) (zic_cell raw opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2 p1)
     (collecting_binary_forward opZ
        (zic_piece_gamma (mk_cong r2 m2 Hm2) p2)
        (zic_piece_gamma (mk_cong r1 m1 Hm1) p1)).
 Proof.
-  move=> Hag Hff HW Hok2 Hok1.
+  move=> Hraw Hag Hff HW Hok2 Hok1.
+  rewrite /zic_cell; cbv zeta. case: ifP => _; last first.
+  { move: (Hok2) (Hok1) => [_ [_ [_ [D2 _]]]] [_ [_ [_ [D1 _]]]].
+    have Heq := collecting_binary_forward_proper opZ _ _
+                  (zic_piece_cong_gamma r2 m2 Hm2 p2 D2) _ _
+                  (zic_piece_cong_gamma r1 m1 Hm1 p1 D1).
+    move/propset_equiv_iff: Heq => Heq z Hz.
+    have := Hraw ((WithTop.NotTop (fst p2), WithTop.NotTop (snd p2)),
+                  zic_piece_cong (mk_cong r2 m2 Hm2) p2)
+                 ((WithTop.NotTop (fst p1), WithTop.NotTop (snd p1)),
+                  zic_piece_cong (mk_cong r1 m1 Hm1) p1) z (proj2 (Heq z) Hz).
+    by case: (raw _ _) => i c [Hi _]. }
   have Hsf := zic_piece_sfits W r2 m2 Hm2 r1 m1 Hm1 p2 p1 Hok2 Hok1.
-  rewrite /zic_cell (zic_cellE opZ op W r2 m2 Hm2 r1 m1 Hm1 p2 p1
-                       Hag Hff HW Hok2 Hok1).
+  rewrite (zic_cellE opZ op W r2 m2 Hm2 r1 m1 Hm1 p2 p1 Hag Hff HW Hok2 Hok1).
   have Hoc := bitop_forward_fin_ocovers opZ op W _ Hag Hff HW Hsf.
   have Hs2 := gamma_zic_sub_fwin_operand2 W (fst p2) (snd p2) (mk_cong r2 m2 Hm2)
                 (fst p1) (snd p1) (mk_cong r1 m1 Hm1).
@@ -271,21 +341,37 @@ Proof.
 Qed.
 
 Lemma zic_cell_is_alpha
+  (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
   (r2 m2 : Z) (Hm2 : 0 <= m2) (r1 m1 : Z) (Hm1 : 0 <= m1) (p2 p1 : Z * Z) :
+  raw_best_unneeded opZ raw ->
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
+  pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
   zic_piece_ok W r2 m2 p2 -> zic_piece_ok W r1 m1 p1 ->
   operand_mask_exact W (fst p2) (snd p2) (mk_cong r2 m2 Hm2) ->
   operand_mask_exact W (fst p1) (snd p1) (mk_cong r1 m1 Hm1) ->
-  IsAlpha (A:=itv) (zic_cell opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2 p1)
+  IsAlpha (A:=itv) (zic_cell raw opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2 p1)
     (collecting_binary_forward opZ
        (zic_piece_gamma (mk_cong r2 m2 Hm2) p2)
        (zic_piece_gamma (mk_cong r1 m1 Hm1) p1)).
 Proof.
-  move=> Hag Hff HW Hok2 Hok1 Hx2 Hx1.
+  move=> Hun Hag Hff HW Hf2 Hf1 Hok2 Hok1 Hx2 Hx1.
+  rewrite /zic_cell; cbv zeta. case: ifP => Hv; last first.
+  { move: (Hok2) (Hok1) => [_ [B2 [_ [D2 [E2 _]]]]] [_ [B1 [_ [D1 [E1 _]]]]].
+    apply: (is_alpha_set_equiv _ _ _
+              (collecting_binary_forward_proper opZ _ _
+                 (zic_piece_cong_gamma r2 m2 Hm2 p2 D2) _ _
+                 (zic_piece_cong_gamma r1 m1 Hm1 p1 D1))).
+    have [r2' [m2' [Hm2' [Ec2 [L2 [H2 F2]]]]]] :=
+      zic_piece_cong_shape r2 m2 Hm2 p2 D2 E2 Hf2.
+    have [r1' [m1' [Hm1' [Ec1 [L1 [H1 F1]]]]]] :=
+      zic_piece_cong_shape r1 m1 Hm1 p1 D1 E1 Hf1.
+    rewrite Ec2 Ec1 in Hv *.
+    apply/is_alpha_iff_best_abstraction.
+    exact: (Hun (fst p2) (snd p2) r2' m2' Hm2' (fst p1) (snd p1) r1' m1' Hm1'
+              B2 L2 H2 B1 L1 H1 F2 F1 Hv). }
   have Hsf := zic_piece_sfits W r2 m2 Hm2 r1 m1 Hm1 p2 p1 Hok2 Hok1.
-  rewrite /zic_cell (zic_cellE opZ op W r2 m2 Hm2 r1 m1 Hm1 p2 p1
-                       Hag Hff HW Hok2 Hok1).
+  rewrite (zic_cellE opZ op W r2 m2 Hm2 r1 m1 Hm1 p2 p1 Hag Hff HW Hok2 Hok1).
   have E2 : fwin_operand2 W (fwin_of_zic (fst p2) (snd p2) (mk_cong r2 m2 Hm2)
                                          (fst p1) (snd p1) (mk_cong r1 m1 Hm1))
             ⊆⊇ zic_piece_gamma (mk_cong r2 m2 Hm2) p2
@@ -318,7 +404,7 @@ Proof.
   move=> Hl0 Hh0 Hlf Hlh Hhf.
   apply: (split_all_mono _ _ _ _ _ _ _
             (zic_split_bounds l h r m Hm Hl0 Hh0 Hlh));
-    move=> p [G1 [G2 [G3 [G4 G5]]]]; rewrite /zic_piece_ok;
+    move=> p [G1 [G2 [G3 [G4 [G5 G6]]]]]; rewrite /zic_piece_ok;
     repeat split => //; lia.
 Qed.
 
@@ -328,8 +414,10 @@ Qed.
     operand's own split, joined. Stated apart because both transfer statements
     nest it under the left split, once each. *)
 Lemma zic_quadrants_over
+  (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
   (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1) (r2 m2 : Z) (Hm2 : 0 <= m2) (p2 : Z * Z) :
+  binary_overapproximation rawzic rawzic rawzic raw (collecting_binary_forward opZ) ->
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
   bound_reduced r1 m1 (WithTop.NotTop l1) -> bound_reduced r1 m1 (WithTop.NotTop h1) ->
   l1 <= h1 ->
@@ -337,13 +425,13 @@ Lemma zic_quadrants_over
   split_all (zic_piece_ok W r1 m1) (zic_piece_ok W r1 m1) (zic_split l1 h1 r1 m1 Hm1) ->
   Overapproximates (A:=itv)
     (split_join ZInterval.join
-       (zic_cell opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2) (zic_cell opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2)
+       (zic_cell raw opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2) (zic_cell raw opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2)
        ZInterval.bottom (zic_split l1 h1 r1 m1 Hm1))
     (collecting_binary_forward opZ
        (zic_piece_gamma (mk_cong r2 m2 Hm2) p2)
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
 Proof.
-  move=> Hag Hff HW Hr1l Hr1h Hlh1 Hp2 Hok1.
+  move=> Hraw Hag Hff HW Hr1l Hr1h Hlh1 Hp2 Hok1.
   apply: (split_join_over _ _ _ _
     (fun p1 => collecting_binary_forward opZ
                  (zic_piece_gamma (mk_cong r2 m2 Hm2) p2)
@@ -355,14 +443,17 @@ Proof.
   - exact: (split_collecting_r opZ _ _ _ _ _
               (zic_split_exact l1 h1 r1 m1 Hm1 Hr1l Hr1h Hlh1)).
   - apply: (split_all_mono _ _ _ _ _ _ _ Hok1); move=> p1 Hp1;
-      exact: (zic_cell_over opZ op W r2 m2 Hm2 r1 m1 Hm1 p2 p1
-                Hag Hff HW Hp2 Hp1).
+      exact: (zic_cell_over raw opZ op W r2 m2 Hm2 r1 m1 Hm1 p2 p1
+                Hraw Hag Hff HW Hp2 Hp1).
 Qed.
 
 Lemma zic_quadrants_is_alpha
+  (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
   (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1) (r2 m2 : Z) (Hm2 : 0 <= m2) (p2 : Z * Z) :
+  raw_best_unneeded opZ raw ->
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
+  pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
   bound_reduced r1 m1 (WithTop.NotTop l1) -> bound_reduced r1 m1 (WithTop.NotTop h1) ->
   l1 <= h1 ->
   operand_mask_exact W (fst p2) (snd p2) (mk_cong r2 m2 Hm2) ->
@@ -371,13 +462,13 @@ Lemma zic_quadrants_is_alpha
   split_all (zic_piece_ok W r1 m1) (zic_piece_ok W r1 m1) (zic_split l1 h1 r1 m1 Hm1) ->
   IsAlpha (A:=itv)
     (split_join ZInterval.join
-       (zic_cell opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2) (zic_cell opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2)
+       (zic_cell raw opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2) (zic_cell raw opZ op W (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) p2)
        ZInterval.bottom (zic_split l1 h1 r1 m1 Hm1))
     (collecting_binary_forward opZ
        (zic_piece_gamma (mk_cong r2 m2 Hm2) p2)
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
 Proof.
-  move=> Hag Hff HW Hr1l Hr1h Hlh1 Hx2 Hx1 Hp2 Hok1.
+  move=> Hun Hag Hff HW Hf2 Hf1 Hr1l Hr1h Hlh1 Hx2 Hx1 Hp2 Hok1.
   apply: (split_join_is_alpha _ _ _ _
     (fun p1 => collecting_binary_forward opZ
                  (zic_piece_gamma (mk_cong r2 m2 Hm2) p2)
@@ -392,8 +483,8 @@ Proof.
               (split_all_and _ _ _ _ _ Hok1
                  (zic_split_bounds l1 h1 r1 m1 Hm1 Hr1l Hr1h Hlh1)));
       move=> p1 [Hp1 [Q1l [_ [Q1h _]]]];
-      exact: (zic_cell_is_alpha opZ op W r2 m2 Hm2 r1 m1 Hm1 p2 p1
-                Hag Hff HW Hp2 Hp1 Hx2 (Hx1 _ _ Q1l Q1h)).
+      exact: (zic_cell_is_alpha raw opZ op W r2 m2 Hm2 r1 m1 Hm1 p2 p1
+                Hun Hag Hff HW Hf2 Hf1 Hp2 Hp1 Hx2 (Hx1 _ _ Q1l Q1h)).
   - exact: (zic_split_not_none l1 h1 r1 m1 Hm1 Hr1l Hr1h Hlh1).
 Qed.
 
@@ -442,23 +533,25 @@ Qed.
 
 
 Theorem zic_bitop_dp_sound
+  (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   (l2 h2 r2 m2 : Z) (Hm2 : 0 <= m2) (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1)
   (j : interval) :
+  binary_overapproximation rawzic rawzic rawzic raw (collecting_binary_forward opZ) ->
   bitop_agree opZ op -> op false false = false ->
   non_bottom (WithTop.NotTop l2, WithTop.NotTop h2) ->
   non_bottom (WithTop.NotTop l1, WithTop.NotTop h1) ->
   bound_reduced r2 m2 (WithTop.NotTop l2) -> bound_reduced r2 m2 (WithTop.NotTop h2) ->
   bound_reduced r1 m1 (WithTop.NotTop l1) -> bound_reduced r1 m1 (WithTop.NotTop h1) ->
-  zic_bitop_dp opZ op ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
-                      ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)
+  zic_bitop_dp raw opZ op ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
+                          ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)
     = Some j ->
   Overapproximates (A:=itv) j
     (collecting_binary_forward opZ
        (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
 Proof.
-  move=> Hag Hff Hnb2 Hnb1 Hr2l Hr2h Hr1l Hr1h Hres.
+  move=> Hraw Hag Hff Hnb2 Hnb1 Hr2l Hr2h Hr1l Hr1h Hres.
   have [Hok2 Hok1] := zic_dp_pieces_ok l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1
                         Hnb2 Hnb1 Hr2l Hr2h Hr1l Hr1h.
   have HW := zic_dp_width_pos (WithTop.NotTop l2, WithTop.NotTop h2)
@@ -471,8 +564,8 @@ Proof.
   - exact: (split_collecting_l opZ _ _ _ _ _
               (zic_split_exact l2 h2 r2 m2 Hm2 Hr2l Hr2h Hlh2)).
   - apply: (split_all_mono _ _ _ _ _ _ _ Hok2); move=> p2 Hp2;
-      exact: (zic_quadrants_over opZ op _ l1 h1 r1 m1 Hm1 r2 m2 Hm2 p2
-                Hag Hff HW Hr1l Hr1h Hlh1 Hp2 Hok1).
+      exact: (zic_quadrants_over raw opZ op _ l1 h1 r1 m1 Hm1 r2 m2 Hm2 p2
+                Hraw Hag Hff HW Hr1l Hr1h Hlh1 Hp2 Hok1).
 Qed.
 
 Corollary zic_lor_dp_sound
@@ -488,7 +581,10 @@ Corollary zic_lor_dp_sound
     (collecting_binary_forward Z.lor
        (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
-Proof. exact: (zic_bitop_dp_sound _ _ _ _ _ _ _ _ _ _ _ _ _ orb_agree orb_ff). Qed.
+Proof.
+  exact: (zic_bitop_dp_sound _ _ _ _ _ _ _ _ _ _ _ _ _ _
+            ZicBitwise.lor_raw_sound orb_agree orb_ff).
+Qed.
 
 Corollary zic_land_dp_sound
   (l2 h2 r2 m2 : Z) (Hm2 : 0 <= m2) (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1)
@@ -503,7 +599,10 @@ Corollary zic_land_dp_sound
     (collecting_binary_forward Z.land
        (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
-Proof. exact: (zic_bitop_dp_sound _ _ _ _ _ _ _ _ _ _ _ _ _ andb_agree andb_ff). Qed.
+Proof.
+  exact: (zic_bitop_dp_sound _ _ _ _ _ _ _ _ _ _ _ _ _ _
+            ZicBitwise.land_raw_sound andb_agree andb_ff).
+Qed.
 
 Corollary zic_lxor_dp_sound
   (l2 h2 r2 m2 : Z) (Hm2 : 0 <= m2) (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1)
@@ -518,7 +617,10 @@ Corollary zic_lxor_dp_sound
     (collecting_binary_forward Z.lxor
        (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
-Proof. exact: (zic_bitop_dp_sound _ _ _ _ _ _ _ _ _ _ _ _ _ xorb_agree xorb_ff). Qed.
+Proof.
+  exact: (zic_bitop_dp_sound _ _ _ _ _ _ _ _ _ _ _ _ _ _
+            ZicBitwise.lxor_raw_sound xorb_agree xorb_ff).
+Qed.
 
 (** * Bestness, on the fragment.
 
@@ -532,10 +634,13 @@ Proof. exact: (zic_bitop_dp_sound _ _ _ _ _ _ _ _ _ _ _ _ _ xorb_agree xorb_ff).
     a joined interval rather than one scan's output, and each cell's
     non-emptiness follows from its low bound being on the class. *)
 Theorem zic_bitop_dp_best
+  (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   (l2 h2 r2 m2 : Z) (Hm2 : 0 <= m2) (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1)
   (j : interval) :
+  raw_best_unneeded opZ raw ->
   bitop_agree opZ op -> op false false = false ->
+  pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
   non_bottom (WithTop.NotTop l2, WithTop.NotTop h2) ->
   non_bottom (WithTop.NotTop l1, WithTop.NotTop h1) ->
   (forall lo hi, l2 <= lo -> hi <= h2 ->
@@ -548,15 +653,15 @@ Theorem zic_bitop_dp_best
        lo hi (mk_cong r1 m1 Hm1)) ->
   bound_reduced r2 m2 (WithTop.NotTop l2) -> bound_reduced r2 m2 (WithTop.NotTop h2) ->
   bound_reduced r1 m1 (WithTop.NotTop l1) -> bound_reduced r1 m1 (WithTop.NotTop h1) ->
-  zic_bitop_dp opZ op ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
-                      ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)
+  zic_bitop_dp raw opZ op ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
+                          ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)
     = Some j ->
   BestAbstraction (A:=itv) j
     (collecting_binary_forward opZ
        (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
 Proof.
-  move=> Hag Hff Hnb2 Hnb1 Hx2 Hx1 Hr2l Hr2h Hr1l Hr1h Hres.
+  move=> Hun Hag Hff Hf2 Hf1 Hnb2 Hnb1 Hx2 Hx1 Hr2l Hr2h Hr1l Hr1h Hres.
   have [Hok2 Hok1] := zic_dp_pieces_ok l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1
                         Hnb2 Hnb1 Hr2l Hr2h Hr1l Hr1h.
   have HW := zic_dp_width_pos (WithTop.NotTop l2, WithTop.NotTop h2)
@@ -573,8 +678,8 @@ Proof.
               (split_all_and _ _ _ _ _ Hok2
                  (zic_split_bounds l2 h2 r2 m2 Hm2 Hr2l Hr2h Hlh2)));
       move=> p2 [Hp2 [Q2l [_ [Q2h _]]]];
-      exact: (zic_quadrants_is_alpha opZ op _ l1 h1 r1 m1 Hm1 r2 m2 Hm2 p2
-                Hag Hff HW Hr1l Hr1h Hlh1 (Hx2 _ _ Q2l Q2h) Hx1 Hp2 Hok1).
+      exact: (zic_quadrants_is_alpha raw opZ op _ l1 h1 r1 m1 Hm1 r2 m2 Hm2 p2
+                Hun Hag Hff HW Hf2 Hf1 Hr1l Hr1h Hlh1 (Hx2 _ _ Q2l Q2h) Hx1 Hp2 Hok1).
   - exact: (zic_split_not_none l2 h2 r2 m2 Hm2 Hr2l Hr2h Hlh2).
 Qed.
 
@@ -598,20 +703,23 @@ Proof.
   by split.
 Qed.
 
-Lemma zic_bitop_dp_sound_mr (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
+Lemma zic_bitop_dp_sound_mr
+  (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   (a2 a1 : rawzic) (j : interval) :
+  binary_overapproximation rawzic rawzic rawzic raw (collecting_binary_forward opZ) ->
   bitop_agree opZ op -> op false false = false ->
   MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
-  zic_bitop_dp opZ op a2 a1 = Some j ->
+  zic_bitop_dp raw opZ op a2 a1 = Some j ->
   Overapproximates (A:=itv) j
     (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
   case: a2 => [[[|l2] [|h2]] [[r2 m2] Hm2]]; case: a1 => [[[|l1] [|h1]] [[r1 m1] Hm1]];
-    move=> Hag Hff Hmr2 Hmr1 Hres; try discriminate Hres.
+    move=> Hraw Hag Hff Hmr2 Hmr1 Hres; try discriminate Hres.
   have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ Hmr2.
   have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ Hmr1.
-  exact: (zic_bitop_dp_sound opZ op l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 j
-            Hag Hff Hnb2 Hnb1 Hl2 Hh2 Hl1 Hh1 Hres).
+  exact: (zic_bitop_dp_sound raw opZ op l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 j
+            Hraw Hag Hff Hnb2 Hnb1 Hl2 Hh2 Hl1 Hh1 Hres).
 Qed.
 
 (** The raw result over-approximates wherever the DP does — on maximally
@@ -657,9 +765,6 @@ Qed.
     is exactness on every sub-box at its width; maximal reduction supplies it
     for any power of two, not only those below the width, because a modulus
     beyond it leaves room for one member only. *)
-Definition pow2_fragment (c : zcongruence) : Prop :=
-  let (_, m) := proj1_sig c in m = 0 \/ exists n : nat, m = pow2_nat n.
-
 (** The window's fit, on the original bounds. *)
 Lemma zic_dp_fit (l2 h2 l1 h1 : Z) :
   non_bottom (WithTop.NotTop l2, WithTop.NotTop h2) ->
@@ -717,24 +822,27 @@ Proof.
 Qed.
 
 (** The DP's interval is best on maximally reduced operands on the fragment. *)
-Theorem zic_bitop_dp_best_mr (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
+Theorem zic_bitop_dp_best_mr
+  (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   (a2 a1 : rawzic) (j : interval) :
+  raw_best_unneeded opZ raw ->
   bitop_agree opZ op -> op false false = false ->
   MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
   pow2_fragment (snd a2) -> pow2_fragment (snd a1) ->
-  zic_bitop_dp opZ op a2 a1 = Some j ->
+  zic_bitop_dp raw opZ op a2 a1 = Some j ->
   BestAbstraction (A:=itv) j
     (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
   case: a2 => [[[|l2] [|h2]] [[r2 m2] Hm2]]; case: a1 => [[[|l1] [|h1]] [[r1 m1] Hm1]];
-    move=> Hag Hff Hmr2 Hmr1 Hf2 Hf1 Hres; try discriminate Hres.
+    move=> Hun Hag Hff Hmr2 Hmr1 Hf2 Hf1 Hres; try discriminate Hres.
   have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ Hmr2.
   have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ Hmr1.
   have [[F2l F2h] [F1l F1h]] := zic_dp_fit l2 h2 l1 h1 Hnb2 Hnb1.
   have HW := zic_dp_width_pos (WithTop.NotTop l2, WithTop.NotTop h2)
                               (WithTop.NotTop l1, WithTop.NotTop h1).
-  apply: (zic_bitop_dp_best opZ op l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 j
-            Hag Hff Hnb2 Hnb1 _ _ Hl2 Hh2 Hl1 Hh1 Hres).
+  apply: (zic_bitop_dp_best raw opZ op l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 j
+            Hun Hag Hff Hf2 Hf1 Hnb2 Hnb1 _ _ Hl2 Hh2 Hl1 Hh1 Hres).
   - exact: (operand_mask_exact_mr _ l2 h2 r2 m2 Hm2 Hmr2 HW F2l F2h Hf2).
   - exact: (operand_mask_exact_mr _ l1 h1 r1 m1 Hm1 Hmr1 HW F1l F1h Hf1).
 Qed.
@@ -744,16 +852,6 @@ Qed.
     There [raw]'s interval is already best: [lor_raw_itv_best_gen] makes it
     best for the operands relaxed to [2^(lor_shift m2 m1)], and on the
     fragment that relaxation moves neither operand. *)
-
-#[local] Lemma gamma_finE (l h r m : Z) (Hm : 0 <= m) (z : Z) :
-  z ∈ γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), mk_cong r m Hm)
-  <-> (l <= z <= h) /\ (m | z - r).
-Proof.
-  rewrite rawzic_gammaE. cbn [fst snd]. rewrite cong_gammaE. split.
-  - move=> [Hi Hc]. split; last exact: Hc.
-    split; [exact: gamma_itv_low Hi | exact: gamma_itv_high Hi].
-  - move=> [[Hl Hh] Hc]. split; last exact: Hc. by split; unfold_set; simpl; lia.
-Qed.
 
 (** A modulus [0] (on a reduced operand, a singleton) or equal to the power
     of two relaxes to it without moving γ. *)
@@ -822,20 +920,10 @@ Lemma raw_itv_best_unneeded (opZ : Z -> Z -> Z)
           (γ[rawzic] (i2, mk_cong r2 (pow2_nat (lor_shift m2 m1))
                             (pow2_nat_nonneg (lor_shift m2 m1))))
           (γ[rawzic] (i1, mk_cong r1 (pow2_nat (lor_shift m2 m1))
-                            (pow2_nat_nonneg (lor_shift m2 m1))))))
-  (l2 h2 r2 m2 : Z) (Hm2 : 0 <= m2) (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1) :
-  l2 <= h2 -> (m2 | l2 - r2) -> (m2 | h2 - r2) ->
-  l1 <= h1 -> (m1 | l1 - r1) -> (m1 | h1 - r1) ->
-  pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
-  zic_dp_valuations_differ (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) = false ->
-  BestAbstraction (A:=itv)
-    (fst (raw ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
-              ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)))
-    (collecting_binary_forward opZ
-       (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
-       (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
+                            (pow2_nat_nonneg (lor_shift m2 m1)))))) :
+  raw_best_unneeded opZ raw.
 Proof.
-  move=> Hlh2 Hl2 Hh2 Hlh1 Hl1 Hh1 Hf2 Hf1 Hg.
+  move=> l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hlh2 Hl2 Hh2 Hlh1 Hl1 Hh1 Hf2 Hf1 Hg.
   have [E2 E1] := zic_dp_unneeded_shift _ _ _ _ Hm2 Hm1 Hf2 Hf1 Hg.
   have Hb := Hgen (WithTop.NotTop l2, WithTop.NotTop h2) (WithTop.NotTop l1, WithTop.NotTop h1)
                r2 r1 m2 m1 Hm2 Hm1 Hlh2 Hlh1 Hl2 Hh2 Hl1 Hh1.
@@ -851,20 +939,9 @@ Proof. by case: p. Qed.
 
 (** [land_raw]'s, by De Morgan from [lor_raw]'s: the guard reads only the
     moduli, which [zic_lnot] keeps. *)
-Lemma land_raw_itv_best_unneeded
-  (l2 h2 r2 m2 : Z) (Hm2 : 0 <= m2) (l1 h1 r1 m1 : Z) (Hm1 : 0 <= m1) :
-  l2 <= h2 -> (m2 | l2 - r2) -> (m2 | h2 - r2) ->
-  l1 <= h1 -> (m1 | l1 - r1) -> (m1 | h1 - r1) ->
-  pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
-  zic_dp_valuations_differ (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) = false ->
-  BestAbstraction (A:=itv)
-    (fst (land_raw ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2)
-                   ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1)))
-    (collecting_binary_forward Z.land
-       (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), mk_cong r2 m2 Hm2))
-       (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
+Lemma land_raw_itv_best_unneeded : raw_best_unneeded Z.land land_raw.
 Proof.
-  move=> Hlh2 Hl2 Hh2 Hlh1 Hl1 Hh1 Hf2 Hf1 Hg.
+  move=> l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hlh2 Hl2 Hh2 Hlh1 Hl1 Hh1 Hf2 Hf1 Hg.
   have Hneg : forall m x y, (m | x - y) -> (m | Z.lnot x - Z.lnot y).
   { move=> m x y Hd. rewrite !Zlnot_alt.
     have -> : - x - 1 - (- y - 1) = - (x - y) by lia.
@@ -898,32 +975,41 @@ Qed.
 
 (** The interval of the landed result: [reduce_ne] moves it down and keeps the
     set, so it stays best. Where the DP is not needed, [raw]'s interval is
-    the one, and the caller supplies its bestness. *)
+    the one. *)
 Theorem zic_bitop_dp_raw_itv_best (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
   (a2 a1 : rawzic) (j : interval) :
   bitop_agree opZ op -> op false false = false ->
   binary_overapproximation rawzic rawzic rawzic raw (collecting_binary_forward opZ) ->
+  raw_best_unneeded opZ raw ->
   MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
   pow2_fragment (snd a2) -> pow2_fragment (snd a1) ->
-  zic_bitop_dp opZ op a2 a1 = Some j ->
-  (zic_dp_needed a2 a1 = false ->
-     BestAbstraction (A:=itv) (fst (raw a2 a1))
-       (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1))) ->
+  zic_bitop_dp raw opZ op a2 a1 = Some j ->
   BestAbstraction (A:=itv)
-    (fst (reduce_ne (zic_bitop_dp_raw (zic_bitop_dp opZ op) raw a2 a1)))
+    (fst (reduce_ne (zic_bitop_dp_raw (zic_bitop_dp raw opZ op) raw a2 a1)))
     (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> Hag Hff Hraw H2 H1 Hf2 Hf1 Hres Hunneeded.
-  have Hov := zic_bitop_dp_raw_sound opZ (zic_bitop_dp opZ op) raw a2 a1 Hraw
-                (fun j' => zic_bitop_dp_sound_mr opZ op a2 a1 j' Hag Hff H2 H1).
+  move=> Hag Hff Hraw Hun H2 H1 Hf2 Hf1 Hres.
+  have Hunneeded : zic_dp_needed a2 a1 = false ->
+    BestAbstraction (A:=itv) (fst (raw a2 a1))
+      (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
+  { move: Hres H2 H1 Hf2 Hf1.
+    case: a2 => [[[|l2] [|h2]] [[r2 m2] Hm2]]; case: a1 => [[[|l1] [|h1]] [[r1 m1] Hm1]];
+      move=> Hres H2 H1 Hf2 Hf1; try discriminate Hres.
+    have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
+    have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
+    move=> /norP [/norP [/negbTE Hv _] _].
+    exact: (Hun l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hnb2 Hl2 Hh2 Hnb1 Hl1 Hh1 Hf2 Hf1 Hv). }
+  have Hov := zic_bitop_dp_raw_sound opZ (zic_bitop_dp raw opZ op) raw a2 a1 Hraw
+                (fun j' => zic_bitop_dp_sound_mr raw opZ op a2 a1 j' Hraw Hag Hff H2 H1).
   have Hne := zic_bitop_dp_raw_nonempty opZ _ _ a2 a1 H2 H1 Hov.
   have Hbest : BestAbstraction (A:=itv)
-                 (fst (zic_bitop_dp_raw (zic_bitop_dp opZ op) raw a2 a1))
+                 (fst (zic_bitop_dp_raw (zic_bitop_dp raw opZ op) raw a2 a1))
                  (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
   { rewrite /zic_bitop_dp_raw.
     case Eg: (zic_dp_needed _ _); last exact: Hunneeded.
-    rewrite Hres. exact: zic_bitop_dp_best_mr opZ op a2 a1 j Hag Hff H2 H1 Hf2 Hf1 Hres. }
+    rewrite Hres.
+    exact: zic_bitop_dp_best_mr raw opZ op a2 a1 j Hun Hag Hff H2 H1 Hf2 Hf1 Hres. }
   have Hfst : forall p p' : rawzic, p' ⊑[rawzic] p -> fst p' ⊑[itv] fst p
     by move=> [? ?] [? ?] [].
   have Hmem : forall (p : rawzic) z, z ∈ γ[rawzic] p -> z ∈ γ[itv] (fst p)
@@ -941,7 +1027,7 @@ Lemma zic_lor_dp_raw_sound (a2 a1 : rawzic) :
     (collecting_binary_forward Z.lor (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
   move=> H2 H1. apply: (zic_bitop_dp_raw_sound _ _ _ _ _ ZicBitwise.lor_raw_sound).
-  move=> j. exact: (zic_bitop_dp_sound_mr _ _ _ _ j orb_agree orb_ff H2 H1).
+  move=> j. exact: (zic_bitop_dp_sound_mr _ _ _ _ _ j ZicBitwise.lor_raw_sound orb_agree orb_ff H2 H1).
 Qed.
 
 Lemma zic_land_dp_raw_sound (a2 a1 : rawzic) :
@@ -950,7 +1036,7 @@ Lemma zic_land_dp_raw_sound (a2 a1 : rawzic) :
     (collecting_binary_forward Z.land (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
   move=> H2 H1. apply: (zic_bitop_dp_raw_sound _ _ _ _ _ ZicBitwise.land_raw_sound).
-  move=> j. exact: (zic_bitop_dp_sound_mr _ _ _ _ j andb_agree andb_ff H2 H1).
+  move=> j. exact: (zic_bitop_dp_sound_mr _ _ _ _ _ j ZicBitwise.land_raw_sound andb_agree andb_ff H2 H1).
 Qed.
 
 Lemma zic_lxor_dp_raw_sound (a2 a1 : rawzic) :
@@ -959,7 +1045,7 @@ Lemma zic_lxor_dp_raw_sound (a2 a1 : rawzic) :
     (collecting_binary_forward Z.lxor (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
   move=> H2 H1. apply: (zic_bitop_dp_raw_sound _ _ _ _ _ ZicBitwise.lxor_raw_sound).
-  move=> j. exact: (zic_bitop_dp_sound_mr _ _ _ _ j xorb_agree xorb_ff H2 H1).
+  move=> j. exact: (zic_bitop_dp_sound_mr _ _ _ _ _ j ZicBitwise.lxor_raw_sound xorb_agree xorb_ff H2 H1).
 Qed.
 
 Lemma zic_lor_dp_raw_nonempty (a2 a1 : rawzic)
@@ -990,14 +1076,10 @@ Corollary zic_lor_dp_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : z
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1))).
 Proof.
   move=> H2 H1 Hf2 Hf1.
-  apply: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ orb_agree orb_ff
-            ZicBitwise.lor_raw_sound H2 H1 Hf2 Hf1 eq_refl).
-  have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
-  have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
-  move=> /norP [/norP [/negbTE Hv _] _].
-  move: Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv {H2 H1}.
-  case: c2 => [[r2 m2] Hm2]; case: c1 => [[r1 m1] Hm1] => Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv.
-  exact: ((raw_itv_best_unneeded _ _ ZicBitwise.lor_raw_itv_best_gen) l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hnb2 Hl2 Hh2 Hnb1 Hl1 Hh1 Hf2 Hf1 Hv).
+  exact: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ orb_agree orb_ff
+            ZicBitwise.lor_raw_sound
+            (raw_itv_best_unneeded _ _ ZicBitwise.lor_raw_itv_best_gen)
+            H2 H1 Hf2 Hf1 eq_refl).
 Qed.
 
 Corollary zic_land_dp_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongruence) :
@@ -1012,14 +1094,10 @@ Corollary zic_land_dp_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : 
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1))).
 Proof.
   move=> H2 H1 Hf2 Hf1.
-  apply: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ andb_agree andb_ff
-            ZicBitwise.land_raw_sound H2 H1 Hf2 Hf1 eq_refl).
-  have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
-  have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
-  move=> /norP [/norP [/negbTE Hv _] _].
-  move: Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv {H2 H1}.
-  case: c2 => [[r2 m2] Hm2]; case: c1 => [[r1 m1] Hm1] => Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv.
-  exact: (land_raw_itv_best_unneeded l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hnb2 Hl2 Hh2 Hnb1 Hl1 Hh1 Hf2 Hf1 Hv).
+  exact: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ andb_agree andb_ff
+            ZicBitwise.land_raw_sound
+            land_raw_itv_best_unneeded
+            H2 H1 Hf2 Hf1 eq_refl).
 Qed.
 
 Corollary zic_lxor_dp_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongruence) :
@@ -1034,12 +1112,8 @@ Corollary zic_lxor_dp_itv_best (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : 
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1))).
 Proof.
   move=> H2 H1 Hf2 Hf1.
-  apply: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ xorb_agree xorb_ff
-            ZicBitwise.lxor_raw_sound H2 H1 Hf2 Hf1 eq_refl).
-  have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
-  have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
-  move=> /norP [/norP [/negbTE Hv _] _].
-  move: Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv {H2 H1}.
-  case: c2 => [[r2 m2] Hm2]; case: c1 => [[r1 m1] Hm1] => Hf2 Hf1 Hl2 Hh2 Hl1 Hh1 Hv.
-  exact: ((raw_itv_best_unneeded _ _ ZicBitwise.lxor_raw_itv_best_gen) l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hnb2 Hl2 Hh2 Hnb1 Hl1 Hh1 Hf2 Hf1 Hv).
+  exact: (zic_bitop_dp_raw_itv_best _ _ _ _ _ _ xorb_agree xorb_ff
+            ZicBitwise.lxor_raw_sound
+            (raw_itv_best_unneeded _ _ ZicBitwise.lxor_raw_itv_best_gen)
+            H2 H1 Hf2 Hf1 eq_refl).
 Qed.

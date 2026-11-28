@@ -14,20 +14,23 @@ val fwin_of_zic :
 
 val zic_dp_width : interval -> interval -> int
 
+val zic_dp_valuations_differ : zcongruence -> zcongruence -> bool
+
+val zic_piece_cong : zcongruence -> (Z.t * Z.t) -> zcongruence
+
 val zic_cell :
-  (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> int -> zcongruence ->
-  zcongruence -> (Z.t * Z.t) -> (Z.t * Z.t) -> interval
+  (t -> t -> t) -> (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> int ->
+  zcongruence -> zcongruence -> (Z.t * Z.t) -> (Z.t * Z.t) -> interval
 
 val zic_bitop_dp :
-  (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> t -> t -> interval option
+  (t -> t -> t) -> (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> t -> t ->
+  interval option
 
 val zic_lor_dp : t -> t -> interval option
 
 val zic_land_dp : t -> t -> interval option
 
 val zic_lxor_dp : t -> t -> interval option
-
-val zic_dp_valuations_differ : zcongruence -> zcongruence -> bool
 
 val zic_crosses_off_pow2 : interval -> zcongruence -> bool
 

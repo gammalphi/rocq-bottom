@@ -1944,9 +1944,9 @@ Lemma zic_split_bounds (l h r m : Z) (Hm : 0 <= m) :
   l <= h ->
   split_all
     (fun n => l <= fst n /\ fst n <= snd n /\ snd n <= h /\ snd n < 0
-              /\ (m | fst n - r))
+              /\ (m | fst n - r) /\ (m | snd n - r))
     (fun p => l <= fst p /\ fst p <= snd p /\ snd p <= h /\ 0 <= fst p
-              /\ (m | fst p - r))
+              /\ (m | fst p - r) /\ (m | snd p - r))
     (zic_split l h r m Hm).
 Proof.
   move=> Hl0 Hh0 Hlh.
@@ -1959,6 +1959,7 @@ Proof.
   have HB := split_at_zero_bounds _ l h _ _ Hd Hu.
   have HM := split_at_zero_members _ l h _ _ HlM HhM Hd Hu.
   apply: (split_all_mono _ _ _ _ _ _ _ (split_all_and _ _ _ _ _ HB HM));
-    move=> q [[A [B [C D]]] [Hf _]]; repeat split => //; try lia;
-    exact: (proj1 (ZCongruenceTheory.cong_gammaE r m Hm (fst q)) Hf).
+    move=> q [[A [B [C D]]] [Hf Hs]]; repeat split => //; try lia;
+    first [exact: (proj1 (ZCongruenceTheory.cong_gammaE r m Hm (fst q)) Hf)
+          |exact: (proj1 (ZCongruenceTheory.cong_gammaE r m Hm (snd q)) Hs)].
 Qed.

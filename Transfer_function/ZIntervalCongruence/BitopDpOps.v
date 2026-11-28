@@ -18,9 +18,10 @@
 
     **Split at zero on the class, and only then scan.** Each operand is cut
     into its sign-uniform halves at the extreme *class members*
-    ([ZIntervalCongruence.zic_split]) and the DP is run on every
-    combination, the answers joined. Two things follow, and the second is why
-    the split is here rather than inside the scan:
+    ([ZIntervalCongruence.zic_split]) and every combination is scanned, or
+    handed to [raw] where the scan cannot beat it ([zic_cell]), the answers
+    joined. Two things follow, and the second is why the split is here rather
+    than inside the scan:
 
     - The scan never sees a sign-crossing operand, so [fsplit_fin] never fires
       and the manufactured bounds [-1] / [0] never exist. A manufactured bound
@@ -80,7 +81,23 @@ Definition fwin_of_zic (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongrue
     encoding. *)
 Definition zic_dp_width (i2 i1 : interval) : nat := (bitw_exp i2 i1 + 2)%nat.
 
-(** One cell of the quadrant grid.
+(** [zic_dp_valuations_differ c2 c1] is false where [raw]'s interval is
+    already the scan's on a sign-uniform pair: the moduli have the same
+    lowest set bit or one is [0]. The scan reads a modulus through that bit
+    only ([kb_from_cong]). Proved on the fragment, measured elsewhere. *)
+Definition zic_dp_valuations_differ (c2 c1 : zcongruence) : bool :=
+  let m2 := snd (`c2) in
+  let m1 := snd (`c1) in
+  negb (Z.eqb m2 0) && negb (Z.eqb m1 0)
+  && negb (Z.eqb (low_mask m2) (low_mask m1)).
+
+(** A singleton piece is its own class, modulus [0]: the split often leaves
+    one, and against it [raw] needs no scan. *)
+Definition zic_piece_cong (c : zcongruence) (p : Z * Z) : zcongruence :=
+  if Z.eqb (fst p) (snd p) then ZCongruence.singleton (fst p) else c.
+
+(** One cell of the quadrant grid: [raw] on the two pieces where the scan
+    cannot beat it, the scan otherwise.
 
     The concrete operation joins the truth table for the same reason
     [bitop_forward_early] takes both: the skipped prefix is [opZ] of the two
@@ -89,21 +106,30 @@ Definition zic_dp_width (i2 i1 : interval) : nat := (bitw_exp i2 i1 + 2)%nat.
 
     [None] means the masks emptied the window, which on a reduced pair cannot
     happen — the piece's low bound is in the window. *)
-Definition zic_cell (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
+Definition zic_cell
+    (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+    (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
     (c2 c1 : zcongruence) (p2 p1 : Z * Z) : interval :=
-  match bitop_forward_fin_early opZ op W
-          (fwin_of_zic (fst p2) (snd p2) c2 (fst p1) (snd p1) c1) with
-  | Some (lo, hi) => (WithTop.NotTop lo, WithTop.NotTop hi)
-  | None => ZInterval.bottom
-  end.
+  let c2' := zic_piece_cong c2 p2 in
+  let c1' := zic_piece_cong c1 p1 in
+  if zic_dp_valuations_differ c2' c1' then
+    match bitop_forward_fin_early opZ op W
+            (fwin_of_zic (fst p2) (snd p2) c2 (fst p1) (snd p1) c1) with
+    | Some (lo, hi) => (WithTop.NotTop lo, WithTop.NotTop hi)
+    | None => ZInterval.bottom
+    end
+  else fst (raw ((WithTop.NotTop (fst p2), WithTop.NotTop (snd p2)), c2')
+                ((WithTop.NotTop (fst p1), WithTop.NotTop (snd p1)), c1')).
 
-Definition zic_bitop_dp (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
+Definition zic_bitop_dp
+    (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
+    (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
     (a2 a1 : ZIntervalCongruence.t) : option interval :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
   match fst i2, snd i2, fst i1, snd i1 with
   | WithTop.NotTop l2, WithTop.NotTop h2, WithTop.NotTop l1, WithTop.NotTop h1 =>
-      let cell p2 := zic_cell opZ op (zic_dp_width i2 i1) c2 c1 p2 in
+      let cell p2 := zic_cell raw opZ op (zic_dp_width i2 i1) c2 c1 p2 in
       let d2 := zic_split l2 h2 (fst (`c2)) (snd (`c2)) (proj2_sig c2) in
       let d1 := zic_split l1 h1 (fst (`c1)) (snd (`c1)) (proj2_sig c1) in
       let quadrants p2 :=
@@ -113,26 +139,20 @@ Definition zic_bitop_dp (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   end.
 
 Definition zic_lor_dp  (a2 a1 : ZIntervalCongruence.t) :=
-  zic_bitop_dp Z.lor  orb  a2 a1.
+  zic_bitop_dp lor_raw  Z.lor  orb  a2 a1.
 Definition zic_land_dp (a2 a1 : ZIntervalCongruence.t) :=
-  zic_bitop_dp Z.land andb a2 a1.
+  zic_bitop_dp land_raw Z.land andb a2 a1.
 Definition zic_lxor_dp (a2 a1 : ZIntervalCongruence.t) :=
-  zic_bitop_dp Z.lxor xorb a2 a1.
+  zic_bitop_dp lxor_raw Z.lxor xorb a2 a1.
 
 (** * The raw result of a transfer function.
 
     [zic_dp_needed a2 a1] is false where [raw]'s interval is already the
-    DP's: the moduli have the same lowest set bit or one is [0], and no
-    operand crosses zero with a modulus other than a power of two. The DP
-    reads a modulus through that bit only ([kb_from_cong]), except in its
-    sign split, which snaps on the whole class. Proved on the fragment
-    ([raw_itv_best_unneeded]), measured elsewhere. *)
-Definition zic_dp_valuations_differ (c2 c1 : zcongruence) : bool :=
-  let m2 := snd (`c2) in
-  let m1 := snd (`c1) in
-  negb (Z.eqb m2 0) && negb (Z.eqb m1 0)
-  && negb (Z.eqb (low_mask m2) (low_mask m1)).
-
+    DP's: the valuations agree ([zic_dp_valuations_differ]) and no operand
+    crosses zero with a modulus other than a power of two. Such a crossing is
+    where the split, which snaps on the whole class, can beat [raw]; each
+    piece pair then takes [raw] or the scan ([zic_cell]). Proved on the
+    fragment ([raw_itv_best_unneeded]), measured elsewhere. *)
 Definition zic_crosses_off_pow2 (i : interval) (c : zcongruence) : bool :=
   match i with
   | (WithTop.NotTop l, WithTop.NotTop h) =>
