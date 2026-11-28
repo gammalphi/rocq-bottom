@@ -305,7 +305,7 @@ Proof.
 Qed.
 
 (** The join of an interval with itself. Generic, like [itv_join_memI] above,
-    and belongs beside [itv_join_eq_al_join] in [ZIntervalTheory.v]; kept local
+    and belongs beside [itv_join_sound_l] in [ZIntervalTheory.v]; kept local
     for now, as [itv_join_pb_lower_bound] below already is. It is what carries
     the *single-candidate* case of the emptiness proofs: when the two scans
     stop on the same magnitude the hull is one block, not two. *)
@@ -1753,9 +1753,8 @@ Proof.
   move=> HA HB HAc HBc.
   move: (non_bottom_MaximallyReduced A HA) => /best_abstraction_iff [_ HoptA].
   move: (non_bottom_MaximallyReduced B HB) => /best_abstraction_iff [_ HoptB].
-  have Hle : ZInterval.join A B ⊑[itv] c.
-  { rewrite itv_join_eq_al_join.
-    exact: (@join_lub _ _ itv_join_is_lub A B c (HoptA c HAc) (HoptB c HBc)). }
+  have Hle : ZInterval.join A B ⊑[itv] c :=
+    @join_lub _ _ itv_join_is_lub A B c (HoptA c HAc) (HoptB c HBc).
   (* γ is order-preserving by [ad_γ_order_preserving]; naming the instance is
      what lets it be applied here, exactly as [AbstractionCombination.v] does. *)
   have OP : OrderPreserving (γ[itv] ) (⊑[itv]) (⊆) by apply: ad_γ_order_preserving.
@@ -3102,7 +3101,7 @@ Proof.
   move=> HA HB. rewrite /ZInterval.join_possibly_bottom.
   case HnA: (ZInterval.non_bottomb A); last exact: HB.
   case: (ZInterval.non_bottomb B); last exact: (HA HnA).
-  rewrite itv_join_eq_al_join. by apply: join_lub; [exact: (HA HnA)|exact: HB].
+  by apply: (@join_lub _ itv _); [exact: (HA HnA)|exact: HB].
 Qed.
 
 (** A singleton sits below every interval containing its point: the two

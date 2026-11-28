@@ -402,14 +402,13 @@ Lemma zic_quadrants_over
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
 Proof.
   move=> Hraw Hag Hff HW Hr1l Hr1h Hlh1 Hp2 Hok1.
-  apply: (split_join_over _ _ _ _
+  apply: (split_join_over _ _ _
     (fun p1 => collecting_binary_forward opZ
                  (zic_piece_gamma (mk_cong r2 m2 Hm2) p2)
                  (zic_piece_gamma (mk_cong r1 m1 Hm1) p1))
     (fun p1 => collecting_binary_forward opZ
                  (zic_piece_gamma (mk_cong r2 m2 Hm2) p2)
                  (zic_piece_gamma (mk_cong r1 m1 Hm1) p1))).
-  - exact: itv_join_eq_al_join.
   - exact: (split_collecting_r opZ _ _ _ _ _
               (zic_split_exact l1 h1 r1 m1 Hm1 Hr1l Hr1h Hlh1)).
   - apply: (split_all_mono _ _ _ _ _ _ _ Hok1); move=> p1 Hp1;
@@ -439,14 +438,13 @@ Lemma zic_quadrants_is_alpha
        (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), mk_cong r1 m1 Hm1))).
 Proof.
   move=> Hun Hag Hff HW Hf2 Hf1 Hr1l Hr1h Hlh1 Hx2 Hx1 Hp2 Hok1.
-  apply: (split_join_is_alpha _ _ _ _
+  apply: (split_join_is_alpha _ _ _
     (fun p1 => collecting_binary_forward opZ
                  (zic_piece_gamma (mk_cong r2 m2 Hm2) p2)
                  (zic_piece_gamma (mk_cong r1 m1 Hm1) p1))
     (fun p1 => collecting_binary_forward opZ
                  (zic_piece_gamma (mk_cong r2 m2 Hm2) p2)
                  (zic_piece_gamma (mk_cong r1 m1 Hm1) p1))).
-  - exact: itv_join_eq_al_join.
   - exact: (split_collecting_r opZ _ _ _ _ _
               (zic_split_exact l1 h1 r1 m1 Hm1 Hr1l Hr1h Hlh1)).
   - apply: (split_all_mono _ _ _ _ _ _ _
@@ -530,7 +528,6 @@ Proof.
   move: Hres. rewrite /zic_bitop_dp /mk_cong.
   cbn [fst snd proj1_sig proj2_sig]. move=> [<-].
   apply: split_join_over.
-  - exact: itv_join_eq_al_join.
   - exact: (split_collecting_l opZ _ _ _ _ _
               (zic_split_exact l2 h2 r2 m2 Hm2 Hr2l Hr2h Hlh2)).
   - apply: (split_all_mono _ _ _ _ _ _ _ Hok2); move=> p2 Hp2;
@@ -641,7 +638,6 @@ Proof.
   cbn [fst snd proj1_sig proj2_sig]. move=> [<-].
   apply: is_alpha_is_best_abstraction.
   apply: split_join_is_alpha.
-  - exact: itv_join_eq_al_join.
   - exact: (split_collecting_l opZ _ _ _ _ _
               (zic_split_exact l2 h2 r2 m2 Hm2 Hr2l Hr2h Hlh2)).
   - apply: (split_all_mono _ _ _ _ _ _ _

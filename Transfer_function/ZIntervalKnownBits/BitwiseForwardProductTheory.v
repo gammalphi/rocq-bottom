@@ -232,12 +232,11 @@ Lemma zikb_quadrants_is_alpha
        (γ[rawzikb] ((WithTop.NotTop l1, WithTop.NotTop h1), kb1))).
 Proof.
   move=> Hag Hff HW Hmr1 Hp2 Hok1.
-  apply: (split_join_is_alpha _ _ _ _
+  apply: (split_join_is_alpha _ _ _
     (fun p1 => collecting_binary_forward opZ (zikb_piece_gamma kb2 p2)
                  (zikb_piece_gamma kb1 p1))
     (fun p1 => collecting_binary_forward opZ (zikb_piece_gamma kb2 p2)
                  (zikb_piece_gamma kb1 p1))).
-  - exact: itv_join_eq_al_join.
   - exact: (split_collecting_r opZ (zikb_piece_gamma kb1) _ _ _ _
               (zikb_split_exact _ _ _ Hmr1)).
   - apply: (split_all_mono _ _ _ _ _ _ _ Hok1); move=> p1 Hp1;
@@ -321,7 +320,6 @@ Proof.
     + exact: (proj2 (mr_is_alpha_split _ Hmr2)).
     + exact: (proj2 (mr_is_alpha_split _ Hmr1)).
   - apply: split_join_is_alpha.
-    + exact: itv_join_eq_al_join.
     + exact: (split_collecting_l opZ (zikb_piece_gamma kb2) _ _ _ _
                 (zikb_split_exact _ _ _ Hmr2)).
     + apply: (split_all_mono _ _ _ _ _ _ _ Hok2); move=> p2 Hp2;

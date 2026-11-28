@@ -3587,9 +3587,9 @@ Lemma rem_guarded_join_sound (n p fn fp : interval) (S Sn Sp : ℘ Z) :
 Proof.
   move=> HS Hn Hne Hp Hpe c Hc.
   have Hjn : γ[itv] fn ⊆ γ[itv] (ZInterval.join fn fp)
-    by rewrite itv_join_eq_al_join => z Hz; apply: join_sound; left.
+    by move=> z Hz; apply: (join_sound itv); left.
   have Hjp : γ[itv] fp ⊆ γ[itv] (ZInterval.join fn fp)
-    by rewrite itv_join_eq_al_join => z Hz; apply: join_sound; right.
+    by move=> z Hz; apply: (join_sound itv); right.
   case En : (ZInterval.non_bottomb n); case Ep : (ZInterval.non_bottomb p);
     case: (HS c Hc) => Hc'.
   - exact: Hjn _ (Hn _ Hc').

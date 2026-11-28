@@ -458,15 +458,6 @@ Qed.
     In calculational derivations, it allows turns the [∩] introduced by inverting the
     operation into an abstract operation without loss of precision. *)
 
-Lemma itv_meet_eq_al_meet (i1 i2 : interval) : ZInterval.meet i1 i2 = i1 ⊓[itv] i2.
-Proof. by move: i1 i2 => [[|l1] [|h1]] [[|l2] [|h2]]. Qed.
-
-(** The join counterpart, so that the computational [ZInterval.join] can be
-    handed to any lemma stated on the lattice's ⊔ — [join_sound],
-    [join_lub], [is_alpha_join_split]. *)
-Lemma itv_join_eq_al_join (i1 i2 : interval) : ZInterval.join i1 i2 = i1 ⊔[itv] i2.
-Proof. by move: i1 i2 => [[|l1] [|h1]] [[|l2] [|h2]]. Qed.
-
 Lemma itv_meet_exact (i1 i2 : interval) :
   γ[itv] (ZInterval.meet i1 i2) ⊆⊇ γ[itv] i1 ∩ γ[itv] i2.
 Proof.
@@ -938,7 +929,7 @@ Qed.
 
 (**
     Both are [join_sound] ([AbstractLattice.v]) at the computational join,
-    which [itv_join_eq_al_join] identifies with the lattice's ⊔. Proved that
+    which is the lattice's ⊔ by conversion. Proved that
     way rather than by cases on the bounds, so that they follow the lattice
     rather than [ZInterval.join]'s definition.
  *)
@@ -946,14 +937,14 @@ Lemma itv_join_sound_l (a b : interval) (c : Z) :
   c ∈ γ[itv] a -> c ∈ γ[itv] (ZInterval.join a b).
 
 Proof.
-  rewrite itv_join_eq_al_join => Hc; by apply: join_sound; unfold_set; left.
+  move=> Hc; by apply: (join_sound itv); unfold_set; left.
 Qed.
 
 Lemma itv_join_sound_r (a b : interval) (c : Z) :
   c ∈ γ[itv] b -> c ∈ γ[itv] (ZInterval.join a b).
 
 Proof.
-  rewrite itv_join_eq_al_join => Hc; by apply: join_sound; unfold_set; right.
+  move=> Hc; by apply: (join_sound itv); unfold_set; right.
 Qed.
 
 Lemma join_possibly_bottom_sound_l (a b : interval) (c : Z) :

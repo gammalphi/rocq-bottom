@@ -268,10 +268,10 @@ Proof.
   move: Hin. case E: (list_prod bs2 bs1) => [|u us] Hin.
   - exfalso. case: bs2 Hn2 E {Hok2 Hv} => [|b2 bs2] // _.
     case: bs1 Hn1 {Hok1} => [|b1 bs1] //.
-  - have H := (is_alpha_fold_join itv ZInterval.join
+  - have H := (is_alpha_fold_join itv
               (fun b => zic_box_pair raw K (fst b) (snd b))
               (fun u => collecting_binary_forward opZ (box_gamma K (fst u)) (box_gamma K (snd u)))
-              u us itv_join_eq_al_join Hin).
+              u us Hin).
     rewrite -zic_join_list_E in H. exact: H.
 Qed.
 

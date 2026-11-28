@@ -323,28 +323,22 @@ Qed.
 
     The per-piece sets here are the images [collecting ∘ γ] rather than the
     pieces' own γ, so they are passed as bare γ functions; see [Split.v]'s
-    TODO on naming them.
-
-    The join is a parameter with an equation rather than [⊔[A]] itself, so
-    that a transfer function can build its answer with the domain's
-    computational join and hand over the equation ([itv_join_eq_al_join]) —
-    the two are equal but not convertible. *)
+    TODO on naming them. *)
 
 Lemma split_join_is_alpha {N P : Type} {A : abstract_join_semilattice Z}
-      `{!JoinIsLUB A} (join : A -> A -> A) (fN : N -> A) (fP : P -> A) (empty : A)
+      `{!JoinIsLUB A} (fN : N -> A) (fP : P -> A) (empty : A)
       (SN : N -> ℘ Z) (SP : P -> ℘ Z) (d : sign_split N P) (S : ℘ Z) :
-  (forall a b, join a b = a ⊔[A] b) ->
   S ⊆⊇ split_gamma SN SP d ->
   split_all (fun n => IsAlpha (A:=A) (fN n) (SN n))
             (fun p => IsAlpha (A:=A) (fP p) (SP p)) d ->
   d <> SplitNone ->
-  IsAlpha (A:=A) (split_join join fN fP empty d) S.
+  IsAlpha (A:=A) (split_join (⊔[A]) fN fP empty d) S.
 Proof.
-  case: d => [p | n | | n p] Hj HS /= Hf Hne.
+  case: d => [p | n | | n p] HS /= Hf Hne.
   - by apply: (is_alpha_set_equiv _ _ _ _ Hf); symmetry.
   - by apply: (is_alpha_set_equiv _ _ _ _ Hf); symmetry.
   - by case: Hne.
-  - move: Hf => [HfN HfP]. rewrite Hj.
+  - move: Hf => [HfN HfP].
     exact: (is_alpha_join_split A _ _ _ _ _ HS HfN HfP).
 Qed.
 
@@ -353,19 +347,18 @@ Qed.
     are reduced. [SplitNone] needs no hypothesis on [empty]: the decomposition
     forces [S ⊆⊇ ∅]. *)
 Lemma split_join_over {N P : Type} {A : abstract_join_semilattice Z}
-      (join : A -> A -> A) (fN : N -> A) (fP : P -> A) (empty : A)
+      (fN : N -> A) (fP : P -> A) (empty : A)
       (SN : N -> ℘ Z) (SP : P -> ℘ Z) (d : sign_split N P) (S : ℘ Z) :
-  (forall a b, join a b = a ⊔[A] b) ->
   S ⊆⊇ split_gamma SN SP d ->
   split_all (fun n => Overapproximates (A:=A) (fN n) (SN n))
             (fun p => Overapproximates (A:=A) (fP p) (SP p)) d ->
-  Overapproximates (A:=A) (split_join join fN fP empty d) S.
+  Overapproximates (A:=A) (split_join (⊔[A]) fN fP empty d) S.
 Proof.
-  case: d => [p | n | | n p] Hj [HS _] /= Hf z Hz.
+  case: d => [p | n | | n p] [HS _] /= Hf z Hz.
   - exact: (Hf z (HS z Hz)).
   - exact: (Hf z (HS z Hz)).
   - by move: (HS z Hz); rewrite propset_elem_of_empty.
-  - move: Hf => [HfN HfP]. rewrite Hj. apply: (join_sound A (fN n) (fP p)).
+  - move: Hf => [HfN HfP]. apply: (join_sound A (fN n) (fP p)).
     move: (HS z Hz). unfold_set => -[H | H]; [left | right].
     + exact: (HfN z H).
     + exact: (HfP z H).
