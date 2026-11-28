@@ -862,14 +862,23 @@ Proof.
     exact Hinc.
 Qed.
 
+(** The order need only be exact above [αS]: a domain with γ-empty elements,
+    which are [⊑γ] everything without being [⊑] it, still qualifies at a
+    γ-non-empty [αS]. *)
+Lemma most_precise_is_best_abstraction_at `{A:abstract_domain C}
+  (αS : A) (S : propset C) :
+  (forall a, αS ⊑γ[A] a -> αS ⊑[A] a) ->
+  MostPrecise αS S -> BestAbstraction αS S.
+Proof.
+  move=> H [Hsound Hbest]. split=> // a Hle. apply: H. exact: Hbest.
+Qed.
+
 Lemma most_precise_is_best_abstraction `{A:abstract_domain C}
   `{H:!ExactOrder A} 
   (* `{H:@OrderEmbedding C A (ad_gamma A) (ad_sqsubseteq A)} *) (αS : A) (S : propset C) :
   MostPrecise αS S -> BestAbstraction αS S.
 Proof.
-  move=> [Hsound Hbest].  split.
-  - apply Hsound.
-  - move=> a Hle. apply H. apply Hbest. apply Hle.
+  apply: most_precise_is_best_abstraction_at => a. apply H.
 Qed.
 
 

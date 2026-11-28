@@ -1201,8 +1201,8 @@ Qed.
 Lemma itv_most_precise_best (i : interval) (S : ℘ Z) :
   non_bottom i -> MostPrecise (A:=itv) i S -> BestAbstraction (A:=itv) i S.
 Proof.
-  move=> Hnb [Hover Hopt]. split=> // a Ha.
-  apply/(non_bottom_is_alpha_gamma i Hnb a). exact: Hopt.
+  move=> Hnb. apply: most_precise_is_best_abstraction_at => a.
+  exact: (proj1 (non_bottom_is_alpha_gamma i Hnb a)).
 Qed.
 
 (** [itv_remove_point] never grows its argument. *)
