@@ -495,9 +495,10 @@ Qed.
 Lemma flags_eqb_true (s1 s2 : BitFlags) : flags_eqb s1 s2 = true -> s1 = s2.
 Proof.
   case: s1 s2 => e1 h1 s1l s1h d1l d1h [] e2 h2 s2l s2h d2l d2h.
-  rewrite /flags_eqb /= => H.
-  move: H; case: e1; case: e2; case: h1; case: h2; case: s1l; case: s2l;
-    case: s1h; case: s2h; case: d1l; case: d2l; case: d1h; case: d2h; by [].
+  rewrite /flags_eqb /=.
+  by move=> /andP[/andP[/andP[/andP[/andP[]]]]]
+    /Bool.eqb_prop -> /Bool.eqb_prop -> /Bool.eqb_prop ->
+    /Bool.eqb_prop -> /Bool.eqb_prop -> /Bool.eqb_prop ->.
 Qed.
 
 (** * [table_add]: the four facts the DP needs.
@@ -2948,6 +2949,11 @@ Proof.
 Qed.
 
 End Side.
+
+(* Unfold the DP last: matching [fst (solve_iand …)] against
+   [itv_bitop_backward_left andb …] otherwise evaluates it, at elaboration and
+   at [Qed] alike. *)
+Local Strategy 100 [itv_bitop_backward_pair].
 
 (** * The two sides, named.
 

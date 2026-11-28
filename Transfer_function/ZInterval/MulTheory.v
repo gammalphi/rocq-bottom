@@ -476,8 +476,6 @@ Section Interval_mul.
     move=> Hl1 Hm Hp Hl2 Hh2 Hh1.
     case: l2 Hl2 => [|[|l2|l2]] Hl2; case: h2 Hh2 => [|[|h2|h2]] Hh2;
       case: h1 Hh1 => [|[|h1|h1]] Hh1;
-      case: l1 Hl1 => [|l1|l1] Hl1; case: m Hm => [|m|m] Hm;
-      case: p Hp => [|p|p] Hp;
       rewrite /interval_mul_pos /interval_opp /bound_opp /bound_mul /high_inf
               /to_high /mul_inf /ZInterval.join /Conjunction.join /ZInterval.join_lb /ZInterval.join_ub
               /WithTop.lift2 /=;

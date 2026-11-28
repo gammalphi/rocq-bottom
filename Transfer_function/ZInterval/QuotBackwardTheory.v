@@ -324,7 +324,9 @@ Local Ltac bcase :=
                      case: (Z.eqb_spec a b) H => ? ?
                  | |- context [Z.eqb ?a ?b] => case: (Z.eqb_spec a b) => ?
                  end ];
-  simpl in *; try congruence; try lia; try nia.
+  simpl in *; try congruence; try lia;
+  (* [nia] closes no pair equality [lia] did not, and failing costs. *)
+  try lazymatch goal with |- (_, _) = _ => fail | _ => nia end.
 
 Lemma classify_pos_of_low (l1 : Z) (h1 : WithTop.with_top Z) :
   0 < l1 -> classify (WithTop.NotTop l1, h1) = Pos.
@@ -1474,11 +1476,13 @@ Proof.
       rewrite /ZInterval.join /ZInterval.join_lb /ZInterval.join_ub
         /interval_add /bound_mul /WithTop.lift2.
       move: Hnbn Hnbn' Hl Hnbp Hnbp' Hh E Hnb0 Hc0 Hs.
+      (* No sign split on [l0] up front: only the [±1 * l0] goals need one,
+         after [bcase]'s [simpl] has turned the product into a [match]. *)
       case: l => [|a];
         case: h => [|b];
         case: h0 => [|d];
-        case: l0 => [|q|q];
-        move=> *; bcase; congr pair; try congr WithTop.NotTop; bcase.
+        move=> *; bcase; congr pair; try congr WithTop.NotTop; bcase;
+        destruct l0; lia.
     + move: i0 Hnb0 E Hs => [l0 [|h0]] Hnb0 E Hs; first by case: Hs.
       simpl in Hs.
       have Hc0 := classify_neg_of_high l0 h0 Hs Hnb0.
@@ -1495,8 +1499,8 @@ Proof.
       case: l => [|a];
         case: h => [|b];
         case: l0 => [|c];
-        case: h0 => [|e|e];
-        move=> *; bcase; congr pair; try congr WithTop.NotTop; bcase.
+        move=> *; bcase; congr pair; try congr WithTop.NotTop; bcase;
+        destruct h0; lia.
 Qed.
 
 
