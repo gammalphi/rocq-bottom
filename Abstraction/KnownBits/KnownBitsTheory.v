@@ -52,7 +52,7 @@ Open Scope Z_scope.
     [P.v] holds the known bits and [P.m] marks the unknown bits. We use
     [(must0, must1)] instead, where [must0]/[must1] mark which bits are
     forced to 0/1; the masks coincide via
-    [unknown_bits kb = Z.lxor (must0 kb) (must1 kb)]. The σ-decomposition
+    [unknown_bits kb = Z.lxor kb.(must0) kb.(must1)]. The σ-decomposition
     variables (sv, sm, Σ, χ, η, R.v, R.m) used by the kernel's
     [tnum_add] / [tnum_sub] map onto our local [let]-bindings in
     [kb_add] / [kb_sub]:
@@ -166,10 +166,10 @@ Tactic Notation "case_testbits" ident(i) constr(z1) constr(z2) constr(z3) constr
     [case_kb_testbit kb i] gives 4 subgoals (one per quadrivalent value);
     [case_kb2_testbit kb1 kb2 i] gives 16. *)
 Ltac case_kb_testbit kb i :=
-  case_testbits i (must0 kb) (must1 kb).
+  case_testbits i kb.(must0) kb.(must1).
 
 Ltac case_kb2_testbit kb1 kb2 i :=
-  case_testbits i (must0 kb1) (must1 kb1) (must0 kb2) (must1 kb2).
+  case_testbits i kb1.(must0) kb1.(must1) kb2.(must0) kb2.(must1).
 
 
 (** Extensionality: two must0_must1 are equal iff kb_testbit agrees everywhere. *)
@@ -178,10 +178,10 @@ Lemma kb_testbit_ext (kb1 kb2 : must0_must1) :
 Proof.
   split.
   - move=> H.
-    have Hm0 : must0 kb1 = must0 kb2.
+    have Hm0 : kb1.(must0) = kb2.(must0).
     { apply testbit_ext => i. have := H i. rewrite /kb_testbit.
       by case_kb2_testbit kb1 kb2 i. }
-    have Hm1 : must1 kb1 = must1 kb2.
+    have Hm1 : kb1.(must1) = kb2.(must1).
     { apply testbit_ext => i. have := H i. rewrite /kb_testbit.
       by case_kb2_testbit kb1 kb2 i. }
     destruct kb1, kb2. simpl in *. by subst.
@@ -213,8 +213,8 @@ Qed.
 (** ** Per-bit equivalence with implication form *)
 
 Lemma kb_testbit_gamma_iff (kb : must0_must1) (v : Z) (i : nat) :
-  ((testbit (must0 kb) i = false -> testbit v i = false) /\
-   (testbit (must1 kb) i = true  -> testbit v i = true))
+  ((testbit kb.(must0) i = false -> testbit v i = false) /\
+   (testbit kb.(must1) i = true  -> testbit v i = true))
   <->
   testbit v i ∈ γ[qv_abs] (kb_testbit kb i).
 Proof.
@@ -226,8 +226,8 @@ Qed.
 Lemma kb_gamma_impl (kb : must0_must1) (v : Z) :
   v ∈ γ[kb_abs] kb <->
   forall i : nat,
-    (testbit (must0 kb) i = false -> testbit v i = false) /\
-    (testbit (must1 kb) i = true  -> testbit v i = true).
+    (testbit kb.(must0) i = false -> testbit v i = false) /\
+    (testbit kb.(must1) i = true  -> testbit v i = true).
 Proof.
   unfold_set.
   split; move=> H i; move: (H i); by apply kb_testbit_gamma_iff.
@@ -237,7 +237,7 @@ Qed.
 
 Lemma kb_gamma_must0 (kb : must0_must1) (v : Z) (i : nat) :
   v ∈ γ[kb_abs] kb ->
-  testbit (must0 kb) i = false ->
+  testbit kb.(must0) i = false ->
   testbit v i = false.
 Proof.
   rewrite kb_gamma_impl. move=> H Hm0. have [H0 _] := H i. by apply H0.
@@ -245,7 +245,7 @@ Qed.
 
 Lemma kb_gamma_must1 (kb : must0_must1) (v : Z) (i : nat) :
   v ∈ γ[kb_abs] kb ->
-  testbit (must1 kb) i = true ->
+  testbit kb.(must1) i = true ->
   testbit v i = true.
 Proof.
   rewrite kb_gamma_impl. move=> H Hm1. have [_ H1] := H i. by apply H1.
@@ -253,20 +253,20 @@ Qed.
 
 (** Absorption: v ∈ γ(kb) implies v AND must0 = v (v is "below" must0). *)
 Lemma kb_gamma_land_must0 (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_abs] kb -> Z.land v (must0 kb) = v.
+  v ∈ γ[kb_abs] kb -> Z.land v kb.(must0) = v.
 Proof.
   move=> Hv. apply Z_testbit_ext => i. rewrite testbit_land.
-  case Hm0: (testbit (must0 kb) i).
+  case Hm0: (testbit kb.(must0) i).
   - by rewrite Bool.andb_true_r.
   - rewrite Bool.andb_false_r. symmetry. by apply (kb_gamma_must0 kb v i).
 Qed.
 
 (** Absorption: v ∈ γ(kb) implies v OR must1 = v (v is "above" must1). *)
 Lemma kb_gamma_lor_must1 (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_abs] kb -> Z.lor v (must1 kb) = v.
+  v ∈ γ[kb_abs] kb -> Z.lor v kb.(must1) = v.
 Proof.
   move=> Hv. apply Z_testbit_ext => i. rewrite testbit_lor.
-  case Hm1: (testbit (must1 kb) i).
+  case Hm1: (testbit kb.(must1) i).
   - rewrite Bool.orb_true_r. symmetry. by apply (kb_gamma_must1 kb v i).
   - by rewrite Bool.orb_false_r.
 Qed.
@@ -433,10 +433,10 @@ Qed.
 (** Non-bottom means must1 ⊆_bw must0: if must1 bit is 1, must0 bit is 1. *)
 Lemma non_bottom_must1_must0 (kb : must0_must1) (i : nat) :
   kb_non_bottom kb ->
-  testbit (must1 kb) i = true -> testbit (must0 kb) i = true.
+  testbit kb.(must1) i = true -> testbit kb.(must0) i = true.
 Proof.
   move=> Hnb Hm1. move: (Hnb i). rewrite /kb_testbit Hm1.
-  by case: (testbit (must0 kb) i).
+  by case: (testbit kb.(must0) i).
 Qed.
 
 (** Contrapositive form of [non_bottom_must1_must0]: a non-bottom kb has
@@ -445,7 +445,7 @@ Qed.
     case in [case_kb2_testbit]. *)
 Lemma non_bottom_no_bad_pair (kb : must0_must1) (i : nat) :
   kb_non_bottom kb ->
-  ~ (testbit (must0 kb) i = false /\ testbit (must1 kb) i = true).
+  ~ (testbit kb.(must0) i = false /\ testbit kb.(must1) i = true).
 Proof.
   move=> Hnb [H0 H1]. by rewrite (non_bottom_must1_must0 _ _ Hnb H1) in H0.
 Qed.
@@ -454,14 +454,14 @@ Lemma kb_non_bottom_non_empty (kb : must0_must1) :
   kb_non_bottom kb <-> exists v, v ∈ γ[kb_abs] kb.
 Proof.
   split.
-  - (** non_bottom -> non_empty: we choose [must1 kb] as witness. *)
-    move=> Hnb. exists (must1 kb). rewrite kb_gamma_impl. move=> i. split.
+  - (** non_bottom -> non_empty: we choose [kb.(must1)] as witness. *)
+    move=> Hnb. exists kb.(must1). rewrite kb_gamma_impl. move=> i. split.
     + (** must0 bit = false -> must1 bit = false *)
       move=> Hm0.
       (** From non_bottom: kb_testbit kb i <> QBottom.
           With must0 bit = false, if must1 bit were true, we'd get QBottom. *)
       move: (Hnb i). rewrite /kb_testbit Hm0.
-      by case: (testbit (must1 kb) i).
+      by case: (testbit kb.(must1) i).
     + done.
   - (** non_empty -> non_bottom *)
     move=> [v Hv] i Hbot.
@@ -472,36 +472,36 @@ Qed.
 (** ** The two fields are members of the concretization. *)
 
 Lemma kb_must1_member (kb : must0_must1) :
-  kb_non_bottom kb -> must1 kb ∈ γ[kb_ad] kb.
+  kb_non_bottom kb -> kb.(must1) ∈ γ[kb_ad] kb.
 Proof.
   move=> Hnb. apply/kb_gammaE => i. move: (Hnb i). rewrite /kb_testbit.
-  by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i); unfold_set.
+  by case: (testbit kb.(must0) i); case: (testbit kb.(must1) i); unfold_set.
 Qed.
 
 Lemma kb_must0_member (kb : must0_must1) :
-  kb_non_bottom kb -> must0 kb ∈ γ[kb_ad] kb.
+  kb_non_bottom kb -> kb.(must0) ∈ γ[kb_ad] kb.
 Proof.
   move=> Hnb. apply/kb_gammaE => i. move: (Hnb i). rewrite /kb_testbit.
-  by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i); unfold_set.
+  by case: (testbit kb.(must0) i); case: (testbit kb.(must1) i); unfold_set.
 Qed.
 
 (** A member's [1] bits include [must1]'s and exclude [must0]'s [0] bits, which
     at equal sign is the numeric comparison. *)
 Lemma kb_lor_must1 (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> Z.lor v (must1 kb) = v.
+  v ∈ γ[kb_ad] kb -> Z.lor v kb.(must1) = v.
 Proof.
   move/kb_gammaE => Hv. apply: Z_testbit_ext => i.
   move: (Hv i). rewrite /kb_testbit testbit_lor.
-  by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i);
+  by case: (testbit kb.(must0) i); case: (testbit kb.(must1) i);
      case: (testbit v i); unfold_set.
 Qed.
 
 Lemma kb_land_must0 (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> Z.land v (must0 kb) = v.
+  v ∈ γ[kb_ad] kb -> Z.land v kb.(must0) = v.
 Proof.
   move/kb_gammaE => Hv. apply: Z_testbit_ext => i.
   move: (Hv i). rewrite /kb_testbit testbit_land.
-  by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i);
+  by case: (testbit kb.(must0) i); case: (testbit kb.(must1) i);
      case: (testbit v i); unfold_set.
 Qed.
 
@@ -515,7 +515,7 @@ Proof.
   rewrite /kb_non_bottom/kb_testbit in HNB.
   rewrite testbit_lxor.
   move: HNB.
-  case H0: (testbit (must0 kb) i); case H1: (testbit (must1 kb) i) => //=.
+  case H0: (testbit kb.(must0) i); case H1: (testbit kb.(must1) i) => //=.
 Qed.
   
 
@@ -586,10 +586,10 @@ Proof.
   rewrite /kb_non_bottomb. apply: (iffP (Z.eqb_spec _ _)).
   - move=> H i. have := f_equal (fun z => testbit z i) H.
     rewrite /= testbit_0 /kb_testbit /testbit Z.ldiff_spec.
-    by case: (Z.testbit (must0 kb) _); case: (Z.testbit (must1 kb) _).
+    by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _).
   - move=> Hnb. apply: Z_testbit_ext => i. rewrite testbit_0.
     move: (Hnb i). rewrite /kb_testbit /testbit Z.ldiff_spec.
-    by case: (Z.testbit (must0 kb) _); case: (Z.testbit (must1 kb) _).
+    by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _).
 Qed.
 
 Global Instance kb_bottom_test : BottomTest kb_ad.
@@ -609,20 +609,20 @@ Qed.
 (** γ as the conjunction of the two fields' constraints: [must0] bounds [z]'s
     [1] bits from above, [must1] from below. *)
 Lemma kb_gamma_fields (kb : must0_must1) :
-  γ[kb_ad] kb ⊆⊇ {[ z | Z.ldiff z (must0 kb) = 0 ]} ∩ {[ z | Z.ldiff (must1 kb) z = 0 ]}.
+  γ[kb_ad] kb ⊆⊇ {[ z | Z.ldiff z kb.(must0) = 0 ]} ∩ {[ z | Z.ldiff kb.(must1) z = 0 ]}.
 Proof.
   apply/propset_equiv_iff => z. split.
   - move=> H. have Hb := proj1 (kb_gamma_impl kb z) H.
     split; apply: Z.bits_inj' => n Hn; rewrite Z.bits_0 Z.ldiff_spec;
       have [H0 H1] := Hb (Z.to_nat n); move: H0 H1; rewrite /testbit Z2Nat.id //;
-      by case: (Z.testbit z _); case: (Z.testbit (must0 kb) _);
-         case: (Z.testbit (must1 kb) _) => //=; intuition.
+      by case: (Z.testbit z _); case: (Z.testbit kb.(must0) _);
+         case: (Z.testbit kb.(must1) _) => //=; intuition.
   - move=> [H0 H1]. apply/kb_gamma_impl => i.
     have := f_equal (fun w => Z.testbit w (Z.of_nat i)) H0.
     have := f_equal (fun w => Z.testbit w (Z.of_nat i)) H1.
     rewrite !Z.bits_0 !Z.ldiff_spec /testbit.
-    by case: (Z.testbit z _); case: (Z.testbit (must0 kb) _);
-       case: (Z.testbit (must1 kb) _).
+    by case: (Z.testbit z _); case: (Z.testbit kb.(must0) _);
+       case: (Z.testbit kb.(must1) _).
 Qed.
 
 Lemma kb_gammaP (kb : must0_must1) (z : Z) :
@@ -662,9 +662,9 @@ Proof.
       by rewrite /kb_testbit /kb_bottom /= testbit_0 testbit_m1.
     + have Hle : kb ⊑[kb_ad] kb_bottom.
       { apply: Hopt. move=> v /Hempty []. }
-      have Hbits i : testbit (must0 kb) i = false /\ testbit (must1 kb) i = true.
+      have Hbits i : testbit kb.(must0) i = false /\ testbit kb.(must1) i = true.
       { move: (Hle i). rewrite /kb_testbit /kb_bottom /= testbit_0 testbit_m1.
-        by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i). }
+        by case: (testbit kb.(must0) i); case: (testbit kb.(must1) i). }
       case: kb Hnb Hempty Hopt Hle Hbits => m0 m1 /= _ _ _ _ Hbits.
       rewrite /kb_bottom. f_equal; apply: Z_testbit_ext => i;
         [rewrite testbit_0 | rewrite testbit_m1]; apply (Hbits i).
@@ -772,8 +772,8 @@ Lemma kb_is_alpha_bit_witness {G : Prop} `{Stable G}
   ((exists v, v ∈ S /\ testbit v i = b) -> G) -> G.
 Proof.
   move=> Halpha Hb HG. apply: stable => Hno.
-  pose kb' := {| must0 := setbit_to (must0 kb) i (negb b);
-                 must1 := setbit_to (must1 kb) i (negb b) |}.
+  pose kb' := {| must0 := setbit_to kb.(must0) i (negb b);
+                 must1 := setbit_to kb.(must1) i (negb b) |}.
   have Hti : kb_testbit kb' i = if b then QFalse else QTrue.
     by rewrite /kb_testbit /kb' /= !testbit_over_setbit_same; destruct b.
   have Htj : forall j, i <> j -> kb_testbit kb' j = kb_testbit kb j.
@@ -803,32 +803,32 @@ Qed.
     γ is scanned and the bound is legal against the mask by construction. *)
 
 Lemma kb_must1_least (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> 0 <= v -> must1 kb <= v.
+  v ∈ γ[kb_ad] kb -> 0 <= v -> kb.(must1) <= v.
 Proof.
-  move=> Hv Hnn. case: (Z.leb_spec 0 (must1 kb)) => Hm; last lia.
-  have E : Z.land v (must1 kb) = must1 kb.
+  move=> Hv Hnn. case: (Z.leb_spec 0 kb.(must1)) => Hm; last lia.
+  have E : Z.land v kb.(must1) = kb.(must1).
   { move: Hv => /kb_gammaE Hv. apply: Z_testbit_ext => i.
     move: (Hv i). rewrite /kb_testbit testbit_land.
-    by case: (testbit (must0 kb) i); case: (testbit (must1 kb) i);
+    by case: (testbit kb.(must0) i); case: (testbit kb.(must1) i);
        case: (testbit v i); unfold_set. }
-  have := land_le_nonneg v (must1 kb) Hnn. by rewrite E.
+  have := land_le_nonneg v kb.(must1) Hnn. by rewrite E.
 Qed.
 
 (** The negative side, by [Z.lnot]: complementing swaps the two fields and
     turns "greatest below zero" into "least at or above it". *)
 Lemma kb_must0_greatest (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> v < 0 -> v <= must0 kb.
+  v ∈ γ[kb_ad] kb -> v < 0 -> v <= kb.(must0).
 Proof.
-  move=> Hv Hneg. case: (Z.ltb_spec (must0 kb) 0) => Hm; last lia.
-  have E : Z.land (Z.lnot v) (Z.lnot (must0 kb)) = Z.lnot (must0 kb).
+  move=> Hv Hneg. case: (Z.ltb_spec kb.(must0) 0) => Hm; last lia.
+  have E : Z.land (Z.lnot v) (Z.lnot kb.(must0)) = Z.lnot kb.(must0).
   { move: Hv => /kb_gammaE Hv. apply: Z_testbit_ext => i.
     move: (Hv i). rewrite /kb_testbit /testbit !Z.land_spec !Z.lnot_spec;
       try lia.
-    by case: (Z.testbit (must0 kb) _); case: (Z.testbit (must1 kb) _);
+    by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _);
        case: (Z.testbit v _); unfold_set. }
   have Halt : forall z : Z, Z.lnot z = - z - 1 by move=> z; rewrite /Z.lnot; lia.
   have Hn : 0 <= Z.lnot v by rewrite Halt; lia.
-  have := land_le_nonneg (Z.lnot v) (Z.lnot (must0 kb)) Hn.
+  have := land_le_nonneg (Z.lnot v) (Z.lnot kb.(must0)) Hn.
   rewrite E !Halt. lia.
 Qed.
 
@@ -838,17 +838,17 @@ Qed.
     has — it holds a member and wants to know the cut point is on the right
     side of zero. *)
 Lemma kb_must0_neg (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> v < 0 -> must0 kb < 0.
+  v ∈ γ[kb_ad] kb -> v < 0 -> kb.(must0) < 0.
 Proof.
   move=> Hv Hneg. have E := kb_land_must0 kb v Hv.
-  by have /Z.land_neg [_ ?] : Z.land v (must0 kb) < 0 by rewrite E.
+  by have /Z.land_neg [_ ?] : Z.land v kb.(must0) < 0 by rewrite E.
 Qed.
 
 Lemma kb_must1_nonneg (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> 0 <= v -> 0 <= must1 kb.
+  v ∈ γ[kb_ad] kb -> 0 <= v -> 0 <= kb.(must1).
 Proof.
   move=> Hv Hnn. have E := kb_lor_must1 kb v Hv.
-  case: (Z.leb_spec 0 (must1 kb)) => // Hm.
-  have : Z.lor v (must1 kb) < 0 by apply/Z.lor_neg; right.
+  case: (Z.leb_spec 0 kb.(must1)) => // Hm.
+  have : Z.lor v kb.(must1) < 0 by apply/Z.lor_neg; right.
   rewrite E. lia.
 Qed.

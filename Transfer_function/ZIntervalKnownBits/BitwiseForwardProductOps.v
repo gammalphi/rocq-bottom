@@ -34,8 +34,8 @@ Open Scope Z_scope.
     [zikb_bitop_dp_is_alpha] needs no side condition about it. *)
 Definition fwin_of_zikb (l2 h2 : Z) (kb2 : must0_must1)
                         (l1 h1 : Z) (kb1 : must0_must1) : FWin :=
-  {| fw_lo2 := l2; fw_hi2 := h2; fw_may2 := must0 kb2; fw_mst2 := must1 kb2;
-     fw_lo1 := l1; fw_hi1 := h1; fw_may1 := must0 kb1; fw_mst1 := must1 kb1 |}.
+  {| fw_lo2 := l2; fw_hi2 := h2; fw_may2 := kb2.(must0); fw_mst2 := kb2.(must1);
+     fw_lo1 := l1; fw_hi1 := h1; fw_may1 := kb1.(must0); fw_mst1 := kb1.(must1) |}.
 
 (** [BitwiseOps.bitw_exp]'s choice, one bit for the sign and one for the
     quadrant encoding — [BitopDpOps.zic_dp_width]'s formula, restated rather

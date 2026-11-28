@@ -168,8 +168,8 @@ Definition nb_kb_lxor : nb_must0_must1 -> nb_must0_must1 -> nb_must0_must1 :=
 
 (** *** Exactness *)
 
-(** For lor: witnesses are [v2 = Z.land v (must0 a2)],
-    [v1 = Z.land v (must0 a1)]. *)
+(** For lor: witnesses are [v2 = Z.land v a2.(must0)],
+    [v1 = Z.land v a1.(must0)]. *)
 (** Helper: convert gamma of non-bottom lift result to raw kb gamma. *)
 Lemma gamma_nbkb_lor a2 Hnb2 a1 Hnb1 v :
   v ∈ γ[nbkb] (nb_kb_lor (exist _ a2 Hnb2) (exist _ a1 Hnb1)) <->
@@ -195,8 +195,8 @@ Proof.
   move=> [a2 Hnb2] [a1 Hnb1].
   rewrite /ExactlyRepresents. to_set. split.
   - apply (kb_bitwise_underapprox Z.lor kb_lor
-      (fun v a2 _ => Z.land v (must0 a2))
-      (fun v _ a1 => Z.land v (must0 a1))).
+      (fun v a2 _ => Z.land v a2.(must0))
+      (fun v _ a1 => Z.land v a1.(must0))).
     + move=> v a2' a1' i Hv Hnb2' Hnb1'. rewrite testbit_land.
       move: (Hv i) (Hnb2' i) (Hnb1' i). rewrite /kb_testbit /kb_lor /=
         !testbit_lor.
@@ -221,8 +221,8 @@ Proof.
   move=> [a2 Hnb2] [a1 Hnb1].
   rewrite /ExactlyRepresents. to_set. split.
   - apply (kb_bitwise_underapprox Z.land kb_land
-      (fun v a2 _ => Z.lor v (must1 a2))
-      (fun v _ a1 => Z.lor v (must1 a1))).
+      (fun v a2 _ => Z.lor v a2.(must1))
+      (fun v _ a1 => Z.lor v a1.(must1))).
     + move=> v a2' a1' i Hv Hnb2' Hnb1'. rewrite testbit_lor.
       move: (Hv i) (Hnb2' i) (Hnb1' i). rewrite /kb_testbit /kb_land /=
         !testbit_land.
@@ -240,7 +240,7 @@ Qed.
 
 (** For lxor: witnesses use a mux construction. Where a2 is known,
     [v2] takes the forced value; where a2 is unknown (QTop),
-    [v2 = xor(v, must1 a1)] to make [v1] take a1's forced value. *)
+    [v2 = xor(v, a1.(must1))] to make [v1] take a1's forced value. *)
 Lemma kb_lxor_exact :
   binary_exact nbkb nbkb nbkb nb_kb_lxor
     (collecting_binary_forward Z.lxor).
@@ -248,9 +248,9 @@ Proof.
   move=> [a2 Hnb2] [a1 Hnb1].
   rewrite /ExactlyRepresents. to_set. split.
   - set mk_v2 := fun v a2 a1 =>
-      let unk2 := Z.lxor (must0 a2) (must1 a2) in
-      Z.lor (Z.land (must1 a2) (Z.lnot unk2))
-            (Z.land (Z.lxor v (must1 a1)) unk2).
+      let unk2 := Z.lxor a2.(must0) a2.(must1) in
+      Z.lor (Z.land a2.(must1) (Z.lnot unk2))
+            (Z.land (Z.lxor v a1.(must1)) unk2).
     apply (kb_bitwise_underapprox Z.lxor kb_lxor
       mk_v2 (fun v a2' a1' => Z.lxor v (mk_v2 v a2' a1'))).
     + move=> v a2' a1' i Hv Hnb2' Hnb1'.

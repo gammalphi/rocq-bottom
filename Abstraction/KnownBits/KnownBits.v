@@ -22,7 +22,7 @@ Definition setbit_to (v : Z) (i : nat) (b : bool) : Z :=
   else Z.clearbit v (Z.of_nat i).
 
 Definition kb_testbit (kb : must0_must1) (i : nat) : quadrivalent :=
-  match testbit (must0 kb) i, testbit (must1 kb) i with
+  match testbit kb.(must0) i, testbit kb.(must1) i with
   | false, false => QFalse
   | true,  true  => QTrue
   | false, true  => QBottom
@@ -33,11 +33,11 @@ Definition kb_top : must0_must1 := {| must0 := -1; must1 := 0 |}.
 Definition kb_bottom : must0_must1 := {| must0 := 0; must1 := -1 |}.
 
 Definition kb_eqb (kb1 kb2 : must0_must1) : bool :=
-  (must0 kb1 =? must0 kb2) && (must1 kb1 =? must1 kb2).
+  (kb1.(must0) =? kb2.(must0)) && (kb1.(must1) =? kb2.(must1)).
 
 (** No bit is contradictory ([must1] set, [must0] clear). *)
 Definition kb_non_bottomb (kb : must0_must1) : bool :=
-  Z.ldiff (must1 kb) (must0 kb) =? 0.
+  Z.ldiff kb.(must1) kb.(must0) =? 0.
 
 (** The γ-empty elements are not all equivalent: the order is bitwise, so
     [kb_bottom], with every bit contradictory, is below the others and is
@@ -51,12 +51,12 @@ Definition kb_maximally_reducedb (kb : must0_must1) : bool :=
 Definition singleton (k : Z) : must0_must1 := {| must0 := k; must1 := k |}.
 
 Definition join (kb1 kb2 : must0_must1) : must0_must1 :=
-  {| must0 := Z.lor (must0 kb1) (must0 kb2);
-     must1 := Z.land (must1 kb1) (must1 kb2) |}.
+  {| must0 := Z.lor kb1.(must0) kb2.(must0);
+     must1 := Z.land kb1.(must1) kb2.(must1) |}.
 
 Definition kb_meet (kb1 kb2 : must0_must1) : must0_must1 :=
-  {| must0 := Z.land (must0 kb1) (must0 kb2);
-     must1 := Z.lor (must1 kb1) (must1 kb2) |}.
+  {| must0 := Z.land kb1.(must0) kb2.(must0);
+     must1 := Z.lor kb1.(must1) kb2.(must1) |}.
 
 (** Membership, one field at a time: [z]'s [1] bits are allowed by [must0],
     and [must1]'s are among [z]'s. *)
@@ -64,7 +64,7 @@ Definition must0_gammab (m0 z : Z) : bool := Z.ldiff z m0 =? 0.
 Definition must1_gammab (m1 z : Z) : bool := Z.ldiff m1 z =? 0.
 
 Definition kb_gammab (kb : must0_must1) (z : Z) : bool :=
-  must0_gammab (must0 kb) z && must1_gammab (must1 kb) z.
+  must0_gammab kb.(must0) z && must1_gammab kb.(must1) z.
 
 Definition kb_non_bottom (kb : must0_must1) : Prop :=
   forall i : nat, kb_testbit kb i <> QBottom.
@@ -72,6 +72,6 @@ Definition kb_non_bottom (kb : must0_must1) : Prop :=
 (** When the argument is non-bottom, then we can now the unknown bits
     by a xor of both arguments.  *)
 Definition unknown_bits (kb : must0_must1) : Z :=
-  Z.lxor (must0 kb) (must1 kb).
+  Z.lxor kb.(must0) kb.(must1).
 
 Definition nb_must0_must1 : Type := { kb : must0_must1 | kb_non_bottom kb }.

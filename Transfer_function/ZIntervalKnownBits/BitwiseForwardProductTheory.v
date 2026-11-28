@@ -54,17 +54,17 @@ Open Scope Z_scope.
     [UnsignedBitwiseForwardOps.FWin] records the convention; this is the equation that
     makes it a theorem rather than a convention. *)
 Lemma digit_ok_gammaE (kb : must0_must1) (c : Z) (k : nat) :
-  digit_ok (testbit_nat (must0 kb) k) (testbit_nat (must1 kb) k)
+  digit_ok (testbit_nat kb.(must0) k) (testbit_nat kb.(must1) k)
            (testbit_nat c k) = true
   <-> testbit c k ∈ γ[qv_abs] (kb_testbit kb k).
 Proof.
   rewrite /digit_ok /kb_testbit /testbit_nat /testbit.
-  by case: (Z.testbit (must0 kb) _); case: (Z.testbit (must1 kb) _);
+  by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _);
      case: (Z.testbit c _); unfold_set.
 Qed.
 
 Lemma kb_val_of_gamma (W : nat) (kb : must0_must1) (c : Z) :
-  c ∈ γ[kb_ad] kb -> kb_val W (must0 kb) (must1 kb) c.
+  c ∈ γ[kb_ad] kb -> kb_val W kb.(must0) kb.(must1) c.
 Proof.
   move/kb_gammaE => Hc k _. apply/digit_ok_gammaE. exact: Hc.
 Qed.
@@ -92,7 +92,7 @@ Qed.
 Lemma zikb_window_gamma (W : nat) (lo hi : Z) (kb : must0_must1) :
   lo ∈ γ[kb_ad] kb -> hi ∈ γ[kb_ad] kb ->
   - pow2_nat (W - 1) <= lo -> hi < pow2_nat (W - 1) ->
-  {[ c | lo <= c <= hi /\ kb_val W (must0 kb) (must1 kb) c ]}
+  {[ c | lo <= c <= hi /\ kb_val W kb.(must0) kb.(must1) c ]}
   ⊆⊇ γ[rawzikb] ((WithTop.NotTop lo, WithTop.NotTop hi), kb).
 Proof.
   move=> Hlm Hhm Hlf Hhf. apply propset_equiv_iff => c. split; last first.

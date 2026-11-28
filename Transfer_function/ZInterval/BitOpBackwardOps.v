@@ -90,7 +90,7 @@ Definition signed_table (op : bool -> bool -> bool) (nbits : nat)
    [w_may*] are the bits that MAY be one and [w_mst*] the bits that MUST be
    one. These are exactly the two fields of the known-bits carrier in
    [Abstraction/KnownBits/KnownBits.v], read as *position masks*:
-   [w_may = must0 kb] and [w_mst = must1 kb]. The all-unknown mask is
+   [w_may = kb.(must0)] and [w_mst = kb.(must1)]. The all-unknown mask is
    [w_may = -1], [w_mst = 0] ([kb_top]).
 
    [must0] carries two readings and the field name is the *value* one — the

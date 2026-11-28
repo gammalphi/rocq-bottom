@@ -148,7 +148,7 @@ Open Scope Z_scope.
 
     Masks follow [BitOpBackwardOps.BitWin]'s convention — the two fields of
     [Abstraction/KnownBits/KnownBits.v]'s carrier read as _position masks_:
-    [f_may = must0 kb], [f_mst = must1 kb], all-unknown being [f_may = -1],
+    [f_may = kb.(must0)], [f_mst = kb.(must1)], all-unknown being [f_may = -1],
     [f_mst = 0] ([kb_top]). No complement is taken: [f_may] is [must0]'s word
     unchanged, only renamed, because the field carries two readings — "may be
     1" as a position mask, which is what a digit filter wants, and the value

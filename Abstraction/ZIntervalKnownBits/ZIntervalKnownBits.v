@@ -47,12 +47,12 @@ Definition top : t := (ZInterval.itv_top, KnownBits.kb_top).
     best known-bit bound is not needed when snapping around 0. *)
 Definition zikb_snap_strictly_negative (l h : Z) (kb : must0_must1)
   : WithBottom.with_bottom Z :=
-  if must0 kb <? 0 then Split.snap_strictly_negative l h (must0 kb)
+  if kb.(must0) <? 0 then Split.snap_strictly_negative l h kb.(must0)
   else WithBottom.Bot.
 
 Definition zikb_snap_positive_or_zero (l h : Z) (kb : must0_must1)
   : WithBottom.with_bottom Z :=
-  if 0 <=? must1 kb then Split.snap_positive_or_zero l h (must1 kb)
+  if 0 <=? kb.(must1) then Split.snap_positive_or_zero l h kb.(must1)
   else WithBottom.Bot.
 
 Definition zikb_split (l h : Z) (kb : must0_must1) : sign_split (Z * Z) (Z * Z) :=
@@ -93,7 +93,7 @@ Definition kb_of_itv (i : interval) : must0_must1 :=
     field: [z] has a [1] where [must0] has a [0], or a [0] where [must1] has a
     [1]. Zero exactly on members. *)
 Definition kb_violations (kb : must0_must1) (z : Z) : Z :=
-  Z.lor (Z.ldiff z (must0 kb)) (Z.ldiff (must1 kb) z).
+  Z.lor (Z.ldiff z kb.(must0)) (Z.ldiff kb.(must1) z).
 
 (** * Snapping a bound to the mask: the kb → itv half of the reduction. *)
 
@@ -103,14 +103,14 @@ Definition kb_violations (kb : must0_must1) (z : Z) : Z :=
     [1]s below [p]. *)
 Definition kb_raise_at (kb : must0_must1) (l : Z) (p : nat) : Z :=
   Z.lor (Z.ldiff l (ones_nat p))
-        (Z.lor (pow2_nat p) (Z.land (must1 kb) (ones_nat p))).
+        (Z.lor (pow2_nat p) (Z.land kb.(must1) (ones_nat p))).
 
 (** The answer when no member at or above [l] has [l]'s sign. If [l] is
     negative, the members above it are the non-negative ones. They exist iff
     [0 <= must1], i.e. the mask does not force the sign bit to [1], and then
     the least is [must1] itself ([kb_must1_least]). Otherwise there is none. *)
 Definition kb_snap_escape (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z :=
-  if ((l <? 0) && (0 <=? must1 kb))%bool then WithBottom.NotBot (must1 kb)
+  if ((l <? 0) && (0 <=? kb.(must1)))%bool then WithBottom.NotBot kb.(must1)
   else WithBottom.Bot.
 
 (** [kb_snap_up kb l] is the least member of [γ kb] at or above [l], or [Bot]
@@ -137,7 +137,7 @@ Definition kb_snap_up (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z :=
   match Z_lt_le_dec 0 viol with
   | right _ => if viol =? 0 then WithBottom.NotBot l else kb_snap_escape kb l
   | left Hv =>
-      let cand := Z.ldiff (Z.ldiff (must0 kb) l)
+      let cand := Z.ldiff (Z.ldiff kb.(must0) l)
                           (ones_nat (log2_nat_positive viol Hv)) in
       match Z.eq_dec cand 0 with
       | left _ => kb_snap_escape kb l
@@ -149,7 +149,7 @@ Definition kb_snap_up (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z :=
     complemented and swapped, so the greatest member at or below [h] is the
     conjugate of [kb_snap_up]. *)
 Definition kb_lnot (kb : must0_must1) : must0_must1 :=
-  {| must0 := Z.lnot (must1 kb); must1 := Z.lnot (must0 kb) |}.
+  {| must0 := Z.lnot kb.(must1); must1 := Z.lnot kb.(must0) |}.
 
 Definition kb_snap_down (kb : must0_must1) (h : Z) : WithBottom.with_bottom Z :=
   match kb_snap_up (kb_lnot kb) (Z.lnot h) with

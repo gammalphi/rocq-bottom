@@ -168,25 +168,25 @@ Qed.
     We reconstruct must0 = R.v ∨ R.m so the result is well-formed
     (non-bottom by construction). *)
 
-(** Decomposition: any [p] in [γ kb] splits as [must1 kb + δ], where
+(** Decomposition: any [p] in [γ kb] splits as [kb.(must1) + δ], where
     [δ = Z.land p (unknown_bits kb)] has bits only at uncertain positions
-    and is bitwise disjoint from [must1 kb]. *)
+    and is bitwise disjoint from [kb.(must1)]. *)
 Lemma kb_decomposition (kb : must0_must1) (p : Z) :
   kb_non_bottom kb -> p ∈ γ[kb_abs] kb ->
-  Z.land (must1 kb) (Z.land p (unknown_bits kb)) = 0 /\
-  (must1 kb + Z.land p (unknown_bits kb))%Z = p.
+  Z.land kb.(must1) (Z.land p (unknown_bits kb)) = 0 /\
+  (kb.(must1) + Z.land p (unknown_bits kb))%Z = p.
 Proof.
   move=> Hnb Hp.
-  have Hnb' : forall i, ~ (testbit (must0 kb) i = false /\ testbit (must1 kb) i = true).
+  have Hnb' : forall i, ~ (testbit kb.(must0) i = false /\ testbit kb.(must1) i = true).
   { move=> i [Hm0 Hm1]. apply (Hnb i). rewrite /kb_testbit. by rewrite Hm0 Hm1. }
   have Hbits : forall i,
-    testbit (must1 kb) i && testbit (Z.land p (unknown_bits kb)) i = false /\
-    (testbit (must1 kb) i || testbit (Z.land p (unknown_bits kb)) i) = testbit p i.
+    testbit kb.(must1) i && testbit (Z.land p (unknown_bits kb)) i = false /\
+    (testbit kb.(must1) i || testbit (Z.land p (unknown_bits kb)) i) = testbit p i.
   { move=> i.
     rewrite testbit_land /unknown_bits testbit_lxor.
     rewrite kb_gamma_impl in Hp. have [Hi0 Hi1] := Hp i.
     have Hnbi := Hnb' i.
-    case Hm0: (testbit (must0 kb) i); case Hm1: (testbit (must1 kb) i);
+    case Hm0: (testbit kb.(must0) i); case Hm1: (testbit kb.(must1) i);
       case Hpb: (testbit p i) => //=;
       first by have := Hi1 Hm1; rewrite Hpb.
     - by exfalso; apply Hnbi.
@@ -195,13 +195,13 @@ Proof.
   split.
   - apply Z_testbit_ext => i. rewrite testbit_land testbit_0.
     by have [H _] := Hbits i.
-  - have Hand : Z.land (must1 kb) (Z.land p (unknown_bits kb)) = 0.
+  - have Hand : Z.land kb.(must1) (Z.land p (unknown_bits kb)) = 0.
     { apply Z_testbit_ext => i. rewrite testbit_land testbit_0.
       by have [H _] := Hbits i. }
-    have Hor : Z.lor (must1 kb) (Z.land p (unknown_bits kb)) = p.
+    have Hor : Z.lor kb.(must1) (Z.land p (unknown_bits kb)) = p.
     { apply Z_testbit_ext => i. rewrite testbit_lor.
       by have [_ H] := Hbits i. }
-    have := Z.add_lor_land (must1 kb) (Z.land p (unknown_bits kb)).
+    have := Z.add_lor_land kb.(must1) (Z.land p (unknown_bits kb)).
     by rewrite Hor Hand; lia.
 Qed.
 
@@ -490,8 +490,8 @@ Qed.
 Definition carry_seq (p q : Z) : Z := Z.lxor (Z.lxor (p + q) p) q.
 
 Definition kb_carry (kb1 kb2 : must0_must1) : must0_must1 :=
-  {| must1 := carry_seq (must1 kb1) (must1 kb2);
-     must0 := carry_seq (must0 kb1) (must0 kb2) |}.
+  {| must1 := carry_seq kb1.(must1) kb2.(must1);
+     must0 := carry_seq kb1.(must0) kb2.(must0) |}.
 
 (** Carry recurrence at the Z level. *)
 Lemma testbit_carry_seq_0 (x y : Z) : testbit (carry_seq x y) 0%nat = false.
@@ -547,8 +547,8 @@ Proof.
       := in_gamma_not_bottom _ _ (abs_carry_sound kb1 kb2 p q Hp Hq i c Hc0 Hrec).
     move: CNB. rewrite -IH /kb_testbit /kb_carry /=.
     case_kb2_testbit kb1 kb2 i;
-    case_testbits i (carry_seq (must0 kb1) (must0 kb2))
-                    (carry_seq (must1 kb1) (must1 kb2)) => //=;
+    case_testbits i (carry_seq kb1.(must0) kb2.(must0))
+                    (carry_seq kb1.(must1) kb2.(must1)) => //=;
     try discriminate; try tauto; reflexivity.
 Qed.
 
@@ -937,18 +937,18 @@ Qed.
     which a carry-bit XOR invariant follows; this lets us eliminate the
     internal carry chains of [kb_add] from the bit-level expression. *)
 
-(** [must0 kb = must1 kb + unknown_bits kb] for non-bottom [kb] (the two
+(** [kb.(must0) = kb.(must1) + unknown_bits kb] for non-bottom [kb] (the two
     have disjoint bit patterns and union back to [must0]). *)
 Lemma kb_must0_decomp (kb : must0_must1) :
-  kb_non_bottom kb -> must0 kb = (must1 kb + unknown_bits kb)%Z.
+  kb_non_bottom kb -> kb.(must0) = (kb.(must1) + unknown_bits kb)%Z.
 Proof.
   move=> Hnb.
-  have Hland : Z.land (must1 kb) (unknown_bits kb) = 0%Z.
+  have Hland : Z.land kb.(must1) (unknown_bits kb) = 0%Z.
   { apply Z_testbit_ext => i.
     rewrite testbit_land /unknown_bits testbit_lxor testbit_0.
     move: (Hnb i). rewrite /kb_testbit.
     by case_kb_testbit kb i. }
-  have := Z.add_lor_land (must1 kb) (unknown_bits kb).
+  have := Z.add_lor_land kb.(must1) (unknown_bits kb).
   rewrite Hland Z.add_0_r => Hsum. rewrite -Hsum.
   apply Z_testbit_ext => i.
   rewrite testbit_lor /unknown_bits testbit_lxor.
@@ -956,20 +956,20 @@ Proof.
   by case_kb_testbit kb i.
 Qed.
 
-(** Sigma decomposition: [sv + sm = must0 kb1 + must0 kb2].
+(** Sigma decomposition: [sv + sm = kb1.(must0) + kb2.(must0)].
     Paper: the σ identity behind Lemma 5 — [Σ = sv + sm] coincides
     with the value-mask sum at the [must0] endpoint of γ. *)
 Lemma kb_add_sigma_eq (kb1 kb2 : must0_must1) :
   kb_non_bottom kb1 -> kb_non_bottom kb2 ->
-  (must1 kb1 + must1 kb2 + (unknown_bits kb1 + unknown_bits kb2))%Z
-  = (must0 kb1 + must0 kb2)%Z.
+  (kb1.(must1) + kb2.(must1) + (unknown_bits kb1 + unknown_bits kb2))%Z
+  = (kb1.(must0) + kb2.(must0))%Z.
 Proof.
   move=> Hnb1 Hnb2.
   rewrite (kb_must0_decomp kb1 Hnb1) (kb_must0_decomp kb2 Hnb2). lia.
 Qed.
 
 (** Carry-XOR invariant. The two ways of writing the sum [sigma]
-    (as [sv + sm] or as [must0 kb1 + must0 kb2]) yield the same bit
+    (as [sv + sm] or as [kb1.(must0) + kb2.(must0)]) yield the same bit
     at every position, which after the full-adder identity collapses
     to a XOR relation among the four carry chains.
     Paper: Lemma 5 (Equivalence of mask expressions) — shows
@@ -978,31 +978,31 @@ Qed.
 Lemma kb_add_carry_xor_invariant (kb1 kb2 : must0_must1) (i : nat) :
   kb_non_bottom kb1 -> kb_non_bottom kb2 ->
   xorb (testbit (carry_seq (unknown_bits kb1) (unknown_bits kb2)) i)
-       (testbit (carry_seq (must1 kb1 + must1 kb2)
+       (testbit (carry_seq (kb1.(must1) + kb2.(must1))
                            (unknown_bits kb1 + unknown_bits kb2)) i)
-  = xorb (testbit (carry_seq (must0 kb1) (must0 kb2)) i)
-         (testbit (carry_seq (must1 kb1) (must1 kb2)) i).
+  = xorb (testbit (carry_seq kb1.(must0) kb2.(must0)) i)
+         (testbit (carry_seq kb1.(must1) kb2.(must1)) i).
 Proof.
   move=> Hnb1 Hnb2.
-  set sv := (must1 kb1 + must1 kb2)%Z.
+  set sv := (kb1.(must1) + kb2.(must1))%Z.
   set sm := (unknown_bits kb1 + unknown_bits kb2)%Z.
-  have Hsig : (sv + sm)%Z = (must0 kb1 + must0 kb2)%Z by exact: kb_add_sigma_eq.
-  have Hsv := testbit_add_xor_carry (must1 kb1) (must1 kb2) i.
+  have Hsig : (sv + sm)%Z = (kb1.(must0) + kb2.(must0))%Z by exact: kb_add_sigma_eq.
+  have Hsv := testbit_add_xor_carry kb1.(must1) kb2.(must1) i.
   have Hsm := testbit_add_xor_carry (unknown_bits kb1) (unknown_bits kb2) i.
   have Hsig_sv_sm := testbit_add_xor_carry sv sm i.
-  have Hsig_m0 := testbit_add_xor_carry (must0 kb1) (must0 kb2) i.
+  have Hsig_m0 := testbit_add_xor_carry kb1.(must0) kb2.(must0) i.
   have Hu1 : testbit (unknown_bits kb1) i =
-             xorb (testbit (must0 kb1) i) (testbit (must1 kb1) i)
+             xorb (testbit kb1.(must0) i) (testbit kb1.(must1) i)
     by rewrite /unknown_bits testbit_lxor.
   have Hu2 : testbit (unknown_bits kb2) i =
-             xorb (testbit (must0 kb2) i) (testbit (must1 kb2) i)
+             xorb (testbit kb2.(must0) i) (testbit kb2.(must1) i)
     by rewrite /unknown_bits testbit_lxor.
-  have Heq : testbit (sv + sm) i = testbit (must0 kb1 + must0 kb2) i
+  have Heq : testbit (sv + sm) i = testbit (kb1.(must0) + kb2.(must0)) i
     by rewrite Hsig.
   move: Heq. rewrite Hsig_sv_sm Hsig_m0 Hsv Hsm Hu1 Hu2.
   by case_kb2_testbit kb1 kb2 i;
-     case_testbits i (carry_seq (must0 kb1) (must0 kb2))
-                     (carry_seq (must1 kb1) (must1 kb2))
+     case_testbits i (carry_seq kb1.(must0) kb2.(must0))
+                     (carry_seq kb1.(must1) kb2.(must1))
                      (carry_seq (unknown_bits kb1) (unknown_bits kb2))
                      (carry_seq sv sm).
 Qed.
@@ -1020,14 +1020,14 @@ Proof.
   have := kb_testbit_kb_carry kb1 kb2 i Hnb1 Hnb2.
   rewrite /abs_carry => <-.
   rewrite /kb_testbit /kb_add /kb_carry /=.
-  set m0_1 := testbit (must0 kb1) i.
-  set m1_1 := testbit (must1 kb1) i.
-  set m0_2 := testbit (must0 kb2) i.
-  set m1_2 := testbit (must1 kb2) i.
-  set k0 := testbit (carry_seq (must0 kb1) (must0 kb2)) i.
-  set k1 := testbit (carry_seq (must1 kb1) (must1 kb2)) i.
+  set m0_1 := testbit kb1.(must0) i.
+  set m1_1 := testbit kb1.(must1) i.
+  set m0_2 := testbit kb2.(must0) i.
+  set m1_2 := testbit kb2.(must1) i.
+  set k0 := testbit (carry_seq kb1.(must0) kb2.(must0)) i.
+  set k1 := testbit (carry_seq kb1.(must1) kb2.(must1)) i.
   set alpha := testbit (carry_seq (unknown_bits kb1) (unknown_bits kb2)) i.
-  set beta := testbit (carry_seq (must1 kb1 + must1 kb2)
+  set beta := testbit (carry_seq (kb1.(must1) + kb2.(must1))
                                  (unknown_bits kb1 + unknown_bits kb2)) i.
   have Hu1 : testbit (unknown_bits kb1) i = xorb m0_1 m1_1
     by rewrite /unknown_bits testbit_lxor.
@@ -1050,10 +1050,10 @@ Proof.
   apply /qv_eqbP.
   move: HNB1 HNB2 HNBc Hinv.
   case_kb2_testbit kb1 kb2 i;
-  case_testbits i (carry_seq (must0 kb1) (must0 kb2))
-                  (carry_seq (must1 kb1) (must1 kb2))
+  case_testbits i (carry_seq kb1.(must0) kb2.(must0))
+                  (carry_seq kb1.(must1) kb2.(must1))
                   (carry_seq (unknown_bits kb1) (unknown_bits kb2))
-                  (carry_seq (must1 kb1 + must1 kb2)
+                  (carry_seq (kb1.(must1) + kb2.(must1))
                              (unknown_bits kb1 + unknown_bits kb2)) => //=;
   try discriminate; try tauto; reflexivity.
 Qed.
@@ -1143,8 +1143,8 @@ Proof. done. Qed.
     borrow-of-(must0 kb1 - must0 kb2). *)
 
 Definition kb_borrow (kb1 kb2 : must0_must1) : must0_must1 :=
-  {| must1 := borrow_seq (must0 kb1) (must1 kb2);
-     must0 := borrow_seq (must1 kb1) (must0 kb2) |}.
+  {| must1 := borrow_seq kb1.(must0) kb2.(must1);
+     must0 := borrow_seq kb1.(must1) kb2.(must0) |}.
 
 (** Per-bit equivalence between the Z-level [kb_borrow] and the recursive
     [abs_borrow]. *)
@@ -1171,8 +1171,8 @@ Proof.
           sub_step_sound Hinit kb1 kb2 p q Hp Hq b Hb0 Hbrec i).
     move: BNB. rewrite -IH /kb_testbit /kb_borrow /=.
     case_kb2_testbit kb1 kb2 i;
-    case_testbits i (borrow_seq (must1 kb1) (must0 kb2))
-                    (borrow_seq (must0 kb1) (must1 kb2)) => //=;
+    case_testbits i (borrow_seq kb1.(must1) kb2.(must0))
+                    (borrow_seq kb1.(must0) kb2.(must1)) => //=;
     try discriminate; try tauto; reflexivity.
 Qed.
 
@@ -1193,53 +1193,53 @@ Proof.
 Qed.
 
 (** Sigma decomposition for subtraction:
-    [dv + dm = must0 kb1 - must1 kb2].
+    [dv + dm = kb1.(must0) - kb2.(must1)].
     Paper: σ identity behind the sub-version of Lemma 5 — [Σ = dv + dm]
     coincides with the [must0 − must1] endpoint pairing. *)
 Lemma kb_sub_sigma_eq (kb1 kb2 : must0_must1) :
   kb_non_bottom kb1 -> kb_non_bottom kb2 ->
-  (must1 kb1 - must0 kb2 + (unknown_bits kb1 + unknown_bits kb2))%Z
-  = (must0 kb1 - must1 kb2)%Z.
+  (kb1.(must1) - kb2.(must0) + (unknown_bits kb1 + unknown_bits kb2))%Z
+  = (kb1.(must0) - kb2.(must1))%Z.
 Proof.
   move=> Hnb1 Hnb2.
   rewrite (kb_must0_decomp kb2 Hnb2) (kb_must0_decomp kb1 Hnb1). lia.
 Qed.
 
 (** Borrow-XOR invariant. The two ways of writing the sigma value
-    (as [dv + dm] or as [must0 kb1 - must1 kb2]) yield the same bit,
+    (as [dv + dm] or as [kb1.(must0) - kb2.(must1)]) yield the same bit,
     which after the full-adder/full-subtractor identities yields a
     relation among the four chain sequences (two carry, two borrow).
     Paper: sub-side analog of Lemma 5 (Equivalence of mask expressions). *)
 Lemma kb_sub_borrow_xor_invariant (kb1 kb2 : must0_must1) (i : nat) :
   kb_non_bottom kb1 -> kb_non_bottom kb2 ->
   xorb (testbit (carry_seq (unknown_bits kb1) (unknown_bits kb2)) i)
-       (testbit (carry_seq (must1 kb1 - must0 kb2)
+       (testbit (carry_seq (kb1.(must1) - kb2.(must0))
                            (unknown_bits kb1 + unknown_bits kb2)) i)
-  = xorb (testbit (borrow_seq (must0 kb1) (must1 kb2)) i)
-         (testbit (borrow_seq (must1 kb1) (must0 kb2)) i).
+  = xorb (testbit (borrow_seq kb1.(must0) kb2.(must1)) i)
+         (testbit (borrow_seq kb1.(must1) kb2.(must0)) i).
 Proof.
   move=> Hnb1 Hnb2.
-  set dv := (must1 kb1 - must0 kb2)%Z.
+  set dv := (kb1.(must1) - kb2.(must0))%Z.
   set dm := (unknown_bits kb1 + unknown_bits kb2)%Z.
-  have Hsig : (dv + dm)%Z = (must0 kb1 - must1 kb2)%Z by exact: kb_sub_sigma_eq.
+  have Hsig : (dv + dm)%Z = (kb1.(must0) - kb2.(must1))%Z by exact: kb_sub_sigma_eq.
   have Hsig_dv_dm := testbit_add_xor_carry dv dm i.
-  have Hsig_m0 := testbit_sub_xor_borrow (must0 kb1) (must1 kb2) i.
-  have Hdv := testbit_sub_xor_borrow (must1 kb1) (must0 kb2) i.
+  have Hsig_m0 := testbit_sub_xor_borrow kb1.(must0) kb2.(must1) i.
+  have Hdv := testbit_sub_xor_borrow kb1.(must1) kb2.(must0) i.
   have Hdm := testbit_add_xor_carry (unknown_bits kb1) (unknown_bits kb2) i.
   have Hu1 : testbit (unknown_bits kb1) i =
-             xorb (testbit (must0 kb1) i) (testbit (must1 kb1) i)
+             xorb (testbit kb1.(must0) i) (testbit kb1.(must1) i)
     by rewrite /unknown_bits testbit_lxor.
   have Hu2 : testbit (unknown_bits kb2) i =
-             xorb (testbit (must0 kb2) i) (testbit (must1 kb2) i)
+             xorb (testbit kb2.(must0) i) (testbit kb2.(must1) i)
     by rewrite /unknown_bits testbit_lxor.
-  have Heq : testbit (dv + dm) i = testbit (must0 kb1 - must1 kb2) i
+  have Heq : testbit (dv + dm) i = testbit (kb1.(must0) - kb2.(must1)) i
     by rewrite Hsig.
   move: Heq. rewrite Hsig_dv_dm Hsig_m0 Hdv Hdm Hu1 Hu2.
   by case_kb2_testbit kb1 kb2 i;
      case_testbits i (carry_seq (unknown_bits kb1) (unknown_bits kb2))
                      (carry_seq dv dm)
-                     (borrow_seq (must0 kb1) (must1 kb2))
-                     (borrow_seq (must1 kb1) (must0 kb2)).
+                     (borrow_seq kb1.(must0) kb2.(must1))
+                     (borrow_seq kb1.(must1) kb2.(must0)).
 Qed.
 
 (** Closed-form [kb_sub] matches per-bit [result_bit_sub].
@@ -1255,14 +1255,14 @@ Proof.
   rewrite /abs_borrow => <-.
   rewrite /kb_testbit /kb_sub /kb_borrow.
   cbn -[Z.sub].
-  set m0_1 := testbit (must0 kb1) i.
-  set m1_1 := testbit (must1 kb1) i.
-  set m0_2 := testbit (must0 kb2) i.
-  set m1_2 := testbit (must1 kb2) i.
-  set b0 := testbit (borrow_seq (must0 kb1) (must1 kb2)) i.
-  set b1 := testbit (borrow_seq (must1 kb1) (must0 kb2)) i.
+  set m0_1 := testbit kb1.(must0) i.
+  set m1_1 := testbit kb1.(must1) i.
+  set m0_2 := testbit kb2.(must0) i.
+  set m1_2 := testbit kb2.(must1) i.
+  set b0 := testbit (borrow_seq kb1.(must0) kb2.(must1)) i.
+  set b1 := testbit (borrow_seq kb1.(must1) kb2.(must0)) i.
   set alpha := testbit (carry_seq (unknown_bits kb1) (unknown_bits kb2)) i.
-  set beta := testbit (carry_seq (must1 kb1 - must0 kb2)
+  set beta := testbit (carry_seq (kb1.(must1) - kb2.(must0))
                                  (unknown_bits kb1 + unknown_bits kb2)) i.
   have Hu1 : testbit (unknown_bits kb1) i = xorb m0_1 m1_1
     by rewrite /unknown_bits testbit_lxor.
@@ -1273,7 +1273,7 @@ Proof.
           (rewrite !testbit_land) ||
           (rewrite !testbit_lnot) ||
           (rewrite !testbit_lxor)).
-  rewrite (testbit_add_xor_carry (must1 kb1 - must0 kb2)%Z
+  rewrite (testbit_add_xor_carry (kb1.(must1) - kb2.(must0))%Z
              (unknown_bits kb1 + unknown_bits kb2)%Z i).
   rewrite (testbit_add_xor_carry (unknown_bits kb1) (unknown_bits kb2) i).
   rewrite !testbit_sub_xor_borrow.
@@ -1289,10 +1289,10 @@ Proof.
   apply /qv_eqbP.
   move: HNB1 HNB2 HNBb Hinv.
   case_kb2_testbit kb1 kb2 i;
-  case_testbits i (borrow_seq (must0 kb1) (must1 kb2))
-                  (borrow_seq (must1 kb1) (must0 kb2))
+  case_testbits i (borrow_seq kb1.(must0) kb2.(must1))
+                  (borrow_seq kb1.(must1) kb2.(must0))
                   (carry_seq (unknown_bits kb1) (unknown_bits kb2))
-                  (carry_seq (must1 kb1 - must0 kb2)
+                  (carry_seq (kb1.(must1) - kb2.(must0))
                              (unknown_bits kb1 + unknown_bits kb2)) => //=;
   try discriminate; try tauto; reflexivity.
 Qed.
@@ -1472,7 +1472,7 @@ Qed.
     [must1]. Converse of [kb_gamma_land_must0] / [kb_gamma_lor_must1];
     for literal [v] and [kb] both premises are closed computations. *)
 Lemma kb_gamma_of_land_lor (kb : must0_must1) (v : Z) :
-  Z.land v (must0 kb) = v -> Z.lor v (must1 kb) = v ->
+  Z.land v kb.(must0) = v -> Z.lor v kb.(must1) = v ->
   v ∈ γ[kb_abs] kb.
 Proof.
   move=> Hland Hlor. rewrite kb_gamma_impl => i. split.
