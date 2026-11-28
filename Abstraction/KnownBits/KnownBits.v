@@ -8,6 +8,7 @@ Require Import Quadrivalent.
 Require Import Stdlib.ZArith.ZArith.
 Open Scope Z_scope.
 
+#[projections(primitive)]
 Record must0_must1 := {
   must0 : Z;
   must1 : Z
