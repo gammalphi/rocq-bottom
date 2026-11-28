@@ -794,3 +794,63 @@ Proof.
             (raw_itv_best_unneeded _ _ ZicBitwise.lxor_raw_itv_best_gen)
             H2 H1 Hf2 Hf1 eq_refl).
 Qed.
+
+(** The congruence, best among power-of-two classes on the fragment
+    ([zic_bitop_cong_best_pow2]); among all classes it is not
+    ([zic_lor_cong_not_best]). *)
+Corollary zic_lor_split_raw_cong_best_pow2
+    (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongruence) (c' : zcongruence) :
+  MaximallyReduced (A:=rawzic) ((WithTop.NotTop l2, WithTop.NotTop h2), c2) ->
+  MaximallyReduced (A:=rawzic) ((WithTop.NotTop l1, WithTop.NotTop h1), c1) ->
+  pow2_fragment c2 -> pow2_fragment c1 -> pow2_fragment c' ->
+  collecting_binary_forward Z.lor
+    (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), c2))
+    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong_ad] c' ->
+  snd (zic_lor_split_raw ((WithTop.NotTop l2, WithTop.NotTop h2), c2)
+                        ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊑[cong_ad] c'.
+Proof.
+  move=> H2 H1 Hf2 Hf1 Hf'.
+  have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
+  have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
+  exact: (zic_bitop_cong_best_pow2 _ _ l2 h2 c2 l1 h1 c1 c'
+            Transfer_function.KnownBits.BitwiseTheory.kb_lor_alpha_complete
+            Hf2 Hnb2 Hl2 Hh2 Hf1 Hnb1 Hl1 Hh1 Hf').
+Qed.
+
+Corollary zic_land_split_raw_cong_best_pow2
+    (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongruence) (c' : zcongruence) :
+  MaximallyReduced (A:=rawzic) ((WithTop.NotTop l2, WithTop.NotTop h2), c2) ->
+  MaximallyReduced (A:=rawzic) ((WithTop.NotTop l1, WithTop.NotTop h1), c1) ->
+  pow2_fragment c2 -> pow2_fragment c1 -> pow2_fragment c' ->
+  collecting_binary_forward Z.land
+    (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), c2))
+    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong_ad] c' ->
+  snd (zic_land_split_raw ((WithTop.NotTop l2, WithTop.NotTop h2), c2)
+                        ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊑[cong_ad] c'.
+Proof.
+  move=> H2 H1 Hf2 Hf1 Hf'.
+  have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
+  have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
+  exact: (zic_bitop_cong_best_pow2 _ _ l2 h2 c2 l1 h1 c1 c'
+            Transfer_function.KnownBits.BitwiseTheory.kb_land_alpha_complete
+            Hf2 Hnb2 Hl2 Hh2 Hf1 Hnb1 Hl1 Hh1 Hf').
+Qed.
+
+Corollary zic_lxor_split_raw_cong_best_pow2
+    (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongruence) (c' : zcongruence) :
+  MaximallyReduced (A:=rawzic) ((WithTop.NotTop l2, WithTop.NotTop h2), c2) ->
+  MaximallyReduced (A:=rawzic) ((WithTop.NotTop l1, WithTop.NotTop h1), c1) ->
+  pow2_fragment c2 -> pow2_fragment c1 -> pow2_fragment c' ->
+  collecting_binary_forward Z.lxor
+    (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), c2))
+    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong_ad] c' ->
+  snd (zic_lxor_split_raw ((WithTop.NotTop l2, WithTop.NotTop h2), c2)
+                        ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊑[cong_ad] c'.
+Proof.
+  move=> H2 H1 Hf2 Hf1 Hf'.
+  have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
+  have [Hnb1 [Hl1 Hh1]] := maximally_reduced_dp_operand _ _ _ H1.
+  exact: (zic_bitop_cong_best_pow2 _ _ l2 h2 c2 l1 h1 c1 c'
+            Transfer_function.KnownBits.BitwiseTheory.kb_lxor_alpha_complete
+            Hf2 Hnb2 Hl2 Hh2 Hf1 Hnb1 Hl1 Hh1 Hf').
+Qed.

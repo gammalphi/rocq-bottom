@@ -158,7 +158,10 @@ Module Forward.
       alone was not: [{0,8} | {8,10}] returned [[8,14]] where the exact
       answer is [[8,10]]. The congruence component is best for the operands
       relaxed to their known bits, among all classes
-      ([zic_lor_split_raw_cong_best_kb], [zic_land_split_raw_cong_best_kb]). *)
+      ([zic_lor_split_raw_cong_best_kb], [zic_land_split_raw_cong_best_kb]),
+      and for the operands themselves among power-of-two classes when theirs
+      are ([zic_lor_split_raw_cong_best_pow2], ...); not among all classes
+      ([zic_lor_cong_not_best]). *)
   Definition lor (a b : non_empty) : non_empty :=
     exist _ (reduce_ne (zic_lor_split_raw (`a) (`b)))
             (reduce_nonempty_maximally_reduced (zic_lor_split_raw (`a) (`b))
