@@ -3671,9 +3671,7 @@ Section Interval_lor.
     have Hsub : collecting_binary_forward Z.lor
                   (γ[itv] (trunc_itv p i2)) (γ[itv] (trunc_itv p i1))
                 ⊆ collecting_binary_forward Z.lor (γ[itv] i2) (γ[itv] i1).
-    { move=> z; unfold_set => -[e2 [e1 [H2 [H1 Hz]]]].
-      exists e2, e1. split; first exact: trunc_subset p i2 e2 H2.
-      split; first exact: trunc_subset p i1 e1 H1. exact Hz. }
+    { apply: collecting_binary_forward_mono; exact: trunc_subset. }
     rewrite /interval_lor /bitw_interval /=.
     apply: is_alpha_pair_flags.
     - case E: (lor_low_top i2 i1).
@@ -3787,7 +3785,7 @@ Section Interval_land.
     have Hn1 := interval_lnot_preserves_non_bottom i1 Hnb1.
     rewrite /interval_land.
     apply/is_alpha_lnot_iff. rewrite interval_lnot_involutive.
-    apply: (is_alpha_set_equiv _ _ _ (collecting_land_lnot i2 i1)).
+    rewrite -(collecting_land_lnot i2 i1).
     exact: interval_lor_is_alpha.
   Qed.
 
@@ -5426,9 +5424,7 @@ Section Interval_lxor.
     have Hsub : collecting_binary_forward Z.lxor
                   (γ[itv] (trunc_itv p i2)) (γ[itv] (trunc_itv p i1))
                 ⊆ collecting_binary_forward Z.lxor (γ[itv] i2) (γ[itv] i1).
-    { move=> z; unfold_set => -[e2 [e1 [H2 [H1 Hz]]]].
-      exists e2, e1. split; first exact: trunc_subset p i2 e2 H2.
-      split; first exact: trunc_subset p i1 e1 H1. exact Hz. }
+    { apply: collecting_binary_forward_mono; exact: trunc_subset. }
     rewrite /interval_lxor /bitw_interval /=.
     apply: is_alpha_pair_flags.
     - case E: (lxor_low_top i2 i1).

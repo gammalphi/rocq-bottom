@@ -497,6 +497,17 @@ End IsGammaInjective_does_not_imply_ExactOrder.
   Global Hint Unfold is_alpha IsAlpha: to_set.
   (** Todo: a notation fo isAlpha, maybe isα[A] as an infix, or ⊑⊒α[A] *)
 
+  (** [IsAlpha] reads [αS] only through [⊑[A]] and [S] only through [⊆],
+      so it is a morphism for both equivalences. *)
+  Global Instance is_alpha_proper `{A:abstract_domain C} :
+    Proper ((⊑⊒[A]) ==> (⊆⊇) ==> iff) (@IsAlpha C A).
+  Proof.
+    have dir a a' S S' : a ⊑⊒[A] a' -> S ⊆⊇ S' -> IsAlpha a S -> IsAlpha a' S'.
+    { move=> [Ha Ha'] HS H b. rewrite -HS (H b).
+      by split=> Hb; [transitivity a | transitivity a']. }
+    move=> a a' Ha S S' HS; split; apply: dir => //; by symmetry.
+  Qed.
+
   (** Because the α function is not constructible in Rocq, we define
       an α relation, that says whether S = α(a). The strong version is
       like an α function: it defines the necessary and sufficient
@@ -519,10 +530,7 @@ End IsGammaInjective_does_not_imply_ExactOrder.
       always the case for strong alpha relations, but not for weak. *)
   Global Instance strong_α_proper {C} {A:abstract_domain C} `(WAR: !StrongAlphaRelation A) (a: A) :
     Proper ((⊆⊇) ==> iff) (strong_α_relation a).
-  Proof.
-    move=> SA SB H. rewrite! strong_α_relation_spec. to_set; unfold_set.
-    rewrite /(_ ⊆⊇ _) !/(_ ⊆ _) in H. firstorder.
-  Qed.
+  Proof. move=> SA SB H. by rewrite !strong_α_relation_spec H. Qed.
 
   (** A weak alpha relation is one that helps proving when an
      abstraction is the best abstraction of a set. It may fail to
@@ -636,13 +644,17 @@ Proof.
 Qed.
 Hint Rewrite @best_abstraction_iff: to_set.
 
-(** [BestAbstraction] is invariant under extensional set equality. *)
-Lemma best_abstraction_equiv `{A:abstract_domain C} (a:A) (S S': propset C) :
-  BestAbstraction a S -> S ⊆⊇ S' -> BestAbstraction a S'.
+(** [BestAbstraction] is a morphism for both equivalences, like [IsAlpha]. *)
+Global Instance best_abstraction_proper `{A:abstract_domain C} :
+  Proper ((⊑⊒[A]) ==> (⊆⊇) ==> iff) (@BestAbstraction C A).
 Proof.
-  move=> [Hover Hopt]; rewrite propset_equiv_iff => Heq; split.
-  - move=> z Hz; apply Hover, Heq, Hz.
-  - move=> b Hb; apply Hopt => z Hz; apply Hb, Heq, Hz.
+  have dir a a' S S' :
+    a ⊑⊒[A] a' -> S ⊆⊇ S' -> BestAbstraction a S -> BestAbstraction a' S'.
+  { move=> Ha HS [Hover Hopt]; split.
+    - rewrite /Overapproximates -HS -Ha. exact: Hover.
+    - move=> b Hb. transitivity a; first exact: (proj2 Ha).
+      apply: Hopt. rewrite /Overapproximates HS. exact: Hb. }
+  move=> a a' Ha S S' HS; split; apply: dir => //; by symmetry.
 Qed.
 
 (** Below a best abstraction, anything that still over-approximates is best
@@ -654,20 +666,20 @@ Proof.
   split; first exact: Hov. move=> c Hc. transitivity a; [exact: Hba | exact: Hopt].
 Qed.
 
-(** [IsAlpha] is invariant under extensional set equality. Provided in
-    two forms — pointwise ([forall z, z ∈ S1 <-> z ∈ S2]) and propset-equiv
-    ([⊆⊇]) — since both shapes arise naturally at call sites. *)
+(** One-directional, set-only forms of the two instances, for [apply:] and
+    views. [IsAlpha_set_equiv] takes the pointwise statement. *)
+Lemma best_abstraction_equiv `{A:abstract_domain C} (a:A) (S S': propset C) :
+  BestAbstraction a S -> S ⊆⊇ S' -> BestAbstraction a S'.
+Proof. by move=> H <-. Qed.
+
 Lemma IsAlpha_set_equiv `{A: abstract_domain C} (a: A) (S1 S2: propset C) :
   (forall z, z ∈ S1 <-> z ∈ S2) ->
   IsAlpha a S1 -> IsAlpha a S2.
-Proof.
-  move=> Heq H1 b; rewrite -(H1 b).
-  by split; move=> Hsub z Hz; apply Hsub; apply Heq.
-Qed.
+Proof. by move=> /propset_equiv_iff <-. Qed.
 
 Lemma is_alpha_set_equiv `{A : abstract_domain C} (a : A) (S S' : ℘ C) :
   S ⊆⊇ S' -> IsAlpha a S -> IsAlpha a S'.
-Proof. move=> /propset_equiv_iff; exact: IsAlpha_set_equiv. Qed.
+Proof. by move=> <-. Qed.
 
 (** The two sets need not be equal — only indistinguishable by the
     abstraction. If [S'] ⊆ [S], and every abstract element sound for [S'] is
@@ -1344,12 +1356,68 @@ Proof.
 Qed.
 
 (** [collecting_forward] is monotone under [⊆]. *)
-Lemma collecting_forward_mono {C1 C0: Type} (f: C1 -> C0) (S S' : propset C1) :
-  S ⊆ S' -> collecting_forward f S ⊆ collecting_forward f S'.
+Global Instance collecting_forward_mono {C1 C0: Type} (f: C1 -> C0) :
+  Proper ((⊆) ==> (⊆)) (collecting_forward f).
 Proof.
-  move=> Hsub z. unfold_set => Hc. unfold_set in Hc.
+  move=> S S' Hsub z. unfold_set => Hc. unfold_set in Hc.
   move: Hc => [c [Hc <-]]. exists c. split=> //. exact: Hsub _ Hc.
 Qed.
+
+(** Every collecting operator is a conjunctive comprehension over its operand
+    sets, so it is monotone under [⊆] in each of them: a witness for the
+    smaller operands is one for the larger. The [⊆⊇] congruence is the two
+    inclusions. *)
+Local Ltac collecting_mono :=
+  repeat intro; unfold_set in *;
+  repeat match goal with
+         | H : ex _ |- _ => destruct H
+         | H : _ /\ _ |- _ => destruct H
+         end; subst;
+  repeat (split || eexists); eauto.
+
+Local Ltac collecting_proper mono :=
+  repeat (let Sa := fresh "S" in let Sb := fresh "S" in
+          let Hl := fresh "H" in let Hr := fresh "H" in
+          intros Sa Sb Hl; case Hl; clear Hl; intros Hl Hr);
+  split; eapply mono; eassumption.
+
+Global Instance collecting_binary_forward_mono
+    {C2 C1 C0: Type} (f: C2 -> C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆)) (collecting_binary_forward f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_binary_forward_partial_mono
+    {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆)) (collecting_binary_forward_partial P f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_backward_mono {C1 C0: Type} (f: C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆)) (collecting_backward f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_backward_proper {C1 C0: Type} (f: C1 -> C0) :
+  Proper ((⊆⊇) ==> (⊆⊇) ==> (⊆⊇)) (collecting_backward f).
+Proof. collecting_proper (collecting_backward_mono f). Qed.
+
+Global Instance collecting_binary_backward_left_mono
+    {C2 C1 C0: Type} (f: C2 -> C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆) ==> (⊆)) (collecting_binary_backward_left f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_binary_backward_left_proper
+    {C2 C1 C0: Type} (f: C2 -> C1 -> C0) :
+  Proper ((⊆⊇) ==> (⊆⊇) ==> (⊆⊇) ==> (⊆⊇)) (collecting_binary_backward_left f).
+Proof. collecting_proper (collecting_binary_backward_left_mono f). Qed.
+
+Global Instance collecting_binary_backward_right_mono
+    {C2 C1 C0: Type} (f: C2 -> C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆) ==> (⊆)) (collecting_binary_backward_right f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_binary_backward_right_proper
+    {C2 C1 C0: Type} (f: C2 -> C1 -> C0) :
+  Proper ((⊆⊇) ==> (⊆⊇) ==> (⊆⊇) ==> (⊆⊇)) (collecting_binary_backward_right f).
+Proof. collecting_proper (collecting_binary_backward_right_mono f). Qed.
 
 
 (** [collecting_binary_forward] distributes over [∪] in either argument.
@@ -1509,6 +1577,26 @@ Definition collecting_binary_solve_right
 
 Global Hint Unfold
   collecting_binary_solve_left collecting_binary_solve_right : to_set.
+
+Global Instance collecting_binary_solve_left_mono
+    {C2 C1 C0: Type} (f: C2 -> C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆)) (collecting_binary_solve_left f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_binary_solve_left_proper
+    {C2 C1 C0: Type} (f: C2 -> C1 -> C0) :
+  Proper ((⊆⊇) ==> (⊆⊇) ==> (⊆⊇)) (collecting_binary_solve_left f).
+Proof. collecting_proper (collecting_binary_solve_left_mono f). Qed.
+
+Global Instance collecting_binary_solve_right_mono
+    {C2 C1 C0: Type} (f: C2 -> C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆)) (collecting_binary_solve_right f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_binary_solve_right_proper
+    {C2 C1 C0: Type} (f: C2 -> C1 -> C0) :
+  Proper ((⊆⊇) ==> (⊆⊇) ==> (⊆⊇)) (collecting_binary_solve_right f).
+Proof. collecting_proper (collecting_binary_solve_right_mono f). Qed.
 
 (** The split. Unconditional — it is only a reordering of conjuncts —
     and the entry point of many backward derivation. *)
@@ -1714,6 +1802,46 @@ Definition collecting_binary_solve_right_partial
 Global Hint Unfold
   collecting_binary_backward_left_partial collecting_binary_backward_right_partial
   collecting_binary_solve_left_partial collecting_binary_solve_right_partial : to_set.
+
+Global Instance collecting_binary_backward_left_partial_mono
+    {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆) ==> (⊆)) (collecting_binary_backward_left_partial P f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_binary_backward_left_partial_proper
+    {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0) :
+  Proper ((⊆⊇) ==> (⊆⊇) ==> (⊆⊇) ==> (⊆⊇)) (collecting_binary_backward_left_partial P f).
+Proof. collecting_proper (collecting_binary_backward_left_partial_mono P f). Qed.
+
+Global Instance collecting_binary_backward_right_partial_mono
+    {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆) ==> (⊆)) (collecting_binary_backward_right_partial P f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_binary_backward_right_partial_proper
+    {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0) :
+  Proper ((⊆⊇) ==> (⊆⊇) ==> (⊆⊇) ==> (⊆⊇)) (collecting_binary_backward_right_partial P f).
+Proof. collecting_proper (collecting_binary_backward_right_partial_mono P f). Qed.
+
+Global Instance collecting_binary_solve_left_partial_mono
+    {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆)) (collecting_binary_solve_left_partial P f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_binary_solve_left_partial_proper
+    {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0) :
+  Proper ((⊆⊇) ==> (⊆⊇) ==> (⊆⊇)) (collecting_binary_solve_left_partial P f).
+Proof. collecting_proper (collecting_binary_solve_left_partial_mono P f). Qed.
+
+Global Instance collecting_binary_solve_right_partial_mono
+    {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0) :
+  Proper ((⊆) ==> (⊆) ==> (⊆)) (collecting_binary_solve_right_partial P f).
+Proof. collecting_mono. Qed.
+
+Global Instance collecting_binary_solve_right_partial_proper
+    {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0) :
+  Proper ((⊆⊇) ==> (⊆⊇) ==> (⊆⊇)) (collecting_binary_solve_right_partial P f).
+Proof. collecting_proper (collecting_binary_solve_right_partial_mono P f). Qed.
 
 (** [collecting_binary_backward_empty_iff] with the guard threaded through:
     the argument never looks at [f], only at the existence of an admitted
@@ -2108,8 +2236,7 @@ Section AbstractBijection.
   Lemma bijection_alpha_complete (a : A) (S : propset C) :
     unary_alpha_complete A A fA (collecting_forward f) a S.
   Proof using Hf Hf' HfA HfA' Hmono Hmono' Hsound Hsound'.
-    move=> Ha.
-    apply: (is_alpha_set_equiv _ _ _ (preimage_collecting_forward S)).
+    move=> Ha. rewrite -preimage_collecting_forward.
     exact: (proj1 (is_alpha_bijection_iff a S) Ha).
   Qed.
 

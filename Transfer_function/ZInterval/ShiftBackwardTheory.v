@@ -1365,7 +1365,7 @@ Proof.
                 (nb (WithTop.NotTop (-2), WithTop.NotTop (-2)))
                 (nb (WithTop.NotTop (-3), WithTop.NotTop 0))
                 _ _ _ alpha_A2 alpha_A1 alpha_A0.
-  move: H => /(is_alpha_set_equiv _ _ _ shiftl_backward_set_empty) H.
+  rewrite shiftl_backward_set_empty in H.
   (* [IsAlpha a ∅] would force [a ⊑ b] for *every* [b]; [[5,4]] refutes it. *)
   have := proj1 (H (WithTop.NotTop 5, WithTop.NotTop 4)) (fun c Hc => match Hc with end).
   by move=> /is_includedP.

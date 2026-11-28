@@ -335,8 +335,8 @@ Lemma split_join_is_alpha {N P : Type} {A : abstract_join_semilattice Z}
   IsAlpha (A:=A) (split_join (⊔[A]) fN fP empty d) S.
 Proof.
   case: d => [p | n | | n p] HS /= Hf Hne.
-  - by apply: (is_alpha_set_equiv _ _ _ _ Hf); symmetry.
-  - by apply: (is_alpha_set_equiv _ _ _ _ Hf); symmetry.
+  - by rewrite HS.
+  - by rewrite HS.
   - by case: Hne.
   - move: Hf => [HfN HfP].
     exact: (is_alpha_join_split A _ _ _ _ _ HS HfN HfP).

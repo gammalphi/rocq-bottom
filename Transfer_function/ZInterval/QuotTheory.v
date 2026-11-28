@@ -165,7 +165,7 @@ Proof.
        unfold_set; simpl; repeat split=> //; lia.
   have Hnb := across_neg_half_non_bottom l Hl.
   split; first exact: Hm1. split; first exact: Hnb.
-  apply: (is_alpha_set_equiv _ _ _ (gamma_itv_neg_half l h Hh)).
+  rewrite -(gamma_itv_neg_half l h Hh).
   exact: (non_bottom_is_alpha_gamma _ Hnb).
 Qed.
 
@@ -182,7 +182,7 @@ Proof.
        unfold_set; simpl; repeat split=> //; lia.
   have Hnb := across_pos_half_non_bottom h Hh.
   split; first exact: Hp1. split; first exact: Hnb.
-  apply: (is_alpha_set_equiv _ _ _ (gamma_itv_pos_half l h Hl)).
+  rewrite -(gamma_itv_pos_half l h Hl).
   exact: (non_bottom_is_alpha_gamma _ Hnb).
 Qed.
 
@@ -548,7 +548,7 @@ Proof.
                  {[ z | -z ∈ S2 ]} {[ z | -z ∈ S1 ]}
                  ltac:(lia) (opp_nonempty _ Hex2) (opp_nonempty _ Hex1)
                  ((is_alpha_opp_iff _ _).1 Ha2) ((is_alpha_opp_iff _ _).1 Ha1).
-  exact: (is_alpha_set_equiv _ _ _ (collecting_quot_opp_both S2 S1) Hpos).
+  by rewrite -(collecting_quot_opp_both S2 S1).
 Qed.
 
 (** * The across cases, by splitting and joining.
@@ -1137,7 +1137,7 @@ Proof.
   have /non_bottom_non_empty Hex2 := Hnb2.
   have Ha2 := non_bottom_is_alpha_gamma _ Hnb2.
   apply/is_alpha_iff_best_abstraction.
-  apply: (is_alpha_set_equiv _ _ _ (classify_divisor_quot_equiv i1 (γ[itv] i2))).
+  rewrite -(classify_divisor_quot_equiv i1 (γ[itv] i2)).
   apply: (interval_quot_unopt_alpha_complete _ _ _ _ _ Hnb2 Hex2 Ha2
             (itv_divisor_snap_is_alpha i1)).
   move: HnZ; rewrite /itv_divisor_snap; by case: (classify_divisor i1).

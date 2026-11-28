@@ -524,9 +524,6 @@ Qed.
     is the best abstraction of its non-zero part, not of the whole.  The
     quotient does not notice, [collecting_quot] having discarded the zero
     divisors already ([collecting_quot_restrict_equiv]). *)
-Local Lemma pequiv_sym (A B : ℘ Z) : A ⊆⊇ B -> B ⊆⊇ A.
-Proof. by move=> [H1 H2]; split. Qed.
-
 Lemma zic_divisor_snap_is_alpha (a1 : ZIntervalCongruence.t) :
   divisor_snap_is_alpha (zic_divisor_snap a1)
     {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]}.
@@ -555,9 +552,9 @@ Proof.
     split; first by exists zn; (split; last exact: Hznneg); split=> //; lia.
     split; first by exists zp; (split; last exact: Hzppos); split=> //; lia.
     split.
-    + apply: (is_alpha_set_equiv _ _ _ (pequiv_sym _ _ HN)).
+    + rewrite HN.
       exact: (divisor_strictly_negative_half_is_alpha a1 zn HznS Hznneg).
-    + apply: (is_alpha_set_equiv _ _ _ (pequiv_sym _ _ HP)).
+    + rewrite HP.
       exact: (divisor_strictly_positive_half_is_alpha a1 zp HzpS Hzppos).
   - (* no positive divisor: the non-zero part is the negative half *)
     have [zn Hzn] := reduced_non_bottomb_nonempty _ Hn.
@@ -570,7 +567,7 @@ Proof.
            apply/(divisor_strictly_positive_half_mem a1 z); split.
       - by move: Hz => [Hg Hlt]; split=> //; lia. }
     split; first by exists zn; apply: (proj2 Heq); split.
-    apply: (is_alpha_set_equiv _ _ _ (pequiv_sym _ _ Heq)).
+    rewrite Heq.
     exact: (divisor_strictly_negative_half_is_alpha a1 zn HznS Hznneg).
   - (* no negative divisor: symmetric *)
     have [zp Hzp] := reduced_non_bottomb_nonempty _ Hp.
@@ -583,7 +580,7 @@ Proof.
            apply/(divisor_strictly_negative_half_mem a1 z); split.
       - by move: Hz => [Hg Hlt]; split=> //; lia. }
     split; first by exists zp; apply: (proj2 Heq); split.
-    apply: (is_alpha_set_equiv _ _ _ (pequiv_sym _ _ Heq)).
+    rewrite Heq.
     exact: (divisor_strictly_positive_half_is_alpha a1 zp HzpS Hzppos).
 Qed.
 
@@ -765,10 +762,7 @@ Proof.
      the zero divisors to begin with ([collecting_quot_restrict_equiv]). *)
   have Hzero : {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]} ⊆⊇
                {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]} by split.
-  apply: (is_alpha_set_equiv _ _ _
-            (collecting_quot_restrict_equiv S2
-               {[ z | z ∈ γ[rawzic] a1 /\ z <> 0 ]}
-               (γ[rawzic] a1) Hzero)).
+  rewrite -(collecting_quot_restrict_equiv _ _ _ Hzero).
   apply: (interval_quot_unopt_alpha_complete _ _ S2 _ _ Hnb2 Hex2 Ha2
             (zic_divisor_snap_is_alpha a1)).
   (* [SnapZero] would mean the divisor has no non-zero value, which [d] is. *)

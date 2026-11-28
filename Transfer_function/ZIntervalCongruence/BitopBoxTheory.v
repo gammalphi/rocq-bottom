@@ -241,8 +241,7 @@ Proof.
                  (γ[itv] (WithTop.NotTop hlo1, WithTop.NotTop hhi1))
                  (γ[rawzic] ((WithTop.NotTop llo1, WithTop.NotTop lhi1), mk_cong r1 m1 Hm1))
                  Hag Hff (fun l => HL l _ _ _ _ Hm2 L20 L2K) (fun l => HL l _ _ _ _ Hm1 L10 L1K).
-  symmetry in Hbox.
-  apply: (is_alpha_set_equiv _ _ _ Hbox).
+  rewrite Hbox.
   have Htop : pow2_fragment top_cong by right; exists 0%nat.
   apply: box_is_alpha.
   - exists (opZ hlo2 hlo1), hlo2, hlo1.
@@ -276,7 +275,7 @@ Lemma zic_box_cell_is_alpha
                                    (list_union bs1 (box_gamma K))).
 Proof.
   move=> Hag Hff Hun Hn2 Hn1 Hok2 Hok1 Hv.
-  apply: (is_alpha_set_equiv _ _ _ (symmetry (collecting_binary_forward_list_union opZ _ _ _ _))).
+  rewrite collecting_binary_forward_list_union.
   rewrite /zic_box_cell zic_box_grid_E.
   have Hin : forall u, In u (list_prod bs2 bs1) ->
       IsAlpha (A:=itv) (zic_box_pair raw K (fst u) (snd u))
@@ -587,8 +586,7 @@ Proof.
   move=> Hag Hff Hun Hlh2 Hl2 Hh2 Hlh1 Hl1 Hh1 K.
   have [E2 [Ok2 Ne2]] := zic_cut_gamma K r2 m2 Hm2 l2 h2 Hlh2 Hl2 Hh2 (Nat.le_max_l _ _).
   have [E1 [Ok1 Ne1]] := zic_cut_gamma K r1 m1 Hm1 l1 h1 Hlh1 Hl1 Hh1 (Nat.le_max_r _ _).
-  apply: (is_alpha_set_equiv _ _ _
-            (symmetry (collecting_binary_forward_proper opZ _ _ E2 _ _ E1))).
+  rewrite E2 E1.
   apply: zic_box_cell_is_alpha => // b2 b1 H2 H1.
   apply: zic_valuations_differ_zero.
   case: (Nat.le_ge_cases (zic_val (mk_cong r1 m1 Hm1)) (zic_val (mk_cong r2 m2 Hm2))) => Hv.

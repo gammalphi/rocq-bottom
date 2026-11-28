@@ -154,10 +154,8 @@ Lemma zic_cell_is_alpha
 Proof.
   case: p2 => [l2 h2]; case: p1 => [l1 h1].
   move=> Hun Hag Hff Hf2 Hf1 [B2 [D2 E2]] [B1 [D1 E1]].
-  apply: (is_alpha_set_equiv _ _ _
-            (collecting_binary_forward_proper opZ _ _
-               (zic_piece_cong_gamma r2 m2 Hm2 (l2, h2) D2) _ _
-               (zic_piece_cong_gamma r1 m1 Hm1 (l1, h1) D1))).
+  rewrite -(zic_piece_cong_gamma r2 m2 Hm2 (l2, h2) D2)
+          -(zic_piece_cong_gamma r1 m1 Hm1 (l1, h1) D1).
   have [r2' [m2' [Hm2' [Ec2 [L2 [H2 F2]]]]]] :=
     zic_piece_cong_shape r2 m2 Hm2 (l2, h2) D2 E2.
   have [r1' [m1' [Hm1' [Ec1 [L1 [H1 F1]]]]]] :=
@@ -174,10 +172,8 @@ Proof.
   { apply: (Hn _ _ _ F2) => E. move: Hv. rewrite zic_valuations_differ_zero //. by left. }
   have [n1 En1] : exists n, m1' = pow2_nat n.
   { apply: (Hn _ _ _ F1) => E. move: Hv. rewrite zic_valuations_differ_zero //. by right. }
-  apply: (is_alpha_set_equiv _ _ _
-            (collecting_binary_forward_proper opZ _ _
-               (zic_relaxed_pow2 l2 h2 r2' m2' Hm2' n2 En2 L2) _ _
-               (zic_relaxed_pow2 l1 h1 r1' m1' Hm1' n1 En1 L1))).
+  rewrite -(zic_relaxed_pow2 l2 h2 r2' m2' Hm2' n2 En2 L2)
+          -(zic_relaxed_pow2 l1 h1 r1' m1' Hm1' n1 En1 L1).
   exact: (zic_cut_cell_is_alpha raw opZ op l2 h2 r2' m2' Hm2' l1 h1 r1' m1' Hm1'
             Hag Hff Hun B2 L2 H2 B1 L1 H1).
 Qed.

@@ -475,7 +475,7 @@ Proof.
   { move=> c. move/gamma_singleton => ->. exact: Hr2. }
   have Heq := collecting_div_partial_total_nz _ _ Hnz.
   apply: WithBottom.BestAbstraction_NotBot; first by exists (r1 / r2); exact: const_divisor_elem.
-  apply: best_abstraction_equiv; last exact: Heq.
+  rewrite -Heq.
   exact: cong_div_best_const_divides_total.
 Qed.
 
@@ -491,7 +491,7 @@ Proof.
   have Heq := collecting_div_partial_total_nz _ _ Hnz.
   apply: WithBottom.BestAbstraction_NotBot;
     first by exists (r1 / r2); apply: const_divisor_elem; lia.
-  apply: best_abstraction_equiv; last exact: Heq.
+  rewrite -Heq.
   exact: cong_div_best_const_pos_total.
 Qed.
 
@@ -507,7 +507,7 @@ Proof.
   have Heq := collecting_div_partial_total_nz _ _ Hnz.
   apply: WithBottom.BestAbstraction_NotBot;
     first by exists (r1 / r2); apply: const_divisor_elem; lia.
-  apply: best_abstraction_equiv; last exact: Heq.
+  rewrite -Heq.
   exact: cong_div_best_const_neg_total.
 Qed.
 
@@ -545,7 +545,7 @@ Proof.
   - exists 0. apply: (proj1 Heq).
     exists 0, c1. split; [by exists 0; lia|].
     split; [exact Hc1_in| exact: Zdiv_0_l].
-  - apply: best_abstraction_equiv; last exact: Heq.
+  - rewrite -Heq.
     exact: cong_div_best_dividend_zero_total.
 Qed.
 
@@ -615,7 +615,7 @@ Proof.
   - exists (r1 / r2). apply: (proj1 Heq).
     exists r1, r2. split; [by exists 0; lia|].
     split; [by exists 0; lia| reflexivity].
-  - apply: best_abstraction_equiv; last exact: Heq.
+  - rewrite -Heq.
     exact: cong_div_best_nonconstant_divisor_total.
 Qed.
 

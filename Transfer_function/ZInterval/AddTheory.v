@@ -250,7 +250,7 @@ Section Interval_sub.
   Proof.
     move=> Ha2 Ha1.
     have Hopp := interval_opp_alpha_complete i1 S1 Ha1.
-    apply: (is_alpha_set_equiv _ _ _ (collecting_sub_eq_add_opp S2 S1)).
+    rewrite -(collecting_sub_eq_add_opp S2 S1).
     rewrite interval_sub_eq_add_opp.
     exact: (interval_add_alpha_complete i2 (interval_opp i1) S2 _ Ha2 Hopp).
   Qed.

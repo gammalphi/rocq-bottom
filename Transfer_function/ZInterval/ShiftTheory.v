@@ -452,7 +452,7 @@ Section Interval_shiftr.
   Proof.
     move=> Hex2 Hex1 Ha2 Ha1.
     apply (is_alpha_opp_iff i1 S1).1 in Ha1.
-    apply: (is_alpha_set_equiv _ _ _ (symmetry (collecting_shiftr_shiftl_opp S2 S1))).
+    rewrite (collecting_shiftr_shiftl_opp S2 S1).
     exact: (interval_shiftl_alpha_complete i2 (interval_opp i1) S2 _
               Hex2 (opp_nonempty _ Hex1) Ha2 Ha1).
   Qed.

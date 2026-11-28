@@ -254,7 +254,7 @@ Qed.
 (** Generic split: if [S] decomposes as a union of two parts [S_a] and
     [S_b] each best-abstracted by [a_a] and [a_b], then [a_a ⊔ a_b] is
     α for [S]. Pure composition of [is_alpha_join] and
-    [IsAlpha_set_equiv]; lifts to richer join-semilattices (e.g.
+    [is_alpha_proper]; lifts to richer join-semilattices (e.g.
     reduced products with congruence) where the join can capture
     structure the interval domain cannot. *)
 Lemma is_alpha_join_split {C} (AJSL: abstract_join_semilattice C) `{!JoinIsLUB AJSL}
@@ -263,9 +263,7 @@ Lemma is_alpha_join_split {C} (AJSL: abstract_join_semilattice C) `{!JoinIsLUB A
   IsAlpha (A:=AJSL) a_a S_a -> IsAlpha (A:=AJSL) a_b S_b ->
   IsAlpha (A:=AJSL) (a_a ⊔[ AJSL] a_b) S.
 Proof.
-  move=> [Hsub Hsup] Ha Hb.
-  apply: (is_alpha_set_equiv _ (S_a ∪ S_b) S _ (is_alpha_join _ _ _ _ _ Ha Hb)).
-  by split.
+  move=> HS Ha Hb. rewrite HS. exact: is_alpha_join.
 Qed.
 
 (** The join of a non-empty list. Non-empty because a domain need not have

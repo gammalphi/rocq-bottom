@@ -235,7 +235,7 @@ Lemma cong_sub_alpha_complete (c2 c1 : zcongruence) (S2 S1 : ℘ Z) :
     (collecting_binary_forward Z.sub) c2 c1 S2 S1.
 Proof.
   move=> Ha2 Ha1.
-  apply: (is_alpha_set_equiv _ _ _ (collecting_sub_eq_add_opp S2 S1)).
+  rewrite -(collecting_sub_eq_add_opp S2 S1).
   exact: (cong_add_alpha_complete c2 (cong_opp c1) S2 _ Ha2
             (cong_opp_alpha_complete c1 S1 Ha1)).
 Qed.

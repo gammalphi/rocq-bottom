@@ -722,7 +722,7 @@ Proof.
       + have Hne' : -c1 <> 0 by rewrite /is_nonzero in Hne; lia.
         rewrite -(Z.quot_opp_opp (-c2) (-c1) Hne').
         by rewrite !Z.opp_involutive. }
-  apply: best_abstraction_equiv; last by symmetry; exact: Hset.
+  rewrite Hset.
   exact: (cong_quot_best_const_divides_ndr1_m1_pos (-r1) m1 (-r2) Hm1
             Hr2' Hm1p Hdiv' Hnd').
 Qed.
@@ -938,7 +938,7 @@ Proof.
       + have Hne' : -c1 <> 0 by rewrite /is_nonzero in Hne; lia.
         rewrite -(Z.quot_opp_opp (-c2) (-c1) Hne').
         by rewrite !Z.opp_involutive. }
-  apply: best_abstraction_equiv; last by symmetry; exact: Hset.
+  rewrite Hset.
   exact: (cong_quot_best_const_pos (-r1) m1 (-r2) Hm1 Hr2' Hnd').
 Qed.
 

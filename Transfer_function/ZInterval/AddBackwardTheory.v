@@ -205,7 +205,7 @@ Proof.
                 (nb (WithTop.NotTop 0, WithTop.NotTop 2))
                 (nb (WithTop.NotTop 1, WithTop.NotTop 3))
                 _ _ _ alpha_S2 alpha_S1 alpha_S0.
-  move: H => /(is_alpha_set_equiv _ _ _ backward_set_empty) H.
+  rewrite backward_set_empty in H.
   (* [IsAlpha a ∅] would force [a ⊑ b] for *every* [b]; [[5,4]] refutes it. *)
   have := proj1 (H (WithTop.NotTop 5, WithTop.NotTop 4)) (fun c Hc => match Hc with end).
   by move=> /is_includedP.

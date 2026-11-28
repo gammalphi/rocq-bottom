@@ -298,8 +298,7 @@ Section Interval_mul.
                    S2 {[ z | -z ∈ S1 ]}
                    ltac:(lia) Hl2 Hnb1' Hnb2 Hex2 Hex1' Ha2 Ha1.
     apply (is_alpha_opp_iff _ _).1 in Hpos.
-    exact: (is_alpha_set_equiv _ _ _
-              (propset_opp_equiv_inv _ _ (collecting_mul_opp_r S2 S1)) Hpos).
+    by rewrite -(propset_opp_equiv_inv _ _ (collecting_mul_opp_r S2 S1)).
   Qed.
 
   (** α-completeness for negative × negative case, derived via both opp transports. *)
@@ -326,7 +325,7 @@ Section Interval_mul.
                    (bound_opp l1) (bound_opp l2)
                    {[ z | -z ∈ S2 ]} {[ z | -z ∈ S1 ]}
                    ltac:(lia) ltac:(lia) Hnb1' Hnb2' Hex2' Hex1' Ha2 Ha1.
-    exact: (is_alpha_set_equiv _ _ _ (collecting_mul_opp_both S2 S1) Hpos).
+    by rewrite -(collecting_mul_opp_both S2 S1).
   Qed.
 
   (** * Best abstraction: positive × negative case (by commutativity). *)
@@ -581,8 +580,7 @@ Section Interval_mul.
                    {[ z | -z ∈ S1 ]} S2
                    ltac:(lia) Hnb1' Hl2 Hh2 Hex1' Hex2 Ha1 Ha2.
     apply (is_alpha_opp_iff _ _).1 in Hpos.
-    exact: (is_alpha_set_equiv _ _ _
-              (propset_opp_equiv_inv _ _ (collecting_mul_opp_l S1 S2)) Hpos).
+    by rewrite -(propset_opp_equiv_inv _ _ (collecting_mul_opp_l S1 S2)).
   Qed.
 
   (** Closed-form α-completeness, across × across, both operand sets
@@ -891,8 +889,7 @@ Section Interval_mul.
     - (* γ of a negated interval is the negated γ, so the negated operands
          abstract the negated sets; [collecting_mul_opp_both] puts the product
          back. *)
-      apply: (is_alpha_set_equiv _ _ _
-                (collecting_mul_opp_both (γ[itv] i2) (γ[itv] i1))).
+      rewrite -(collecting_mul_opp_both (γ[itv] i2) (γ[itv] i1)).
       apply: (interval_mul_alpha_complete (interval_opp i2) (interval_opp i1)
                 {[ z | -z ∈ γ[itv] i2 ]} {[ z | -z ∈ γ[itv] i1 ]}).
       + exact: ((is_alpha_opp_iff i2 (γ[itv] i2)).1

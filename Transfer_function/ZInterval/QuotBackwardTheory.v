@@ -925,7 +925,7 @@ Proof.
     ltac:(lia) (opp_nonempty _ Hex1) (opp_nonempty _ Hex0)
     ((is_alpha_opp_iff _ _).1 Ha1) ((is_alpha_opp_iff _ _).1 Ha0).
   rewrite -(interval_quot_solve_dividend_opp_opp _ i0 Hnb1 Hnb0).
-  exact: (is_alpha_set_equiv _ _ _ (collecting_quot_solve_left_opp S1 S0) Hpos).
+  by rewrite -(collecting_quot_solve_left_opp S1 S0).
 Qed.
 
 (** ** Divisors that are only *almost* sign-definite.
@@ -972,7 +972,7 @@ Lemma interval_quot_solve_dividend_pos_nonzero_alpha_complete (l1 : Z)
 
 Proof.
   move=> Hl1 [c [Hc Hc0]] Hex0 Ha1 Ha0.
-  apply: (is_alpha_set_equiv _ _ _ (symmetry (quot_solve_left_drop_zero S1 S0))).
+  rewrite (quot_solve_left_drop_zero S1 S0).
   apply: (interval_quot_solve_dividend_pos_alpha_complete l1 h1 i0 _ S0) => //.
   by exists c; unfold_set.
 Qed.
@@ -987,7 +987,7 @@ Lemma interval_quot_solve_dividend_neg_nonzero_alpha_complete
 
 Proof.
   move=> Hh1 [c [Hc Hc0]] Hex0 Ha1 Ha0.
-  apply: (is_alpha_set_equiv _ _ _ (symmetry (quot_solve_left_drop_zero S1 S0))).
+  rewrite (quot_solve_left_drop_zero S1 S0).
   apply: (interval_quot_solve_dividend_neg_alpha_complete l1 h1 i0 _ S0) => //.
   by exists c; unfold_set.
 Qed.
@@ -3376,7 +3376,7 @@ Section Alpha_incompleteness.
   Proof.
     move=> Hac.
     have H := Hac (nb (N 2, N 2)) (nb (N 1, N 2)) (nb (N 1, N 3)) _ _ _ alpha_S2 alpha_S1 alpha_S0.
-    move: H => /(is_alpha_set_equiv _ _ _ backward_set_singleton) H.
+    rewrite backward_set_singleton in H.
     (* [backward_interval_quot_divisor] computes [[1,2]] here, and [[1,2]] is
        not included in [[2,2]] — while [{2}] is.
      *)
