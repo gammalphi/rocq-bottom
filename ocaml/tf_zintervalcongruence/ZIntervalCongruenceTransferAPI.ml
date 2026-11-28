@@ -38,7 +38,8 @@ module Forward =
 
   (** val times : Z.t -> non_empty -> non_empty **)
 
-  let times k a = mul (const k) a
+  let times k a =
+    mul (const k) a
 
   (** val coq_lor : non_empty -> non_empty -> non_empty **)
 
