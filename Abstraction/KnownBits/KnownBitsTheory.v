@@ -614,12 +614,7 @@ Lemma kb_gamma_set_free_bit kb v i b :
   v ∈ γ[kb_abs] kb ->
   kb_testbit kb i = QTop ->
   setbit_to v i b ∈ γ[kb_abs] kb.
-Proof.
-  move=> Hv Hfree. unfold_set. move=> j.
-  case (Nat.eq_dec i j) => [<- | Hneq].
-  - rewrite testbit_over_setbit_same Hfree. unfold_set. done.
-  - rewrite testbit_over_setbit_different //. by have := (Hv : v ∈ γ[kb_abs] kb) : _ ; unfold_set.
-Qed.
+Proof. move=> Hv Hfree. apply: kb_gamma_setbit Hv _. by rewrite Hfree; unfold_set. Qed.
 
 (** Setting a bit to its complement is [Z.lxor] with its power of two. *)
 Lemma setbit_to_flip (x : Z) (j : nat) :
@@ -644,21 +639,10 @@ Proof.
   rewrite /ExactlyRepresents. to_set. unfold_set. split.
   - (** Completeness: γ[qv](kb_testbit kb i) ⊆ { testbit v i | v ∈ γ kb } *)
     move=> b Hb.
-    (** We start from the inhabited witness w. *)
     have [w Hw] := (proj1 (kb_non_bottom_non_empty kb)) Hnb.
-    have Hwi : testbit w i ∈ γ[qv_abs] (kb_testbit kb i) by exact (Hw i).
-    case (Bool.bool_dec (testbit w i) b) => [<- | Hneq].
-    + by exists w.
-    + (** Both b and testbit w i are in γ(kb_testbit kb i),
-          so kb_testbit kb i must be QTop. *)
-      have Htop: kb_testbit kb i = QTop.
-      { have Hnot: testbit w i = ~~b
-          by destruct (testbit w i); destruct b; done.
-        clear Hneq. rewrite Hnot in Hwi.
-        by destruct (kb_testbit kb i); destruct b; unfold_set in *. }
-      exists (setbit_to w i b). split.
-      * by apply kb_gamma_set_free_bit.
-      * apply testbit_over_setbit_same.
+    exists (setbit_to w i b). split.
+    + exact: kb_gamma_setbit.
+    + exact: testbit_over_setbit_same.
   - (** Soundness: { testbit v i | v ∈ γ kb } ⊆ γ[qv](kb_testbit kb i) *)
     move=> b [v [Hv Heq]]. subst. exact (Hv i).
 Qed.
@@ -828,6 +812,15 @@ Qed.
 Definition bit_takes_both (S : ℘ Z) (j : nat) : Prop :=
   exists v0 v1, v0 ∈ S /\ testbit v0 j = false /\ v1 ∈ S /\ testbit v1 j = true.
 
+(** Two members that disagree at [j], in either order. *)
+Lemma bit_takes_both_differ (S : ℘ Z) (j : nat) (x y : Z) :
+  x ∈ S -> y ∈ S -> testbit x j <> testbit y j -> bit_takes_both S j.
+Proof.
+  move=> Hx Hy. case Ex: (testbit x j); case Ey: (testbit y j) => // _.
+  - by exists y, x.
+  - by exists x, y.
+Qed.
+
 (** The sufficient direction as a transfer function meets it: [S] is
     inhabited, [kb] holds all of it, and every bit [kb] leaves unknown is 0
     in one member and 1 in another. A known bit needs no witness of its own:
@@ -862,11 +855,19 @@ Lemma kb_flip_bit_takes_both (kb : must0_must1) (T : ℘ Z) (x : Z) (j : nat) :
   bit_takes_both (γ[kb_ad] kb ∩ T) j.
 Proof.
   move=> Hj Hxk Hx Hy.
-  have Hyk : Z.lxor x (2 ^ Z.of_nat j) ∈ γ[kb_ad] kb
-    by rewrite -setbit_to_flip; exact: kb_gamma_set_free_bit.
-  case Ex: (testbit x j).
-  - exists (Z.lxor x (2 ^ Z.of_nat j)), x. by rewrite lxor_pow2_testbit Ex.
-  - exists x, (Z.lxor x (2 ^ Z.of_nat j)). by rewrite lxor_pow2_testbit Ex.
+  apply: (bit_takes_both_differ _ _ x (Z.lxor x (2 ^ Z.of_nat j))) => //.
+  - split=> //. rewrite -setbit_to_flip. exact: kb_gamma_set_free_bit.
+  - rewrite lxor_pow2_testbit. by case: (testbit x j).
+Qed.
+
+(** A bit at or above [must0]'s width is not free: for a literal mask the
+    free bits are a finite range to enumerate. *)
+Lemma kb_free_bit_lt (kb : must0_must1) (n j : nat) :
+  0 <= kb.(must0) < 2 ^ Z.of_nat n -> kb_testbit kb j = QTop -> (j < n)%nat.
+Proof.
+  move=> H0. case: (Nat.lt_ge_cases j n) => // Hjn.
+  have : testbit kb.(must0) j = false by apply: (bits_high n); lia.
+  rewrite /kb_testbit => ->. by case: (testbit kb.(must1) j).
 Qed.
 
 (** ** α-characterization (necessary direction), as a witness continuation
