@@ -1342,6 +1342,90 @@ Module Conjunction.
       - left. case: H => _ Hopt. exact: Hopt x (fun c Hc => proj1 Hc).
     Qed.
   End Granger.
+
+  Section Halves.
+    Context {C : Type} (A B : abstract_domain C).
+
+    (** Refine [a] from [b], then [b] from the refined [a]. *)
+    Definition reduce_by_halves (r1 : A -> B -> A) (r2 : B -> A -> B)
+        (p : ad A B) : ad A B :=
+      let '(a, b) := p in
+      let a' := r1 a b in (a', r2 b a').
+
+    (** A pair is bottom when its first component is. Not an instance:
+        the second component may have a test too. *)
+    Definition fst_bottom_test `{!BottomTest A} : BottomTest (ad A B).
+    Proof.
+      refine {| bottomb := fun p : ad A B => bottomb (fst p) |}.
+      move=> [a b] /= Hb. split; last by move=> ? [].
+      move=> c [Ha _]. exact: (proj1 (bottomb_empty a Hb) c Ha).
+    Defined.
+
+    Context (r1 : A -> B -> A) (r2 : B -> A -> B)
+            `{Hr1 : !GrangerReduction r1} `{Hr2 : !GrangerReduction r2}.
+
+    Lemma reduce_by_halves_gamma (p : ad A B) :
+      γ[ad A B] (reduce_by_halves r1 r2 p) ⊆⊇ γ[ad A B] p.
+    Proof using Hr1 Hr2.
+      case: p => a b /=.
+      pose proof (granger_preserves (r := r1) a b) as E1.
+      pose proof (granger_preserves (r := r2) b (r1 a b)) as E2.
+      rewrite -> propset_equiv_iff in E1, E2 |- * => c.
+      move: (E1 c) (E2 c). rewrite /= !gammaE. tauto.
+    Qed.
+
+    (** [r2] sees [r1]'s result, whose meet with [b] is the original one. *)
+    Lemma reduce_by_halves_second_meet (a : A) (b : B) :
+      γ[B] b ∩ γ[A] (r1 a b) ⊆⊇ γ[A] a ∩ γ[B] b.
+    Proof using Hr1.
+      rewrite propset_intersection_comm. exact: granger_preserves.
+    Qed.
+
+    Section Best.
+      (** Best without iterating, when [r1] is best and [r2] is best on what
+          [r1] hands it: α of a pair is componentwise. *)
+      Context `{BTA : !BottomTest A} (Hb1 : BestGrangerReduction r1)
+              (Hb2 : forall a b, bottomb (r1 a b) = false ->
+                 BestAbstraction (A := B) (r2 b (r1 a b)) (γ[B] b ∩ γ[A] (r1 a b))).
+
+      (** The test on [r1]'s result decides the case, and [r2] is consulted
+          only when it does not fire. *)
+      Theorem reduce_by_halves_best (p : ad A B) :
+        BestAbstractionOrBottom (BT := fst_bottom_test)
+          (reduce_by_halves r1 r2 p) (γ[ad A B] p).
+      Proof using Hr1 Hb1 Hb2.
+        case: p => a b. have := Hb1 a b.
+        rewrite /BestAbstractionOrBottom /=.
+        case Hbot: (bottomb (r1 a b)) => H //.
+        apply/best_abstraction_pair_iff. split; first exact: H.
+        eapply best_abstraction_equiv; first exact: (Hb2 a b Hbot).
+        exact: reduce_by_halves_second_meet.
+      Qed.
+
+      (** What a product states of its reduction, with no test left in the
+          statement: best once γ-empty pairs are collapsed, ... *)
+      Corollary reduce_by_halves_collapsed_best (p : ad A B) :
+        BestAbstraction (A := CollapsedBottom.ad (ad A B))
+          (reduce_by_halves r1 r2 p) (γ[ad A B] p).
+      Proof using Hr1 Hb1 Hb2.
+        apply: (best_abstraction_or_bottom_collapsedbottom (BT := fst_bottom_test)).
+        exact: reduce_by_halves_best.
+      Qed.
+
+      (** ... and maximally reduced on a non-empty pair, which is what lands
+          it in the non-empty subset. *)
+      Corollary reduce_by_halves_maximally_reduced (p : ad A B) :
+        NonEmpty.pred (ad A B) p ->
+        MaximallyReduced (A := ad A B) (reduce_by_halves r1 r2 p).
+      Proof using Hr1 Hb1 Hb2.
+        move=> Hne. apply: (is_alpha_maximally_reduced _ (γ[ad A B] p)).
+        apply/is_alpha_iff_best_abstraction.
+        apply: (best_abstraction_or_bottom_nonempty (BT := fst_bottom_test)) => //.
+        exact: reduce_by_halves_best.
+      Qed.
+    End Best.
+  End Halves.
+
   (** *** Abstract join semilattice (unreduced product). *)
   Section AJSL.
     Context {C : Type} (AJSLA AJSLB: abstract_join_semilattice C).
