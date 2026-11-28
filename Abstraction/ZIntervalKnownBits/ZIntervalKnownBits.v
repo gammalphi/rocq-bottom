@@ -213,3 +213,8 @@ Definition itv_reduce_from_kb_ne (i : interval) (kb : must0_must1) : interval :=
 
 Definition itv_reduce_from_kb (i : interval) (kb : must0_must1) : interval :=
   if negb (kb_non_bottomb kb) then ZInterval.bottom else itv_reduce_from_kb_ne i kb.
+
+(** The itv → kb half: the mask refined by the bits every member of the
+    interval shares. *)
+Definition kb_reduce_from_itv (kb : must0_must1) (i : interval) : must0_must1 :=
+  kb_meet kb (kb_of_itv i).

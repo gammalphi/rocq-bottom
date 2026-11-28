@@ -407,6 +407,18 @@ Proof.
   by case_kb2_testbit kb1 kb2 i.
 Qed.
 
+Lemma kb_meet_gammaE (kb1 kb2 : must0_must1) (c : Z) :
+  c ∈ γ[kb_ad] (kb_meet kb1 kb2) <-> c ∈ γ[kb_ad] kb1 /\ c ∈ γ[kb_ad] kb2.
+Proof.
+  rewrite !kb_gammaE. split.
+  - move=> H; split=> i; move: (H i); rewrite kb_testbit_meet;
+      by case: (kb_testbit kb1 i); case: (kb_testbit kb2 i);
+         case: (testbit c i); unfold_set.
+  - move=> [H1 H2] i; move: (H1 i) (H2 i); rewrite kb_testbit_meet;
+      by case: (kb_testbit kb1 i); case: (kb_testbit kb2 i);
+         case: (testbit c i); unfold_set.
+Qed.
+
 Instance kb_ajsl_laws : abstract_join_semilattice_laws kb_ad KnownBits.join kb_equiv.
 Proof.
   constructor.
@@ -505,6 +517,43 @@ Proof.
      case: (testbit v i); unfold_set.
 Qed.
 
+(** Flipping bit [j]: [+ 2^j] or [- 2^j], and nothing above [j] changes. *)
+Lemma lxor_pow2_testbit (x : Z) (j : nat) :
+  testbit (Z.lxor x (2 ^ Z.of_nat j)) j = negb (testbit x j).
+Proof.
+  rewrite /testbit Z.lxor_spec (Z.pow2_bits_true _ (Nat2Z.is_nonneg j)).
+  by case: (Z.testbit x _).
+Qed.
+
+Lemma lxor_pow2_value (x : Z) (j : nat) :
+  Z.lxor x (2 ^ Z.of_nat j) =
+  if testbit x j then x - 2 ^ Z.of_nat j else x + 2 ^ Z.of_nat j.
+Proof.
+  have Hclear : forall y, testbit y j = false ->
+                  Z.lxor y (2 ^ Z.of_nat j) = y + 2 ^ Z.of_nat j.
+  { move=> y Hy. symmetry. apply: Z.add_nocarry_lxor.
+    apply: Z.bits_inj' => n Hn. rewrite Z.land_spec Z.bits_0.
+    case: (Z.eq_dec n (Z.of_nat j)) => [->|Hnj].
+    - move: Hy. rewrite /testbit => ->. done.
+    - rewrite (Z.pow2_bits_false _ _ (not_eq_sym Hnj)). by rewrite Bool.andb_false_r. }
+  case Ex: (testbit x j); last exact: Hclear.
+  set y := Z.lxor x (2 ^ Z.of_nat j).
+  have Hy : testbit y j = false by rewrite /y lxor_pow2_testbit Ex.
+  have Exy : Z.lxor y (2 ^ Z.of_nat j) = x
+    by rewrite /y Z.lxor_assoc Z.lxor_nilpotent Z.lxor_0_r.
+  have := Hclear y Hy. rewrite Exy. lia.
+Qed.
+
+Lemma lxor_pow2_div_high (x : Z) (j p : nat) :
+  (j < p)%nat ->
+  Z.lxor x (2 ^ Z.of_nat j) / 2 ^ Z.of_nat p = x / 2 ^ Z.of_nat p.
+Proof.
+  move=> Hjp. rewrite -!Z.shiftr_div_pow2; try lia.
+  apply: Z.bits_inj' => n Hn. rewrite !Z.shiftr_spec; try lia.
+  have Hne : Z.of_nat j <> n + Z.of_nat p by lia.
+  by rewrite Z.lxor_spec (Z.pow2_bits_false _ _ Hne) Bool.xorb_false_r.
+Qed.
+
 (** ** Unknown bits. *)
 
 Lemma kb_unknown (kb: must0_must1) (i: nat) :
@@ -535,6 +584,18 @@ Proof.
   case (Nat.eq_dec i j) => [<- | Hneq].
   - rewrite testbit_over_setbit_same Hfree. unfold_set. done.
   - rewrite testbit_over_setbit_different //. by have := (Hv : v ∈ γ[kb_abs] kb) : _ ; unfold_set.
+Qed.
+
+(** Setting a bit to its complement is [Z.lxor] with its power of two. *)
+Lemma setbit_to_flip (x : Z) (j : nat) :
+  setbit_to x j (~~ testbit x j) = Z.lxor x (2 ^ Z.of_nat j).
+Proof.
+  have Hj := Nat2Z.is_nonneg j.
+  apply: Z.bits_inj' => n Hn. rewrite /setbit_to /testbit Z.lxor_spec Z.pow2_bits_eqb //.
+  case E: (Z.testbit x (Z.of_nat j)) => /=;
+    rewrite ?Z.setbit_eqb ?Z.clearbit_eqb //;
+    case: (Z.eqb_spec (Z.of_nat j) n) => [<-|_]; rewrite ?E;
+    by case: (Z.testbit x _).
 Qed.
 
 (** [kb_testbit] at position [i] is an exact abstraction of
@@ -728,6 +789,10 @@ Proof.
     by apply.
 Qed.
 
+(** Bit [j] takes both values in [S]. *)
+Definition bit_takes_both (S : ℘ Z) (j : nat) : Prop :=
+  exists v0 v1, v0 ∈ S /\ testbit v0 j = false /\ v1 ∈ S /\ testbit v1 j = true.
+
 (** The sufficient direction as a transfer function meets it: [S] is
     inhabited, [kb] holds all of it, and every bit [kb] leaves unknown is 0
     in one member and 1 in another. A known bit needs no witness of its own:
@@ -735,8 +800,7 @@ Qed.
 Lemma kb_is_alpha_of_free_bits (kb : must0_must1) (S : ℘ Z) (z : Z) :
   z ∈ S ->
   (forall v, v ∈ S -> v ∈ γ[kb_ad] kb) ->
-  (forall j, kb_testbit kb j = QTop ->
-     exists v0 v1, v0 ∈ S /\ testbit v0 j = false /\ v1 ∈ S /\ testbit v1 j = true) ->
+  (forall j, kb_testbit kb j = QTop -> bit_takes_both S j) ->
   IsAlpha (A := kb_ad) kb S.
 Proof.
   move=> Hz Hsound Hfree.
@@ -753,6 +817,21 @@ Proof.
               clear Hb; by case: b; [exists v1 | exists v0]
             | by move: Hb; unfold_set
             | exists z; move: Hb Hzj; unfold_set => -> ->; by split ].
+Qed.
+
+(** The usual source of the two witnesses: a member and its flip at [j],
+    when [kb] leaves [j] free and [T] keeps both. *)
+Lemma kb_flip_bit_takes_both (kb : must0_must1) (T : ℘ Z) (x : Z) (j : nat) :
+  kb_testbit kb j = QTop -> x ∈ γ[kb_ad] kb -> x ∈ T ->
+  Z.lxor x (2 ^ Z.of_nat j) ∈ T ->
+  bit_takes_both (γ[kb_ad] kb ∩ T) j.
+Proof.
+  move=> Hj Hxk Hx Hy.
+  have Hyk : Z.lxor x (2 ^ Z.of_nat j) ∈ γ[kb_ad] kb
+    by rewrite -setbit_to_flip; exact: kb_gamma_set_free_bit.
+  case Ex: (testbit x j).
+  - exists (Z.lxor x (2 ^ Z.of_nat j)), x. by rewrite lxor_pow2_testbit Ex.
+  - exists x, (Z.lxor x (2 ^ Z.of_nat j)). by rewrite lxor_pow2_testbit Ex.
 Qed.
 
 (** ** α-characterization (necessary direction), as a witness continuation
