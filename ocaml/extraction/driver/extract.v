@@ -224,9 +224,6 @@ Separate Extraction
   ZCongruenceAPI.is_non_empty ZCongruenceAPI.to_non_empty
   ZCongruenceAPI.equiv ZCongruenceAPI.join ZCongruenceAPI.meet
 
-  (* ZCongruenceKnownBits: what a congruence class knows bit by bit. *)
-  ZCongruenceKnownBits.kb_from_cong
-
   (* ZCongruence / ZIntervalCongruence raw ops. *)
   ZCongruenceOps.cong_add ZCongruenceOps.cong_opp ZCongruenceOps.cong_sub
   ZCongruenceOps.cong_mul ZCongruenceOps.cong_div ZCongruenceOps.cong_quot
