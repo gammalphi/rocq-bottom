@@ -251,29 +251,9 @@ Proof.
   rewrite kb_gamma_impl. move=> H Hm1. have [_ H1] := H i. by apply H1.
 Qed.
 
-(** Absorption: v ∈ γ(kb) implies v AND must0 = v (v is "below" must0). *)
-Lemma kb_gamma_land_must0 (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_abs] kb -> Z.land v kb.(must0) = v.
-Proof.
-  move=> Hv. apply Z_testbit_ext => i. rewrite testbit_land.
-  case Hm0: (testbit kb.(must0) i).
-  - by rewrite Bool.andb_true_r.
-  - rewrite Bool.andb_false_r. symmetry. by apply (kb_gamma_must0 kb v i).
-Qed.
-
-(** Absorption: v ∈ γ(kb) implies v OR must1 = v (v is "above" must1). *)
-Lemma kb_gamma_lor_must1 (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_abs] kb -> Z.lor v kb.(must1) = v.
-Proof.
-  move=> Hv. apply Z_testbit_ext => i. rewrite testbit_lor.
-  case Hm1: (testbit kb.(must1) i).
-  - rewrite Bool.orb_true_r. symmetry. by apply (kb_gamma_must1 kb v i).
-  - by rewrite Bool.orb_false_r.
-Qed.
-
 (** Sufficient condition for γ-membership by computation on the masks:
     [v] is in [γ kb] as soon as [v] is bitwise below [must0] and above
-    [must1]. Converse of [kb_gamma_land_must0] / [kb_gamma_lor_must1];
+    [must1]. Converse of [kb_land_must0] / [kb_lor_must1];
     for literal [v] and [kb] both premises are closed computations. *)
 Lemma kb_gamma_of_land_lor (kb : must0_must1) (v : Z) :
   Z.land v kb.(must0) = v -> Z.lor v kb.(must1) = v ->

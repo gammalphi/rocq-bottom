@@ -749,17 +749,6 @@ Qed.
 Definition abs_borrow := abs_chain sub_step QFalse.
 Definition result_bit_sub := chain_result_bit sub_step QFalse.
 
-(** Step lemma: every bit in the abstract carry's gamma is realized
-    as the majority of three concrete bits drawn from the gammas of
-    the three input quadrivalents. The proof is by exhaustive case
-    analysis on [(x, y, z, c)]. *)
-Lemma abs_carry_step_realize (x y z : quadrivalent) (c : bool) :
-  c ∈ γ[qv_abs] (abs_orb (abs_andb x y) (abs_andb z (abs_orb x y))) ->
-  exists a b d,
-    a ∈ γ[qv_abs] x /\ b ∈ γ[qv_abs] y /\ d ∈ γ[qv_abs] z /\
-    c = (a && b) || (d && (a || b)).
-Proof. exact: add_step_realize. Qed.
-
 (** ** Generic joint exactness of [abs_chain].
 
     For any [(b1, b2, c)] in the product γ-set at position [i],

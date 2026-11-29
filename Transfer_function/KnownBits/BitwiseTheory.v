@@ -208,7 +208,7 @@ Proof.
       by case_kb2_testbit a2' a1' i;
          unfold_set; destruct (testbit v i).
     + move=> v a2' a1' Hv _ _.
-      rewrite -Z.land_lor_distr_r. exact (kb_gamma_land_must0 (kb_lor a2' a1') v Hv).
+      rewrite -Z.land_lor_distr_r. exact (kb_land_must0 (kb_lor a2' a1') v Hv).
   - exact (kb_lor_sound a2 a1).
 Qed.
 
@@ -234,7 +234,7 @@ Proof.
       by case_kb2_testbit a2' a1' i;
          unfold_set; destruct (testbit v i).
     + move=> v a2' a1' Hv _ _.
-      rewrite -Z.lor_land_distr_r. exact (kb_gamma_lor_must1 (kb_land a2' a1') v Hv).
+      rewrite -Z.lor_land_distr_r. exact (kb_lor_must1 (kb_land a2' a1') v Hv).
   - exact (kb_land_sound a2 a1).
 Qed.
 
