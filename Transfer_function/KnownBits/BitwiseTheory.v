@@ -1,8 +1,8 @@
 (* BitwiseTheory.v - the bitwise transfer functions [kb_lor] / [kb_land] /
    [kb_lxor] on the KnownBits single-value abstraction. Grouped in one file
    because all three are instances of the same generic per-bit argument
-   ([kb_bitwise_perbit_sound], [kb_bitwise_sound], [kb_bitwise_exact],
-   [kb_bitwise_alpha_complete]). Split out of KnownBits.v. *)
+   ([kb_bitwise_exact], [kb_bitwise_alpha_complete]). Split out of
+   KnownBits.v. *)
 
 (* STATUS: lor, land, lxor: sound + exact (γ-complete), hence best
      (kb_{lor,land,lxor}_sound, kb_{lor,land,lxor}_exact); and α-complete for
@@ -33,46 +33,6 @@ Class KbPointwise (kbop : must0_must1 -> must0_must1 -> must0_must1)
   kb_testbit_pointwise : forall kb2 kb1 i,
     kb_testbit kb2 i <> QBottom -> kb_testbit kb1 i <> QBottom ->
     kb_testbit (kbop kb2 kb1) i = qvop (kb_testbit kb2 i) (kb_testbit kb1 i).
-
-(** *** Generic bitwise soundness *)
-
-(** Per-bit soundness from kb_testbit correspondence + qv soundness. *)
-Lemma kb_bitwise_perbit_sound
-  (bop : bool -> bool -> bool)
-  (kbop : must0_must1 -> must0_must1 -> must0_must1)
-  (qvop : quadrivalent -> quadrivalent -> quadrivalent)
-  (Hkbop : forall kb1 kb2 i,
-    kb_testbit kb1 i <> QBottom -> kb_testbit kb2 i <> QBottom ->
-    kb_testbit (kbop kb1 kb2) i = qvop (kb_testbit kb1 i) (kb_testbit kb2 i))
-  (Hqvop : forall q1 q2 b1 b2,
-    b1 ∈ γ[qv_abs] q1 -> b2 ∈ γ[qv_abs] q2 ->
-    bop b1 b2 ∈ γ[qv_abs] (qvop q1 q2))
-  : forall kb1 kb2 i b1 b2,
-    b1 ∈ γ[qv_abs] (kb_testbit kb1 i) ->
-    b2 ∈ γ[qv_abs] (kb_testbit kb2 i) ->
-    bop b1 b2 ∈ γ[qv_abs] (kb_testbit (kbop kb1 kb2) i).
-Proof.
-  move=> kb1 kb2 i b1 b2 Hb1 Hb2.
-  have Hnb1 := in_gamma_not_bottom _ _ Hb1.
-  have Hnb2 := in_gamma_not_bottom _ _ Hb2.
-  rewrite Hkbop //. by apply Hqvop.
-Qed.
-
-(** Lift per-bit soundness to Z-level binary_overapproximation. *)
-Lemma kb_bitwise_sound
-  (zop : Z -> Z -> Z) (bop : bool -> bool -> bool)
-  (kbop : must0_must1 -> must0_must1 -> must0_must1)
-  (Hzop : forall a b i, testbit (zop a b) i = bop (testbit a i) (testbit b i))
-  (Hperbit : forall kb1 kb2 i b1 b2,
-    b1 ∈ γ[qv_abs] (kb_testbit kb1 i) ->
-    b2 ∈ γ[qv_abs] (kb_testbit kb2 i) ->
-    bop b1 b2 ∈ γ[qv_abs] (kb_testbit (kbop kb1 kb2) i))
-  : binary_overapproximation kb_ad kb_ad kb_ad kbop (collecting_binary_forward zop).
-Proof.
-  move=> a2 a1. rewrite /Overapproximates. to_set. unfold_set.
-  move=> r [v2 [v1 [Hv2 [Hv1 Hr]]]]. subst. move=> i.
-  rewrite Hzop. by apply Hperbit.
-Qed.
 
 (** *** Exactness, by calculation
 
@@ -225,10 +185,8 @@ Lemma kb_lor_sound :
   binary_overapproximation kb_ad kb_ad kb_ad kb_lor
     (collecting_binary_forward Z.lor).
 Proof.
-  apply (kb_bitwise_sound _ orb _ testbit_lor).
-  apply (kb_bitwise_perbit_sound _ _ abs_orb kb_testbit_lor).
-  move=> q1 q2 b1 b2 Hb1 Hb2.
-  apply (abs_orb_exact q1 q2). unfold_set. by exists b1, b2.
+  apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
+  exact: proj2 (kb_bitwise_exact abs_orb_exact _ _ Hnb2 Hnb1).
 Qed.
 
 Definition nb_kb_lor : nb_must0_must1 -> nb_must0_must1 -> nb_must0_must1 :=
@@ -269,10 +227,8 @@ Lemma kb_land_sound :
   binary_overapproximation kb_ad kb_ad kb_ad kb_land
     (collecting_binary_forward Z.land).
 Proof.
-  apply (kb_bitwise_sound _ andb _ testbit_land).
-  apply (kb_bitwise_perbit_sound _ _ abs_andb kb_testbit_land).
-  move=> q1 q2 b1 b2 Hb1 Hb2.
-  apply (abs_andb_exact q1 q2). unfold_set. by exists b1, b2.
+  apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
+  exact: proj2 (kb_bitwise_exact abs_andb_exact _ _ Hnb2 Hnb1).
 Qed.
 
 Definition nb_kb_land : nb_must0_must1 -> nb_must0_must1 -> nb_must0_must1 :=
@@ -314,10 +270,8 @@ Lemma kb_lxor_sound :
   binary_overapproximation kb_ad kb_ad kb_ad kb_lxor
     (collecting_binary_forward Z.lxor).
 Proof.
-  apply (kb_bitwise_sound _ xorb _ testbit_lxor).
-  apply (kb_bitwise_perbit_sound _ _ abs_xorb kb_testbit_lxor).
-  move=> q1 q2 b1 b2 Hb1 Hb2.
-  apply (abs_xorb_exact q1 q2). unfold_set. by exists b1, b2.
+  apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
+  exact: proj2 (kb_bitwise_exact abs_xorb_exact _ _ Hnb2 Hnb1).
 Qed.
 
 Definition nb_kb_lxor : nb_must0_must1 -> nb_must0_must1 -> nb_must0_must1 :=

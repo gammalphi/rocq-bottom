@@ -604,6 +604,19 @@ Require Import AbstractionCombination.
 Definition nbkb : abstract_domain Z := NonEmpty.ad kb_ad kb_non_bottom.
 
 
+(** Soundness on every input from soundness on non-bottom ones: a bottom
+    operand has an empty γ. *)
+Lemma kb_sound_of_nb
+  (kbop : must0_must1 -> must0_must1 -> must0_must1) (zop : Z -> Z -> Z)
+  (H : forall kb2 kb1, kb_non_bottom kb2 -> kb_non_bottom kb1 ->
+     Overapproximates (A := kb_ad) (kbop kb2 kb1)
+       (collecting_binary_forward zop (γ[kb_abs] kb2) (γ[kb_abs] kb1))) :
+  binary_overapproximation kb_ad kb_ad kb_ad kbop (collecting_binary_forward zop).
+Proof.
+  move=> kb2 kb1 v Hv. apply: H => //; apply/kb_non_bottom_non_empty;
+    move: Hv; unfold_set => -[p [q [Hp [Hq _]]]]; by [exists p | exists q].
+Qed.
+
 (** Generalization of [kb_gamma_set_free_bit]: bit [i] of [v ∈ γ kb]
     can be replaced by any [b ∈ γ_qv (kb_testbit kb i)] and the result
     stays in [γ kb]. *)

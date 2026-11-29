@@ -559,11 +559,8 @@ Lemma kb_carry_sound :
   binary_overapproximation kb_ad kb_ad kb_ad kb_carry
     (collecting_binary_forward carry_seq).
 Proof.
-  move=> kb2 kb1 v Hv. unfold_set in Hv.
-  destruct Hv as [p [q [Hp [Hq Hv]]]]. subst.
-  have Hnb2 : kb_non_bottom kb2 by apply kb_non_bottom_non_empty; exists p.
-  have Hnb1 : kb_non_bottom kb1 by apply kb_non_bottom_non_empty; exists q.
-  unfold_set => i. rewrite kb_testbit_kb_carry //.
+  apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1 v.
+  unfold_set => -[p [q [Hp [Hq <-]]]] i. rewrite kb_testbit_kb_carry //.
   exact: (abs_carry_sound kb2 kb1 p q Hp Hq i (carry_seq p q)
            (testbit_carry_seq_0 p q) (testbit_carry_seq_succ p q)).
 Qed.
@@ -1046,35 +1043,13 @@ Proof.
   exact: result_bit_exact.
 Qed.
 
-(** Promote an [IsAlpha] proven only on non-bottom inputs to the
-    full [binary_overapproximation] over all inputs: bottom inputs
-    have empty γ, so any concrete output trivially comes from a
-    non-bottom pair, where the [IsAlpha] hypothesis applies. *)
-Lemma kb_sound_of_is_alpha
-  (kbop : must0_must1 -> must0_must1 -> must0_must1)
-  (zop  : Z -> Z -> Z)
-  (Halpha : forall a2 a1 : nb_must0_must1,
-     IsAlpha (A := kb_ad)
-       (kbop (`a2) (`a1))
-       (collecting_binary_forward zop (γ[kb_abs] (`a2)) (γ[kb_abs] (`a1)))) :
-  binary_overapproximation kb_ad kb_ad kb_ad kbop (collecting_binary_forward zop).
-Proof.
-  move=> kb2 kb1. rewrite /Overapproximates /= => v Hv. unfold_set in Hv.
-  destruct Hv as [p [q [Hp [Hq Hop]]]]. subst.
-  have Hnb1 : kb_non_bottom kb1 by apply kb_non_bottom_non_empty; exists q.
-  have Hnb2 : kb_non_bottom kb2 by apply kb_non_bottom_non_empty; exists p.
-  have /is_alpha_overapproximates Hover :=
-    Halpha (exist _ kb2 Hnb2) (exist _ kb1 Hnb1).
-  apply Hover. unfold_set. by exists p, q.
-Qed.
-
 (** Soundness of [kb_add] over [Z.add] for all inputs (including bottom). *)
 Lemma kb_add_sound :
   binary_overapproximation kb_ad kb_ad kb_ad kb_add
     (collecting_binary_forward Z.add).
 Proof.
-  apply: kb_sound_of_is_alpha => a2 a1.
-  apply: best_abstraction_is_is_alpha. exact: kb_add_best.
+  apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
+  by case: (kb_add_best (exist _ kb2 Hnb2) (exist _ kb1 Hnb1)).
 Qed.
 
 (** *** Non-bottom lift *)
@@ -1135,11 +1110,8 @@ Lemma kb_borrow_sound :
   binary_overapproximation kb_ad kb_ad kb_ad kb_borrow
     (collecting_binary_forward borrow_seq).
 Proof.
-  move=> kb2 kb1 v Hv. unfold_set in Hv.
-  destruct Hv as [p [q [Hp [Hq Hv]]]]. subst.
-  have Hnb2 : kb_non_bottom kb2 by apply kb_non_bottom_non_empty; exists p.
-  have Hnb1 : kb_non_bottom kb1 by apply kb_non_bottom_non_empty; exists q.
-  unfold_set => i. rewrite kb_testbit_kb_borrow //.
+  apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1 v.
+  unfold_set => -[p [q [Hp [Hq <-]]]] i. rewrite kb_testbit_kb_borrow //.
   exact: (abs_chain_sound sub_step sub_bit QFalse false sub_step_sound
            (ltac:(unfold_set) : false ∈ γ[qv_abs] QFalse)
            kb2 kb1 p q Hp Hq (borrow_seq p q)
@@ -1276,8 +1248,8 @@ Lemma kb_sub_sound :
   binary_overapproximation kb_ad kb_ad kb_ad kb_sub
     (collecting_binary_forward Z.sub).
 Proof.
-  apply: kb_sound_of_is_alpha => a2 a1.
-  apply: best_abstraction_is_is_alpha. exact: kb_sub_best.
+  apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
+  by case: (kb_sub_best (exist _ kb2 Hnb2) (exist _ kb1 Hnb1)).
 Qed.
 
 (** *** Non-bottom lift *)
