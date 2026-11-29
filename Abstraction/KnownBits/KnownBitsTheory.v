@@ -188,13 +188,53 @@ Proof.
   - by move=> ->.
 Qed.
 
+(** ** The cartesian concretization
+
+    A family of bit sets, one per position, denotes the integers each of
+    whose bits lies in its set. It forgets the correlations between
+    positions; the known-bits γ is it composed with the pointwise
+    quadrivalent γ. *)
+Definition bits (P : nat -> ℘ bool) : ℘ Z := {[ v | forall i, testbit v i ∈ P i ]}.
+
+Global Instance bits_mono : Proper (pointwise_relation nat (⊆) ==> (⊆)) bits.
+Proof. move=> P Q HPQ v Hv i. exact: HPQ (Hv i). Qed.
+
+Global Instance bits_proper : Proper (pointwise_relation nat (⊆⊇) ==> (⊆⊇)) bits.
+Proof. move=> P Q HPQ. split; apply: bits_mono => i; apply HPQ. Qed.
+
+Lemma bits_intersection (P Q : nat -> ℘ bool) :
+  bits P ∩ bits Q ⊆⊇ bits (fun i => P i ∩ Q i).
+Proof.
+  split => v; unfold_set.
+  - move=> [H1 H2] i. by split; [apply: H1 | apply: H2].
+  - move=> H. by split => i; have [] := H i.
+Qed.
+
+Lemma bits_setbit (P : nat -> ℘ bool) (v : Z) (i : nat) (b : bool) :
+  v ∈ bits P -> b ∈ P i -> setbit_to v i b ∈ bits P.
+Proof.
+  move=> Hv Hb j. case: (Nat.eq_dec i j) => [<- | Hne].
+  - by rewrite testbit_over_setbit_same.
+  - rewrite testbit_over_setbit_different //. exact: Hv.
+Qed.
+
+(** Projection onto one bit: an inhabited product reaches all of each factor. *)
+Lemma bits_proj (P : nat -> ℘ bool) (w : Z) (i : nat) :
+  w ∈ bits P -> collecting_forward (fun v => testbit v i) (bits P) ⊆⊇ P i.
+Proof.
+  move=> Hw. split => b; unfold_set.
+  - by move=> [v [Hv <-]]; apply: Hv.
+  - move=> Hb. exists (setbit_to w i b).
+    split; [exact: bits_setbit | exact: testbit_over_setbit_same].
+Qed.
+
 (** ** Gamma (concretization) *)
 
 (** Gamma is defined pointwise via the quadrivalent concretization:
     a concrete integer [v] is in [γ kb] iff at every bit position,
     [testbit v i] belongs to [γ(kb_testbit kb i)]. *)
 Definition kb_gamma (kb : must0_must1) : ℘ Z :=
-  {[ v | forall i : nat, testbit v i ∈ γ[qv_abs] (kb_testbit kb i) ]}.
+  bits (fun i => γ[qv_abs] (kb_testbit kb i)).
 
 Definition kb_abs : abstraction Z := BuildAbstraction kb_gamma.
 
@@ -296,11 +336,7 @@ Qed.
 
 Lemma kb_sqsubseteq_sound (a1 a2 : must0_must1) :
   kb_sqsubseteq a1 a2 -> γ[kb_abs] a1 ⊆ γ[kb_abs] a2.
-Proof.
-  move=> Hsub c. unfold_set. move=> Hc i.
-  move: (Hsub i). rewrite qv_sqsubseteq_exact. unfold_set.
-  by apply; apply Hc.
-Qed.
+Proof. move=> Hsub. apply: bits_mono => i. exact/qv_sqsubseteq_exact. Qed.
 
 Program Instance kb_admixin : abstract_domain_laws (A:=kb_abs) kb_gamma kb_sqsubseteq.
 Next Obligation.
@@ -411,13 +447,10 @@ Qed.
 Lemma kb_meet_gammaE (kb1 kb2 : must0_must1) (c : Z) :
   c ∈ γ[kb_ad] (kb_meet kb1 kb2) <-> c ∈ γ[kb_ad] kb1 /\ c ∈ γ[kb_ad] kb2.
 Proof.
-  rewrite !kb_gammaE. split.
-  - move=> H; split=> i; move: (H i); rewrite kb_testbit_meet;
-      by case: (kb_testbit kb1 i); case: (kb_testbit kb2 i);
-         case: (testbit c i); unfold_set.
-  - move=> [H1 H2] i; move: (H1 i) (H2 i); rewrite kb_testbit_meet;
-      by case: (kb_testbit kb1 i); case: (kb_testbit kb2 i);
-         case: (testbit c i); unfold_set.
+  have E : γ[kb_ad] (kb_meet kb1 kb2) ⊆⊇ γ[kb_ad] kb1 ∩ γ[kb_ad] kb2.
+  { rewrite /= /kb_gamma bits_intersection.
+    apply: bits_proper => i. rewrite kb_testbit_meet. exact: meet_exact. }
+  exact: (proj1 (propset_equiv_iff _ _) E c).
 Qed.
 
 Instance kb_ajsl_laws : abstract_join_semilattice_laws kb_ad KnownBits.join kb_equiv.
@@ -581,12 +614,7 @@ Lemma kb_gamma_setbit (kb : must0_must1) (v : Z) (i : nat) (b : bool) :
   v ∈ γ[kb_abs] kb ->
   b ∈ γ[qv_abs] (kb_testbit kb i) ->
   setbit_to v i b ∈ γ[kb_abs] kb.
-Proof.
-  move=> Hv Hb j. unfold_set.
-  case (Nat.eq_dec i j) => [<- | Hneq].
-  - by rewrite testbit_over_setbit_same; move: Hb; unfold_set.
-  - rewrite testbit_over_setbit_different //. by have := (Hv j); unfold_set.
-Qed.
+Proof. exact: bits_setbit. Qed.
 
 (** If bit i is free (QTop) in kb, we can set it to any value
     and stay in gamma. *)
@@ -615,16 +643,8 @@ Lemma kb_testbit_exact (a1 : nb_must0_must1) i :
   ExactlyRepresents (A:=qv_abs) (kb_testbit (`a1) i)
     (collecting_forward (fun v => testbit v i) (γ[kb_abs] (`a1))).
 Proof.
-  move: a1 => [kb Hnb]. simpl.
-  rewrite /ExactlyRepresents. to_set. unfold_set. split.
-  - (** Completeness: γ[qv](kb_testbit kb i) ⊆ { testbit v i | v ∈ γ kb } *)
-    move=> b Hb.
-    have [w Hw] := (proj1 (kb_non_bottom_non_empty kb)) Hnb.
-    exists (setbit_to w i b). split.
-    + exact: kb_gamma_setbit.
-    + exact: testbit_over_setbit_same.
-  - (** Soundness: { testbit v i | v ∈ γ kb } ⊆ γ[qv](kb_testbit kb i) *)
-    move=> b [v [Hv Heq]]. subst. exact (Hv i).
+  move: a1 => [kb /kb_non_bottom_non_empty [w Hw]] /=.
+  rewrite /ExactlyRepresents. symmetry. exact: bits_proj Hw.
 Qed.
 
 (** ExactOrder for non-bottom known-bits: follows from kb_testbit
