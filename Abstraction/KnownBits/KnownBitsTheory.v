@@ -800,23 +800,21 @@ Qed.
 
 Definition kb_setbit_to (kb : must0_must1) (i : nat) (q : quadrivalent) :
   must0_must1 :=
-  let '(m0, m1) := match q with
-                   | QFalse => (false, false) | QTrue => (true, true)
-                   | QBottom => (false, true) | QTop => (true, false) end in
-  {| must0 := setbit_to kb.(must0) i m0; must1 := setbit_to kb.(must1) i m1 |}.
+  {| must0 := setbit_to kb.(must0) i (qv_gammab q true);
+     must1 := setbit_to kb.(must1) i (~~ qv_gammab q false) |}.
 
 Lemma kb_testbit_over_setbit_same kb i q :
   kb_testbit (kb_setbit_to kb i q) i = q.
 Proof.
-  by case: q; rewrite /kb_testbit /kb_setbit_to; cbn [must0 must1];
-    rewrite !testbit_over_setbit_same.
+  rewrite /kb_testbit /qv_of_bits /kb_setbit_to; cbn [must0 must1].
+  by rewrite !testbit_over_setbit_same negbK to_quadrivalent_gammab.
 Qed.
 
 Lemma kb_testbit_over_setbit_different kb i j q :
   i <> j -> kb_testbit (kb_setbit_to kb i q) j = kb_testbit kb j.
 Proof.
-  by case: q => ?; rewrite /kb_testbit /kb_setbit_to; cbn [must0 must1];
-    rewrite !testbit_over_setbit_different.
+  move=> ?. rewrite /kb_testbit /kb_setbit_to; cbn [must0 must1].
+  by rewrite !testbit_over_setbit_different.
 Qed.
 
 Lemma kb_is_alpha_perbit (kb : must0_must1) (S : ℘ Z) :

@@ -196,6 +196,12 @@ Lemma to_quadrivalent_false may_true may_false :
   false ∈ γ[qv] (to_quadrivalent may_true may_false) <-> may_false = true.
 Proof. case: may_true; case: may_false; unfold_set; intuition. Qed.
 
+(** The converse: a quadrivalent is the [to_quadrivalent] of its two
+    memberships. *)
+Lemma to_quadrivalent_gammab (q : quadrivalent) :
+  to_quadrivalent (qv_gammab q true) (qv_gammab q false) = q.
+Proof. by case: q. Qed.
+
 (** Exactness criterion: [to_quadrivalent] is exact for any concrete set
     [S ⊆ {true, false}] whose realised values are described by the two
     booleans. *)
