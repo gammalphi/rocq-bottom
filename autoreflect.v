@@ -112,6 +112,14 @@ Require Import base. (* set operations. *)
     - move=> [b HP]. apply/orP. destruct b; [right|left];by apply/H.
   Qed.
 
+  (** A witness of [∃ b, f b], when there is one: [true] if it works,
+      otherwise [false], the only candidate left. That is
+      [if f true then true else false], which simplifies to [f true]. *)
+  Definition bool_witness (f : bool -> bool) : bool := f true.
+
+  Lemma bool_witness_spec (f : bool -> bool) : bool_exists f -> f (bool_witness f).
+  Proof. rewrite /bool_exists /bool_witness. by case E: (f true); rewrite ?E ?orbF. Qed.
+
 
   (* There is no reflection lemma on bool_eq in the standard library,
   so we put it here. *)

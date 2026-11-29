@@ -19,6 +19,7 @@ Require Import ZTheory.
 From Stdlib Require Import ssreflect ssrbool.
 Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
+From Stdlib Require List.
 Require Import KnownBits.
 Open Scope Z_scope.
 
@@ -225,6 +226,38 @@ Proof.
   - by move=> [v [Hv <-]]; apply: Hv.
   - move=> Hb. exists (setbit_to w i b).
     split; [exact: bits_setbit | exact: testbit_over_setbit_same].
+Qed.
+
+(** A bit-by-bit choice is an integer when it is a boolean function of the
+    bits of finitely many integers: Shannon expansion on the head. *)
+Fixpoint zlift (f : list bool -> bool) (xs : list Z) : Z :=
+  match xs with
+  | nil => if f nil then -1 else 0
+  | cons x xs => Z.lor (Z.land x (zlift (fun l => f (cons true l)) xs))
+                       (Z.land (Z.lnot x) (zlift (fun l => f (cons false l)) xs))
+  end.
+
+Lemma testbit_zlift f xs i :
+  testbit (zlift f xs) i = f (List.map (fun x => testbit x i) xs).
+Proof.
+  elim: xs f => [|x xs IH] f /=.
+  - by case: (f nil); rewrite ?testbit_m1 ?testbit_0.
+  - rewrite testbit_lor !testbit_land testbit_lnot !IH.
+    by case: (testbit x i); rewrite /= ?orbF.
+Qed.
+
+(** Choice, position by position: a decidable property of the bits at [i] of
+    finitely many integers [ms], satisfiable at every [i], is satisfied at
+    every [i] by one integer. The pick at each position is a function by
+    decidability ([bool_witness]) and depends only on the bits of [ms], so
+    [zlift] makes it an integer. *)
+Lemma testbit_choice (ms : list Z) (p : list bool -> bool -> bool) :
+  (forall i, exists b, p (List.map (fun m => testbit m i) ms) b) ->
+  exists w, forall i, p (List.map (fun m => testbit m i) ms) (testbit w i).
+Proof.
+  move=> H. exists (zlift (fun l => bool_witness (p l)) ms) => i.
+  rewrite testbit_zlift. apply: bool_witness_spec.
+  have [b Hb] := H i. apply/orP. by case: b Hb => Hb; [right | left].
 Qed.
 
 (** ** Gamma (concretization) *)

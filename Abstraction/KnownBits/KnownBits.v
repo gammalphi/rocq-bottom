@@ -22,13 +22,17 @@ Definition setbit_to (v : Z) (i : nat) (b : bool) : Z :=
   if b then Z.setbit v (Z.of_nat i)
   else Z.clearbit v (Z.of_nat i).
 
-Definition kb_testbit (kb : must0_must1) (i : nat) : quadrivalent :=
-  match testbit kb.(must0) i, testbit kb.(must1) i with
+(** One bit of each mask, read as a quadrivalent. *)
+Definition qv_of_bits (m0 m1 : bool) : quadrivalent :=
+  match m0, m1 with
   | false, false => QFalse
   | true,  true  => QTrue
   | false, true  => QBottom
   | true,  false => QTop
   end.
+
+Definition kb_testbit (kb : must0_must1) (i : nat) : quadrivalent :=
+  qv_of_bits (testbit kb.(must0) i) (testbit kb.(must1) i).
 
 Definition kb_top : must0_must1 := {| must0 := -1; must1 := 0 |}.
 Definition kb_bottom : must0_must1 := {| must0 := 0; must1 := -1 |}.
