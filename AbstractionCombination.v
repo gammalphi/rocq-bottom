@@ -606,8 +606,7 @@ Module Subset.
   Section Abs.
     Context {C : Type} (A: abstraction C) (P: A -> Prop).
     
-    Definition gamma (a: {a: A | P a}) :=
-      let (a, _) := a in γ[A] a.
+    Definition gamma (a: {a: A | P a}) := γ[A] (`a).
 
     Definition abs : abstraction C :=
       BuildAbstraction gamma.
@@ -631,22 +630,18 @@ Module Subset.
   Section AD.
     Context {C : Type} (A: abstract_domain C) (P: A -> Prop).
 
-    Definition is_included (a1 a2: {a: A | P a}) : Prop :=
-      let (a1, _) := a1 in
-      let (a2, _) := a2 in
-      a1 ⊑[A] a2.
+    Definition is_included (a1 a2: {a: A | P a}) : Prop := `a1 ⊑[A] `a2.
     
     Definition laws : abstract_domain_laws (γ[abs A P] ) is_included.
     Proof.
       refine {| ad_sqsubseteq_preorder := _ |}.
       (* Order-preservation. *)
-      { to_set. move=> [a1 p1] [a2 p2]. rewrite /is_included.
-        simpl. apply order_preserving. }
+      { move=> a1 a2. exact: (sound_order (A:=A)). }
       Unshelve.
       (* PreOrder. *)
       split.
-      + move=> [a p] //=. reflexivity.
-      + move=> [x px] [y py] [z pz] Hxy Hyz. cbv in *. by transitivity y.
+      + move=> a. rewrite /is_included. reflexivity.
+      + move=> x y z. rewrite /is_included => Hxy Hyz. by transitivity (`y).
     Qed.
 
     Definition ad : abstract_domain C :=
@@ -655,7 +650,7 @@ Module Subset.
     (** ExactOrder is inherited unchanged: order and γ are unchanged. *)
     Instance Subset_ExactOrder `{!ExactOrder A} : ExactOrder ad.
     Proof.
-      move=> [a1 p1] [a2 p2]. exact: (exact_order (A:=A) a1 a2).
+      move=> a1 a2. exact: (exact_order (A:=A) (`a1) (`a2)).
     Qed.
 
     (** TODO: state the Galois connection for [Subset]. Some best abstractions of
@@ -667,24 +662,23 @@ Module Subset.
 
       The operands of a packaged backward function are a [Subset] carrier over
       the wide domain the raw functions return, so [γ] and [⊑] agree on the
-      nose and each of these is a [case] on the operand and nothing more. They
-      are stated rather than inlined because [Subset.gamma] is a destructuring
-      [let]: it only reduces on an explicit pair. *)
+      nose: [le], [over] and [exact] hold by conversion, and are stated so that
+      a call site names the step. *)
   Module Transport.
     Section Transport.
       Context {C : Type} `{R : abstract_domain C} (P : R -> Prop).
       Local Notation A := (ad R P).
 
       Lemma le (b a : A) : `b ⊑[R] `a -> b ⊑[A] a.
-      Proof. by case: b => b Hb; case: a => a Ha. Qed.
+      Proof. done. Qed.
 
       Lemma over (b : A) S :
         Overapproximates (A:=R) (`b) S -> Overapproximates (A:=A) b S.
-      Proof. by case: b. Qed.
+      Proof. done. Qed.
 
       Lemma exact (b : A) S :
         ExactlyRepresents (A:=R) (`b) S -> ExactlyRepresents (A:=A) b S.
-      Proof. by case: b. Qed.
+      Proof. done. Qed.
 
       (** The one that is not the same statement read twice: optimality gets
           *easier* on the subset, because [UpperBoundInPrecision] quantifies over
@@ -746,7 +740,7 @@ Module Subset.
     (** JoinIsLUB is inherited: join and order are inherited unchanged. *)
     Instance Subset_JoinIsLUB `{HLUB:!JoinIsLUB AJSL} : JoinIsLUB ajsl.
     Proof.
-      move=> [a1 p1] [a2 p2] [c pc]. exact: (join_lub (AJSL:=AJSL) a1 a2 c).
+      move=> a1 a2 c. exact: (join_lub (AJSL:=AJSL) (`a1) (`a2) (`c)).
     Qed.
   End AJSL.
 

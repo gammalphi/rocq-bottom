@@ -114,9 +114,7 @@ Proof. case: i => [[|l] [|h]]; unfold_set; simpl; lia. Qed.
 Definition nbitv : abstract_domain Z := NonEmpty.ad itv non_bottom.
 
 Lemma gamma_nbitv_gamma_itv c i: c ∈ γ[nbitv] i <-> c ∈ γ[itv] (`i).
-Proof.
-  move: i => [[[|l] [|h]] P] //=.
-Qed.
+Proof. done. Qed.
 
 (** Set-level form of [gamma_nbitv_gamma_itv], for rewriting a whole
     concretization (rather than a membership) when transporting a result

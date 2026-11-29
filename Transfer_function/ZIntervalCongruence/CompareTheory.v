@@ -354,51 +354,47 @@ Proof.
     move=> [c2 [c1 [Hc2 [Hc1 /Z.eqb_eq Heq]]]]. apply/Bool.negb_true_iff.
     case Hb: (ZIntervalCongruence.disjointb _ _) => //.
     exfalso. apply: (disjointb_empty (`a2) (`a1) c2 Hb).
-    split; first exact: (proj1 (nbzic_gammaE a2 c2) Hc2).
-    rewrite Heq. exact: (proj1 (nbzic_gammaE a1 c1) Hc1).
+    split; first exact: Hc2.
+    rewrite Heq. exact: Hc1.
   - (* false realised => the two operands are not the same point *)
     move=> [c2 [c1 [Hc2 [Hc1 /Z.eqb_neq Hne]]]].
     case Hs2: (ZInterval.is_singleton (fst (`a2))) => [x2|] //.
     case Hs1: (ZInterval.is_singleton (fst (`a1))) => [x1|] //.
     apply/Bool.negb_true_iff. apply/Z.eqb_neq.
-    by rewrite -(Hpt _ _ _ Hs2 (proj1 (nbzic_gammaE a2 c2) Hc2))
-               -(Hpt _ _ _ Hs1 (proj1 (nbzic_gammaE a1 c1) Hc1)).
+    by rewrite -(Hpt _ _ _ Hs2 Hc2)
+               -(Hpt _ _ _ Hs1 Hc1).
   - (* a non-empty meet exhibits an equal pair *)
     move=> /Bool.negb_true_iff Hb Hn.
     have [z [Hz2 Hz1]] := disjointb_witness (`a2) (`a1) Hb.
     apply: Hn. exists z, z.
-    split; first exact: (proj2 (nbzic_gammaE a2 z) Hz2).
-    split; first exact: (proj2 (nbzic_gammaE a1 z) Hz1).
+    split; first exact: Hz2.
+    split; first exact: Hz1.
     exact: Z.eqb_refl.
   - (* an operand that is not a point exhibits an unequal pair *)
     move=> Hmf Hn.
-    have Hin2 : forall z, z ∈ γ[rawzic] (nb_car a2) -> z ∈ γ[nbzic] a2
-      by move=> z Hz; exact: (proj2 (nbzic_gammaE a2 z) Hz).
-    have Hin1 : forall z, z ∈ γ[rawzic] (nb_car a1) -> z ∈ γ[nbzic] a1
-      by move=> z Hz; exact: (proj2 (nbzic_gammaE a1 z) Hz).
     case Hs2: (ZInterval.is_singleton (fst (`a2))) => [x2|]; last first.
     { apply: (not_singleton_two_witnesses_is_alpha _ _ (nb_itv_is_alpha a2) Hs2)
         => -[z1 [z2 [Hz1 [Hz2 Hz12]]]].
       have [c1 Hc1] := Hne1.
       apply: Hn. case: (Z.eq_dec z1 c1) => [Heq|Hne].
-      - exists z2, c1. split; first exact: Hin2.
-        split; first exact: Hin1. apply/Z.eqb_neq. lia.
-      - exists z1, c1. split; first exact: Hin2.
-        split; first exact: Hin1. by apply/Z.eqb_neq. }
+      - exists z2, c1. split; first done.
+        split; first done. apply/Z.eqb_neq. lia.
+      - exists z1, c1. split; first done.
+        split; first done. by apply/Z.eqb_neq. }
     case Hs1: (ZInterval.is_singleton (fst (`a1))) => [x1|]; last first.
     { apply: (not_singleton_two_witnesses_is_alpha _ _ (nb_itv_is_alpha a1) Hs1)
         => -[z1 [z2 [Hz1 [Hz2 Hz12]]]].
       have [c2 Hc2] := Hne2.
       apply: Hn. case: (Z.eq_dec z1 c2) => [Heq|Hne].
-      - exists c2, z2. split; first exact: Hin2.
-        split; first exact: Hin1. apply/Z.eqb_neq. lia.
-      - exists c2, z1. split; first exact: Hin2.
-        split; first exact: Hin1. apply/Z.eqb_neq. lia. }
+      - exists c2, z2. split; first done.
+        split; first done. apply/Z.eqb_neq. lia.
+      - exists c2, z1. split; first done.
+        split; first done. apply/Z.eqb_neq. lia. }
     move: Hmf. rewrite Hs2 Hs1 => /Bool.negb_true_iff /Z.eqb_neq Hx.
     apply: (singleton_witness_is_alpha _ _ _ (nb_itv_is_alpha a2) Hs2) => Hx2.
     apply: (singleton_witness_is_alpha _ _ _ (nb_itv_is_alpha a1) Hs1) => Hx1.
-    apply: Hn. exists x2, x1. split; first exact: Hin2.
-    split; first exact: Hin1. by apply/Z.eqb_neq.
+    apply: Hn. exists x2, x1. split; first done.
+    split; first done. by apply/Z.eqb_neq.
 Qed.
 
 (** ** ...and best is the ceiling: [eqb] is not α-complete.
@@ -454,7 +450,7 @@ Proof.
   apply/(is_alpha_same_abstraction (A:=rawzic) (`eqb_a2)
            (γ[rawzic] (`eqb_a2)) eqb_S2).
   - move=> z /propset_elem_of_iff Hz.
-    apply/(nbzic_gammaE eqb_a2 z). apply/rawzic_gammaE. rewrite /eqb_a2 /=.
+    apply/rawzic_gammaE. rewrite /eqb_a2 /=.
     split; first by unfold_set; simpl; lia.
     case: Hz => [->|[->|->]]; by [exists 0 | exists 1 | exists 3].
   - move=> b Hb z Hz.

@@ -69,10 +69,9 @@ Proof. lia. Qed.
     [itv] carrier: a backward step that detects a contradiction must be
     able to return a γ-empty interval, so it cannot land in [nbitv].
 
-    On a concrete [exist _ i H], [γ[nbitv]] reduces to [γ[itv] i]
-    ([Subset.gamma] is a match on the pair), so destructing the three
-    operands turns each statement into its raw form, which is what the
-    generic derivation discharges. *)
+    [γ[nbitv] i] is [γ[itv] (`i)] by conversion, so each statement is its
+    raw form, which is what the generic derivation discharges; the operands
+    are destructed only for their non-emptiness proofs. *)
 
 (** * Backward [Z.add]. *)
 

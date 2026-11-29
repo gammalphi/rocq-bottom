@@ -1546,14 +1546,6 @@ Proof.
   by have [_ Hc] := proj1 (rawzic_is_alpha_split i c _) Ha.
 Qed.
 
-(** γ on the subset carrier, on a *variable* element. [Subset.gamma] is a
-    destructuring [let], so it stays stuck until the operand is cased, and
-    casing is what a caller with a fixed operand cannot do — the same reason
-    [rawzic_gammaE] exists. *)
-Lemma nbzic_gammaE (a : nbzic) (z : Z) :
-  z ∈ γ[nbzic] a <-> z ∈ γ[rawzic] (`a).
-Proof. by case: a. Qed.
-
 (** ** The point element [{k}], on [nbzic].
 
     Built directly rather than as [reduce_nb (singleton k) _]: [reduce] on a
