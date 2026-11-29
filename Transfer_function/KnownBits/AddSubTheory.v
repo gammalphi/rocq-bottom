@@ -334,6 +334,13 @@ Definition sub_bit : bit_step_concrete :=
 Definition abs_carry := abs_chain add_step QFalse.
 Definition result_bit := chain_result_bit add_step QFalse.
 
+(** Carry and borrow both start at [QFalse]: the bit [false], and only it. *)
+Lemma qfalse_mem : false ∈ γ[qv_abs] QFalse.
+Proof. by unfold_set. Qed.
+
+Lemma qfalse_only (c : bool) : c ∈ γ[qv_abs] QFalse -> c = false.
+Proof. unfold_set. Qed.
+
 (** Per-bit abstract carry and result_bit are defined above as instances
     of the generic [abs_chain] / [chain_result_bit] framework. *)
 
@@ -408,9 +415,8 @@ Lemma abs_carry_sound (kb1 kb2 : must0_must1) (p q : Z) :
     Z.testbit c (Z.of_nat i) ∈ γ[qv_abs] (abs_carry kb1 kb2 i).
 Proof.
   move=> Hp Hq i c Hc0 Hrec.
-  have Hinit : false ∈ γ[qv_abs] QFalse by unfold_set.
   exact: abs_chain_sound add_step add_bit QFalse false
-    add_step_sound Hinit kb1 kb2 p q Hp Hq c Hc0 Hrec i.
+    add_step_sound qfalse_mem kb1 kb2 p q Hp Hq c Hc0 Hrec i.
 Qed.
 
 (** ** Generic soundness of [chain_result_bit].
@@ -575,8 +581,8 @@ Lemma result_bit_sound (kb1 kb2 : must0_must1) (p q : Z) :
   p ∈ γ[kb_abs] kb1 -> q ∈ γ[kb_abs] kb2 ->
   forall i, testbit (p + q) i ∈ γ[qv_abs] (result_bit kb1 kb2 i).
 Proof.
-  have Hinit : false ∈ γ[qv_abs] QFalse by unfold_set.
-  exact: chain_result_bit_sound add_step add_bit QFalse false add_step_sound Hinit
+  exact: chain_result_bit_sound add_step add_bit QFalse false
+    add_step_sound qfalse_mem
     Z.add carry_seq testbit_add_xor_carry testbit_carry_seq_0 testbit_carry_seq_succ
     kb1 kb2 p q.
 Qed.
@@ -805,11 +811,9 @@ Lemma abs_carry_joint_exact (a1 a2 : nb_must0_must1) (i : nat) (b1 b2 c : bool) 
     testbit (carry_seq p q) i = c.
 Proof.
   move=> Hb1 Hb2 Hc.
-  have Hinit_only : forall c', c' ∈ γ[qv_abs] QFalse -> c' = false.
-  { move=> c'. unfold_set. }
   rewrite /abs_carry in Hc.
   exact: abs_chain_joint_exact add_step add_bit QFalse false
-    add_step_realize Hinit_only carry_seq
+    add_step_realize qfalse_only carry_seq
     testbit_carry_seq_0 testbit_carry_seq_succ
     testbit_carry_seq_low_invariant a1 a2 i b1 b2 c Hb1 Hb2 Hc.
 Qed.
@@ -874,11 +878,8 @@ Lemma result_bit_exact (a1 a2 : nb_must0_must1) i :
     (collecting_forward (fun v => testbit v i)
        (collecting_binary_forward Z.add (γ[kb_abs] (`a1)) (γ[kb_abs] (`a2)))).
 Proof.
-  have Hinit_mem : false ∈ γ[qv_abs] QFalse by unfold_set.
-  have Hinit_only : forall c', c' ∈ γ[qv_abs] QFalse -> c' = false.
-  { move=> c'. unfold_set. }
   exact: chain_result_bit_exact add_step add_bit QFalse false
-    add_step_sound add_step_realize Hinit_mem Hinit_only
+    add_step_sound add_step_realize qfalse_mem qfalse_only
     Z.add carry_seq
     testbit_add_xor_carry testbit_carry_seq_0 testbit_carry_seq_succ
     testbit_carry_seq_low_invariant a1 a2 i.
@@ -1077,10 +1078,9 @@ Proof.
     have [p Hp] := proj1 (kb_non_bottom_non_empty kb1) HNB1.
     have [q Hq] := proj1 (kb_non_bottom_non_empty kb2) HNB2.
     have [b [Hb0 [Hbrec _]]] := concrete_borrow_seq p q.
-    have Hinit : false ∈ γ[qv_abs] QFalse by unfold_set.
     have BNB : abs_chain sub_step QFalse kb1 kb2 i <> QBottom
       := in_gamma_not_bottom _ _ (abs_chain_sound sub_step sub_bit QFalse false
-          sub_step_sound Hinit kb1 kb2 p q Hp Hq b Hb0 Hbrec i).
+          sub_step_sound qfalse_mem kb1 kb2 p q Hp Hq b Hb0 Hbrec i).
     move: BNB. rewrite -IH /kb_testbit /kb_borrow /=.
     case_kb2_testbit kb1 kb2 i;
     case_testbits i (borrow_seq kb1.(must1) kb2.(must0))
@@ -1095,8 +1095,7 @@ Lemma kb_borrow_sound :
 Proof.
   apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1 v.
   unfold_set => -[p [q [Hp [Hq <-]]]] i. rewrite kb_testbit_kb_borrow //.
-  exact: (abs_chain_sound sub_step sub_bit QFalse false sub_step_sound
-           (ltac:(unfold_set) : false ∈ γ[qv_abs] QFalse)
+  exact: (abs_chain_sound sub_step sub_bit QFalse false sub_step_sound qfalse_mem
            kb2 kb1 p q Hp Hq (borrow_seq p q)
            (testbit_borrow_seq_0 p q) (testbit_borrow_seq_succ p q) i).
 Qed.
@@ -1216,11 +1215,8 @@ Proof.
   have Hnb1 := proj2_sig a1. have Hnb2 := proj2_sig a2.
   apply: kb_is_alpha_of_perbit => i.
   rewrite kb_testbit_kb_sub //.
-  have Hinit_mem : false ∈ γ[qv_abs] QFalse by unfold_set.
-  have Hinit_only : forall c', c' ∈ γ[qv_abs] QFalse -> c' = false.
-  { move=> c'. unfold_set. }
   exact: chain_result_bit_exact sub_step sub_bit QFalse false
-    sub_step_sound sub_step_realize Hinit_mem Hinit_only
+    sub_step_sound sub_step_realize qfalse_mem qfalse_only
     Z.sub borrow_seq testbit_sub_xor_borrow
     testbit_borrow_seq_0 testbit_borrow_seq_succ
     testbit_borrow_seq_low_invariant a1 a2 i.
