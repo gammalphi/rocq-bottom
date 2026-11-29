@@ -118,11 +118,6 @@ Proof.
             Bool.negb_involutive abs_negb_involutive abs_negb_sound).
 Qed.
 
-(** [abs_negb] is α-complete, which allows to transport abs_negb throug
-[IsAlpha]. *)
-Local Instance qv_exact_order : ExactOrder qv.
-Proof. move=> q1 q2. exact: qv_sqsubseteq_exact. Qed.
-
 Lemma abs_negb_monotone (a b : quadrivalent) :
   a ⊑[qv] b -> abs_negb a ⊑[qv] abs_negb b.
 Proof.
@@ -139,6 +134,26 @@ Proof.
             abs_negb_involutive abs_negb_involutive
             abs_negb_monotone abs_negb_monotone
             abs_negb_sound abs_negb_sound q S).
+Qed.
+
+(** On [qv], γ-exactness of a binary operation is α-completeness: a result bit
+    [γ] admits comes from operand bits the operands admit, and each of those
+    is attained in its operand set ([qv_is_alpha_witness]). *)
+Lemma qv_binary_exact_alpha_complete
+  (bop : bool -> bool -> bool) (qvop : quadrivalent -> quadrivalent -> quadrivalent)
+  (Hqvop : binary_exact qv qv qv qvop (collecting_binary_forward bop))
+  (q2 q1 : quadrivalent) (S2 S1 : ℘ bool) :
+  binary_alpha_complete qv qv qv qvop (collecting_binary_forward bop) q2 q1 S2 S1.
+Proof.
+  move=> Ha2 Ha1 q'. split.
+  - move=> Hsub. apply/qv_sqsubseteq_exact => b /(proj1 (Hqvop q2 q1) b).
+    unfold_set => -[b2 [b1 [Hb2 [Hb1 <-]]]].
+    apply: (qv_is_alpha_witness q2 S2 b2 Ha2 Hb2) => H2.
+    apply: (qv_is_alpha_witness q1 S1 b1 Ha1 Hb1) => H1.
+    apply: Hsub. unfold_set. by exists b2, b1.
+  - move=> /qv_sqsubseteq_exact Hle b. unfold_set => -[b2 [b1 [H2 [H1 <-]]]].
+    apply: Hle. apply: (proj2 (Hqvop q2 q1)). unfold_set. exists b2, b1.
+    by split; [exact: gamma_alpha_extensive Ha2 _ H2 | split; [exact: gamma_alpha_extensive Ha1 _ H1|]].
 Qed.
 
 Lemma backward_abs_negb_exact: binary_exact qv qv qv backward_abs_negb

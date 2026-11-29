@@ -1033,25 +1033,6 @@ Proof.
   try discriminate; try tauto; reflexivity.
 Qed.
 
-(** Both [kb_add] and [kb_sub] return a tnum in the standard σ-decomposed
-    form [{ must1 := rv := σ & ¬η ; must0 := rv | η }]. In this shape the
-    "must0 covers must1" property is automatic: any bit set in [must1] is
-    set in [must0]. *)
-Lemma kb_std_form_non_bottom (sigma eta : Z) :
-  kb_non_bottom
-    {| must1 := Z.land sigma (Z.lnot eta);
-       must0 := Z.lor (Z.land sigma (Z.lnot eta)) eta |}.
-Proof.
-  move=> i. rewrite /kb_non_bottom /kb_testbit /=.
-  rewrite testbit_lor.
-  by case: (testbit (Z.land sigma (Z.lnot eta)) i);
-     case: (testbit eta i).
-Qed.
-
-(** [kb_add] is always non-bottom: it has the standard σ-decomposed shape. *)
-Lemma kb_add_non_bottom (kb1 kb2 : must0_must1) : kb_non_bottom (kb_add kb1 kb2).
-Proof. exact: kb_std_form_non_bottom. Qed.
-
 (** [kb_add] is the best abstraction of [Z.add] on non-bottom known bits. *)
 Lemma kb_add_best (a1 a2 : nb_must0_must1) :
   BestAbstraction (A := kb_ad)
@@ -1060,9 +1041,7 @@ Lemma kb_add_best (a1 a2 : nb_must0_must1) :
 Proof.
   apply: is_alpha_is_best_abstraction.
   have Hnb1 := proj2_sig a1. have Hnb2 := proj2_sig a2.
-  have Hnb_add := kb_add_non_bottom (`a1) (`a2).
-  apply (kb_is_alpha_of_perbit (exist _ (kb_add (`a1) (`a2)) Hnb_add)).
-  move=> i.
+  apply: kb_is_alpha_of_perbit => i.
   rewrite kb_testbit_kb_add //.
   exact: result_bit_exact.
 Qed.
@@ -1272,10 +1251,6 @@ Proof.
   try discriminate; try tauto; reflexivity.
 Qed.
 
-(** [kb_sub] is always non-bottom: same standard σ-decomposed shape. *)
-Lemma kb_sub_non_bottom (kb1 kb2 : must0_must1) : kb_non_bottom (kb_sub kb1 kb2).
-Proof. exact: kb_std_form_non_bottom. Qed.
-
 (** [kb_sub] is the best abstraction of [Z.sub] on non-bottom known bits.  *)
 Lemma kb_sub_best (a1 a2 : nb_must0_must1) :
   BestAbstraction (A := kb_ad)
@@ -1284,9 +1259,7 @@ Lemma kb_sub_best (a1 a2 : nb_must0_must1) :
 Proof.
   apply: is_alpha_is_best_abstraction.
   have Hnb1 := proj2_sig a1. have Hnb2 := proj2_sig a2.
-  have Hnb_sub := kb_sub_non_bottom (`a1) (`a2).
-  apply (kb_is_alpha_of_perbit (exist _ (kb_sub (`a1) (`a2)) Hnb_sub)).
-  move=> i.
+  apply: kb_is_alpha_of_perbit => i.
   rewrite kb_testbit_kb_sub //.
   have Hinit_mem : false ∈ γ[qv_abs] QFalse by unfold_set.
   have Hinit_only : forall c', c' ∈ γ[qv_abs] QFalse -> c' = false.

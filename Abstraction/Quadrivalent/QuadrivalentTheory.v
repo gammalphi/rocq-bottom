@@ -107,14 +107,6 @@ Proof.
   by rewrite R1 R2.
 Qed.
 
-(** The exact abstraction of a single bit is below exactly the quadrivalents
-    that accept it. What turns a per-bit membership fact into a per-bit order
-    fact, which is the step a forced-bit abstraction — a known-bits singleton —
-    needs to be shown α. *)
-Lemma qv_exact_le (b : bool) (q : quadrivalent) :
-  b ∈ γ[qv_abs] q -> (if b then QTrue else QFalse) ⊑ q.
-Proof. by case: b; case: q; unfold_set. Qed.
-
 Instance qv_sqsubseteq_preorder: @PreOrder quadrivalent (⊑).
 Proof.
   (* No need for a case split here; we rely on the fact that ⊆ is
@@ -239,6 +231,21 @@ Global Instance qv_gamma_stable (b : bool) (q : quadrivalent) :
 Global Instance is_alpha_qv_stable (q : quadrivalent) (S : ℘ bool) :
   Stable (IsAlpha (A:=qv) q S).
 Proof. rewrite /IsAlpha. exact _. Qed.
+
+Global Instance qv_exact_order : ExactOrder qv := qv_sqsubseteq_exact.
+
+(** A bit [γ q] admits is attained in a set [q] is α of. Leastness only
+    refutes its absence, so the witness is a continuation into a [Stable]
+    goal. *)
+Lemma qv_is_alpha_witness {G : Prop} `{Stable G} (q : quadrivalent) (S : ℘ bool) (b : bool) :
+  IsAlpha (A:=qv) q S -> b ∈ γ[qv] q -> (b ∈ S -> G) -> G.
+Proof.
+  move=> Ha Hb HG. apply: stable => Hno.
+  have HS : S ⊆ γ[qv] (if b then QFalse else QTrue).
+  { move=> c Hc. have Hcb : c <> b by move=> E; apply: Hno; apply: HG; rewrite -E.
+    by destruct b, c; unfold_set. }
+  move: (proj1 (Ha _) HS) Hb. clear. by case: b; case: q.
+Qed.
 
 (** α-completeness of [to_quadrivalent], with the two "may" halves in
     [¬¬] form.

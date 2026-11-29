@@ -19,9 +19,6 @@ Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Open Scope Z_scope.
 
-Local Instance qv_exact_order : ExactOrder QuadrivalentTheory.qv.
-Proof. move=> q1 q2. exact: qv_sqsubseteq_exact. Qed.
-
 Lemma cong_le_exact r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   ExactlyRepresents (A:=QuadrivalentTheory.qv)
     (cong_le (mk_cong r1 m1 Hm1) (mk_cong r2 m2 Hm2))

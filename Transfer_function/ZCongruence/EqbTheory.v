@@ -20,9 +20,6 @@ Require Import Primitives.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Open Scope Z_scope.
 
-Local Instance qv_exact_order : ExactOrder QuadrivalentTheory.qv.
-Proof. move=> q1 q2. exact: qv_sqsubseteq_exact. Qed.
-
 Lemma may_be_true_eqb_spec r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   may_be_true_eqb r1 m1 r2 m2 = true <->
   exists c2 c1, c2 ∈ γ[cong_ad] (mk_cong r1 m1 Hm1) /\

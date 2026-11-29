@@ -2,8 +2,7 @@
 
 (* STATUS: the known-bits domain (must0, must1).
    order : pointwise quadrivalent, exact   lattice : pointwise join/meet
-   γ-injective on non-bottom elements, with the sufficient direction of the
-   α-characterization.
+   γ-injective on non-bottom elements; α is computed bit by bit.
 
    All transfer functions now live in Transfer_function/KnownBits/; what is
    left here is the abstraction itself plus the lemmas of the [testbit] /
@@ -379,41 +378,6 @@ Global Instance is_alpha_kb_stable (a : must0_must1) (S : ℘ Z) :
   Stable (IsAlpha (A:=kb_ad) a S).
 Proof. rewrite /IsAlpha. exact _. Qed.
 
-(** ** The point element [{k}].
-
-    [KnownBits.singleton] forces every bit, so its γ is [{k}] outright and it is α of
-    [{k}]: a competitor accepting [k] accepts each of [k]'s bits, which is all
-    a forced bit asks of it ([qv_exact_le]). *)
-
-Lemma kb_singleton_testbit (k : Z) (i : nat) :
-  kb_testbit (KnownBits.singleton k) i = if testbit k i then QTrue else QFalse.
-Proof. rewrite /kb_testbit /KnownBits.singleton /=. by case: (testbit k i). Qed.
-
-Lemma kb_singleton_gamma (k : Z) :
-  γ[kb_ad] (KnownBits.singleton k) ⊆⊇ {[ x | x = k ]}.
-Proof.
-  apply propset_equiv_iff => v. split.
-  - move/kb_gammaE => Hv. apply/propset_elem_of_iff.
-    apply: Z.bits_inj' => n Hn.
-    have := Hv (Z.to_nat n). rewrite kb_singleton_testbit /testbit Z2Nat.id //.
-    by case: (Z.testbit k n); case: (Z.testbit v n); unfold_set.
-  - move/propset_elem_of_iff => ->. apply/kb_gammaE => i.
-    rewrite kb_singleton_testbit. by case: (testbit k i); unfold_set.
-Qed.
-
-Lemma kb_singleton_is_alpha (k : Z) :
-  IsAlpha (A:=kb_ad) (KnownBits.singleton k) {[ x | x = k ]}.
-Proof.
-  move=> kb'. split.
-  - move=> HS i.
-    have Hk : k ∈ γ[kb_ad] kb' by apply: HS; apply/propset_elem_of_iff.
-    have Hb := proj1 (kb_gammaE kb' k) Hk i.
-    rewrite kb_singleton_testbit. exact: qv_exact_le.
-  - move=> Hle v /propset_elem_of_iff ->.
-    apply: (sound_order (A:=kb_ad) _ _ Hle).
-    apply: (proj2 (kb_singleton_gamma k)). by apply/propset_elem_of_iff.
-Qed.
-
 (** ** Lattice operations (pointwise quadrivalent) *)
 
 Require Import AbstractLattice.
@@ -780,34 +744,93 @@ Proof.
   move=> Hgamma. apply nbkb_equiv_eq. exact (is_gamma_injective kb1 kb2 Hgamma).
 Qed.
 
-(** ** α-characterization (sufficient direction)
+(** ** α, bit by bit
 
-   A non-bottom [kb] is the α of [S] whenever, at every bit position,
-   [kb_testbit kb i] is the quadrivalent α of [{testbit v i | v ∈ S}].
-   The reverse direction needs classical reasoning (extracting a
-   per-bit existential from minimality is Markov-style), but this
-   direction is what we use to package transfer functions as α. *)
-Lemma kb_is_alpha_of_perbit (a : nb_must0_must1) (S : propset Z) :
-  (forall i, ExactlyRepresents (A := qv_abs)
-              (kb_testbit (`a) i)
-              (collecting_forward (fun v => testbit v i) S))
-  -> IsAlpha (A := kb_ad) (`a) S.
+    Known bits is the product of a quadrivalent per position, and α of a
+    product is the product of the αs: [kb] is α of [S] exactly when each
+    [kb_testbit kb i] is the quadrivalent α of bit [i] of [S]. The
+    competitor that tests position [i] is [kb] with that one position
+    replaced ([kb_setbit_to]). *)
+
+Definition kb_setbit_to (kb : must0_must1) (i : nat) (q : quadrivalent) :
+  must0_must1 :=
+  let '(m0, m1) := match q with
+                   | QFalse => (false, false) | QTrue => (true, true)
+                   | QBottom => (false, true) | QTop => (true, false) end in
+  {| must0 := setbit_to kb.(must0) i m0; must1 := setbit_to kb.(must1) i m1 |}.
+
+Lemma kb_testbit_over_setbit_same kb i q :
+  kb_testbit (kb_setbit_to kb i q) i = q.
 Proof.
-  move: a => [kb Hnb] /=.
-  move=> Hper a'. split.
-  - (** [S ⊆ γ a' → kb ⊑ a'] *)
-    move=> HSa' i. rewrite qv_sqsubseteq_exact. unfold_set => b Hb.
-    have [Hsub _] := Hper i.
-    have Hex : b ∈ collecting_forward (fun v => testbit v i) S by apply Hsub.
-    move: Hex. unfold_set => [[v [Hv Hbv]]]. subst.
-    have := HSa' v Hv. by move /(_ i); unfold_set.
-  - (** [kb ⊑ a' → S ⊆ γ a'] *)
-    move=> Hkba' v Hv j. unfold_set.
-    have [_ Hsup] := Hper j.
-    have Hb_qv : testbit v j ∈ γ[qv_abs] (kb_testbit kb j).
-    { apply Hsup. unfold_set. by exists v. }
-    have := Hkba' j. rewrite qv_sqsubseteq_exact. unfold_set.
-    by apply.
+  by case: q; rewrite /kb_testbit /kb_setbit_to; cbn [must0 must1];
+    rewrite !testbit_over_setbit_same.
+Qed.
+
+Lemma kb_testbit_over_setbit_different kb i j q :
+  i <> j -> kb_testbit (kb_setbit_to kb i q) j = kb_testbit kb j.
+Proof.
+  by case: q => ?; rewrite /kb_testbit /kb_setbit_to; cbn [must0 must1];
+    rewrite !testbit_over_setbit_different.
+Qed.
+
+Lemma kb_is_alpha_perbit (kb : must0_must1) (S : ℘ Z) :
+  IsAlpha (A:=kb_ad) kb S <->
+  forall i, IsAlpha (A:=qv) (kb_testbit kb i) (collecting_forward (fun v => testbit v i) S).
+Proof.
+  split.
+  - move=> Ha i q. have HS := gamma_alpha_extensive _ _ _ Ha. split.
+    + move=> Hq. suff /(proj1 (Ha _)) /(_ i) : S ⊆ γ[kb_ad] (kb_setbit_to kb i q)
+        by rewrite kb_testbit_over_setbit_same.
+      move=> v Hv j. case: (Nat.eq_dec i j) => [<-|Hne].
+      * rewrite kb_testbit_over_setbit_same. apply: Hq. unfold_set. by exists v.
+      * rewrite kb_testbit_over_setbit_different //. exact: HS v Hv j.
+    + move=> /qv_sqsubseteq_exact Hle b. unfold_set => -[v [Hv <-]].
+      apply: Hle. exact: HS v Hv i.
+  - move=> Ha a'. split.
+    + move=> HS i. apply: (proj1 (Ha i _)) => b. unfold_set => -[v [Hv <-]].
+      exact: HS v Hv i.
+    + move=> Hle v Hv i. apply: (proj1 (qv_sqsubseteq_exact _ _) (Hle i)).
+      apply: (gamma_alpha_extensive _ _ _ (Ha i)). unfold_set. by exists v.
+Qed.
+
+(** The sufficient direction in exactness form, as transfer functions meet
+    it. *)
+Lemma kb_is_alpha_of_perbit (kb : must0_must1) (S : propset Z) :
+  (forall i, ExactlyRepresents (A := qv_abs)
+              (kb_testbit kb i)
+              (collecting_forward (fun v => testbit v i) S))
+  -> IsAlpha (A := kb_ad) kb S.
+Proof. move=> Hper. apply/kb_is_alpha_perbit => i. exact: exact_is_is_alpha. Qed.
+
+(** ** The point element [{k}].
+
+    [KnownBits.singleton] forces every bit, so its γ is [{k}] outright and it is α of
+    [{k}]: bit by bit, a forced bit exactly represents the one bit [k] has
+    there. *)
+
+Lemma kb_singleton_testbit (k : Z) (i : nat) :
+  kb_testbit (KnownBits.singleton k) i = if testbit k i then QTrue else QFalse.
+Proof. rewrite /kb_testbit /KnownBits.singleton /=. by case: (testbit k i). Qed.
+
+Lemma kb_singleton_gamma (k : Z) :
+  γ[kb_ad] (KnownBits.singleton k) ⊆⊇ {[ x | x = k ]}.
+Proof.
+  apply propset_equiv_iff => v. split.
+  - move/kb_gammaE => Hv. apply/propset_elem_of_iff.
+    apply: Z.bits_inj' => n Hn.
+    have := Hv (Z.to_nat n). rewrite kb_singleton_testbit /testbit Z2Nat.id //.
+    by case: (Z.testbit k n); case: (Z.testbit v n); unfold_set.
+  - move/propset_elem_of_iff => ->. apply/kb_gammaE => i.
+    rewrite kb_singleton_testbit. by case: (testbit k i); unfold_set.
+Qed.
+
+Lemma kb_singleton_is_alpha (k : Z) :
+  IsAlpha (A:=kb_ad) (KnownBits.singleton k) {[ x | x = k ]}.
+Proof.
+  apply/kb_is_alpha_perbit => i. apply: exact_is_is_alpha.
+  rewrite kb_singleton_testbit. split => b; unfold_set.
+  - move=> Hb. exists k. by case: (testbit k i) Hb; case: b; unfold_set.
+  - move=> [v [-> <-]]. by case: (testbit k i).
 Qed.
 
 (** Bit [j] takes both values in [S]. *)
@@ -834,9 +857,7 @@ Lemma kb_is_alpha_of_free_bits (kb : must0_must1) (S : ℘ Z) (z : Z) :
   IsAlpha (A := kb_ad) kb S.
 Proof.
   move=> Hz Hsound Hfree.
-  have Hnb : kb_non_bottom kb.
-  { apply/kb_non_bottom_non_empty. exists z. exact: Hsound. }
-  apply: (kb_is_alpha_of_perbit (exist _ kb Hnb)) => j /=. split; last first.
+  apply: kb_is_alpha_of_perbit => j. split; last first.
   - move=> b. unfold_set => -[v [Hv <-]].
     by have := Hsound v Hv; rewrite kb_gammaE; apply.
   - move=> b Hb.
@@ -870,41 +891,6 @@ Proof.
   move=> H0. case: (Nat.lt_ge_cases j n) => // Hjn.
   have : testbit kb.(must0) j = false by apply: (bits_high n); lia.
   rewrite /kb_testbit => ->. by case: (testbit kb.(must1) j).
-Qed.
-
-(** ** α-characterization (necessary direction), as a witness continuation
-
-    The converse the section above declines. Minimality yields only [¬¬∃] —
-    extracting a per-bit existential from it is Markov-style — so the witness
-    is delivered as a continuation into a [Stable] goal rather than as an
-    existential; every goal it is consumed under is a quadrivalent comparison,
-    which is decidable. Same shape as [itv_is_alpha_nonempty_witness].
-
-    [b] ranges over the whole of [γ] of the bit, not just the free case: at a
-    forced bit the content is that [S] is inhabited, which the same minimality
-    argument gives. *)
-Lemma kb_is_alpha_bit_witness {G : Prop} `{Stable G}
-      (kb : must0_must1) (S : ℘ Z) (i : nat) (b : bool) :
-  IsAlpha (A:=kb_ad) kb S -> b ∈ γ[qv_abs] (kb_testbit kb i) ->
-  ((exists v, v ∈ S /\ testbit v i = b) -> G) -> G.
-Proof.
-  move=> Halpha Hb HG. apply: stable => Hno.
-  pose kb' := {| must0 := setbit_to kb.(must0) i (negb b);
-                 must1 := setbit_to kb.(must1) i (negb b) |}.
-  have Hti : kb_testbit kb' i = if b then QFalse else QTrue.
-    by rewrite /kb_testbit /kb' /= !testbit_over_setbit_same; destruct b.
-  have Htj : forall j, i <> j -> kb_testbit kb' j = kb_testbit kb j.
-    by move=> j Hij; rewrite /kb_testbit /kb' /= !testbit_over_setbit_different.
-  have HSkb : S ⊆ γ[kb_ad] kb by exact: gamma_alpha_extensive Halpha.
-  have HS' : S ⊆ γ[kb_ad] kb'.
-  { move=> v Hv. apply/kb_gammaE => j.
-    case: (Nat.eq_dec i j) => [<-|Hne]; last first.
-    - rewrite Htj //. exact: (proj1 (kb_gammaE kb v) (HSkb v Hv) j).
-    - have Hvb : testbit v i <> b by move=> Heq; apply: Hno; apply: HG; exists v.
-      rewrite Hti. move: Hvb. by destruct b; destruct (testbit v i) => //= _; unfold_set. }
-  have Hle := proj1 (Halpha kb') HS'.
-  move: (Hle i). rewrite Hti qv_sqsubseteq_exact. unfold_set. move/(_ b Hb).
-  by destruct b.
 Qed.
 
 (** must0/must1 are the extreme members, one on each side of zero.

@@ -277,12 +277,25 @@ Qed.
     does, since its interval cuts the mask's γ down. So the statement is
     α-completeness: arbitrary [S2], [S1] that the masks abstract.
 
-    The optimality direction is the whole content. A result bit lies in
-    [γ] of [qvop q2 q1] exactly when it is [bop] of operand bits the operands
-    admit ([Hqvop]), and an admitted operand bit is *attained* on the operand
-    set — that is [kb_is_alpha_bit_witness], available only as a [¬¬]-witness,
-    which the goal here absorbs because a quadrivalent membership is
-    decidable. *)
+    By calculation: α is computed bit by bit ([kb_is_alpha_perbit]), bit [i]
+    of a bitwise image is the image of the operands' bits [i]
+    ([collecting_bitwise_testbit]), and there the quadrivalent operation is
+    α-complete ([qv_binary_exact_alpha_complete]). *)
+Lemma collecting_bitwise_testbit zop bop
+  (Hzop : forall x y i, testbit (zop x y) i = bop (testbit x i) (testbit y i))
+  (S2 S1 : ℘ Z) (i : nat) :
+  collecting_forward (fun v => testbit v i) (collecting_binary_forward zop S2 S1) ⊆⊇
+  collecting_binary_forward bop (collecting_forward (fun v => testbit v i) S2)
+                                (collecting_forward (fun v => testbit v i) S1).
+Proof.
+  split => b; unfold_set.
+  - move=> [_ [[v2 [v1 [Hv2 [Hv1 <-]]]] <-]].
+    exists (testbit v2 i), (testbit v1 i). rewrite Hzop.
+    by repeat split; [exists v2 | exists v1].
+  - move=> [_ [_ [[v2 [Hv2 <-]] [[v1 [Hv1 <-]] <-]]]].
+    exists (zop v2 v1). rewrite Hzop. by split => //; exists v2, v1.
+Qed.
+
 Lemma kb_bitwise_alpha_complete
   (zop : Z -> Z -> Z) (bop : bool -> bool -> bool)
   (kbop : must0_must1 -> must0_must1 -> must0_must1)
@@ -292,29 +305,15 @@ Lemma kb_bitwise_alpha_complete
     kb_testbit kb2 i <> QBottom -> kb_testbit kb1 i <> QBottom ->
     kb_testbit (kbop kb2 kb1) i = qvop (kb_testbit kb2 i) (kb_testbit kb1 i))
   (Hqvop : binary_exact qv qv qv qvop (collecting_binary_forward bop))
-  (Hsound : binary_overapproximation kb_ad kb_ad kb_ad kbop
-              (collecting_binary_forward zop))
   (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
   kb_non_bottom kb2 -> kb_non_bottom kb1 ->
   IsAlpha (A:=kb_ad) kb2 S2 -> IsAlpha (A:=kb_ad) kb1 S1 ->
   IsAlpha (A:=kb_ad) (kbop kb2 kb1) (collecting_binary_forward zop S2 S1).
 Proof.
-  move=> Hnb2 Hnb1 Ha2 Ha1 a'. split; last first.
-  - move=> Hle v. unfold_set => [[v2 [v1 [Hv2 [Hv1 <-]]]]].
-    apply/kb_gammaE. apply: (sound_order (A:=kb_ad) _ _ Hle).
-    apply: (Hsound kb2 kb1). unfold_set. exists v2, v1.
-    have H2 : S2 ⊆ γ[kb_ad] kb2 by exact: gamma_alpha_extensive Ha2.
-    have H1 : S1 ⊆ γ[kb_ad] kb1 by exact: gamma_alpha_extensive Ha1.
-    repeat split; [apply/kb_gammaE; exact: H2 | apply/kb_gammaE; exact: H1].
-  - move=> Hsub i. rewrite (Hkbop _ _ _ (Hnb2 i) (Hnb1 i)).
-    rewrite qv_sqsubseteq_exact. unfold_set => b Hb.
-    move: (Hqvop (kb_testbit kb2 i) (kb_testbit kb1 i)) => /propset_equiv_iff /(_ b) [Hf _].
-    move: (Hf Hb). unfold_set => [[b2 [b1 [Hb2 [Hb1 Hbb]]]]].
-    apply: (kb_is_alpha_bit_witness kb2 S2 i b2 Ha2 Hb2) => [[v2 [Hv2 Hv2b]]].
-    apply: (kb_is_alpha_bit_witness kb1 S1 i b1 Ha1 Hb1) => [[v1 [Hv1 Hv1b]]].
-    have Hz : zop v2 v1 ∈ γ[kb_ad] a' by apply: Hsub; unfold_set; exists v2, v1.
-    have := proj1 (kb_gammaE a' _) Hz i.
-    by rewrite Hzop Hv2b Hv1b Hbb.
+  move=> Hnb2 Hnb1 /kb_is_alpha_perbit Ha2 /kb_is_alpha_perbit Ha1.
+  apply/kb_is_alpha_perbit => i.
+  rewrite (Hkbop _ _ _ (Hnb2 i) (Hnb1 i)) (collecting_bitwise_testbit _ _ Hzop).
+  exact: qv_binary_exact_alpha_complete (Ha2 i) (Ha1 i).
 Qed.
 
 Lemma kb_lor_alpha_complete (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
@@ -323,7 +322,7 @@ Lemma kb_lor_alpha_complete (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
   IsAlpha (A:=kb_ad) (kb_lor kb2 kb1) (collecting_binary_forward Z.lor S2 S1).
 Proof.
   exact: (kb_bitwise_alpha_complete _ orb _ abs_orb testbit_lor kb_testbit_lor
-            abs_orb_exact kb_lor_sound).
+            abs_orb_exact).
 Qed.
 
 Lemma kb_land_alpha_complete (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
@@ -332,7 +331,7 @@ Lemma kb_land_alpha_complete (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
   IsAlpha (A:=kb_ad) (kb_land kb2 kb1) (collecting_binary_forward Z.land S2 S1).
 Proof.
   exact: (kb_bitwise_alpha_complete _ andb _ abs_andb testbit_land kb_testbit_land
-            abs_andb_exact kb_land_sound).
+            abs_andb_exact).
 Qed.
 
 Lemma kb_lxor_alpha_complete (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
@@ -341,5 +340,5 @@ Lemma kb_lxor_alpha_complete (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
   IsAlpha (A:=kb_ad) (kb_lxor kb2 kb1) (collecting_binary_forward Z.lxor S2 S1).
 Proof.
   exact: (kb_bitwise_alpha_complete _ xorb _ abs_xorb testbit_lxor kb_testbit_lxor
-            abs_xorb_exact kb_lxor_sound).
+            abs_xorb_exact).
 Qed.
