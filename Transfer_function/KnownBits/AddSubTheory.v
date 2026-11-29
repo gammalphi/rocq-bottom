@@ -387,15 +387,11 @@ Lemma abs_chain_sound
         f (testbit p j) (testbit q j) (Z.testbit c (Z.of_nat j)))
   : forall i, Z.testbit c (Z.of_nat i) ∈ γ[qv_abs] (abs_chain step init kb1 kb2 i).
 Proof.
-  have Hp' : forall i, testbit p i ∈ γ[qv_abs] (kb_testbit kb1 i)
-    by move=> j; exact (Hp j).
-  have Hq' : forall i, testbit q i ∈ γ[qv_abs] (kb_testbit kb2 i)
-    by move=> j; exact (Hq j).
   move=> i.
   elim: i => [|i IH].
   - rewrite /abs_chain Nat2Z.inj_0 Hc0. exact Hinit.
   - rewrite /abs_chain. rewrite (Hcrec i).
-    exact: Hstep (Hp' i) (Hq' i) IH.
+    exact: Hstep (Hp i) (Hq i) IH.
 Qed.
 
 (** Soundness of [abs_carry]: at every bit, the concrete carry lies in the
@@ -440,39 +436,14 @@ Lemma chain_result_bit_sound
   forall i, testbit (op p q) i ∈ γ[qv_abs] (chain_result_bit step init kb1 kb2 i).
 Proof.
   move=> Hp Hq i.
-  have Hp' : forall j, testbit p j ∈ γ[qv_abs] (kb_testbit kb1 j)
-    by move=> j; exact (Hp j).
-  have Hq' : forall j, testbit q j ∈ γ[qv_abs] (kb_testbit kb2 j)
-    by move=> j; exact (Hq j).
   rewrite Hbit. rewrite /chain_result_bit.
   apply (abs_xorb_exact _ _). unfold_set.
   exists (xorb (testbit p i) (testbit q i)), (testbit (chain p q) i).
   repeat split.
   - apply (abs_xorb_exact _ _). unfold_set. exists (testbit p i), (testbit q i).
-    by repeat split.
+    by split; [exact: Hp | split; [exact: Hq |]].
   - apply: abs_chain_sound step f init init_b Hstep Hinit
       kb1 kb2 p q Hp Hq (chain p q) (Hchain0 p q) (Hchainrec p q) i.
-Qed.
-
-(** Soundness of [result_bit] over [Z.add].
-    Paper: Lemma 2 specialised to the result bit (carry + XOR). *)
-Lemma result_bit_sound (kb1 kb2 : must0_must1) (p q : Z) :
-  p ∈ γ[kb_abs] kb1 -> q ∈ γ[kb_abs] kb2 ->
-  forall i, testbit (p + q) i ∈ γ[qv_abs] (result_bit kb1 kb2 i).
-Proof.
-  move=> Hp Hq i.
-  have Hp' : forall j, testbit p j ∈ γ[qv_abs] (kb_testbit kb1 j)
-    by move=> j; exact (Hp j).
-  have Hq' : forall j, testbit q j ∈ γ[qv_abs] (kb_testbit kb2 j)
-    by move=> j; exact (Hq j).
-  have [c [Hc0 [Hrec Hsum]]] := concrete_carry_seq p q.
-  rewrite Hsum. rewrite /result_bit /chain_result_bit.
-  apply (abs_xorb_exact _ _). unfold_set.
-  exists (xorb (testbit p i) (testbit q i)), (Z.testbit c (Z.of_nat i)).
-  repeat split.
-  - apply (abs_xorb_exact _ _). unfold_set. exists (testbit p i), (testbit q i).
-    by repeat split.
-  - exact: abs_carry_sound kb1 kb2 p q Hp Hq i c Hc0 Hrec.
 Qed.
 
 (** *** Z-level abstract carry [kb_carry]
@@ -596,6 +567,18 @@ Lemma testbit_add_xor_carry (p q : Z) (i : nat) :
 Proof.
   rewrite /carry_seq /testbit !Z.lxor_spec.
   by case: (Z.testbit p _); case: (Z.testbit q _); case: (Z.testbit (p+q) _).
+Qed.
+
+(** Soundness of [result_bit] over [Z.add].
+    Paper: Lemma 2 specialised to the result bit (carry + XOR). *)
+Lemma result_bit_sound (kb1 kb2 : must0_must1) (p q : Z) :
+  p ∈ γ[kb_abs] kb1 -> q ∈ γ[kb_abs] kb2 ->
+  forall i, testbit (p + q) i ∈ γ[qv_abs] (result_bit kb1 kb2 i).
+Proof.
+  have Hinit : false ∈ γ[qv_abs] QFalse by unfold_set.
+  exact: chain_result_bit_sound add_step add_bit QFalse false add_step_sound Hinit
+    Z.add carry_seq testbit_add_xor_carry testbit_carry_seq_0 testbit_carry_seq_succ
+    kb1 kb2 p q.
 Qed.
 
 (** *** Borrow sequence for subtraction
