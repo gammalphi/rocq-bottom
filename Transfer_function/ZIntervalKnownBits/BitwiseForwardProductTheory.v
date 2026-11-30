@@ -581,7 +581,7 @@ Theorem lor_nbzikb_sound (x2 x1 : nbzikb) :
   Overapproximates (A:=nbzikb) (lor_nbzikb x2 x1)
     (collecting_binary_forward Z.lor (γ[nbzikb] x2) (γ[nbzikb] x1)).
 Proof.
-  apply: Subset.Transport.over. rewrite !nb_gamma_car.
+  apply: Induced.Transport.over. rewrite !nb_gamma_car.
   exact: (zikb_bitop_dp_sound _ _ _ _ _ _ orb_agree orb_ff
             interval_lor_sound kb_lor_alpha_complete
             (nb_maximally_reduced x2) (nb_maximally_reduced x1)).
@@ -591,7 +591,7 @@ Theorem land_nbzikb_sound (x2 x1 : nbzikb) :
   Overapproximates (A:=nbzikb) (land_nbzikb x2 x1)
     (collecting_binary_forward Z.land (γ[nbzikb] x2) (γ[nbzikb] x1)).
 Proof.
-  apply: Subset.Transport.over. rewrite !nb_gamma_car.
+  apply: Induced.Transport.over. rewrite !nb_gamma_car.
   exact: (zikb_bitop_dp_sound _ _ _ _ _ _ andb_agree andb_ff
             interval_land_sound kb_land_alpha_complete
             (nb_maximally_reduced x2) (nb_maximally_reduced x1)).
@@ -601,7 +601,7 @@ Theorem lxor_nbzikb_sound (x2 x1 : nbzikb) :
   Overapproximates (A:=nbzikb) (lxor_nbzikb x2 x1)
     (collecting_binary_forward Z.lxor (γ[nbzikb] x2) (γ[nbzikb] x1)).
 Proof.
-  apply: Subset.Transport.over. rewrite !nb_gamma_car.
+  apply: Induced.Transport.over. rewrite !nb_gamma_car.
   exact: (zikb_bitop_dp_sound _ _ _ _ _ _ xorb_agree xorb_ff
             interval_lxor_sound kb_lxor_alpha_complete
             (nb_maximally_reduced x2) (nb_maximally_reduced x1)).
@@ -610,7 +610,7 @@ Qed.
 (** Bestness, on four finite bounds — the operand shape is a hypothesis rather
     than a carrier restriction, since [nbzikb] admits [Top] bounds and the
     operation is total on all of it. [Subset] only removes competitors, so
-    [Subset.Transport.best] carries the [rawzikb] statement onto [nbzikb] for
+    [Induced.Transport.best] carries the [rawzikb] statement onto [nbzikb] for
     free; it is that direction that is free, the converse being exactly what
     the excluded competitors would test. *)
 Theorem lor_nbzikb_best (x2 x1 : nbzikb)
@@ -620,7 +620,7 @@ Theorem lor_nbzikb_best (x2 x1 : nbzikb)
   BestAbstraction (A:=nbzikb) (lor_nbzikb x2 x1)
     (collecting_binary_forward Z.lor (γ[nbzikb] x2) (γ[nbzikb] x1)).
 Proof.
-  move=> Hx2 Hx1. apply: Subset.Transport.best. rewrite !nb_gamma_car /= Hx2 Hx1.
+  move=> Hx2 Hx1. apply: Induced.Transport.best. rewrite !nb_gamma_car /= Hx2 Hx1.
   apply: zikb_lor_best; [move: (nb_maximally_reduced x2) | move: (nb_maximally_reduced x1)];
     by rewrite ?Hx2 ?Hx1.
 Qed.
@@ -632,7 +632,7 @@ Theorem land_nbzikb_best (x2 x1 : nbzikb)
   BestAbstraction (A:=nbzikb) (land_nbzikb x2 x1)
     (collecting_binary_forward Z.land (γ[nbzikb] x2) (γ[nbzikb] x1)).
 Proof.
-  move=> Hx2 Hx1. apply: Subset.Transport.best. rewrite !nb_gamma_car /= Hx2 Hx1.
+  move=> Hx2 Hx1. apply: Induced.Transport.best. rewrite !nb_gamma_car /= Hx2 Hx1.
   apply: zikb_land_best; [move: (nb_maximally_reduced x2) | move: (nb_maximally_reduced x1)];
     by rewrite ?Hx2 ?Hx1.
 Qed.
@@ -644,7 +644,7 @@ Theorem lxor_nbzikb_best (x2 x1 : nbzikb)
   BestAbstraction (A:=nbzikb) (lxor_nbzikb x2 x1)
     (collecting_binary_forward Z.lxor (γ[nbzikb] x2) (γ[nbzikb] x1)).
 Proof.
-  move=> Hx2 Hx1. apply: Subset.Transport.best. rewrite !nb_gamma_car /= Hx2 Hx1.
+  move=> Hx2 Hx1. apply: Induced.Transport.best. rewrite !nb_gamma_car /= Hx2 Hx1.
   apply: zikb_lxor_best; [move: (nb_maximally_reduced x2) | move: (nb_maximally_reduced x1)];
     by rewrite ?Hx2 ?Hx1.
 Qed.

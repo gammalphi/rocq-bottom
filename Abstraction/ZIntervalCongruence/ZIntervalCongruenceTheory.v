@@ -1519,10 +1519,10 @@ Qed.
 
 (** Every [nbzic] element is maximally reduced *as an [nbzic] element*, not
     merely as the raw pair its carrier proof is about. [Subset] only removes
-    competitors, so [Subset.Transport.best] is the whole proof. *)
+    competitors, so [Induced.Transport.best] is the whole proof. *)
 Lemma nbzic_maximally_reduced (a : nbzic) :
   MaximallyReduced (A:=nbzic) a.
-Proof. case: a => a Hma. exact: (Subset.Transport.best _ (exist _ a Hma) _ Hma). Qed.
+Proof. case: a => a Hma. exact: (Induced.Transport.best _ (exist _ a Hma) _ Hma). Qed.
 
 (** Each component of a [nbzic] element is the best abstraction of the
     pair's concretization: maximal reduction on the raw carrier, split by
@@ -1614,7 +1614,7 @@ Qed.
 Lemma is_alpha_nbzic_iff_is_alpha_rawzic (a : nbzic) (S : ℘ Z) :
   IsAlpha (A:=nbzic) a S <-> IsAlpha (A:=rawzic) (`a) S.
 Proof.
-  split; last exact: Subset.Transport.is_alpha.
+  split; last exact: Induced.Transport.is_alpha.
   move=> Ha.
   (* [⊑] and [γ] on [nbzic] are destructuring [let]s: they reduce only on an
      explicit pair, so the operand is split once here and stays split. *)

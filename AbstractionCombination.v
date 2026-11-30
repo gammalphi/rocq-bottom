@@ -725,38 +725,6 @@ Module Subset.
         do satisfy P remain best abstractions. *)
   End AD.
 
-  (** *** Transporting a precision claim onto the subset carrier: [Induced]'s,
-      with the predicate as the explicit argument callers name. *)
-  Module Transport.
-    Section Transport.
-      Context {C : Type} `{R : abstract_domain C} (P : R -> Prop).
-      Local Notation A := (ad R P).
-
-      Lemma le (b a : A) : `b ⊑[R] `a -> b ⊑[A] a.
-      Proof. exact: Induced.Transport.le. Qed.
-
-      Lemma over (b : A) S :
-        Overapproximates (A:=R) (`b) S -> Overapproximates (A:=A) b S.
-      Proof. exact: Induced.Transport.over. Qed.
-
-      Lemma exact (b : A) S :
-        ExactlyRepresents (A:=R) (`b) S -> ExactlyRepresents (A:=A) b S.
-      Proof. exact: Induced.Transport.exact. Qed.
-
-      Lemma most_precise (b : A) S :
-        MostPrecise (A:=R) (`b) S -> MostPrecise (A:=A) b S.
-      Proof. exact: Induced.Transport.most_precise. Qed.
-
-      Lemma best (b : A) S :
-        BestAbstraction (A:=R) (`b) S -> BestAbstraction (A:=A) b S.
-      Proof. exact: Induced.Transport.best. Qed.
-
-      Lemma is_alpha (b : A) S :
-        IsAlpha (A:=R) (`b) S -> IsAlpha (A:=A) b S.
-      Proof. exact: Induced.Transport.is_alpha. Qed.
-    End Transport.
-  End Transport.
-
   (** *** Abstract join semilattice on a subset.
 
       Given an [abstract_join_semilattice A] and a predicate [P] that

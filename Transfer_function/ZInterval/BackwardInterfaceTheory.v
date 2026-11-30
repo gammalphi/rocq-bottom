@@ -181,7 +181,7 @@ Proof.
     by split=> //; apply: (Hup (exist _ i Hi)); exact: (Hequiv _ _ _ Hg Hrel).
   - (* [i ⋢ r]: a strict refinement, and the failed test *is* its second half. *)
     split; first by apply: (Hup (exist _ b Hb)); rewrite /= Hbe.
-    split; first by apply: Subset.Transport.le; rewrite /= Hbe.
+    split; first by apply: Induced.Transport.le; rewrite /= Hbe.
     move=> /= Hab. rewrite Hbe in Hab.
     by move: (introT (is_includedP i r) Hab); rewrite Hinc.
 Qed.
@@ -235,7 +235,7 @@ Section Impl.
 
   (** The three precisions, as three instances of [impl_backward_itv_spec].
       Each only pins [operand_result_spec]'s three hypotheses to the lemma that
-      provides it — [Subset.Transport.*] to move the claim onto the non-empty
+      provides it — [Induced.Transport.*] to move the claim onto the non-empty
       carrier, the [Overapproximates] component for the [Bot] branch, and the
       γ-equivalence transport for "nothing was learned" — so there is no proof
       here, only a choice of arguments. *)
@@ -247,7 +247,8 @@ Section Impl.
   Proof using A0 C0 Hempty HleL HleR.
     move=> HL HR.
     apply: (impl_backward_itv_spec (Overapproximates (A:=itv))
-              (Overapproximates (A:=nbitv)) (Subset.Transport.over (R:=itv) non_bottom)
+              (Overapproximates (A:=nbitv))
+              (Induced.Transport.over (R:=itv) (@proj1_sig _ non_bottom))
               (fun _ _ Hx => Hx) (overapproximates_gamma_equiv (A:=itv)) HL HR).
   Qed.
 
@@ -259,7 +260,7 @@ Section Impl.
   Proof using A0 C0 Hempty HleL HleR.
     move=> HL HR.
     apply: (impl_backward_itv_spec (MostPrecise (A:=itv)) (MostPrecise (A:=nbitv))
-              (Subset.Transport.most_precise (R:=itv) non_bottom)
+              (Induced.Transport.most_precise (R:=itv) (@proj1_sig _ non_bottom))
               (fun x T Hx => most_precise_overapproximates) (most_precise_gamma_equiv (A:=itv)) HL HR).
   Qed.
 
@@ -271,7 +272,7 @@ Section Impl.
   Proof using A0 C0 Hempty HleL HleR.
     move=> HL HR.
     apply: (impl_backward_itv_spec (ExactlyRepresents (A:=itv)) (ExactlyRepresents (A:=nbitv))
-              (Subset.Transport.exact (R:=itv) non_bottom)
+              (Induced.Transport.exact (R:=itv) (@proj1_sig _ non_bottom))
               (fun x T Hx => Exactly_represents_overapproximates (A:=itv) x T)
               (exactly_represents_gamma_equiv (A:=itv)) HL HR).
   Qed.
