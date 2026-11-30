@@ -1966,3 +1966,13 @@ Proof.
     first [exact: (proj1 (ZCongruenceTheory.cong_gammaE r m Hm (fst q)) Hf)
           |exact: (proj1 (ZCongruenceTheory.cong_gammaE r m Hm (snd q)) Hs)].
 Qed.
+
+(** [top_cong] is the whole of [Z], so pairing an interval with it leaves the
+    interval's γ untouched. *)
+Lemma top_cong_gamma (i : ZInterval.interval) :
+  γ[rawzic] (i, ZCongruence.top_cong) ⊆⊇ γ[itv] i.
+Proof.
+  apply/propset_equiv_iff => z. rewrite rawzic_gammaE. cbn [fst snd].
+  split; first by case.
+  move=> Hz. split=> //. exact: cong_gamma_top.
+Qed.

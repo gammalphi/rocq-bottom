@@ -210,14 +210,6 @@ Proof.
   - move=> Hz. by split; unfold_set; simpl; lia.
 Qed.
 
-#[local] Lemma top_cong_gamma (i : interval) :
-  γ[rawzic] (i, top_cong) ⊆⊇ γ[itv] i.
-Proof.
-  apply/propset_equiv_iff => z. rewrite rawzic_gammaE. cbn [fst snd].
-  split; first by case.
-  move=> Hz. split=> //. apply/cong_gammaE. exact: Z.divide_1_l.
-Qed.
-
 Lemma zic_box_pair_is_alpha
   (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
   (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : nat) (b2 b1 : zic_box) :
