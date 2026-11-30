@@ -157,15 +157,6 @@ Definition kb_classes (bl : must0_must1 -> must0_must1 -> must0_must1 -> must0_m
   if kb_non_bottomb x2 then WithBottom.NotBot (cong_of_kb x2, cong_of_kb (bl k1 k2 k0))
   else WithBottom.Bot.
 
-(** One round: the result narrowed by the forward image [fwd], then the
-    interval step [itv], then the class step [cls] on what it left. *)
-Definition bitop_round (fwd : non_empty -> non_empty -> ZIntervalCongruence.t)
-  (itv : nb_interval -> nb_interval -> nb_interval -> itv_binary_result)
-  (cls : non_empty -> non_empty -> non_empty -> WithBottom.with_bottom (zcongruence * zcongruence))
-  : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-  Backward.narrow_result (narrow_zic fwd)
-    (Backward.seq (impl_backward_zic_of_itv itv) (impl_backward_zic_of_cong cls)).
-
 (** * [Z.land].
 
     The interval step, met with a class per operand. A class is per bit only
@@ -216,7 +207,7 @@ Definition land_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
   BitopSplitOps.zic_land_split_raw (`a2) (`a1).
 
 Definition land_round : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-  bitop_round land_forward impl_backward_interval_iand land_classes.
+  product_round land_forward impl_backward_interval_iand land_classes.
 
 (** Rounds are rerun until one learns nothing, at most [land_rounds] more
     times. They need not stop ([Backward.iterate]), and more often without the
@@ -240,14 +231,14 @@ Definition lor_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
 
 Definition impl_backward_zic_lor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
   Backward.iterate land_rounds
-    (bitop_round lor_forward impl_backward_interval_ior (kb_classes kb_backward_lor_left)).
+    (product_round lor_forward impl_backward_interval_ior (kb_classes kb_backward_lor_left)).
 
 Definition lxor_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
   BitopSplitOps.zic_lxor_split_raw (`a2) (`a1).
 
 Definition impl_backward_zic_lxor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
   Backward.iterate land_rounds
-    (bitop_round lxor_forward impl_backward_interval_ixor (kb_classes kb_backward_lxor_left)).
+    (product_round lxor_forward impl_backward_interval_ixor (kb_classes kb_backward_lxor_left)).
 
 (** * [Z.leb] / [Z.ltb]. *)
 Definition solve_zic_leb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)

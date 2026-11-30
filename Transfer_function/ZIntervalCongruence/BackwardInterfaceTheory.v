@@ -760,3 +760,80 @@ Section LiftMono.
         exact: U _ (fun z Hz => V z (HR z Hz)).
   Qed.
 End LiftMono.
+
+(** * The round ([product_round]). *)
+
+Section Round.
+  Variable op : Z -> Z -> Z.
+  Variable fwd : non_empty -> non_empty -> ZIntervalCongruence.t.
+  Variable itv : nb_interval -> nb_interval -> nb_interval -> itv_binary_result.
+  Variable cls : non_empty -> non_empty -> non_empty -> WithBottom.with_bottom (zcongruence * zcongruence).
+  Notation L := (collecting_binary_backward_left op).
+  Notation R := (collecting_binary_backward_right op).
+  Hypothesis Hfwd : forall (a2 a1 : nbzic) x y,
+    x ∈ γ[nbzic] a2 -> y ∈ γ[nbzic] a1 -> op x y ∈ γ[rawzic] (fwd a2 a1).
+  Hypothesis Hitv : backward_itv_most_precise L R itv.
+  Hypothesis Hcls : forall a2 a1 a0 : nbzic,
+    let S2 := L (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) in
+    let S1 := R (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) in
+    match cls a2 a1 a0 with
+    | WithBottom.Bot => S2 ⊆⊇ ∅
+    | WithBottom.NotBot (c2, c1) => S2 ⊆ γ[cong] c2 /\ S1 ⊆ γ[cong] c1
+    end.
+
+  Lemma product_itv_overapproximation :
+    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
+      (impl_backward_zic_of_itv itv).
+  Proof using Hitv.
+    apply: impl_backward_zic_of_itv_total_overapproximation.
+    exact: BackwardTheory.binary_most_precise_overapproximation Hitv.
+  Qed.
+
+  Lemma product_cls_overapproximation :
+    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
+      (impl_backward_zic_of_cong cls).
+  Proof using Hcls.
+    exact: (impl_backward_zic_of_cong_overapproximation _ _ _
+              (collecting_binary_backward_empty_iff op)
+              (collecting_binary_backward_left_sub op)
+              (collecting_binary_backward_right_sub op) Hcls).
+  Qed.
+
+  Lemma product_round_overapproximation :
+    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
+      (product_round fwd itv cls).
+  Proof using Hcls Hfwd Hitv.
+    apply: BackwardTheory.narrow_result_overapproximation;
+      first exact: (narrow_zic_spec op fwd Hfwd).
+    exact: (BackwardTheory.seq_overapproximation _ _ (collecting_binary_backward_shrink op)
+              _ _ product_itv_overapproximation product_cls_overapproximation).
+  Qed.
+
+  Theorem product_iterate_overapproximation (k : nat) :
+    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
+      (Backward.iterate k (product_round fwd itv cls)).
+  Proof using Hcls Hfwd Hitv.
+    exact: (BackwardTheory.iterate_overapproximation _ _ (collecting_binary_backward_shrink op)
+              _ _ product_round_overapproximation).
+  Qed.
+
+  (** The first round's interval step is the lift's, against a result operand
+      the narrowing can only shrink ([impl_backward_zic_of_itv_result_mono]). *)
+  Theorem product_iterate_le_lift (k : nat) (a2 a1 a0 : nbzic) :
+    BackwardTheory.binary_result_le a2 a1 (Backward.iterate k (product_round fwd itv cls) a2 a1 a0)
+      (impl_backward_zic_of_itv itv a2 a1 a0).
+  Proof using Hcls Hfwd Hitv.
+    apply: BackwardTheory.binary_result_le_trans.
+    - exact: (BackwardTheory.iterate_le _ _ (collecting_binary_backward_shrink op)
+                _ _ _ _ _ product_round_overapproximation).
+    - rewrite /product_round /Backward.narrow_result.
+      case E: (narrow_zic fwd a2 a1 a0) => [a0'|] //.
+      have H1 := BackwardTheory.seq_le (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
+                   (impl_backward_zic_of_itv itv) _ a2 a1 a0' product_cls_overapproximation.
+      have H2 := impl_backward_zic_of_itv_result_mono _ L R
+                   (collecting_binary_backward_left_mono op)
+                   (collecting_binary_backward_right_mono op)
+                   Hitv a2 a1 a0 a0' (narrow_zic_sub _ _ _ _ _ E).
+      exact: BackwardTheory.binary_result_le_trans H1 H2.
+  Qed.
+End Round.

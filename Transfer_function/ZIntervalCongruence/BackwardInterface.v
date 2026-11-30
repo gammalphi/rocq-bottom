@@ -182,3 +182,12 @@ Definition impl_backward_zic_of_cong
 Definition narrow_zic (fwd : non_empty -> non_empty -> ZIntervalCongruence.t)
   (a2 a1 a0 : non_empty) : option non_empty :=
   ZIntervalCongruenceAPI.to_non_empty (refine_zic_pe a0 (fwd a2 a1)).
+
+(** One round: the result narrowed by the forward image [fwd], then the
+    interval step [itv], then the class step [cls] on what it left. *)
+Definition product_round (fwd : non_empty -> non_empty -> ZIntervalCongruence.t)
+  (itv : nb_interval -> nb_interval -> nb_interval -> itv_binary_result)
+  (cls : non_empty -> non_empty -> non_empty -> WithBottom.with_bottom (zcongruence * zcongruence))
+  : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+  Backward.narrow_result (narrow_zic fwd)
+    (Backward.seq (impl_backward_zic_of_itv itv) (impl_backward_zic_of_cong cls)).

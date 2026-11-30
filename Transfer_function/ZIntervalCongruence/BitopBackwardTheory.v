@@ -1,13 +1,11 @@
 (* BitopBackwardTheory.v - Backward bitwise operations on the interval ×
-   congruence product: the class step from known bits ([kb_classes]) and the
-   round ([bitop_round]), for any operation.
+   congruence product: the class step from known bits ([kb_classes]), and
+   its instances.
 
    STATUS:
    - [kb_classes] sound for a commutative operation whose left solve on known
      bits is ([kb_classes_sound]);
-   - the iterated round sound ([bitop_iterate_overapproximation]) and at least
-     as precise as the interval step lifted ([bitop_iterate_le_lift]);
-   - its instances [impl_backward_zic_lor] and [impl_backward_zic_lxor]
+   - the instances [impl_backward_zic_lor] and [impl_backward_zic_lxor]
      ([impl_backward_zic_{lor,lxor}_{overapproximation,le_lift}]). *)
 
 From Stdlib Require Import ZArith Lia.
@@ -81,83 +79,6 @@ Proof.
   split=> z Hz; [exact: cong_of_kb_sound _ z (HL z Hz) | exact: cong_of_kb_sound _ z (HR z Hz)].
 Qed.
 
-(** * The round. *)
-
-Section Round.
-  Variable op : Z -> Z -> Z.
-  Variable fwd : non_empty -> non_empty -> ZIntervalCongruence.t.
-  Variable itv : nb_interval -> nb_interval -> nb_interval -> itv_binary_result.
-  Variable cls : non_empty -> non_empty -> non_empty -> WithBottom.with_bottom (zcongruence * zcongruence).
-  Notation L := (collecting_binary_backward_left op).
-  Notation R := (collecting_binary_backward_right op).
-  Hypothesis Hfwd : forall (a2 a1 : nbzic) x y,
-    x ∈ γ[nbzic] a2 -> y ∈ γ[nbzic] a1 -> op x y ∈ γ[rawzic] (fwd a2 a1).
-  Hypothesis Hitv : backward_itv_most_precise L R itv.
-  Hypothesis Hcls : forall a2 a1 a0 : nbzic,
-    let S2 := L (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) in
-    let S1 := R (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) in
-    match cls a2 a1 a0 with
-    | WithBottom.Bot => S2 ⊆⊇ ∅
-    | WithBottom.NotBot (c2, c1) => S2 ⊆ γ[cong] c2 /\ S1 ⊆ γ[cong] c1
-    end.
-
-  Lemma bitop_itv_overapproximation :
-    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
-      (impl_backward_zic_of_itv itv).
-  Proof using Hitv.
-    apply: impl_backward_zic_of_itv_total_overapproximation.
-    exact: BackwardTheory.binary_most_precise_overapproximation Hitv.
-  Qed.
-
-  Lemma bitop_cls_overapproximation :
-    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
-      (impl_backward_zic_of_cong cls).
-  Proof using Hcls.
-    exact: (impl_backward_zic_of_cong_overapproximation _ _ _
-              (collecting_binary_backward_empty_iff op)
-              (collecting_binary_backward_left_sub op)
-              (collecting_binary_backward_right_sub op) Hcls).
-  Qed.
-
-  Lemma bitop_round_overapproximation :
-    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
-      (bitop_round fwd itv cls).
-  Proof using Hcls Hfwd Hitv.
-    apply: BackwardTheory.narrow_result_overapproximation;
-      first exact: (narrow_zic_spec op fwd Hfwd).
-    exact: (BackwardTheory.seq_overapproximation _ _ (collecting_binary_backward_shrink op)
-              _ _ bitop_itv_overapproximation bitop_cls_overapproximation).
-  Qed.
-
-  Theorem bitop_iterate_overapproximation (k : nat) :
-    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
-      (Backward.iterate k (bitop_round fwd itv cls)).
-  Proof using Hcls Hfwd Hitv.
-    exact: (BackwardTheory.iterate_overapproximation _ _ (collecting_binary_backward_shrink op)
-              _ _ bitop_round_overapproximation).
-  Qed.
-
-  (** The first round's interval step is the lift's, against a result operand
-      the narrowing can only shrink ([impl_backward_zic_of_itv_result_mono]). *)
-  Theorem bitop_iterate_le_lift (k : nat) (a2 a1 a0 : nbzic) :
-    BackwardTheory.binary_result_le a2 a1 (Backward.iterate k (bitop_round fwd itv cls) a2 a1 a0)
-      (impl_backward_zic_of_itv itv a2 a1 a0).
-  Proof using Hcls Hfwd Hitv.
-    apply: BackwardTheory.binary_result_le_trans.
-    - exact: (BackwardTheory.iterate_le _ _ (collecting_binary_backward_shrink op)
-                _ _ _ _ _ bitop_round_overapproximation).
-    - rewrite /bitop_round /Backward.narrow_result.
-      case E: (narrow_zic fwd a2 a1 a0) => [a0'|] //.
-      have H1 := BackwardTheory.seq_le (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
-                   (impl_backward_zic_of_itv itv) _ a2 a1 a0' bitop_cls_overapproximation.
-      have H2 := impl_backward_zic_of_itv_result_mono _ L R
-                   (collecting_binary_backward_left_mono op)
-                   (collecting_binary_backward_right_mono op)
-                   Hitv a2 a1 a0 a0' (narrow_zic_sub _ _ _ _ _ E).
-      exact: BackwardTheory.binary_result_le_trans H1 H2.
-  Qed.
-End Round.
-
 (** * [Z.lor] / [Z.lxor]. *)
 
 Lemma lor_forward_sound (a2 a1 : nbzic) (x y : Z) :
@@ -187,7 +108,7 @@ Theorem impl_backward_zic_lor_overapproximation :
     (collecting_binary_backward_left Z.lor) (collecting_binary_backward_right Z.lor)
     impl_backward_zic_lor.
 Proof.
-  exact: (bitop_iterate_overapproximation _ _ _ _ lor_forward_sound
+  exact: (product_iterate_overapproximation _ _ _ _ lor_forward_sound
             impl_backward_interval_ior_most_precise lor_classes_sound).
 Qed.
 
@@ -195,7 +116,7 @@ Theorem impl_backward_zic_lor_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_lor a2 a1 a0)
     (impl_backward_zic_of_itv impl_backward_interval_ior a2 a1 a0).
 Proof.
-  exact: (bitop_iterate_le_lift _ _ _ _ lor_forward_sound
+  exact: (product_iterate_le_lift _ _ _ _ lor_forward_sound
             impl_backward_interval_ior_most_precise lor_classes_sound).
 Qed.
 
@@ -204,7 +125,7 @@ Theorem impl_backward_zic_lxor_overapproximation :
     (collecting_binary_backward_left Z.lxor) (collecting_binary_backward_right Z.lxor)
     impl_backward_zic_lxor.
 Proof.
-  exact: (bitop_iterate_overapproximation _ _ _ _ lxor_forward_sound
+  exact: (product_iterate_overapproximation _ _ _ _ lxor_forward_sound
             impl_backward_interval_ixor_most_precise lxor_classes_sound).
 Qed.
 
@@ -212,6 +133,6 @@ Theorem impl_backward_zic_lxor_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_lxor a2 a1 a0)
     (impl_backward_zic_of_itv impl_backward_interval_ixor a2 a1 a0).
 Proof.
-  exact: (bitop_iterate_le_lift _ _ _ _ lxor_forward_sound
+  exact: (product_iterate_le_lift _ _ _ _ lxor_forward_sound
             impl_backward_interval_ixor_most_precise lxor_classes_sound).
 Qed.

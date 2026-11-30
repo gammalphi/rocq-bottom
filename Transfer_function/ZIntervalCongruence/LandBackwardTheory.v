@@ -135,12 +135,12 @@ Proof.
 Qed.
 
 Notation land_itv_overapproximation :=
-  (bitop_itv_overapproximation Z.land _ impl_backward_interval_iand_most_precise).
+  (product_itv_overapproximation Z.land _ impl_backward_interval_iand_most_precise).
 
 Lemma land_round_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R land_round.
 Proof.
-  exact: (bitop_round_overapproximation _ _ _ _ land_forward_sound
+  exact: (product_round_overapproximation _ _ _ _ land_forward_sound
             impl_backward_interval_iand_most_precise land_classes_sound).
 Qed.
 
@@ -148,7 +148,7 @@ Theorem impl_backward_zic_land_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
     impl_backward_zic_land.
 Proof.
-  exact: (bitop_iterate_overapproximation _ _ _ _ land_forward_sound
+  exact: (product_iterate_overapproximation _ _ _ _ land_forward_sound
             impl_backward_interval_iand_most_precise land_classes_sound).
 Qed.
 
@@ -156,7 +156,7 @@ Theorem impl_backward_zic_land_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_land a2 a1 a0)
     (impl_backward_zic_of_itv impl_backward_interval_iand a2 a1 a0).
 Proof.
-  exact: (bitop_iterate_le_lift _ _ _ _ land_forward_sound
+  exact: (product_iterate_le_lift _ _ _ _ land_forward_sound
             impl_backward_interval_iand_most_precise land_classes_sound).
 Qed.
 
@@ -246,7 +246,7 @@ Lemma land_round_exact (a2 a1 a0 : nbzic) (m : Z) :
     (land_round a2 a1 a0) a2 a1
     (L (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)) (R (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
 Proof.
-  move=> E1 Hlm [p Hp]. rewrite /land_round /bitop_round /Backward.narrow_result.
+  move=> E1 Hlm [p Hp]. rewrite /land_round /product_round /Backward.narrow_result.
   move: (narrow_zic_spec Z.land land_forward land_forward_sound a2 a1 a0)
         (narrow_zic_sub land_forward a2 a1 a0).
   case: (narrow_zic land_forward a2 a1 a0) => [a0'|]; last by move=> [? ?] _; split.
