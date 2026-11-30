@@ -31,7 +31,7 @@
    backward [add], [sub] (sound, exact against a point), [times] (exact),
    [mul] (sound, exact against a point operand), [rem] (sound, exact against
    a point divisor and result), [land] (sound, exact against a point low mask
-   and result), [leb], [ltb] (exact)
+   and result), [lor], [lxor] (sound), [leb], [ltb] (exact)
    and [eqb] (best), not yet extracted. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
    [APICheck.v] pin the domain to [NONEMPTY_ABSTRACT_LATTICE]. *)
 
@@ -58,6 +58,7 @@ Require Import Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackward
 Require Import Transfer_function.ZIntervalCongruence.AddBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.MulBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.RemBackwardTheory.
+Require Import Transfer_function.ZIntervalCongruence.BitopBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.LandBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.LeBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.EqbBackwardTheory.
@@ -371,6 +372,17 @@ Module Backward.
   Definition land : non_empty -> non_empty -> non_empty -> zic_binary_result :=
     impl_backward_zic_land.
 
+  (** As [land], with the operands solved as known bits only (cost
+      [ZIntervalTransferAPI.Backward.lor]'s for the interval step). Sound
+      ([backward_lor_overapproximation]). *)
+  Definition lor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+    impl_backward_zic_lor.
+
+  (** As [lor], the interval step costing [ZIntervalTransferAPI.Backward.lxor]'s
+      ([backward_lxor_overapproximation]). *)
+  Definition lxor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+    impl_backward_zic_lxor.
+
   (** O(1), exact ([backward_leb_exact]). *)
   Definition leb : non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result :=
     impl_backward_zic_solve solve_zic_leb_left solve_zic_leb_right.
@@ -477,6 +489,18 @@ Theorem backward_land_exact_at_low_mask (a2 a1 a0 : non_empty) (m : Z) :
     (collecting_binary_backward_left Z.land (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0))
     (collecting_binary_backward_right Z.land (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
 Proof. exact: impl_backward_zic_land_exact_at_low_mask. Qed.
+
+Theorem backward_lor_overapproximation :
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+    (collecting_binary_backward_left Z.lor) (collecting_binary_backward_right Z.lor)
+    Backward.lor.
+Proof. exact: impl_backward_zic_lor_overapproximation. Qed.
+
+Theorem backward_lxor_overapproximation :
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+    (collecting_binary_backward_left Z.lxor) (collecting_binary_backward_right Z.lxor)
+    Backward.lxor.
+Proof. exact: impl_backward_zic_lxor_overapproximation. Qed.
 
 Theorem backward_leb_exact :
   BackwardTheory.binary_exact (A2:=nbzic) (A1:=nbzic) (A0:=QuadrivalentTheory.nbqv)

@@ -1,5 +1,6 @@
 (* ZIntervalCongruenceBackwardOps.v - Backward (refinement) transfer
-   functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.land], [Z.leb], [Z.ltb] and [Z.eqb] on the
+   functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.land], [Z.lor], [Z.lxor], [Z.leb], [Z.ltb]
+   and [Z.eqb] on the
    interval × congruence product: the executable core, on the raw pair.
    Packaging is [BackwardInterface.v], the glue
    [ZIntervalCongruenceTransferAPI.v]; the proofs are [AddBackwardTheory.v],
@@ -227,6 +228,26 @@ Definition land_rounds : nat := 3.
 
 Definition impl_backward_zic_land : non_empty -> non_empty -> non_empty -> zic_binary_result :=
   Backward.iterate land_rounds land_round.
+
+(** * [Z.lor] / [Z.lxor].
+
+    The round with the known-bits class step only: for [Z.lor] a low mask
+    [m = 2^k − 1] fixes only the high part, which a class cannot hold; for
+    [Z.lxor], [x = c0 ^ y] is exact on known bits. The rounds' bound is
+    [land]'s. *)
+Definition lor_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
+  BitopSplitOps.zic_lor_split_raw (`a2) (`a1).
+
+Definition impl_backward_zic_lor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+  Backward.iterate land_rounds
+    (bitop_round lor_forward impl_backward_interval_ior (kb_classes kb_backward_lor_left)).
+
+Definition lxor_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
+  BitopSplitOps.zic_lxor_split_raw (`a2) (`a1).
+
+Definition impl_backward_zic_lxor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+  Backward.iterate land_rounds
+    (bitop_round lxor_forward impl_backward_interval_ixor (kb_classes kb_backward_lxor_left)).
 
 (** * [Z.leb] / [Z.ltb]. *)
 Definition solve_zic_leb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)

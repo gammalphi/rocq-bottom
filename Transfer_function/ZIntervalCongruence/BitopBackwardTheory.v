@@ -6,7 +6,9 @@
    - [kb_classes] sound for a commutative operation whose left solve on known
      bits is ([kb_classes_sound]);
    - the iterated round sound ([bitop_iterate_overapproximation]) and at least
-     as precise as the interval step lifted ([bitop_iterate_le_lift]). *)
+     as precise as the interval step lifted ([bitop_iterate_le_lift]);
+   - its instances [impl_backward_zic_lor] and [impl_backward_zic_lxor]
+     ([impl_backward_zic_{lor,lxor}_{overapproximation,le_lift}]). *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool ssrfun.
@@ -15,6 +17,10 @@ Require Import
   ZInterval ZIntervalTheory ZCongruence ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory
   KnownBits KnownBitsTheory ZCongruenceKnownBits ZCongruenceKnownBitsTheory
+  Transfer_function.KnownBits.KnownBitsOps
+  Transfer_function.KnownBits.BackwardBitwiseTheory
+  Transfer_function.ZInterval.ZIntervalBackwardOps
+  Transfer_function.ZInterval.BitOpBackwardTheory
   Transfer_function.ZInterval.BackwardInterface
   Transfer_function.ZInterval.BackwardInterfaceTheory
   Transfer_function.ZIntervalCongruence.BackwardInterface
@@ -151,3 +157,61 @@ Section Round.
       exact: BackwardTheory.binary_result_le_trans H1 H2.
   Qed.
 End Round.
+
+(** * [Z.lor] / [Z.lxor]. *)
+
+Lemma lor_forward_sound (a2 a1 : nbzic) (x y : Z) :
+  x ∈ γ[nbzic] a2 -> y ∈ γ[nbzic] a1 -> Z.lor x y ∈ γ[rawzic] (lor_forward a2 a1).
+Proof.
+  rewrite !nb_gamma_car => Hx Hy.
+  apply: (zic_lor_split_raw_sound _ _ (proj2_sig a2) (proj2_sig a1)). by exists x, y.
+Qed.
+
+Lemma lxor_forward_sound (a2 a1 : nbzic) (x y : Z) :
+  x ∈ γ[nbzic] a2 -> y ∈ γ[nbzic] a1 -> Z.lxor x y ∈ γ[rawzic] (lxor_forward a2 a1).
+Proof.
+  rewrite !nb_gamma_car => Hx Hy.
+  apply: (zic_lxor_split_raw_sound _ _ (proj2_sig a2) (proj2_sig a1)). by exists x, y.
+Qed.
+
+Notation lor_classes_sound :=
+  (kb_classes_sound Z.lor kb_backward_lor_left Z.lor_comm
+     (fun k2 k1 k0 N2 N1 N0 => proj2 (kb_backward_lor_left_exact k2 k1 k0 N2 N1 N0))).
+
+Notation lxor_classes_sound :=
+  (kb_classes_sound Z.lxor kb_backward_lxor_left Z.lxor_comm
+     (fun k2 k1 k0 N2 N1 N0 => proj2 (kb_backward_lxor_left_exact k2 k1 k0 N2 N1 N0))).
+
+Theorem impl_backward_zic_lor_overapproximation :
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+    (collecting_binary_backward_left Z.lor) (collecting_binary_backward_right Z.lor)
+    impl_backward_zic_lor.
+Proof.
+  exact: (bitop_iterate_overapproximation _ _ _ _ lor_forward_sound
+            impl_backward_interval_ior_most_precise lor_classes_sound).
+Qed.
+
+Theorem impl_backward_zic_lor_le_lift (a2 a1 a0 : nbzic) :
+  BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_lor a2 a1 a0)
+    (impl_backward_zic_of_itv impl_backward_interval_ior a2 a1 a0).
+Proof.
+  exact: (bitop_iterate_le_lift _ _ _ _ lor_forward_sound
+            impl_backward_interval_ior_most_precise lor_classes_sound).
+Qed.
+
+Theorem impl_backward_zic_lxor_overapproximation :
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+    (collecting_binary_backward_left Z.lxor) (collecting_binary_backward_right Z.lxor)
+    impl_backward_zic_lxor.
+Proof.
+  exact: (bitop_iterate_overapproximation _ _ _ _ lxor_forward_sound
+            impl_backward_interval_ixor_most_precise lxor_classes_sound).
+Qed.
+
+Theorem impl_backward_zic_lxor_le_lift (a2 a1 a0 : nbzic) :
+  BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_lxor a2 a1 a0)
+    (impl_backward_zic_of_itv impl_backward_interval_ixor a2 a1 a0).
+Proof.
+  exact: (bitop_iterate_le_lift _ _ _ _ lxor_forward_sound
+            impl_backward_interval_ixor_most_precise lxor_classes_sound).
+Qed.
