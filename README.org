@@ -185,6 +185,8 @@ The repository mirrors the layering of the library:
 
 Contributions are welcome. Our effort concentrates on the algorithms and on the statements of their precision (the code and the spec). Proofs we try to keep short and to fold into shared lemmas where we can, but this is a large development and we have certainly missed things. If you see a proof that could be shorter, a statement that could be stronger, an algorithm that could be simpler, or new abstraction and transfer functions, do not hesitate to propose it. We have some =TODO= comments remain in the sources: they record possible refactorings, possible generalisations, alternative proof routes, and results that are conjectured but not yet verified. None of them indicates an unproven result or a soundness gap: they describe work that /could/ be done, not work that is missing.
 
+=CONTRIBUTING.org= explains how to extend the library: the precision notions, the proof recipe, and how to add a transfer function or a domain.
+
 The development is dependency and axiom free, so that it can easily be reused. =make validate= checks that everything has been proved, and no axiom is required; it should return =OK: library is axiom-independent= on success.
 
 ** LLM assistance

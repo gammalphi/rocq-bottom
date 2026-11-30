@@ -1,0 +1,289 @@
+#+TITLE: Extending the library
+
+This guide covers adding a transfer function or a domain. The file layout is in
+=README.org= (/Organization/); the definitions are in =Abstraction.v= and
+=AbstractLattice.v=.
+
+* Before submitting
+
+Three checks, all of which must pass:
+
+#+BEGIN_SRC sh
+dune build
+make validate          # must print "Axioms: <none>"
+git diff -- ocaml/     # must be empty for a change that only adds proofs
+#+END_SRC
+
+No =Admitted=, no =Axiom=: the development depends on no axioms, and
+=make validate= enforces it. =dune build= regenerates the extracted OCaml in
+=ocaml/=; never edit those files by hand. Adding a /definition/ legitimately
+changes them; adding a /proof/ must not.
+
+* Where to start
+
+Abstract domains are built bottom-up: carrier → =abstraction= → =abstract_domain=
+→ join-semilattice → lattice → (optional) module-type check.
+
+Pick the closest example for what you are doing:
+- =Abstraction/Quadrivalent/QuadrivalentTheory.v= / =Transfer_function/Quadrivalent/OpsTheory.v= — a /finite/ domain that is exact by
+  computation: every operation =ExactlyRepresents= its concrete counterpart and
+  every proof is discharged by =solve_with_autoreflect=. Good model for small
+  enumerable domains, less representative of the general case.
+- =BoundAbstraction.v= — GLB/LUB abstractions and the α-relation machinery
+  (=is_lub= as a strong α-relation, =⊤= for unbounded sets). The reference for
+  setting up =IsAlpha= / =BestAbstraction=.
+- =Abstraction/ZInterval/ZIntervalTheory.v= — an /infinite/ domain assembled entirely from combinators,
+  with a join-semilattice and =ExactOrder= recovered on the non-empty part.
+- =Abstraction/ZCongruence/ZCongruenceTheory.v= — an infinite domain with =ExactOrder= and non-trivial
+  abstract equivalence (=(r,m)= up to representative).
+- =Abstraction/ZIntervalCongruence/ZIntervalCongruenceTheory.v= — a reduced product where =ExactOrder= does /not/ hold
+  out of the box: the reference for reductions and maximal reduction.
+
+* Precision notions and the proof recipe
+
+An abstract element =a= can be related to a concrete set =S : ℘ C= by several
+relations of increasing strength. We use the interval =[4,7]= as a running
+example. Four relations need only an =abstraction= (no abstract order):
+
+- =Overapproximates a S= — =S ⊆ γ a= (soundness). =[4,7]= overapproximates
+  ={4,6,7}=.
+- =Underapproximates a S= — =γ a ⊆ S=.
+- =ExactlyRepresents a S= — =γ a ≡ S= (over- /and/ under-approximates; also
+  called γ-completeness or exactness). =[4,7]= exactly represents ={4,5,6,7}=,
+  but /no/ interval exactly represents ={4,6,7}=.
+- =MostPrecise a S= — overapproximates =S= with the smallest concretization
+  among all overapproximations.
+
+Two more need an =abstract_domain= (an abstract order =⊑=):
+
+- =BestAbstraction a S= — overapproximates =S= and is =⊑=-below every other
+  overapproximation. =[4,7]= is the best abstraction of ={4,6,7}=.
+- =IsAlpha a S= (the α-relation, named as in the paper) — equivalent to
+  =BestAbstraction= since =γ= is monotone.
+
+Implications: =ExactlyRepresents= ⇒ =MostPrecise= ⇒ =Overapproximates=,
+=ExactlyRepresents= ⇒ =Underapproximates=, =BestAbstraction= ⇔ =IsAlpha= ⇒
+=MostPrecise=. The converse =MostPrecise= ⇒ =BestAbstraction= holds *only*
+under =ExactOrder= (the abstract and concrete orders coincide). The notions
+genuinely come apart without it: in the interval/congruence product,
+=[1,9] ∩ 2ℤ= /exactly represents/ (hence most-precisely represents) ={2,4,6,8}=,
+yet =[2,8] ∩ 2ℤ= is the /best/ abstraction.
+
+*The recipe*, for both transfer functions and the order proofs of a domain:
+first try to establish =ExactOrder= (corresponding to the notion of Galois
+insertion); then prove =ExactlyRepresents= when feasible, and =BestAbstraction=
+otherwise. =ExactOrder= is worth engineering for — it makes =ExactlyRepresents=
+the single strongest property and collapses =MostPrecise= and =BestAbstraction=
+into one. The combinators in =AbstractionCombination.v= exist largely to
+re-establish =ExactOrder= (e.g. by special-casing the multiple representations
+of the empty set).
+
+* Adding a transfer function
+
+A transfer function is an abstract operation =fA= paired with a proof that it
+correctly tracks a /concrete/ operation =f=. You never reason about =f=
+directly — you lift it to a *collecting semantics* and prove =fA= relates to
+that.
+
+** Defining the transfer function
+
+The abstract function is a plain Rocq function on the *carrier* type(s) —
+=quadrivalent=, =itv=, … — not on the =abstraction= / =abstract_domain= via its
+coercion: extraction needs functions over the bare carrier.
+
+Then pick the collecting semantics of the concrete function (defined in
+=Abstraction.v= — you just name the right one). Forward lifts model expression
+evaluation; backward lifts model how a conditional refines the possible values
+of its sub-expressions.
+
+| concrete =f=      | forward                               | backward                                        |
+|-----------------+---------------------------------------+-------------------------------------------------|
+| unary =C1→C0=     | =collecting_forward f=                  | =collecting_backward f=                           |
+| binary =C2→C1→C0= | =collecting_binary_forward f=           | =collecting_binary_backward_left f= / =..._right f= |
+| partial binary  | =collecting_binary_forward_partial P f= | —                                               |
+
+Examples:
+- /unary forward/ — =interval_opp= against =collecting_forward Z.opp=;
+  =abs_negb= against =collecting_forward negb=.
+- /binary forward/ — =interval_add= against =collecting_binary_forward Z.add=;
+  =abs_andb= against =collecting_binary_forward andb=.
+- /backward/ — =backward_abs_negb= against =collecting_backward negb=;
+  =backward_abs_andb_left= / =_right= against =collecting_binary_backward_left= /
+  =_right=.
+- /partial/ — quotient: the guard rules out division by zero. =ZTheory.v=
+  defines a hand-written =collecting_quot S2 S1 = {c0 | ∃ c2 c1, c2 ∈ S2 ∧ c1 ∈ S1
+  ∧ c1 ≠ 0 ∧ Z.quot c2 c1 = c0}=, the concrete instance of the generic
+  =collecting_binary_forward_partial P f=. Without the guard the collecting
+  semantics would include divide-by-zero results and lose precision.
+
+Functions may be multi-sorted: e.g. =collecting_binary_forward Z.leb= takes
+integer abstractions and returns a boolean abstraction.
+
+*** What to prove
+
+State the spec with the strongest precision predicate you can establish,
+following the recipe above. =spec_n R= asserts the precision relation =R= holds
+between the abstract output and the collecting output, for all inputs.
+
+1. *Exact* — =unary_exact= / =binary_exact= / =ternary_exact=, i.e.
+   =γ(fA a…) ≡ f(γ a…)=. The goal whenever the domain has =ExactOrder=. E.g.
+   =interval_opp_exact : unary_exact itv itv interval_opp (collecting_forward
+   Z.opp)=; =nb_interval_add_exact= for addition on /non-bottom/ intervals.
+2. *Best* — =unary_best= / =binary_best=, optimality in the abstract order.
+   Requires every domain involved to be an =abstract_domain= with α-relations
+   set up (see =BoundAbstraction.v=). E.g. =interval_quot_best=, stating
+   =BestAbstraction (interval_quot i2 i1) (collecting_quot …)=.
+3. *Most precise* — =unary/binary_most_precise=. Only useful when there is no
+   abstract order (rare here), but other work states precision this way.
+4. *Sound* — =unary/binary_overapproximation=. State this when you only need
+   correctness for now. Even when aiming for optimality, prove soundness first:
+   it is easier, and the proof is reused later (e.g. for preservation of
+   non-emptiness). E.g. =interval_add_sound : binary_overapproximation itv itv
+   itv interval_add (collecting_binary_forward Z.add)=.
+
+Whether a transfer function is /exact/ is independent of how it is written: it
+is a statement about how well the *abstraction* characterises the concrete
+operation. It is worth recording the negative results too — they justify the
+domain design. =interval_add_not_exact= proves addition is /not/ exact on plain
+intervals (=4 ∈ [1,0] + [3,8]= even though =γ[1,0]= is empty), whereas
+=nb_interval_add_exact= shows it /is/ exact once bottom intervals are excluded.
+
+*Aim for =_alpha_complete=, not just =_best=.* =binary_best= fixes the operand
+sets to concretizations; =binary_alpha_complete= holds for /any/ sets the
+operands abstract. That is what makes proofs and computations compose: a
+product or a split of α-complete pieces is α-complete. It can fail where
+=_best= holds (=quot_across_no_alpha_complete=), so publish =_best= always and
+=_alpha_complete= whenever possible.
+
+** How to prove
+
+- /Finite domains/ (=QuadrivalentTheory=): mechanical — =move=>= the abstract args,
+  unfold to set form (=to_set=, or =rewrite /ExactlyRepresents; unfold_set=),
+  =move:= the args back into the goal, then =solve_with_autoreflect= does
+  exhaustive boolean case analysis.
+- /Forward soundness/: the =overapproximation_proof= tactic introduces the
+  abstract and concrete elements and their membership hypotheses with proper
+  names for the unary/binary forward cases. =interval_add_sound= is then a
+  single case split on the bound shapes (=[|l] [|h]=) closed by =lia=.
+- /Infinite domains/ (=ZIntervalTheory=): the set reasoning is done by hand,
+  following the recipe — case-split on the bound shapes, =unfold_set= /
+  =to_set=, discharge arithmetic with =lia=. An =_exact= proof typically
+  splits into the soundness half and an =_gamma_complete= (underapproximation)
+  half, as in =nb_interval_add_exact=.
+
+*** Extraction and the backward-function interface
+
+The =_exact= / =_best= lemmas above use the /declarative/ backward function
+(all arguments present, result is the refined element of the wide domain,
+possibly γ-empty). For execution, wrap it in the packaged interface of
+=Backward.v=: =Bot= means the constraint is
+unsatisfiable — reported once for the whole step, since the two refinements
+are the two projections of one relation and are empty together — and
+=NotBot (o2, o1)= carries one =option= per operand, =None= for "nothing
+learned" and =Some a'= for a strictly smaller element. Because ⊥ is hoisted,
+the surviving refinements are never empty and are typed in the operand's own
+non-bottom domain (=nb_interval=, =nb_quadrivalent=).
+
+Wrapping has two steps, and only the second is shared. Producing /one
+operand's/ answer is the abstraction's job, because it takes a γ-emptiness
+test and a comparison of the operand with its refinement:
+=ZIntervalBackwardOps.operand_result= for intervals,
+=operand_result_qv= (=Transfer_function/Quadrivalent/OpsTheory.v=) for
+booleans. Intervals have a second, faster entry point,
+=ZIntervalBackwardOps.refine_operand=, taking the /solve set/ instead of the
+refinement: on a lattice whose meet is computed bound by bound, the comparison
+that answers "was anything learned?" also /selects/ the meet (=meet_lb_E= /
+=meet_ub_E=), and when nothing was learned the operand is returned untouched,
+so neither the meet nor the emptiness test is performed. Every operation whose
+backward step ends in a plain meet uses it. Each takes the declarative function's soundness at the matching
+=ternary_*= spec plus "it never grows its operand". Pairing the two answers
+and hoisting =Bot= out /is/ shared — =Backward.pair= and
+=BackwardTheory.pair_spec= — and its one hypothesis is that the two backward
+sets are empty together (=collecting_binary_backward_empty_iff=), which
+mentions no abstraction. In the unary case there is nothing to pair, so
+=unary_spec= /is/ the per-operand statement. Which of the three precisions
+you can prove /is/ the precision statement: the refinements live in a domain
+with no bottom element, so =binary_most_precise= holds only of a function
+that answers =Bot= exactly when the constraint is unsatisfiable. See
+=BackwardInterfaceTheory.v= (intervals) and
+=Transfer_function/Quadrivalent/OpsTheory.v= (booleans) for the two
+instantiations.
+
+"Nothing learned" is decided by the abstract /order/ and not by equality of
+representations: =is_included ⌜a⌝ r= returning =false= is exactly the
+=¬ (⌜a⌝ ⊑ r)= half of the =⊏= that =Some= promises. Deciding =r = ⌜a⌝=
+instead would need antisymmetry of the domain order to recover that half, and
+a backward interface has no business requiring it — the two tests cost the
+same.
+
+Finally, collect the forward/backward functions into named modules
+(=Boolean_Forward= / =Boolean_Backward= in =Transfer_function/Quadrivalent/QuadrivalentOps.v=) so consumers and
+extraction have a stable interface.
+
+* Adding a new domain
+
+A domain is three files, =Abstraction/<D>/<D>.v= (carrier and computational
+core), =<D>Theory.v= (proofs only, never extracted) and =<D>API.v= (the export
+layer); see =README.org=.
+
+1. *Carrier + concretization → =abstraction=.* Define the carrier type and
+   =gamma : car -> ℘ C=, then =BuildAbstraction gamma=. Add a =Hint Unfold= for
+   your gamma into =unfold_gamma= so the set tactics can see through it. If the
+   domain is finite, also provide the =AutoReflect= instance for membership —
+   that is what unlocks =solve_with_autoreflect= later. At this layer you can
+   already state all the concrete-precision notions and compare elements with
+   the /concrete order/ =⊑γ= (=γ a1 ⊆ γ a2=).
+
+2. *Abstract order → =abstract_domain=.* Define =sqsubseteq= (a =bool= test reflected
+   via =AutoReflect=, or a =Prop=) and prove =abstract_domain_laws gamma
+   sqsubseteq=, which requires exactly two things: =⊑= is a =PreOrder=, and =γ= is
+   =OrderPreserving= from =⊑= into =⊆= (this is /soundness of the abstract
+   order/). Then =BuildAbstractDomain gamma sqsubseteq mixin=. Aim for
+   =ExactOrder= (=⊑= ⇔ =⊑γ=) and you get γ-injectivity for free:
+   =qv_sqsubseteq_exact= shows the pattern for a finite domain, =ZCongruenceTheory.v=
+   and the non-empty part of =ZIntervalTheory.v= for infinite ones.
+
+3. *Optional structure — state only what holds.*
+   - /Join-semilattice/: add a join =⊔= and discharge the
+     =abstract_join_semilattice_laws= (=AbstractLattice.v=) — just that both
+     arguments are =⊑= the join. This already gives soundness (=join_sound=:
+     =γ a1 ∪ γ a2 ⊆ γ (a1 ⊔ a2)=). The key optional property is =JoinIsLUB=
+     (the join is the /least/ upper bound, not merely an upper bound); it
+     unlocks the connecting lemma and the fact that join distributes over
+     α-relations (=a1= adjoint to =S1=, =a2= adjoint to =S2= ⇒ =a1 ⊔ a2=
+     adjoint to =S1 ∪ S2=). Most domains here are join-semilattices but not
+     meet-semilattices — meet can produce the empty set, which domains like
+     =ZCongruenceTheory.v= cannot represent without a separate ⊥. For domains built
+     from a GLB/LUB structure, =BoundLattice.v= derives the semilattice laws
+     from a =ConcreteLattice= (see =ZIntervalTheory.v=).
+   - /Lattice/: add a meet =⊓= over-approximating intersection
+     (=γ a1 ∩ γ a2 ⊆ γ (a1 ⊓ a2)=) and discharge the =abstract_lattice= laws.
+   - /Galois insertion — get =ExactOrder=/: the goal of this step is to prove
+     =ExactOrder=, because it makes =ExactlyRepresents= the strongest spec and
+     collapses =MostPrecise= and =BestAbstraction= (see the recipe above). The
+     route to it goes through the α-relation machinery: define an =IsAlpha=
+     (α) relation for your domain, show every element is its own best
+     abstraction (=MaximallyReduced=), and you have a /Galois insertion/, which
+     implies =ExactOrder=. If a domain is /not/ a Galois insertion as defined
+     (e.g. a reduced product, where distinct elements share a concretization),
+     restore it with a =Reduction= function that maps each element to a
+     maximally-reduced one — or, more simply, by composing the combinators in
+     step 4, which are built to do exactly this. =BoundAbstraction.v= is the
+     worked example for the α-relations; =ZIntervalCongruenceTheory.v= for reductions.
+
+4. *Trim with combinators instead of hand-rolling.* =AbstractionCombination.v=
+   builds new domains from existing ones, and most exist specifically to
+   re-establish =ExactOrder= / a Galois insertion — prefer these over
+   redefining structure: =WithTop= / =WithBottom= (adjoin a fresh ⊤/⊥;
+   =WithTop.lift2= lifts a binary op through it), =Subset= / =NonEmpty= (restrict
+   to a sub-predicate of elements), =Conjunction= (reduced product),
+   =CollapsedBottom= / =CanonicalBottom= / =MaximallyReducedSubset= (normalise
+   redundant representations, e.g. the multiple empty-set
+   elements). =ZIntervalTheory.v= is assembled as a conjunction of =WithTop.ad glb=
+   and =WithTop.ad lub= rather than defined from scratch.
+
+5. *Verify the interface for extraction.* If the domain is meant to be
+   extracted, expose =t=, =concr=, =ad=, =is_included= and the =ad_car_ad_eq_t=
+   proof, then add a =Module Check <: ABSTRACT_DOMAIN= check in an =APICheck.v=
+   (cf. =Abstraction/Quadrivalent/APICheck.v=, =Abstraction/ZInterval/APICheck.v=)
+   so any interface drift becomes a build error.

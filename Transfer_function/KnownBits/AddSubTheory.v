@@ -739,7 +739,8 @@ Definition result_bit_sub := chain_result_bit sub_step QFalse.
 
     For any [(b1, b2, c)] in the product γ-set at position [i],
     there exist [(p, q)] in [γ a1 × γ a2] realizing them at bit [i],
-    including the chain bit. *)
+    including the chain bit.
+    Paper: Lemma 4 (Capture uncertainty) + Eqn 6 (bitwise-exact α). *)
 Lemma abs_chain_joint_exact
   (step : bit_step) (f : bit_step_concrete)
   (init : quadrivalent) (init_b : bool)
@@ -795,27 +796,6 @@ Proof.
       { apply Hchainlow; move=> j Hj;
           apply testbit_over_setbit_different; lia. }
       by rewrite Hpi' Hqi' Hcsi Hpi Hqi Hci.
-Qed.
-
-(** Joint constructive exactness of [abs_carry]. For any [(b1, b2, c)]
-    in the product γ-set at position [i], there exist [(p, q)] in
-    [γ a1 × γ a2] realizing them at bit [i], including the carry.
-    Paper: Lemma 4 (Capture uncertainty) + Eqn 6 (bitwise-exact α). *)
-Lemma abs_carry_joint_exact (a1 a2 : nb_must0_must1) (i : nat) (b1 b2 c : bool) :
-  b1 ∈ γ[qv] (kb_testbit (`a1) i) ->
-  b2 ∈ γ[qv] (kb_testbit (`a2) i) ->
-  c ∈ γ[qv] (abs_carry (`a1) (`a2) i) ->
-  exists p q,
-    p ∈ γ[knownbits] (`a1) /\ q ∈ γ[knownbits] (`a2) /\
-    testbit p i = b1 /\ testbit q i = b2 /\
-    testbit (carry_seq p q) i = c.
-Proof.
-  move=> Hb1 Hb2 Hc.
-  rewrite /abs_carry in Hc.
-  exact: abs_chain_joint_exact add_step add_bit QFalse false
-    add_step_realize qfalse_only carry_seq
-    testbit_carry_seq_0 testbit_carry_seq_succ
-    testbit_carry_seq_low_invariant a1 a2 i b1 b2 c Hb1 Hb2 Hc.
 Qed.
 
 (** Exactness of [result_bit]: at every bit, the per-bit abstract sum
