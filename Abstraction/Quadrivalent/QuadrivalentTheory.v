@@ -120,20 +120,16 @@ Next Obligation.
   to_set; apply qv_sqsubseteq_exact.
 Defined.
 
-(* Definition qv: abstraction bool := BuildAbstractDomain qv_admixin. *)
 Definition qv: abstract_domain bool :=
   BuildAbstractDomain qv_gamma qv_sqsubseteq qv_admixin.
 
 Definition concr := bool.
-Definition ad: abstract_domain concr := qv.
-
-Lemma ad_car_ad_eq_t : ad_car ad = quadrivalent. Proof. reflexivity. Qed.
 
 (** The order is a genuine partial order — the four values are a diamond, with
     one representation of each — so antisymmetry holds with respect to Leibniz
     equality, by the 16-case enumeration. The counterpart of [itv_antisym]
     ([ZIntervalTheory.v]). *)
-Global Instance qv_antisym : Antisymmetric ad (=) (⊑[ad]).
+Global Instance qv_antisym : Antisymmetric qv (=) (⊑[qv]).
 Proof. by move=> q1 q2; case: q1; case: q2. Qed.
 
 (** The non-bottom subdomain, the counterpart of [nbitv] in
@@ -142,21 +138,21 @@ Proof. by move=> q1 q2; case: q1; case: q2. Qed.
     which is what makes [to_non_bottom] a plain match. The backward transfer
     functions take their operands here and return their refinements here;
     [QuadrivalentOps.v] says why. *)
-Definition nbqv : abstract_domain concr := NonEmpty.ad ad (fun q => q <> QBottom).
+Definition nbqv : abstract_domain concr := NonEmpty.ad qv (fun q => q <> QBottom).
 
 Definition qv_bottomb (q : quadrivalent) : bool := if q is QBottom then true else false.
 
-Global Instance qv_bottom_test : BottomTest ad qv_bottomb.
+Global Instance qv_bottom_test : BottomTest qv qv_bottomb.
 Proof. case=> //= _. split=> b Hb; by case: Hb. Qed.
 
-Global Instance qv_exact_bottom_test : ExactBottomTest ad qv_bottomb.
+Global Instance qv_exact_bottom_test : ExactBottomTest qv qv_bottomb.
 Proof.
   case; constructor; first [ split=> b Hb; by case: Hb | move=> [H _] ];
     first [ apply: (H true); unfold_set; by [] | apply: (H false); unfold_set; by [] ].
 Qed.
 
-Global Instance qv_decide_membership : DecideMembership ad :=
-  Build_DecideMembership _ ad qv_gammab qv_gammaP.
+Global Instance qv_decide_membership : DecideMembership qv :=
+  Build_DecideMembership _ qv qv_gammab qv_gammaP.
 
 
 Lemma in_QTrue_iff b : b ∈ γ QTrue <-> b = true.
