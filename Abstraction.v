@@ -1375,6 +1375,36 @@ Proof.
     exact: HS.
 Qed.
 
+(** Shrinking the operands to sets that still hold their backward
+    projections loses nothing: a witness of one projection is in the other. *)
+Lemma collecting_binary_backward_shrink
+  {C2 C1 C0: Type} (f: C2 -> C1 -> C0) (S2 T2: ℘ C2) (S1 T1: ℘ C1) (S0: ℘ C0) :
+  collecting_binary_backward_left f S2 S1 S0 ⊆ T2 ->
+  collecting_binary_backward_right f S2 S1 S0 ⊆ T1 ->
+  collecting_binary_backward_left f S2 S1 S0 ⊆ collecting_binary_backward_left f T2 T1 S0 /\
+  collecting_binary_backward_right f S2 S1 S0 ⊆ collecting_binary_backward_right f T2 T1 S0.
+Proof.
+  move=> HL HR. split=> c Hc.
+  - have [c1 [c0 [H2 [H1 [H0 E]]]]] := Hc. exists c1, c0.
+    split; first exact: HL. split; last by [].
+    apply: HR. by exists c, c0.
+  - have [c2 [c0 [H2 [H1 [H0 E]]]]] := Hc. exists c2, c0.
+    split; first by apply: HL; exists c, c0.
+    split; first exact: HR. by [].
+Qed.
+
+(** Likewise the result, to a set holding every result of the operands. *)
+Lemma collecting_binary_backward_narrow_result
+  {C2 C1 C0: Type} (f: C2 -> C1 -> C0) (S2: ℘ C2) (S1: ℘ C1) (S0 T0: ℘ C0) :
+  (forall c2 c1, c2 ∈ S2 -> c1 ∈ S1 -> f c2 c1 ∈ S0 -> f c2 c1 ∈ T0) ->
+  collecting_binary_backward_left f S2 S1 S0 ⊆ collecting_binary_backward_left f S2 S1 T0 /\
+  collecting_binary_backward_right f S2 S1 S0 ⊆ collecting_binary_backward_right f S2 S1 T0.
+Proof.
+  move=> H. split=> c.
+  - move=> [c1 [c0 [H2 [H1 [H0 E]]]]]. exists c1, c0. subst c0. by do 2 (split=> //); split=> //; apply: H.
+  - move=> [c2 [c0 [H2 [H1 [H0 E]]]]]. exists c2, c0. subst c0. by do 2 (split=> //); split=> //; apply: H.
+Qed.
+
 (** ** Congruence of the collecting semantics under [⊆⊇].
 
 Declaring these as [Proper] instances lets [setoid_rewrite] lift a [⊆⊇] fact
