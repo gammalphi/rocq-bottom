@@ -33,7 +33,7 @@ Open Scope Z_scope.
 
 (** * The operand view. *)
 
-Lemma zic_kb_sound (a : rawzic) : γ[rawzic] a ⊆ γ[kb_ad] (zic_kb a).
+Lemma zic_kb_sound (a : rawzic) : γ[rawzic] a ⊆ γ[knownbits] (zic_kb a).
 Proof.
   case: a => i [[r m] Hm] z [Hi Hc].
   rewrite /zic_kb /kb_reduce_from_itv. apply/kb_meet_gammaE. split.
@@ -49,7 +49,7 @@ Proof. move=> Hz. apply/kb_non_bottom_non_empty. exists z. exact: zic_kb_sound. 
 
 Lemma zic_bitop_cong_sound (opZ : Z -> Z -> Z)
     (kb_op : must0_must1 -> must0_must1 -> must0_must1) :
-  binary_overapproximation kb_ad kb_ad kb_ad kb_op (collecting_binary_forward opZ) ->
+  binary_overapproximation knownbits knownbits knownbits kb_op (collecting_binary_forward opZ) ->
   forall a2 a1 : rawzic,
   Overapproximates (A:=cong_ad) (zic_bitop_cong kb_op a2 a1)
     (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
@@ -65,11 +65,11 @@ Qed.
 Theorem zic_bitop_cong_best_kb (opZ : Z -> Z -> Z)
     (kb_op : must0_must1 -> must0_must1 -> must0_must1) (a2 a1 : rawzic) :
   (forall kb2 kb1, kb_non_bottom kb2 -> kb_non_bottom kb1 ->
-     γ[kb_ad] (kb_op kb2 kb1)
-       ⊆⊇ collecting_binary_forward opZ (γ[kb_ad] kb2) (γ[kb_ad] kb1)) ->
+     γ[knownbits] (kb_op kb2 kb1)
+       ⊆⊇ collecting_binary_forward opZ (γ[knownbits] kb2) (γ[knownbits] kb1)) ->
   kb_non_bottom (zic_kb a2) -> kb_non_bottom (zic_kb a1) ->
   BestAbstraction (A:=cong_ad) (zic_bitop_cong kb_op a2 a1)
-    (collecting_binary_forward opZ (γ[kb_ad] (zic_kb a2)) (γ[kb_ad] (zic_kb a1))).
+    (collecting_binary_forward opZ (γ[knownbits] (zic_kb a2)) (γ[knownbits] (zic_kb a1))).
 Proof.
   move=> Hex H2 H1. have [_ Hsup] := Hex _ _ H2 H1.
   apply: (best_abstraction_equiv _ _ _ _ (Hex _ _ H2 H1)).
@@ -84,22 +84,22 @@ Qed.
 Section Ops.
 
 Let exact_lor kb2 kb1 (H2 : kb_non_bottom kb2) (H1 : kb_non_bottom kb1) :
-  γ[kb_ad] (kb_lor kb2 kb1)
-    ⊆⊇ collecting_binary_forward Z.lor (γ[kb_ad] kb2) (γ[kb_ad] kb1) :=
+  γ[knownbits] (kb_lor kb2 kb1)
+    ⊆⊇ collecting_binary_forward Z.lor (γ[knownbits] kb2) (γ[knownbits] kb1) :=
   kb_lor_exact (exist _ kb2 H2) (exist _ kb1 H1).
 Let exact_land kb2 kb1 (H2 : kb_non_bottom kb2) (H1 : kb_non_bottom kb1) :
-  γ[kb_ad] (kb_land kb2 kb1)
-    ⊆⊇ collecting_binary_forward Z.land (γ[kb_ad] kb2) (γ[kb_ad] kb1) :=
+  γ[knownbits] (kb_land kb2 kb1)
+    ⊆⊇ collecting_binary_forward Z.land (γ[knownbits] kb2) (γ[knownbits] kb1) :=
   kb_land_exact (exist _ kb2 H2) (exist _ kb1 H1).
 Let exact_lxor kb2 kb1 (H2 : kb_non_bottom kb2) (H1 : kb_non_bottom kb1) :
-  γ[kb_ad] (kb_lxor kb2 kb1)
-    ⊆⊇ collecting_binary_forward Z.lxor (γ[kb_ad] kb2) (γ[kb_ad] kb1) :=
+  γ[knownbits] (kb_lxor kb2 kb1)
+    ⊆⊇ collecting_binary_forward Z.lxor (γ[knownbits] kb2) (γ[knownbits] kb1) :=
   kb_lxor_exact (exist _ kb2 H2) (exist _ kb1 H1).
 
 Theorem zic_lor_split_raw_cong_best_kb (a2 a1 : rawzic) (x2 x1 : Z) :
   x2 ∈ γ[rawzic] a2 -> x1 ∈ γ[rawzic] a1 ->
   BestAbstraction (A:=cong_ad) (snd (zic_lor_split_raw a2 a1))
-    (collecting_binary_forward Z.lor (γ[kb_ad] (zic_kb a2)) (γ[kb_ad] (zic_kb a1))).
+    (collecting_binary_forward Z.lor (γ[knownbits] (zic_kb a2)) (γ[knownbits] (zic_kb a1))).
 Proof.
   move=> Hx2 Hx1.
   exact: (zic_bitop_cong_best_kb _ _ _ _ exact_lor
@@ -109,7 +109,7 @@ Qed.
 Theorem zic_land_split_raw_cong_best_kb (a2 a1 : rawzic) (x2 x1 : Z) :
   x2 ∈ γ[rawzic] a2 -> x1 ∈ γ[rawzic] a1 ->
   BestAbstraction (A:=cong_ad) (snd (zic_land_split_raw a2 a1))
-    (collecting_binary_forward Z.land (γ[kb_ad] (zic_kb a2)) (γ[kb_ad] (zic_kb a1))).
+    (collecting_binary_forward Z.land (γ[knownbits] (zic_kb a2)) (γ[knownbits] (zic_kb a1))).
 Proof.
   move=> Hx2 Hx1.
   exact: (zic_bitop_cong_best_kb _ _ _ _ exact_land
@@ -119,7 +119,7 @@ Qed.
 Theorem zic_lxor_split_raw_cong_best_kb (a2 a1 : rawzic) (x2 x1 : Z) :
   x2 ∈ γ[rawzic] a2 -> x1 ∈ γ[rawzic] a1 ->
   BestAbstraction (A:=cong_ad) (snd (zic_lxor_split_raw a2 a1))
-    (collecting_binary_forward Z.lxor (γ[kb_ad] (zic_kb a2)) (γ[kb_ad] (zic_kb a1))).
+    (collecting_binary_forward Z.lxor (γ[knownbits] (zic_kb a2)) (γ[knownbits] (zic_kb a1))).
 Proof.
   move=> Hx2 Hx1.
   exact: (zic_bitop_cong_best_kb _ _ _ _ exact_lxor
@@ -136,7 +136,7 @@ End Ops.
 Lemma zic_kb_is_alpha_pow2 (l h : Z) (c : zcongruence) :
   pow2_fragment c -> non_bottom (WithTop.NotTop l, WithTop.NotTop h) ->
   l ∈ γ[cong_ad] c -> h ∈ γ[cong_ad] c ->
-  IsAlpha (A:=kb_ad) (zic_kb ((WithTop.NotTop l, WithTop.NotTop h), c))
+  IsAlpha (A:=knownbits) (zic_kb ((WithTop.NotTop l, WithTop.NotTop h), c))
     (γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), c)).
 Proof.
   case: c => [[r m] Hm] Hf Hnb Hl Hh.
@@ -168,8 +168,8 @@ Theorem zic_bitop_cong_best_pow2 (opZ : Z -> Z -> Z)
     (kb_op : must0_must1 -> must0_must1 -> must0_must1)
     (l2 h2 : Z) (c2 : zcongruence) (l1 h1 : Z) (c1 : zcongruence) (c' : zcongruence) :
   (forall kb2 kb1 S2 S1, kb_non_bottom kb2 -> kb_non_bottom kb1 ->
-     IsAlpha (A:=kb_ad) kb2 S2 -> IsAlpha (A:=kb_ad) kb1 S1 ->
-     IsAlpha (A:=kb_ad) (kb_op kb2 kb1) (collecting_binary_forward opZ S2 S1)) ->
+     IsAlpha (A:=knownbits) kb2 S2 -> IsAlpha (A:=knownbits) kb1 S1 ->
+     IsAlpha (A:=knownbits) (kb_op kb2 kb1) (collecting_binary_forward opZ S2 S1)) ->
   pow2_fragment c2 -> non_bottom (WithTop.NotTop l2, WithTop.NotTop h2) ->
   l2 ∈ γ[cong_ad] c2 -> h2 ∈ γ[cong_ad] c2 ->
   pow2_fragment c1 -> non_bottom (WithTop.NotTop l1, WithTop.NotTop h1) ->
@@ -195,7 +195,7 @@ Proof.
   have [Hck Hkc] := cong_kb_gamma_pow2 r' m' Hm' Hf'.
   have Hle := proj1 (Ha (kb_from_cong (mk_cong r' m' Hm'))) (fun z Hz => Hck z (Hsub z Hz)).
   apply: (best_abstraction_is_optimal (BestAbstraction := cong_of_kb_best _ Hnb0)).
-  move=> z Hz. apply: Hkc. exact: (sound_order (A:=kb_ad) _ _ Hle z Hz).
+  move=> z Hz. apply: Hkc. exact: (sound_order (A:=knownbits) _ _ Hle z Hz).
 Qed.
 
 (** The class need not be a power of two, even on the fragment: [{3,4} | 2] is

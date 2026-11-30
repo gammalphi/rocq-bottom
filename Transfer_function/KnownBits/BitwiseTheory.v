@@ -11,7 +11,8 @@
 From Stdlib Require Import ssreflect ssrbool.
 Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
-Require Import base autoreflect Abstraction AbstractionCombination Quadrivalent KnownBits KnownBitsTheory.
+Require Import base autoreflect Abstraction AbstractLattice AbstractionCombination
+  Quadrivalent KnownBits KnownBitsTheory.
 Require Import Transfer_function.KnownBits.KnownBitsOps.
 Open Scope Z_scope.
 
@@ -52,7 +53,7 @@ Proof. move=> ? ? ->. reflexivity. Qed.
 Lemma kb_bits_choice bop (kb2 kb1 : must0_must1) v :
   (forall i, testbit v i ∈ collecting_binary_forward bop
                (γ[qv_abs] (kb_testbit kb2 i)) (γ[qv_abs] (kb_testbit kb1 i))) ->
-  exists v2 v1, v2 ∈ γ[kb_abs] kb2 /\ v1 ∈ γ[kb_abs] kb1 /\
+  exists v2 v1, v2 ∈ γ[knownbits] kb2 /\ v1 ∈ γ[knownbits] kb1 /\
                 forall i, testbit v i = bop (testbit v2 i) (testbit v1 i).
 Proof.
   move=> Hv.
@@ -90,7 +91,7 @@ Qed.
     each bit independently. *)
 Lemma collecting_bitwise_bits zop bop `{!Bitwise zop bop}
   (kb2 kb1 : must0_must1) :
-  collecting_binary_forward zop (γ[kb_abs] kb2) (γ[kb_abs] kb1) ⊆⊇
+  collecting_binary_forward zop (γ[knownbits] kb2) (γ[knownbits] kb1) ⊆⊇
   bits (fun i => collecting_binary_forward bop
                    (γ[qv_abs] (kb_testbit kb2 i)) (γ[qv_abs] (kb_testbit kb1 i))).
 Proof.
@@ -109,8 +110,8 @@ Lemma kb_bitwise_exact {zop bop kbop qvop}
   (Hqvop : binary_exact qv qv qv qvop (collecting_binary_forward bop))
   (kb2 kb1 : must0_must1) :
   kb_non_bottom kb2 -> kb_non_bottom kb1 ->
-  ExactlyRepresents (A:=kb_abs) (kbop kb2 kb1)
-    (collecting_binary_forward zop (γ[kb_abs] kb2) (γ[kb_abs] kb1)).
+  ExactlyRepresents (A:=knownbits) (kbop kb2 kb1)
+    (collecting_binary_forward zop (γ[knownbits] kb2) (γ[knownbits] kb1)).
 Proof.
   move=> Hnb2 Hnb1.
   have Ekb i : kb_testbit (kbop kb2 kb1) i = qvop (kb_testbit kb2 i) (kb_testbit kb1 i)
@@ -156,8 +157,8 @@ Lemma kb_bitwise_alpha_complete {zop bop kbop qvop}
   (Hqvop : binary_exact qv qv qv qvop (collecting_binary_forward bop))
   (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
   kb_non_bottom kb2 -> kb_non_bottom kb1 ->
-  IsAlpha (A:=kb_ad) kb2 S2 -> IsAlpha (A:=kb_ad) kb1 S1 ->
-  IsAlpha (A:=kb_ad) (kbop kb2 kb1) (collecting_binary_forward zop S2 S1).
+  IsAlpha (A:=knownbits) kb2 S2 -> IsAlpha (A:=knownbits) kb1 S1 ->
+  IsAlpha (A:=knownbits) (kbop kb2 kb1) (collecting_binary_forward zop S2 S1).
 Proof.
   move=> Hnb2 Hnb1 /kb_is_alpha_perbit Ha2 /kb_is_alpha_perbit Ha1.
   apply/kb_is_alpha_perbit => i.
@@ -182,7 +183,7 @@ Qed.
   kb_testbit_lor.
 
 Lemma kb_lor_sound :
-  binary_overapproximation kb_ad kb_ad kb_ad kb_lor
+  binary_overapproximation knownbits knownbits knownbits kb_lor
     (collecting_binary_forward Z.lor).
 Proof.
   apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
@@ -190,7 +191,7 @@ Proof.
 Qed.
 
 Definition nb_kb_lor : nb_must0_must1 -> nb_must0_must1 -> nb_must0_must1 :=
-  NonEmpty.nonempty_lift_total_binary kb_ad kb_non_bottom
+  NonEmpty.nonempty_lift_total_binary knownbits kb_non_bottom
     kb_non_bottom_non_empty kb_lor Z.lor (Hsound:=kb_lor_sound).
 
 Lemma kb_lor_exact :
@@ -202,8 +203,8 @@ Qed.
 
 Lemma kb_lor_alpha_complete (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
   kb_non_bottom kb2 -> kb_non_bottom kb1 ->
-  IsAlpha (A:=kb_ad) kb2 S2 -> IsAlpha (A:=kb_ad) kb1 S1 ->
-  IsAlpha (A:=kb_ad) (kb_lor kb2 kb1) (collecting_binary_forward Z.lor S2 S1).
+  IsAlpha (A:=knownbits) kb2 S2 -> IsAlpha (A:=knownbits) kb1 S1 ->
+  IsAlpha (A:=knownbits) (kb_lor kb2 kb1) (collecting_binary_forward Z.lor S2 S1).
 Proof.
   exact: (kb_bitwise_alpha_complete abs_orb_exact).
 Qed.
@@ -224,7 +225,7 @@ Qed.
   kb_testbit_land.
 
 Lemma kb_land_sound :
-  binary_overapproximation kb_ad kb_ad kb_ad kb_land
+  binary_overapproximation knownbits knownbits knownbits kb_land
     (collecting_binary_forward Z.land).
 Proof.
   apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
@@ -232,7 +233,7 @@ Proof.
 Qed.
 
 Definition nb_kb_land : nb_must0_must1 -> nb_must0_must1 -> nb_must0_must1 :=
-  NonEmpty.nonempty_lift_total_binary kb_ad kb_non_bottom
+  NonEmpty.nonempty_lift_total_binary knownbits kb_non_bottom
     kb_non_bottom_non_empty kb_land Z.land (Hsound:=kb_land_sound).
 
 Lemma kb_land_exact :
@@ -244,8 +245,8 @@ Qed.
 
 Lemma kb_land_alpha_complete (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
   kb_non_bottom kb2 -> kb_non_bottom kb1 ->
-  IsAlpha (A:=kb_ad) kb2 S2 -> IsAlpha (A:=kb_ad) kb1 S1 ->
-  IsAlpha (A:=kb_ad) (kb_land kb2 kb1) (collecting_binary_forward Z.land S2 S1).
+  IsAlpha (A:=knownbits) kb2 S2 -> IsAlpha (A:=knownbits) kb1 S1 ->
+  IsAlpha (A:=knownbits) (kb_land kb2 kb1) (collecting_binary_forward Z.land S2 S1).
 Proof.
   exact: (kb_bitwise_alpha_complete abs_andb_exact).
 Qed.
@@ -267,7 +268,7 @@ Qed.
   kb_testbit_lxor.
 
 Lemma kb_lxor_sound :
-  binary_overapproximation kb_ad kb_ad kb_ad kb_lxor
+  binary_overapproximation knownbits knownbits knownbits kb_lxor
     (collecting_binary_forward Z.lxor).
 Proof.
   apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
@@ -275,7 +276,7 @@ Proof.
 Qed.
 
 Definition nb_kb_lxor : nb_must0_must1 -> nb_must0_must1 -> nb_must0_must1 :=
-  NonEmpty.nonempty_lift_total_binary kb_ad kb_non_bottom
+  NonEmpty.nonempty_lift_total_binary knownbits kb_non_bottom
     kb_non_bottom_non_empty kb_lxor Z.lxor (Hsound:=kb_lxor_sound).
 
 Lemma kb_lxor_exact :
@@ -287,8 +288,8 @@ Qed.
 
 Lemma kb_lxor_alpha_complete (kb2 kb1 : must0_must1) (S2 S1 : ℘ Z) :
   kb_non_bottom kb2 -> kb_non_bottom kb1 ->
-  IsAlpha (A:=kb_ad) kb2 S2 -> IsAlpha (A:=kb_ad) kb1 S1 ->
-  IsAlpha (A:=kb_ad) (kb_lxor kb2 kb1) (collecting_binary_forward Z.lxor S2 S1).
+  IsAlpha (A:=knownbits) kb2 S2 -> IsAlpha (A:=knownbits) kb1 S1 ->
+  IsAlpha (A:=knownbits) (kb_lxor kb2 kb1) (collecting_binary_forward Z.lxor S2 S1).
 Proof.
   exact: (kb_bitwise_alpha_complete abs_xorb_exact).
 Qed.

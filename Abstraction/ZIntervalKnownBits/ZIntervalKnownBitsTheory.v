@@ -5,7 +5,7 @@
    pair), and γ is the componentwise intersection. One layer of structure,
    where [ZIntervalCongruenceTheory.v] has three:
 
-   - [Conjunction.ajsl] over [itv] and [kb_al] gives the carrier, the
+   - [Conjunction.ajsl] over [itv] and [knownbits] gives the carrier, the
      componentwise γ, the componentwise [⊑] and the componentwise join.
    - [MaximallyReducedSubset] on top of it is [nbzikb].
 
@@ -39,7 +39,8 @@ Open Scope Z_scope.
 
 (** * The unreduced product. *)
 
-Definition rawzikb : abstract_join_semilattice Z := Conjunction.ajsl itv kb_al.
+Definition rawzikb : abstract_join_semilattice Z :=
+  Conjunction.ajsl itv knownbits.
 
 Instance rawzikb_join_is_lub : JoinIsLUB rawzikb.
 Proof. apply Conjunction.Conjunction_JoinIsLUB; apply _. Qed.
@@ -52,13 +53,13 @@ Global Instance rawzikb_bottom_test : BottomTest rawzikb rawzikb_bottomb.
 Proof.
   move=> [i kb] /orP [H|H]; split=> c Hc; try by case: Hc.
   - case: Hc => Hi _. exact: (proj1 (bottomb_empty (A:=itv) i H) c Hi).
-  - case: Hc => _ Hk. exact: (proj1 (bottomb_empty (A:=kb_ad) kb H) c Hk).
+  - case: Hc => _ Hk. exact: (proj1 (bottomb_empty (A:=knownbits) kb H) c Hk).
 Qed.
 
 Lemma rawzikb_is_alpha_split (i : interval) (kb : must0_must1) (S : ℘ Z) :
   IsAlpha (A:=rawzikb) (i, kb) S <->
-  IsAlpha (A:=itv) i S /\ IsAlpha (A:=kb_ad) kb S.
-Proof. exact: (Conjunction.is_alpha_pair_iff itv kb_al i kb S). Qed.
+  IsAlpha (A:=itv) i S /\ IsAlpha (A:=knownbits) kb S.
+Proof. exact: (Conjunction.is_alpha_pair_iff itv knownbits i kb S). Qed.
 
 (** γ of the product, on a pair. [Conjunction.gammaE] says the same
     thing, but only of an explicit [(i, kb)]: the product γ is a destructuring
@@ -66,15 +67,15 @@ Proof. exact: (Conjunction.is_alpha_pair_iff itv kb_al i kb S). Qed.
     caller usually cannot do, the operand being fixed in the goal and in the
     other hypotheses. *)
 Lemma rawzikb_gammaE (a : rawzikb) (c : Z) :
-  c ∈ γ[rawzikb] a <-> c ∈ γ[itv] (fst a) /\ c ∈ γ[kb_ad] (snd a).
-Proof. case: a => ia ka. exact: (Conjunction.gammaE itv kb_al c ia ka). Qed.
+  c ∈ γ[rawzikb] a <-> c ∈ γ[itv] (fst a) /\ c ∈ γ[knownbits] (snd a).
+Proof. case: a => ia ka. exact: (Conjunction.gammaE itv knownbits c ia ka). Qed.
 
 Lemma gamma_fst_itv (a : rawzikb) (c : Z) :
   c ∈ γ[rawzikb] a -> c ∈ γ[itv] (fst a).
 Proof. by move/rawzikb_gammaE => [Hi _]. Qed.
 
 Lemma gamma_snd_kb (a : rawzikb) (c : Z) :
-  c ∈ γ[rawzikb] a -> c ∈ γ[kb_ad] (snd a).
+  c ∈ γ[rawzikb] a -> c ∈ γ[knownbits] (snd a).
 Proof. by move/rawzikb_gammaE => [_ Hk]. Qed.
 
 (** ** Stability, assembled from the component leaves. [Conjunction]'s order
@@ -169,14 +170,14 @@ Proof.
 Qed.
 
 (** A piece is the mask cut to the piece's bounds — [Split.restrict_to_bounds]
-    at [M := γ[kb_ad] kb] — because γ of the product is the intersection of the
-    components' and the split moves bounds only. This is what carries the
+    at [M := γ[knownbits] kb] — because γ of the product is the intersection
+    of the components' and the split moves bounds only. This is what carries the
     generic lemmas onto [rawzikb]. *)
 Definition zikb_piece_gamma (kb : must0_must1) (p : Z * Z) : ℘ Z :=
   γ[rawzikb] ((WithTop.NotTop (fst p), WithTop.NotTop (snd p)), kb).
 
 Lemma zikb_piece_gamma_E (kb : must0_must1) (p : Z * Z) :
-  zikb_piece_gamma kb p ⊆⊇ restrict_to_bounds (γ[kb_ad] kb) p.
+  zikb_piece_gamma kb p ⊆⊇ restrict_to_bounds (γ[knownbits] kb) p.
 Proof.
   case: p => a b. apply/propset_equiv_iff => c. split.
   - move/rawzikb_gammaE => [Hi Hk]. apply/restrict_to_bounds_E.
@@ -194,7 +195,7 @@ Qed.
     is decidable. *)
 Lemma zikb_bounds_members (l h : Z) (kb : must0_must1) :
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l, WithTop.NotTop h), kb) ->
-  kb_non_bottom kb /\ l <= h /\ l ∈ γ[kb_ad] kb /\ h ∈ γ[kb_ad] kb.
+  kb_non_bottom kb /\ l <= h /\ l ∈ γ[knownbits] kb /\ h ∈ γ[knownbits] kb.
 Proof.
   move=> Hmr.
   have Hnb := nb_kb_non_bottom _ Hmr.
@@ -205,10 +206,10 @@ Proof.
   have Hlh : l <= h.
   { apply: (maximally_reduced_low_member _ l Hmr Hl0) => Hlm.
     exact: (gamma_itv_high _ h l (gamma_fst_itv _ l Hlm)). }
-  have Hlk : l ∈ γ[kb_ad] kb.
+  have Hlk : l ∈ γ[knownbits] kb.
   { apply: (maximally_reduced_low_member _ l Hmr Hl0) => Hlm.
     exact: (gamma_snd_kb _ l Hlm). }
-  have Hhk : h ∈ γ[kb_ad] kb.
+  have Hhk : h ∈ γ[knownbits] kb.
   { apply: (maximally_reduced_high_member _ h Hmr Hh0) => Hhm.
     exact: (gamma_snd_kb _ h Hhm). }
   by repeat split.
@@ -222,7 +223,7 @@ Qed.
     inside its own [have], whose conclusion is decidable. *)
 Lemma zikb_snap_strictly_negative_spec (l h : Z) (kb : must0_must1) :
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l, WithTop.NotTop h), kb) ->
-  is_snap_low (restrict_to_bounds (γ[kb_ad] kb) (l, h)) (-1)
+  is_snap_low (restrict_to_bounds (γ[knownbits] kb) (l, h)) (-1)
               (zikb_snap_strictly_negative l h kb).
 Proof.
   move=> Hmr. have [Hnb [Hlh [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
@@ -237,7 +238,7 @@ Qed.
 
 Lemma zikb_snap_positive_or_zero_spec (l h : Z) (kb : must0_must1) :
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l, WithTop.NotTop h), kb) ->
-  is_snap_high (restrict_to_bounds (γ[kb_ad] kb) (l, h)) 0
+  is_snap_high (restrict_to_bounds (γ[knownbits] kb) (l, h)) 0
                (zikb_snap_positive_or_zero l h kb).
 Proof.
   move=> Hmr. have [Hnb [Hlh [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
@@ -262,13 +263,13 @@ Lemma zikb_split_exact (l h : Z) (kb : must0_must1) :
   ⊆⊇ split_gamma (zikb_piece_gamma kb) (zikb_piece_gamma kb) (zikb_split l h kb).
 Proof.
   move=> Hmr.
-  have HE := split_at_zero_exact (γ[kb_ad] kb) l h _ _
+  have HE := split_at_zero_exact (γ[knownbits] kb) l h _ _
                (zikb_snap_strictly_negative_spec l h kb Hmr) (zikb_snap_positive_or_zero_spec l h kb Hmr).
   rewrite /zikb_split.
-  transitivity (restrict_to_bounds (γ[kb_ad] kb) (l, h));
+  transitivity (restrict_to_bounds (γ[knownbits] kb) (l, h));
     first exact: (zikb_piece_gamma_E kb (l, h)).
-  transitivity (split_gamma (restrict_to_bounds (γ[kb_ad] kb))
-                            (restrict_to_bounds (γ[kb_ad] kb))
+  transitivity (split_gamma (restrict_to_bounds (γ[knownbits] kb))
+                            (restrict_to_bounds (γ[knownbits] kb))
                             (split_at l h
                                (zikb_snap_strictly_negative l h kb)
                                (zikb_snap_positive_or_zero l h kb)));
@@ -282,7 +283,7 @@ Lemma zikb_split_not_none (l h : Z) (kb : must0_must1) :
   zikb_split l h kb <> SplitNone.
 Proof.
   move=> Hmr. have [_ [Hlh [Hlk _]]] := zikb_bounds_members l h kb Hmr.
-  apply: (split_at_zero_not_none (γ[kb_ad] kb) l h l);
+  apply: (split_at_zero_not_none (γ[knownbits] kb) l h l);
     [by apply/restrict_to_bounds_E; split=> //; split; lia
     | exact: (zikb_snap_strictly_negative_spec l h kb Hmr)
     | exact: (zikb_snap_positive_or_zero_spec l h kb Hmr)].
@@ -292,9 +293,9 @@ Lemma zikb_split_bounds (l h : Z) (kb : must0_must1) :
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l, WithTop.NotTop h), kb) ->
   split_all
     (fun n => l <= fst n /\ fst n <= snd n /\ snd n <= h /\ snd n < 0
-              /\ fst n ∈ γ[kb_ad] kb /\ snd n ∈ γ[kb_ad] kb)
+              /\ fst n ∈ γ[knownbits] kb /\ snd n ∈ γ[knownbits] kb)
     (fun p => l <= fst p /\ fst p <= snd p /\ snd p <= h /\ 0 <= fst p
-              /\ fst p ∈ γ[kb_ad] kb /\ snd p ∈ γ[kb_ad] kb)
+              /\ fst p ∈ γ[knownbits] kb /\ snd p ∈ γ[knownbits] kb)
     (zikb_split l h kb).
 Proof.
   move=> Hmr. have [_ [_ [Hlk Hhk]]] := zikb_bounds_members l h kb Hmr.
@@ -489,7 +490,7 @@ Qed.
 (** Every member of [i] is in γ of [kb_of_itv i]: soundness of the itv → kb
     direction. *)
 Lemma kb_of_itv_sound (i : interval) (z : Z) :
-  z ∈ γ[itv] i -> z ∈ γ[kb_ad] (kb_of_itv i).
+  z ∈ γ[itv] i -> z ∈ γ[knownbits] (kb_of_itv i).
 Proof.
   case: i => [[|l] [|h]] Hz; rewrite /kb_of_itv; try exact: kb_top_full.
   case: (Z_le_dec 0 (Z.lxor l h)) => [H|_]; last exact: kb_top_full.
@@ -600,7 +601,7 @@ Qed.
     and [0], under a [Top] bound arbitrarily far out. The member is needed:
     on [l > h] the answer is not [kb_bottom]. *)
 Theorem kb_of_itv_best (i : interval) (z : Z) :
-  z ∈ γ[itv] i -> BestAbstraction (A := kb_ad) (kb_of_itv i) (γ[itv] i).
+  z ∈ γ[itv] i -> BestAbstraction (A := knownbits) (kb_of_itv i) (γ[itv] i).
 Proof.
   move=> Hz. apply/is_alpha_iff_best_abstraction.
   apply: (kb_is_alpha_of_free_bits _ _ z Hz); first exact: kb_of_itv_sound.
@@ -654,9 +655,9 @@ Qed.
 (** The least member of [γ kb] at or above [l], or the absence of any. *)
 Definition kb_least_above (kb : must0_must1) (l : Z) (o : WithBottom.with_bottom Z) : Prop :=
   match o with
-  | WithBottom.Bot => forall c, c ∈ γ[kb_ad] kb -> c < l
+  | WithBottom.Bot => forall c, c ∈ γ[knownbits] kb -> c < l
   | WithBottom.NotBot v =>
-      v ∈ γ[kb_ad] kb /\ l <= v /\ forall c, c ∈ γ[kb_ad] kb -> l <= c -> v <= c
+      v ∈ γ[knownbits] kb /\ l <= v /\ forall c, c ∈ γ[knownbits] kb -> l <= c -> v <= c
   end.
 
 Section SnapUp.
@@ -664,7 +665,7 @@ Variables (kb : must0_must1) (l : Z).
 
 Lemma kb_snap_escape_spec :
   kb_non_bottom kb ->
-  (forall c, c ∈ γ[kb_ad] kb -> l <= c -> 0 <= c /\ l < 0) ->
+  (forall c, c ∈ γ[knownbits] kb -> l <= c -> 0 <= c /\ l < 0) ->
   kb_least_above kb l (kb_snap_escape kb l).
 Proof.
   move=> Hnb H. rewrite /kb_snap_escape.
@@ -681,7 +682,7 @@ Qed.
     at or above [t] into a [1] agrees with [l] at [t]: so [t] is not where [l]
     breaks the mask. *)
 Lemma snap_up_violation (t : nat) (c : Z) :
-  c ∈ γ[kb_ad] kb -> l <= c -> (c < 0 <-> l < 0) ->
+  c ∈ γ[knownbits] kb -> l <= c -> (c < 0 <-> l < 0) ->
   testbit (kb_violations kb l) t = true ->
   (forall q, (t <= q)%nat -> testbit c q = true -> testbit l q = false -> False) ->
   False.
@@ -751,7 +752,7 @@ Proof.
     move=> -> ->. case: (Z.ltb_spec (Z.of_nat q) (Z.of_nat t)) => ? /=; first lia.
     done. }
   (* A member that turns a [0] bit of [l] at [q] into a [1] makes [q] a candidate. *)
-  have Hmem_cand : forall c q, c ∈ γ[kb_ad] kb -> (t <= q)%nat ->
+  have Hmem_cand : forall c q, c ∈ γ[knownbits] kb -> (t <= q)%nat ->
       testbit c q = true -> testbit l q = false -> testbit cand q = true.
   { move=> c q Hc Hq Hcq Hlq. apply: Hcand_in => //.
     case E0: (testbit kb.(must0) q) => //. by rewrite (kb_gamma_must0 kb c q Hc E0) in Hcq. }
@@ -874,13 +875,13 @@ End SnapUp.
 
 Definition kb_greatest_below (kb : must0_must1) (h : Z) (o : WithBottom.with_bottom Z) : Prop :=
   match o with
-  | WithBottom.Bot => forall c, c ∈ γ[kb_ad] kb -> h < c
+  | WithBottom.Bot => forall c, c ∈ γ[knownbits] kb -> h < c
   | WithBottom.NotBot v =>
-      v ∈ γ[kb_ad] kb /\ v <= h /\ forall c, c ∈ γ[kb_ad] kb -> c <= h -> c <= v
+      v ∈ γ[knownbits] kb /\ v <= h /\ forall c, c ∈ γ[knownbits] kb -> c <= h -> c <= v
   end.
 
 Lemma kb_lnot_gamma (kb : must0_must1) (z : Z) :
-  Z.lnot z ∈ γ[kb_ad] (kb_lnot kb) <-> z ∈ γ[kb_ad] kb.
+  Z.lnot z ∈ γ[knownbits] (kb_lnot kb) <-> z ∈ γ[knownbits] kb.
 Proof.
   rewrite !kb_gamma_impl. split=> H i; have [H0 H1] := H i; move: H0 H1;
     rewrite /kb_lnot /testbit /= !Z.lnot_spec; try lia;
@@ -899,7 +900,7 @@ Theorem kb_snap_downP (kb : must0_must1) (h : Z) :
   kb_greatest_below kb h (kb_snap_down kb h).
 Proof.
   have Hn : forall z, Z.lnot z = - z - 1 by move=> z; rewrite /Z.lnot; lia.
-  have Hg : forall z, z ∈ γ[kb_ad] kb <-> Z.lnot z ∈ γ[kb_ad] (kb_lnot kb)
+  have Hg : forall z, z ∈ γ[knownbits] kb <-> Z.lnot z ∈ γ[knownbits] (kb_lnot kb)
     by move=> z; rewrite kb_lnot_gamma.
   rewrite /kb_snap_down. case: (kb_non_bottomP kb) => Hnb /=; last first.
   { move=> c Hc. exfalso. apply: Hnb. apply/kb_non_bottom_non_empty. by exists c. }
@@ -926,7 +927,7 @@ Qed.
 (** Without both signs, [must1] and [must0] are the least and greatest
     members. *)
 Lemma kb_must1_le_member (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> kb_both_signsb kb = false -> kb.(must1) <= v.
+  v ∈ γ[knownbits] kb -> kb_both_signsb kb = false -> kb.(must1) <= v.
 Proof.
   move=> Hv Hs. apply: kb_must1_le => //.
   case: (Z.leb_spec 0 v) => Hv0; [by right | left].
@@ -935,7 +936,7 @@ Proof.
 Qed.
 
 Lemma kb_member_le_must0 (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> kb_both_signsb kb = false -> v <= kb.(must0).
+  v ∈ γ[knownbits] kb -> kb_both_signsb kb = false -> v <= kb.(must0).
 Proof.
   move=> Hv Hs. apply: kb_le_must0 => //.
   case: (Z.ltb_spec v 0) => Hv0; [by left | right].
@@ -947,7 +948,7 @@ Qed.
     every bit [must1] sets and every bit [must0] clears. *)
 Lemma kb_both_signs_below (kb : must0_must1) (M : Z) :
   kb_non_bottom kb -> kb_both_signsb kb = true ->
-  exists z, z ∈ γ[kb_ad] kb /\ z < M.
+  exists z, z ∈ γ[knownbits] kb /\ z < M.
 Proof.
   move=> Hnb. rewrite /kb_both_signsb => /andP [/Z.ltb_lt Hm0 /Z.leb_le Hm1].
   set N := Z.lnot kb.(must0) + kb.(must1) + Z.abs M + 1.
@@ -978,7 +979,7 @@ Qed.
 
 Lemma kb_both_signs_above (kb : must0_must1) (M : Z) :
   kb_non_bottom kb -> kb_both_signsb kb = true ->
-  exists z, z ∈ γ[kb_ad] kb /\ M < z.
+  exists z, z ∈ γ[knownbits] kb /\ M < z.
 Proof.
   move=> Hnb Hs.
   have Hn : forall z, Z.lnot z = - z - 1 by move=> z; rewrite /Z.lnot; lia.
@@ -1000,13 +1001,13 @@ Lemma kb_reduce_low_neP (kb : must0_must1) (l : WithTop.with_top Z) :
   kb_non_bottom kb ->
   match kb_reduce_low_ne kb l with
   | WithBottom.Bot =>
-      forall c, c ∈ γ[kb_ad] kb -> c ∈ γ[itv] (l, WithTop.Top) -> False
+      forall c, c ∈ γ[knownbits] kb -> c ∈ γ[itv] (l, WithTop.Top) -> False
   | WithBottom.NotBot l' =>
-      (forall c, c ∈ γ[kb_ad] kb -> c ∈ γ[itv] (l, WithTop.Top) ->
+      (forall c, c ∈ γ[knownbits] kb -> c ∈ γ[itv] (l, WithTop.Top) ->
                  c ∈ γ[itv] (l', WithTop.Top)) /\
       (forall c, c ∈ γ[itv] (l', WithTop.Top) -> c ∈ γ[itv] (l, WithTop.Top)) /\
       (forall c, c ∈ γ[itv] (l', WithTop.Top) ->
-         exists lo, lo ∈ γ[kb_ad] kb /\ lo ∈ γ[itv] (l, WithTop.Top) /\ lo <= c)
+         exists lo, lo ∈ γ[knownbits] kb /\ lo ∈ γ[itv] (l, WithTop.Top) /\ lo <= c)
   end.
 Proof.
   move=> Hnb. case: l => [|l] /=.
@@ -1033,13 +1034,13 @@ Lemma kb_reduce_high_neP (kb : must0_must1) (h : WithTop.with_top Z) :
   kb_non_bottom kb ->
   match kb_reduce_high_ne kb h with
   | WithBottom.Bot =>
-      forall c, c ∈ γ[kb_ad] kb -> c ∈ γ[itv] (WithTop.Top, h) -> False
+      forall c, c ∈ γ[knownbits] kb -> c ∈ γ[itv] (WithTop.Top, h) -> False
   | WithBottom.NotBot h' =>
-      (forall c, c ∈ γ[kb_ad] kb -> c ∈ γ[itv] (WithTop.Top, h) ->
+      (forall c, c ∈ γ[knownbits] kb -> c ∈ γ[itv] (WithTop.Top, h) ->
                  c ∈ γ[itv] (WithTop.Top, h')) /\
       (forall c, c ∈ γ[itv] (WithTop.Top, h') -> c ∈ γ[itv] (WithTop.Top, h)) /\
       (forall c, c ∈ γ[itv] (WithTop.Top, h') ->
-         exists hi, hi ∈ γ[kb_ad] kb /\ hi ∈ γ[itv] (WithTop.Top, h) /\ c <= hi)
+         exists hi, hi ∈ γ[knownbits] kb /\ hi ∈ γ[itv] (WithTop.Top, h) /\ c <= hi)
   end.
 Proof.
   move=> Hnb. case: h => [|h] /=.
@@ -1066,7 +1067,7 @@ Qed.
     one: each bound is tight against the meet by itself, so the pair is
     [MostPrecise], and the two sides' witnesses never need to agree. *)
 Global Instance itv_reduce_from_kb_best :
-  Conjunction.BestGrangerReduction (X:=itv) (Y:=kb_ad) itv_bottomb itv_reduce_from_kb.
+  Conjunction.BestGrangerReduction (X:=itv) (Y:=knownbits) itv_bottomb itv_reduce_from_kb.
 Proof.
   move=> [l h] kb. rewrite /itv_reduce_from_kb.
   case: (kb_non_bottomP kb) => Hnb /=; last first.
@@ -1081,13 +1082,13 @@ Proof.
   - split; last by move=> ? [].
     move=> c [/itv_gamma_halves [_ Hh] Hk]. exact: HH c Hk Hh.
   - case: HL => [HLs [HLr HLt]]. case: HH => [HHs [HHr HHt]].
-    have Hsound : forall c, c ∈ γ[itv] (l, h) -> c ∈ γ[kb_ad] kb ->
+    have Hsound : forall c, c ∈ γ[itv] (l, h) -> c ∈ γ[knownbits] kb ->
                             c ∈ γ[itv] (l', h').
     { move=> c /itv_gamma_halves [Hl Hh] Hk.
       apply/itv_gamma_halves. split; [exact: HLs | exact: HHs]. }
-    have Hmp : MostPrecise (A:=itv) (l', h') (γ[itv] (l, h) ∩ γ[kb_ad] kb).
+    have Hmp : MostPrecise (A:=itv) (l', h') (γ[itv] (l, h) ∩ γ[knownbits] kb).
     { apply: (most_precise_itv_of_between _
-                (fun z => z ∈ γ[itv] (l, h) /\ z ∈ γ[kb_ad] kb)).
+                (fun z => z ∈ γ[itv] (l, h) /\ z ∈ γ[knownbits] kb)).
       - move=> z [Hz Hk]. exact: Hsound.
       - move=> c /itv_gamma_halves [Hl Hh].
         have [lo [Hlo [Hlol Hloc]]] := HLt c Hl.
@@ -1110,7 +1111,7 @@ Lemma itv_reduce_from_kb_neE (i : interval) (kb : must0_must1) :
 Proof. move=> Hnb. by rewrite /itv_reduce_from_kb (introT (kb_non_bottomP kb) Hnb). Qed.
 
 Global Instance itv_reduce_from_kb_ne_best :
-  Conjunction.NonEmptyBestGrangerReduction (X:=itv) (Y:=kb_ad) itv_reduce_from_kb_ne.
+  Conjunction.NonEmptyBestGrangerReduction (X:=itv) (Y:=knownbits) itv_reduce_from_kb_ne.
 Proof.
   move=> i kb Hne. have [c [_ Hc]] := Hne.
   rewrite -itv_reduce_from_kb_neE; first by apply/kb_non_bottom_non_empty; exists c.
@@ -1118,7 +1119,7 @@ Proof.
 Qed.
 
 Global Instance itv_reduce_from_kb_granger :
-  Conjunction.GrangerReduction (X:=itv) (Y:=kb_ad) itv_reduce_from_kb :=
+  Conjunction.GrangerReduction (X:=itv) (Y:=knownbits) itv_reduce_from_kb :=
   Conjunction.best_granger_reduction_granger _ itv_reduce_from_kb_best.
 
 (** * The itv → kb half of the reduction. *)
@@ -1126,8 +1127,10 @@ Global Instance itv_reduce_from_kb_granger :
 (** Across zero, [must1] and [must0] are inside, and differ at every free
     bit. *)
 #[local] Lemma kb_cross_zero_bit_takes_both (kb : must0_must1) (l h : Z) (j : nat) :
-  kb_testbit kb j = QTop -> l ∈ γ[kb_ad] kb -> h ∈ γ[kb_ad] kb -> l < 0 <= h ->
-  bit_takes_both (γ[kb_ad] kb ∩ γ[itv] (WithTop.NotTop l, WithTop.NotTop h)) j.
+  kb_testbit kb j = QTop -> l ∈ γ[knownbits] kb -> h ∈ γ[knownbits] kb ->
+  l < 0 <= h ->
+  bit_takes_both
+    (γ[knownbits] kb ∩ γ[itv] (WithTop.NotTop l, WithTop.NotTop h)) j.
 Proof.
   move=> Hj Hl Hh [Hl0 Hh0].
   have Hnb : kb_non_bottom kb by apply/kb_non_bottom_non_empty; exists l.
@@ -1146,9 +1149,11 @@ Qed.
     without crossing the other bound, whose quotient by [2^p] differs. *)
 #[local] Lemma kb_span_bit_takes_both (kb : must0_must1) (l h : Z) (H : 0 <= Z.lxor l h)
     (j : nat) :
-  kb_testbit kb j = QTop -> l ∈ γ[kb_ad] kb -> h ∈ γ[kb_ad] kb -> l <= h ->
+  kb_testbit kb j = QTop -> l ∈ γ[knownbits] kb -> h ∈ γ[knownbits] kb ->
+  l <= h ->
   (j < span_width l h H)%nat ->
-  bit_takes_both (γ[kb_ad] kb ∩ γ[itv] (WithTop.NotTop l, WithTop.NotTop h)) j.
+  bit_takes_both
+    (γ[knownbits] kb ∩ γ[itv] (WithTop.NotTop l, WithTop.NotTop h)) j.
 Proof.
   move=> Hkj Hl Hh Hlh. set n := span_width l h H => Hjn.
   have [p Hnp] : exists p, n = S p by case: n Hjn => [|p]; [lia | exists p].
@@ -1182,16 +1187,16 @@ Qed.
     [kb_of_itv] is the best mask for the meet: each bit both leave free
     takes both values inside. *)
 Theorem kb_reduce_from_itv_best (kb : must0_must1) (l h : WithTop.with_top Z) :
-  (forall v, l = WithTop.NotTop v -> v ∈ γ[kb_ad] kb) ->
-  (forall v, h = WithTop.NotTop v -> v ∈ γ[kb_ad] kb) ->
-  (l = WithTop.Top -> forall c, exists z, z ∈ γ[kb_ad] kb /\ z <= c) ->
-  (h = WithTop.Top -> forall c, exists z, z ∈ γ[kb_ad] kb /\ c <= z) ->
+  (forall v, l = WithTop.NotTop v -> v ∈ γ[knownbits] kb) ->
+  (forall v, h = WithTop.NotTop v -> v ∈ γ[knownbits] kb) ->
+  (l = WithTop.Top -> forall c, exists z, z ∈ γ[knownbits] kb /\ z <= c) ->
+  (h = WithTop.Top -> forall c, exists z, z ∈ γ[knownbits] kb /\ c <= z) ->
   non_bottom (l, h) ->
-  BestAbstraction (A:=kb_ad) (kb_reduce_from_itv kb (l, h))
-                  (γ[kb_ad] kb ∩ γ[itv] (l, h)).
+  BestAbstraction (A:=knownbits) (kb_reduce_from_itv kb (l, h))
+                  (γ[knownbits] kb ∩ γ[itv] (l, h)).
 Proof.
   move=> Hl Hh Hlt Hht Hnb.
-  have [z0 Hz0] : exists z, z ∈ γ[kb_ad] kb ∩ γ[itv] (l, h).
+  have [z0 Hz0] : exists z, z ∈ γ[knownbits] kb ∩ γ[itv] (l, h).
   { case: l h Hl Hh Hlt Hht Hnb => [|l] [|h] Hl Hh Hlt Hht Hnb.
     - have [z [Hz _]] := Hlt eq_refl 0. by exists z.
     - exists h. split; first exact: Hh. unfold_set; simpl; lia.
@@ -1204,7 +1209,7 @@ Proof.
   have [Hkj Hij] : kb_testbit kb j = QTop /\ kb_testbit (kb_of_itv (l, h)) j = QTop.
   { move: Htop. rewrite /kb_reduce_from_itv kb_testbit_meet.
     by case: (kb_testbit kb j); case: (kb_testbit (kb_of_itv _) j). }
-  clear Htop. change (bit_takes_both (γ[kb_ad] kb ∩ γ[itv] (l, h)) j).
+  clear Htop. change (bit_takes_both (γ[knownbits] kb ∩ γ[itv] (l, h)) j).
   have Hpj : 0 < 2 ^ Z.of_nat j by apply: Z.pow_pos_nonneg; lia.
   have Hval := lxor_pow2_value.
   case: l h Hl Hh Hlt Hht Hnb Hz0 Hij => [|l] [|h] Hl Hh Hlt Hht Hnb Hz0 Hij.
@@ -1229,8 +1234,8 @@ Qed.
     members beyond any infinite one. *)
 Theorem kb_reduce_from_itv_best_after (i : interval) (kb : must0_must1) :
   itv_bottomb (itv_reduce_from_kb i kb) = false ->
-  BestAbstraction (A:=kb_ad) (kb_reduce_from_itv kb (itv_reduce_from_kb i kb))
-                  (γ[kb_ad] kb ∩ γ[itv] (itv_reduce_from_kb i kb)).
+  BestAbstraction (A:=knownbits) (kb_reduce_from_itv kb (itv_reduce_from_kb i kb))
+                  (γ[knownbits] kb ∩ γ[itv] (itv_reduce_from_kb i kb)).
 Proof.
   rewrite /itv_reduce_from_kb. case: (kb_non_bottomP kb) => Hnb //=.
   rewrite /itv_reduce_from_kb_ne. case: i => l h.
@@ -1257,7 +1262,7 @@ Qed.
 (** * The reduction: the two halves, one pass each ([Conjunction.Halves]). *)
 
 Global Instance kb_reduce_from_itv_granger :
-  Conjunction.GrangerReduction (X:=kb_ad) (Y:=itv) kb_reduce_from_itv.
+  Conjunction.GrangerReduction (X:=knownbits) (Y:=itv) kb_reduce_from_itv.
 Proof.
   split=> kb i; last by left; exact: kb_meet_le_l.
   apply/propset_equiv_iff => c. rewrite /kb_reduce_from_itv.
@@ -1266,7 +1271,7 @@ Proof.
 Qed.
 
 Lemma reduce_halvesE (p : rawzikb) :
-  reduce p = Conjunction.reduce_by_halves itv kb_ad
+  reduce p = Conjunction.reduce_by_halves itv knownbits
                itv_reduce_from_kb kb_reduce_from_itv p.
 Proof. by case: p. Qed.
 

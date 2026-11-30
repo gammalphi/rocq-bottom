@@ -578,8 +578,8 @@ Lemma zic_bitop_split_raw_sound (opZ : Z -> Z -> Z)
   (kb_op : KnownBits.must0_must1 -> KnownBits.must0_must1 -> KnownBits.must0_must1)
   (a2 a1 : rawzic) :
   binary_overapproximation rawzic rawzic rawzic raw (collecting_binary_forward opZ) ->
-  binary_overapproximation KnownBitsTheory.kb_ad KnownBitsTheory.kb_ad
-    KnownBitsTheory.kb_ad kb_op (collecting_binary_forward opZ) ->
+  binary_overapproximation KnownBitsTheory.knownbits KnownBitsTheory.knownbits
+    KnownBitsTheory.knownbits kb_op (collecting_binary_forward opZ) ->
   (forall j, split a2 a1 = Some j ->
      Overapproximates (A:=itv) j
        (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1))) ->
@@ -643,8 +643,8 @@ Theorem zic_bitop_split_raw_itv_best (opZ : Z -> Z -> Z) (op : bool -> bool -> b
   (a2 a1 : rawzic) (j : interval) :
   bitop_agree opZ op -> op false false = false ->
   binary_overapproximation rawzic rawzic rawzic raw (collecting_binary_forward opZ) ->
-  binary_overapproximation KnownBitsTheory.kb_ad KnownBitsTheory.kb_ad
-    KnownBitsTheory.kb_ad kb_op (collecting_binary_forward opZ) ->
+  binary_overapproximation KnownBitsTheory.knownbits KnownBitsTheory.knownbits
+    KnownBitsTheory.knownbits kb_op (collecting_binary_forward opZ) ->
   raw_best_unneeded opZ raw ->
   MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
   pow2_fragment (snd a2) -> pow2_fragment (snd a1) ->

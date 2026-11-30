@@ -25,7 +25,7 @@
 From Stdlib Require Import ssreflect ssrbool.
 Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
-Require Import base Abstraction AbstractionCombination autoreflect.
+Require Import base Abstraction AbstractLattice AbstractionCombination autoreflect.
 Require Import Quadrivalent Transfer_function.Quadrivalent.QuadrivalentOps Transfer_function.Quadrivalent.OpsTheory KnownBits KnownBitsTheory.
 Require Import Transfer_function.KnownBits.KnownBitsOps.
 Open Scope Z_scope.
@@ -76,7 +76,7 @@ Lemma testbit_2_1 : testbit 2 1%nat = true.
 Proof. by []. Qed.
 
 Lemma kb_one_unknown_membership v :
-  v ∈ γ[kb_abs] kb_one_unknown <-> (v = 0 \/ v = 1).
+  v ∈ γ[knownbits] kb_one_unknown <-> (v = 0 \/ v = 1).
 Proof.
   rewrite kb_gamma_impl. split.
   - move=> H.
@@ -109,26 +109,26 @@ Qed.
 Lemma Zadd_not_exact_on_kb :
   exists kb1 kb2 : must0_must1,
     forall kb : must0_must1,
-      γ[kb_abs] kb ⊆⊇ collecting_binary_forward Z.add (γ[kb_abs] kb1) (γ[kb_abs] kb2)
+      γ[knownbits] kb ⊆⊇ collecting_binary_forward Z.add (γ[knownbits] kb1) (γ[knownbits] kb2)
       -> False.
 Proof.
   exists kb_one_unknown, kb_one_unknown.
   move=> kb [Hsub Hsup].
   (** Step 1: 0, 1, 2 ∈ γ kb via Hsup. *)
-  have G0 : 0 ∈ γ[kb_abs] kb_one_unknown by rewrite kb_one_unknown_membership; tauto.
-  have G1 : 1 ∈ γ[kb_abs] kb_one_unknown by rewrite kb_one_unknown_membership; tauto.
+  have G0 : 0 ∈ γ[knownbits] kb_one_unknown by rewrite kb_one_unknown_membership; tauto.
+  have G1 : 1 ∈ γ[knownbits] kb_one_unknown by rewrite kb_one_unknown_membership; tauto.
   have In_S : forall n, (n = 0 \/ n = 1 \/ n = 2) -> n ∈ collecting_binary_forward Z.add
-                (γ[kb_abs] kb_one_unknown) (γ[kb_abs] kb_one_unknown).
+                (γ[knownbits] kb_one_unknown) (γ[knownbits] kb_one_unknown).
   { move=> n Hn. rewrite /collecting_binary_forward. unfold_set.
     case: Hn => [->|[->|->]].
     - by exists 0, 0.
     - by exists 0, 1.
     - by exists 1, 1. }
-  have H0 : 0 ∈ γ[kb_abs] kb by apply Hsup, In_S; tauto.
-  have H1 : 1 ∈ γ[kb_abs] kb by apply Hsup, In_S; tauto.
-  have H2 : 2 ∈ γ[kb_abs] kb by apply Hsup, In_S; tauto.
+  have H0 : 0 ∈ γ[knownbits] kb by apply Hsup, In_S; tauto.
+  have H1 : 1 ∈ γ[knownbits] kb by apply Hsup, In_S; tauto.
+  have H2 : 2 ∈ γ[knownbits] kb by apply Hsup, In_S; tauto.
   (** Step 2: derive that 3 ∈ γ kb. *)
-  have H3 : 3 ∈ γ[kb_abs] kb.
+  have H3 : 3 ∈ γ[knownbits] kb.
   { rewrite kb_gamma_impl => i. split.
     - (** must0 kb i = false → testbit 3 i = false. We show that for i ∈ {0,1},
           must0 kb i is necessarily true, so the implication is vacuous; for
@@ -145,8 +145,8 @@ Proof.
       by rewrite testbit_0. }
   (** Step 3: 3 ∈ collecting_binary_forward Z.add (γ kb1)(γ kb2) → contradiction. *)
   have H3_in_S := Hsub _ H3.
-  have [p [q [Hp [Hq Hsum]]]] : exists p q, p ∈ γ[kb_abs] kb_one_unknown
-                                       /\ q ∈ γ[kb_abs] kb_one_unknown
+  have [p [q [Hp [Hq Hsum]]]] : exists p q, p ∈ γ[knownbits] kb_one_unknown
+                                       /\ q ∈ γ[knownbits] kb_one_unknown
                                        /\ p + q = 3.
   { move: H3_in_S. rewrite /collecting_binary_forward. by unfold_set. }
   rewrite kb_one_unknown_membership in Hp.
@@ -172,7 +172,7 @@ Qed.
     [δ = Z.land p (unknown_bits kb)] has bits only at uncertain positions
     and is bitwise disjoint from [kb.(must1)]. *)
 Lemma kb_decomposition (kb : must0_must1) (p : Z) :
-  kb_non_bottom kb -> p ∈ γ[kb_abs] kb ->
+  kb_non_bottom kb -> p ∈ γ[knownbits] kb ->
   Z.land kb.(must1) (Z.land p (unknown_bits kb)) = 0 /\
   (kb.(must1) + Z.land p (unknown_bits kb))%Z = p.
 Proof.
@@ -386,7 +386,7 @@ Lemma abs_chain_sound
   (Hstep : step_sound step f)
   (Hinit : init_b ∈ γ[qv_abs] init)
   (kb1 kb2 : must0_must1) (p q : Z)
-  (Hp : p ∈ γ[kb_abs] kb1) (Hq : q ∈ γ[kb_abs] kb2)
+  (Hp : p ∈ γ[knownbits] kb1) (Hq : q ∈ γ[knownbits] kb2)
   (c : Z)
   (Hc0   : Z.testbit c 0 = init_b)
   (Hcrec : forall j : nat,
@@ -406,7 +406,7 @@ Qed.
     Paper: Lemma 2 (Minimum carries) — every concrete carry that can
     arise is in the abstract carry's γ. *)
 Lemma abs_carry_sound (kb1 kb2 : must0_must1) (p q : Z) :
-  p ∈ γ[kb_abs] kb1 -> q ∈ γ[kb_abs] kb2 ->
+  p ∈ γ[knownbits] kb1 -> q ∈ γ[knownbits] kb2 ->
   forall i c,
     Z.testbit c 0 = false ->
     (forall j : nat,
@@ -438,7 +438,7 @@ Lemma chain_result_bit_sound
       testbit (chain p q) (S j) =
         f (testbit p j) (testbit q j) (testbit (chain p q) j))
   (kb1 kb2 : must0_must1) (p q : Z) :
-  p ∈ γ[kb_abs] kb1 -> q ∈ γ[kb_abs] kb2 ->
+  p ∈ γ[knownbits] kb1 -> q ∈ γ[knownbits] kb2 ->
   forall i, testbit (op p q) i ∈ γ[qv_abs] (chain_result_bit step init kb1 kb2 i).
 Proof.
   move=> Hp Hq i.
@@ -533,7 +533,7 @@ Qed.
     for any [p ∈ γ kb1, q ∈ γ kb2], the concrete carry sequence
     [carry_seq p q] is in [γ (kb_carry kb1 kb2)]. *)
 Lemma kb_carry_sound :
-  binary_overapproximation kb_ad kb_ad kb_ad kb_carry
+  binary_overapproximation knownbits knownbits knownbits kb_carry
     (collecting_binary_forward carry_seq).
 Proof.
   apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1 v.
@@ -578,7 +578,7 @@ Qed.
 (** Soundness of [result_bit] over [Z.add].
     Paper: Lemma 2 specialised to the result bit (carry + XOR). *)
 Lemma result_bit_sound (kb1 kb2 : must0_must1) (p q : Z) :
-  p ∈ γ[kb_abs] kb1 -> q ∈ γ[kb_abs] kb2 ->
+  p ∈ γ[knownbits] kb1 -> q ∈ γ[knownbits] kb2 ->
   forall i, testbit (p + q) i ∈ γ[qv_abs] (result_bit kb1 kb2 i).
 Proof.
   exact: chain_result_bit_sound add_step add_bit QFalse false
@@ -759,7 +759,7 @@ Lemma abs_chain_joint_exact
   b2 ∈ γ[qv_abs] (kb_testbit (`a2) i) ->
   c  ∈ γ[qv_abs] (abs_chain step init (`a1) (`a2) i) ->
   exists p q,
-    p ∈ γ[kb_abs] (`a1) /\ q ∈ γ[kb_abs] (`a2) /\
+    p ∈ γ[knownbits] (`a1) /\ q ∈ γ[knownbits] (`a2) /\
     testbit p i = b1 /\ testbit q i = b2 /\
     testbit (chain p q) i = c.
 Proof.
@@ -806,7 +806,7 @@ Lemma abs_carry_joint_exact (a1 a2 : nb_must0_must1) (i : nat) (b1 b2 c : bool) 
   b2 ∈ γ[qv_abs] (kb_testbit (`a2) i) ->
   c ∈ γ[qv_abs] (abs_carry (`a1) (`a2) i) ->
   exists p q,
-    p ∈ γ[kb_abs] (`a1) /\ q ∈ γ[kb_abs] (`a2) /\
+    p ∈ γ[knownbits] (`a1) /\ q ∈ γ[knownbits] (`a2) /\
     testbit p i = b1 /\ testbit q i = b2 /\
     testbit (carry_seq p q) i = c.
 Proof.
@@ -849,7 +849,7 @@ Lemma chain_result_bit_exact
   ExactlyRepresents (A := qv_abs)
     (chain_result_bit step init (`a1) (`a2) i)
     (collecting_forward (fun v => testbit v i)
-       (collecting_binary_forward op (γ[kb_abs] (`a1)) (γ[kb_abs] (`a2)))).
+       (collecting_binary_forward op (γ[knownbits] (`a1)) (γ[knownbits] (`a2)))).
 Proof.
   rewrite /ExactlyRepresents. to_set. split.
   - move=> b Hb. unfold_set.
@@ -876,7 +876,8 @@ Lemma result_bit_exact (a1 a2 : nb_must0_must1) i :
   ExactlyRepresents (A := qv_abs)
     (result_bit (`a1) (`a2) i)
     (collecting_forward (fun v => testbit v i)
-       (collecting_binary_forward Z.add (γ[kb_abs] (`a1)) (γ[kb_abs] (`a2)))).
+       (collecting_binary_forward Z.add
+          (γ[knownbits] (`a1)) (γ[knownbits] (`a2)))).
 Proof.
   exact: chain_result_bit_exact add_step add_bit QFalse false
     add_step_sound add_step_realize qfalse_mem qfalse_only
@@ -999,7 +1000,7 @@ Proof.
   have HNB1 := non_bottom_no_bad_pair kb1 i Hnb1.
   have HNB2 := non_bottom_no_bad_pair kb2 i Hnb2.
   have Hnb_kc : kb_non_bottom (kb_carry kb1 kb2)
-    := NonEmpty.nonempty_lift_binary_sound kb_ad kb_non_bottom
+    := NonEmpty.nonempty_lift_binary_sound knownbits kb_non_bottom
          kb_non_bottom_non_empty kb_carry carry_seq
          (Hsound := kb_carry_sound) kb1 kb2 Hnb1 Hnb2.
   have HNBc := non_bottom_no_bad_pair (kb_carry kb1 kb2) i Hnb_kc.
@@ -1016,9 +1017,9 @@ Qed.
 
 (** [kb_add] is the best abstraction of [Z.add] on non-bottom known bits. *)
 Lemma kb_add_best (a1 a2 : nb_must0_must1) :
-  BestAbstraction (A := kb_ad)
+  BestAbstraction (A := knownbits)
     (kb_add (`a1) (`a2))
-    (collecting_binary_forward Z.add (γ[kb_abs] (`a1)) (γ[kb_abs] (`a2))).
+    (collecting_binary_forward Z.add (γ[knownbits] (`a1)) (γ[knownbits] (`a2))).
 Proof.
   apply: is_alpha_is_best_abstraction.
   have Hnb1 := proj2_sig a1. have Hnb2 := proj2_sig a2.
@@ -1029,7 +1030,7 @@ Qed.
 
 (** Soundness of [kb_add] over [Z.add] for all inputs (including bottom). *)
 Lemma kb_add_sound :
-  binary_overapproximation kb_ad kb_ad kb_ad kb_add
+  binary_overapproximation knownbits knownbits knownbits kb_add
     (collecting_binary_forward Z.add).
 Proof.
   apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
@@ -1038,13 +1039,13 @@ Qed.
 
 (** *** Non-bottom lift *)
 Definition nb_kb_add : nb_must0_must1 -> nb_must0_must1 -> nb_must0_must1 :=
-  NonEmpty.nonempty_lift_total_binary kb_ad kb_non_bottom
+  NonEmpty.nonempty_lift_total_binary knownbits kb_non_bottom
     kb_non_bottom_non_empty kb_add Z.add (Hsound:=kb_add_sound).
 
 (** Gamma of non-bottom lift equals raw kb gamma. *)
 Lemma gamma_nbkb_add a2 Hnb2 a1 Hnb1 v :
   v ∈ γ[nbkb] (nb_kb_add (exist _ a2 Hnb2) (exist _ a1 Hnb1)) <->
-  v ∈ γ[kb_abs] (kb_add a2 a1).
+  v ∈ γ[knownbits] (kb_add a2 a1).
 Proof. done. Qed.
 
 (** *** Z-level abstract borrow [kb_borrow]
@@ -1090,7 +1091,7 @@ Qed.
 
 (** [kb_borrow] is a sound binary overapproximation of [borrow_seq]. *)
 Lemma kb_borrow_sound :
-  binary_overapproximation kb_ad kb_ad kb_ad kb_borrow
+  binary_overapproximation knownbits knownbits knownbits kb_borrow
     (collecting_binary_forward borrow_seq).
 Proof.
   apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1 v.
@@ -1190,7 +1191,7 @@ Proof.
   have HNB1 := non_bottom_no_bad_pair kb1 i Hnb1.
   have HNB2 := non_bottom_no_bad_pair kb2 i Hnb2.
   have Hnb_kb : kb_non_bottom (kb_borrow kb1 kb2)
-    := NonEmpty.nonempty_lift_binary_sound kb_ad kb_non_bottom
+    := NonEmpty.nonempty_lift_binary_sound knownbits kb_non_bottom
          kb_non_bottom_non_empty kb_borrow borrow_seq
          (Hsound := kb_borrow_sound) kb1 kb2 Hnb1 Hnb2.
   have HNBb := non_bottom_no_bad_pair (kb_borrow kb1 kb2) i Hnb_kb.
@@ -1207,9 +1208,9 @@ Qed.
 
 (** [kb_sub] is the best abstraction of [Z.sub] on non-bottom known bits.  *)
 Lemma kb_sub_best (a1 a2 : nb_must0_must1) :
-  BestAbstraction (A := kb_ad)
+  BestAbstraction (A := knownbits)
     (kb_sub (`a1) (`a2))
-    (collecting_binary_forward Z.sub (γ[kb_abs] (`a1)) (γ[kb_abs] (`a2))).
+    (collecting_binary_forward Z.sub (γ[knownbits] (`a1)) (γ[knownbits] (`a2))).
 Proof.
   apply: is_alpha_is_best_abstraction.
   have Hnb1 := proj2_sig a1. have Hnb2 := proj2_sig a2.
@@ -1224,7 +1225,7 @@ Qed.
 
 (** Soundness of [kb_sub] over [Z.sub] for all inputs (including bottom). *)
 Lemma kb_sub_sound :
-  binary_overapproximation kb_ad kb_ad kb_ad kb_sub
+  binary_overapproximation knownbits knownbits knownbits kb_sub
     (collecting_binary_forward Z.sub).
 Proof.
   apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
@@ -1233,13 +1234,13 @@ Qed.
 
 (** *** Non-bottom lift *)
 Definition nb_kb_sub : nb_must0_must1 -> nb_must0_must1 -> nb_must0_must1 :=
-  NonEmpty.nonempty_lift_total_binary kb_ad kb_non_bottom
+  NonEmpty.nonempty_lift_total_binary knownbits kb_non_bottom
     kb_non_bottom_non_empty kb_sub Z.sub (Hsound:=kb_sub_sound).
 
 (** Gamma of non-bottom lift equals raw kb gamma. *)
 Lemma gamma_nbkb_sub a2 Hnb2 a1 Hnb1 v :
   v ∈ γ[nbkb] (nb_kb_sub (exist _ a2 Hnb2) (exist _ a1 Hnb1)) <->
-  v ∈ γ[kb_abs] (kb_sub a2 a1).
+  v ∈ γ[knownbits] (kb_sub a2 a1).
 Proof. done. Qed.
 
 (** * Negative precision results for [kb_add].
@@ -1269,7 +1270,7 @@ Qed.
 Definition kb_two_unknown : must0_must1 := {| must0 := 3; must1 := 0 |}.
 
 Lemma kb_two_unknown_membership v :
-  v ∈ γ[kb_abs] kb_two_unknown <-> (v = 0 \/ v = 1 \/ v = 2 \/ v = 3).
+  v ∈ γ[knownbits] kb_two_unknown <-> (v = 0 \/ v = 1 \/ v = 2 \/ v = 3).
 Proof.
   rewrite kb_gamma_impl. split.
   - move=> H.
@@ -1312,21 +1313,21 @@ Proof. by vm_compute. Qed.
     for [a = α {0,1,2,3}], [7 ∈ γ(kb_add a a)] but 7 is no sum [p+q]
     with [p,q ∈ {0,1,2,3}] (max 3+3 = 6). *)
 Lemma kb_add_not_exact_witness :
-  γ[kb_abs] (kb_add kb_two_unknown kb_two_unknown)
+  γ[knownbits] (kb_add kb_two_unknown kb_two_unknown)
     ⊆⊇ collecting_binary_forward Z.add
-          (γ[kb_abs] kb_two_unknown) (γ[kb_abs] kb_two_unknown)
+          (γ[knownbits] kb_two_unknown) (γ[knownbits] kb_two_unknown)
   -> False.
 Proof.
   move=> [Hsub _].
-  have H7 : 7 ∈ γ[kb_abs] (kb_add kb_two_unknown kb_two_unknown).
+  have H7 : 7 ∈ γ[knownbits] (kb_add kb_two_unknown kb_two_unknown).
   { rewrite kb_add_two_unknown_compute kb_gamma_impl => i.
     rewrite /must0 /must1. split.
     - by [].
     - by rewrite testbit_0. }
   have H7' := Hsub _ H7.
   have [p [q [Hp [Hq Hpq]]]] :
-    exists p q, p ∈ γ[kb_abs] kb_two_unknown
-             /\ q ∈ γ[kb_abs] kb_two_unknown /\ p + q = 7.
+    exists p q, p ∈ γ[knownbits] kb_two_unknown
+             /\ q ∈ γ[knownbits] kb_two_unknown /\ p + q = 7.
   { move: H7'. rewrite /collecting_binary_forward. by unfold_set. }
   rewrite kb_two_unknown_membership in Hp.
   rewrite kb_two_unknown_membership in Hq.
@@ -1334,7 +1335,8 @@ Proof.
 Qed.
 
 Lemma kb_add_not_exact :
-  ~ binary_exact kb_ad kb_ad kb_ad kb_add (collecting_binary_forward Z.add).
+  ~ binary_exact knownbits knownbits knownbits kb_add
+      (collecting_binary_forward Z.add).
 Proof.
   move=> Hexact. apply kb_add_not_exact_witness.
   exact: (Hexact kb_two_unknown kb_two_unknown).
@@ -1371,7 +1373,7 @@ Definition kb_a1 : must0_must1 := {| must0 := 52; must1 := 0 |}.
 (** α(S2): bit 4 forced to 1, bit 0 unknown. Here γ(kb_a2) = S2. *)
 Definition kb_a2 : must0_must1 := {| must0 := 17; must1 := 16 |}.
 
-Lemma kb_a1_is_alpha : IsAlpha (A := kb_ad) kb_a1 set1.
+Lemma kb_a1_is_alpha : IsAlpha (A := knownbits) kb_a1 set1.
 Proof.
   have Hmem : forall x, x = 16 \/ x = 20 \/ x = 32 \/ x = 36 -> x ∈ set1.
   { move=> x Hx. by unfold_set. }
@@ -1384,7 +1386,7 @@ Proof.
     + by apply: (bit_takes_both_differ _ _ 16 32) => //; apply Hmem; tauto.
 Qed.
 
-Lemma kb_a2_is_alpha : IsAlpha (A := kb_ad) kb_a2 set2.
+Lemma kb_a2_is_alpha : IsAlpha (A := knownbits) kb_a2 set2.
 Proof.
   have Hmem : forall x, x = 16 \/ x = 17 -> x ∈ set2.
   { move=> x Hx. by unfold_set. }
@@ -1403,7 +1405,7 @@ Qed.
 Definition kb_sum_best : must0_must1 := {| must0 := 53; must1 := 32 |}.
 
 Lemma sum_in_best :
-  collecting_binary_forward Z.add set1 set2 ⊆ γ[kb_abs] kb_sum_best.
+  collecting_binary_forward Z.add set1 set2 ⊆ γ[knownbits] kb_sum_best.
 Proof.
   move=> x Hx.
   have [p [q [Hp [Hq Heq]]]] :
@@ -1424,17 +1426,17 @@ Proof. by vm_compute. Qed.
     the best abstraction of [set1 + set2] — the competitor [kb_sum_best]
     encloses the sum but not [γ (kb_add kb_a1 kb_a2) ∋ 16]. *)
 Lemma kb_add_not_alpha_complete_witness :
-  ~ binary_alpha_complete kb_ad kb_ad kb_ad kb_add
+  ~ binary_alpha_complete knownbits knownbits knownbits kb_add
       (collecting_binary_forward Z.add) kb_a1 kb_a2 set1 set2.
 Proof.
   move=> Hac.
   have Halpha := Hac kb_a1_is_alpha kb_a2_is_alpha.
-  have Hle : kb_add kb_a1 kb_a2 ⊑[kb_ad] kb_sum_best.
+  have Hle : kb_add kb_a1 kb_a2 ⊑[knownbits] kb_sum_best.
   { apply (proj1 (Halpha kb_sum_best)). exact: sum_in_best. }
-  have H16 : 16 ∈ γ[kb_abs] (kb_add kb_a1 kb_a2).
+  have H16 : 16 ∈ γ[knownbits] (kb_add kb_a1 kb_a2).
   { rewrite kb_add_a1_a2_compute.
     apply/kb_gammaP; by vm_compute. }
-  have H16' : 16 ∈ γ[kb_abs] kb_sum_best.
+  have H16' : 16 ∈ γ[knownbits] kb_sum_best.
   { exact: (kb_sqsubseteq_sound _ _ Hle _ H16). }
   move/kb_gamma_impl/(_ 5%nat): H16' => [_ H1].
   by move: (H1 (eq_refl _)).
@@ -1444,7 +1446,7 @@ Qed.
     universally (although it is sound and best, [kb_add_best]). *)
 Lemma kb_add_not_alpha_complete :
   ~ (forall (a2 a1 : must0_must1) (S2 S1 : ℘ Z),
-       binary_alpha_complete kb_ad kb_ad kb_ad kb_add
+       binary_alpha_complete knownbits knownbits knownbits kb_add
          (collecting_binary_forward Z.add) a2 a1 S2 S1).
 Proof.
   move=> H. exact: (kb_add_not_alpha_complete_witness (H kb_a1 kb_a2 set1 set2)).

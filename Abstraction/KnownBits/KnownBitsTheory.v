@@ -13,6 +13,7 @@
 
 Require Import Abstraction.
 Require Import AbstractionCombination.
+Require Import AbstractLattice.
 Require Import autoreflect.
 Require Import QuadrivalentTheory.
 Require Import ZTheory.
@@ -268,13 +269,63 @@ Qed.
 Definition kb_gamma (kb : must0_must1) : ℘ Z :=
   bits (fun i => γ[qv_abs] (kb_testbit kb i)).
 
-Definition kb_abs : abstraction Z := BuildAbstraction kb_gamma.
+(** ** Ordering (pointwise quadrivalent ordering) *)
+
+Definition kb_sqsubseteq (kb1 kb2 : must0_must1) : Prop :=
+  forall i : nat, kb_testbit kb1 i ⊑ kb_testbit kb2 i.
+
+Instance kb_sqsubseteq_preorder : PreOrder kb_sqsubseteq.
+Proof.
+  constructor.
+  - move=> x i. reflexivity.
+  - move=> x y z Hxy Hyz i. by transitivity (kb_testbit y i).
+Qed.
+
+Program Instance kb_admixin :
+  abstract_domain_laws (A:=BuildAbstraction kb_gamma) kb_gamma kb_sqsubseteq.
+Next Obligation.
+  move=> a1 a2 Hsub. apply: bits_mono => i. exact/qv_sqsubseteq_exact.
+Defined.
+
+Definition kb_equiv (kb1 kb2 : must0_must1) : Prop := kb1 = kb2.
+
+Lemma kb_testbit_join kb1 kb2 i :
+  kb_testbit (KnownBits.join kb1 kb2) i =
+  QuadrivalentTheory.join (kb_testbit kb1 i) (kb_testbit kb2 i).
+Proof.
+  rewrite /kb_testbit /KnownBits.join /must0 /must1.
+  rewrite testbit_lor testbit_land.
+  by case_kb2_testbit kb1 kb2 i.
+Qed.
+
+Instance kb_ajsl_laws :
+  abstract_join_semilattice_laws (BuildAbstractDomain kb_gamma kb_sqsubseteq kb_admixin)
+    KnownBits.join kb_equiv.
+Proof.
+  constructor.
+  - exact: kb_admixin.
+  - move=> a1 a2 ->. split; reflexivity.
+  - move=> a1 a2 i. rewrite kb_testbit_join.
+    destruct (kb_testbit a1 i), (kb_testbit a2 i); done.
+  - move=> a1 a2 i. rewrite kb_testbit_join.
+    destruct (kb_testbit a1 i), (kb_testbit a2 i); done.
+Qed.
+
+Definition knownbits : abstract_lattice Z :=
+  BuildAbstractLattice (BuildAbstractDomain kb_gamma kb_sqsubseteq kb_admixin)
+    KnownBits.join kb_meet kb_equiv kb_ajsl_laws.
+
+Global Hint Unfold knownbits kb_gamma : unfold_gamma.
+
+Lemma kb_gamma_bits (kb : must0_must1) :
+  γ[knownbits] kb = bits (fun i => γ[qv_abs] (kb_testbit kb i)).
+Proof. by []. Qed.
 
 
 (** kb_testbit is used to define gamma, but is also a sound transfer
 function abstracting testbit. *)
 Lemma kb_testbit_sound (i : nat) :
-  unary_overapproximation kb_abs qv_abs
+  unary_overapproximation knownbits qv_abs
     (fun kb => kb_testbit kb i)
     (collecting_forward (fun v => testbit v i)).
 Proof.
@@ -296,7 +347,7 @@ Proof.
 Qed.
 
 Lemma kb_gamma_impl (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_abs] kb <->
+  v ∈ γ[knownbits] kb <->
   forall i : nat,
     (testbit kb.(must0) i = false -> testbit v i = false) /\
     (testbit kb.(must1) i = true  -> testbit v i = true).
@@ -308,7 +359,7 @@ Qed.
 (** ** Elimination lemmas *)
 
 Lemma kb_gamma_must0 (kb : must0_must1) (v : Z) (i : nat) :
-  v ∈ γ[kb_abs] kb ->
+  v ∈ γ[knownbits] kb ->
   testbit kb.(must0) i = false ->
   testbit v i = false.
 Proof.
@@ -316,7 +367,7 @@ Proof.
 Qed.
 
 Lemma kb_gamma_must1 (kb : must0_must1) (v : Z) (i : nat) :
-  v ∈ γ[kb_abs] kb ->
+  v ∈ γ[knownbits] kb ->
   testbit kb.(must1) i = true ->
   testbit v i = true.
 Proof.
@@ -329,7 +380,7 @@ Qed.
     for literal [v] and [kb] both premises are closed computations. *)
 Lemma kb_gamma_of_land_lor (kb : must0_must1) (v : Z) :
   Z.land v kb.(must0) = v -> Z.lor v kb.(must1) = v ->
-  v ∈ γ[kb_abs] kb.
+  v ∈ γ[knownbits] kb.
 Proof.
   move=> Hland Hlor. rewrite kb_gamma_impl => i. split.
   - move=> Hm0. have H := f_equal (fun z => testbit z i) Hland.
@@ -340,44 +391,24 @@ Qed.
 
 (** ** Top and bottom elements *)
 
-Lemma kb_top_full (v : Z) : v ∈ γ[kb_abs] kb_top.
+Lemma kb_top_full (v : Z) : v ∈ γ[knownbits] kb_top.
 Proof.
   unfold_set. unfold_gamma. move=> i.
   rewrite /kb_top/kb_testbit/must0/must1; simpl.
   rewrite testbit_0. rewrite testbit_m1. done.
 Qed.
 
-Lemma kb_bottom_empty (v : Z) : ~ (v ∈ γ[kb_abs] kb_bottom).
+Lemma kb_bottom_empty (v : Z) : ~ (v ∈ γ[knownbits] kb_bottom).
 Proof.
   unfold_set. unfold_gamma. move /(_ (0%nat)) => H.
   rewrite /kb_bottom/kb_testbit/must0/must1 in H.
   rewrite testbit_0 in H. rewrite testbit_m1 in H. done.
 Qed.
 
-(** ** Ordering (pointwise quadrivalent ordering) *)
-
-Definition kb_sqsubseteq (kb1 kb2 : must0_must1) : Prop :=
-  forall i : nat, kb_testbit kb1 i ⊑ kb_testbit kb2 i.
-
-Instance kb_sqsubseteq_preorder : PreOrder kb_sqsubseteq.
-Proof.
-  constructor.
-  - move=> x i. reflexivity.
-  - move=> x y z Hxy Hyz i. by transitivity (kb_testbit y i).
-Qed.
-
 Lemma kb_sqsubseteq_sound (a1 a2 : must0_must1) :
-  kb_sqsubseteq a1 a2 -> γ[kb_abs] a1 ⊆ γ[kb_abs] a2.
+  kb_sqsubseteq a1 a2 -> γ[knownbits] a1 ⊆ γ[knownbits] a2.
 Proof. move=> Hsub. apply: bits_mono => i. exact/qv_sqsubseteq_exact. Qed.
 
-Program Instance kb_admixin : abstract_domain_laws (A:=kb_abs) kb_gamma kb_sqsubseteq.
-Next Obligation.
-  exact kb_sqsubseteq_sound.
-Defined.
-
-Definition kb_ad : abstract_domain Z :=
-  BuildAbstractDomain kb_gamma kb_sqsubseteq kb_admixin.
-Global Hint Unfold kb_ad kb_gamma : unfold_gamma.
 
 (** ** Stability.
 
@@ -389,10 +420,10 @@ Global Hint Unfold kb_ad kb_gamma : unfold_gamma.
     [¬¬]-witness on a comparison's answer. *)
 
 Lemma kb_gammaE (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb <-> forall i : nat, testbit v i ∈ γ[qv_abs] (kb_testbit kb i).
+  v ∈ γ[knownbits] kb <-> forall i : nat, testbit v i ∈ γ[qv_abs] (kb_testbit kb i).
 Proof. by unfold_set. Qed.
 
-Global Instance kb_le_stable (a b : must0_must1) : Stable (a ⊑[kb_ad] b).
+Global Instance kb_le_stable (a b : must0_must1) : Stable (a ⊑[knownbits] b).
 Proof.
   have HQ : Stable (forall i, kb_testbit a i ⊑ kb_testbit b i)
     by apply: stable_forall => i; exact: dec_stable (decP (qv_sqsubseteqP _ _)).
@@ -400,7 +431,7 @@ Proof.
 Qed.
 
 Global Instance kb_gamma_stable (v : Z) (a : must0_must1) :
-  Stable (v ∈ γ[kb_ad] a).
+  Stable (v ∈ γ[knownbits] a).
 Proof.
   have HQ : Stable (forall i, testbit v i ∈ γ[qv_abs] (kb_testbit a i))
     by apply: stable_forall => i; exact: dec_stable (decP (qv_gammaP _ _)).
@@ -408,23 +439,10 @@ Proof.
 Qed.
 
 Global Instance is_alpha_kb_stable (a : must0_must1) (S : ℘ Z) :
-  Stable (IsAlpha (A:=kb_ad) a S).
+  Stable (IsAlpha (A:=knownbits) a S).
 Proof. rewrite /IsAlpha. exact _. Qed.
 
 (** ** Lattice operations (pointwise quadrivalent) *)
-
-Require Import AbstractLattice.
-
-Definition kb_equiv (kb1 kb2 : must0_must1) : Prop := kb1 = kb2.
-
-Lemma kb_testbit_join kb1 kb2 i :
-  kb_testbit (KnownBits.join kb1 kb2) i =
-  QuadrivalentTheory.join (kb_testbit kb1 i) (kb_testbit kb2 i).
-Proof.
-  rewrite /kb_testbit /KnownBits.join /must0 /must1.
-  rewrite testbit_lor testbit_land.
-  by case_kb2_testbit kb1 kb2 i.
-Qed.
 
 Lemma kb_testbit_meet kb1 kb2 i :
   kb_testbit (kb_meet kb1 kb2) i =
@@ -442,29 +460,16 @@ Proof.
 Qed.
 
 Lemma kb_meet_gammaE (kb1 kb2 : must0_must1) (c : Z) :
-  c ∈ γ[kb_ad] (kb_meet kb1 kb2) <-> c ∈ γ[kb_ad] kb1 /\ c ∈ γ[kb_ad] kb2.
+  c ∈ γ[knownbits] (kb_meet kb1 kb2) <->
+  c ∈ γ[knownbits] kb1 /\ c ∈ γ[knownbits] kb2.
 Proof.
-  have E : γ[kb_ad] (kb_meet kb1 kb2) ⊆⊇ γ[kb_ad] kb1 ∩ γ[kb_ad] kb2.
-  { rewrite /= /kb_gamma bits_intersection.
+  have E : γ[knownbits] (kb_meet kb1 kb2) ⊆⊇ γ[knownbits] kb1 ∩ γ[knownbits] kb2.
+  { rewrite !kb_gamma_bits bits_intersection.
     apply: bits_proper => i. rewrite kb_testbit_meet. exact: meet_exact. }
   exact: (proj1 (propset_equiv_iff _ _) E c).
 Qed.
 
-Instance kb_ajsl_laws : abstract_join_semilattice_laws kb_ad KnownBits.join kb_equiv.
-Proof.
-  constructor.
-  - exact kb_admixin.
-  - move=> a1 a2 ->. split; reflexivity.
-  - move=> a1 a2 i. rewrite kb_testbit_join.
-    destruct (kb_testbit a1 i), (kb_testbit a2 i); done.
-  - move=> a1 a2 i. rewrite kb_testbit_join.
-    destruct (kb_testbit a1 i), (kb_testbit a2 i); done.
-Qed.
-
-Definition kb_al : abstract_lattice Z :=
-  BuildAbstractLattice kb_ad KnownBits.join kb_meet kb_equiv kb_ajsl_laws.
-
-Instance kb_join_is_lub : JoinIsLUB kb_al.
+Instance kb_join_is_lub : JoinIsLUB knownbits.
 Proof.
   move=> a1 a2 c H1 H2 i. rewrite kb_testbit_join.
   have := H1 i. have := H2 i.
@@ -494,7 +499,7 @@ Proof.
 Qed.
 
 Lemma kb_non_bottom_non_empty (kb : must0_must1) :
-  kb_non_bottom kb <-> exists v, v ∈ γ[kb_abs] kb.
+  kb_non_bottom kb <-> exists v, v ∈ γ[knownbits] kb.
 Proof.
   split.
   - (** non_bottom -> non_empty: we choose [kb.(must1)] as witness. *)
@@ -515,14 +520,14 @@ Qed.
 (** ** The two fields are members of the concretization. *)
 
 Lemma kb_must1_member (kb : must0_must1) :
-  kb_non_bottom kb -> kb.(must1) ∈ γ[kb_ad] kb.
+  kb_non_bottom kb -> kb.(must1) ∈ γ[knownbits] kb.
 Proof.
   move=> Hnb. apply/kb_gammaE => i. move: (Hnb i). rewrite /kb_testbit.
   by case: (testbit kb.(must0) i); case: (testbit kb.(must1) i); unfold_set.
 Qed.
 
 Lemma kb_must0_member (kb : must0_must1) :
-  kb_non_bottom kb -> kb.(must0) ∈ γ[kb_ad] kb.
+  kb_non_bottom kb -> kb.(must0) ∈ γ[knownbits] kb.
 Proof.
   move=> Hnb. apply/kb_gammaE => i. move: (Hnb i). rewrite /kb_testbit.
   by case: (testbit kb.(must0) i); case: (testbit kb.(must1) i); unfold_set.
@@ -531,7 +536,7 @@ Qed.
 (** A member's [1] bits include [must1]'s and exclude [must0]'s [0] bits, which
     at equal sign is the numeric comparison. *)
 Lemma kb_lor_must1 (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> Z.lor v kb.(must1) = v.
+  v ∈ γ[knownbits] kb -> Z.lor v kb.(must1) = v.
 Proof.
   move/kb_gammaE => Hv. apply: Z_testbit_ext => i.
   move: (Hv i). rewrite /kb_testbit testbit_lor.
@@ -540,7 +545,7 @@ Proof.
 Qed.
 
 Lemma kb_land_must0 (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> Z.land v kb.(must0) = v.
+  v ∈ γ[knownbits] kb -> Z.land v kb.(must0) = v.
 Proof.
   move/kb_gammaE => Hv. apply: Z_testbit_ext => i.
   move: (Hv i). rewrite /kb_testbit testbit_land.
@@ -601,7 +606,7 @@ Qed.
 
 Require Import AbstractionCombination.
 
-Definition nbkb : abstract_domain Z := NonEmpty.ad kb_ad kb_non_bottom.
+Definition nbkb : abstract_domain Z := NonEmpty.ad knownbits kb_non_bottom.
 
 
 (** Soundness on every input from soundness on non-bottom ones: a bottom
@@ -609,9 +614,9 @@ Definition nbkb : abstract_domain Z := NonEmpty.ad kb_ad kb_non_bottom.
 Lemma kb_sound_of_nb
   (kbop : must0_must1 -> must0_must1 -> must0_must1) (zop : Z -> Z -> Z)
   (H : forall kb2 kb1, kb_non_bottom kb2 -> kb_non_bottom kb1 ->
-     Overapproximates (A := kb_ad) (kbop kb2 kb1)
-       (collecting_binary_forward zop (γ[kb_abs] kb2) (γ[kb_abs] kb1))) :
-  binary_overapproximation kb_ad kb_ad kb_ad kbop (collecting_binary_forward zop).
+     Overapproximates (A := knownbits) (kbop kb2 kb1)
+       (collecting_binary_forward zop (γ[knownbits] kb2) (γ[knownbits] kb1))) :
+  binary_overapproximation knownbits knownbits knownbits kbop (collecting_binary_forward zop).
 Proof.
   move=> kb2 kb1 v Hv. apply: H => //; apply/kb_non_bottom_non_empty;
     move: Hv; unfold_set => -[p [q [Hp [Hq _]]]]; by [exists p | exists q].
@@ -621,17 +626,17 @@ Qed.
     can be replaced by any [b ∈ γ_qv (kb_testbit kb i)] and the result
     stays in [γ kb]. *)
 Lemma kb_gamma_setbit (kb : must0_must1) (v : Z) (i : nat) (b : bool) :
-  v ∈ γ[kb_abs] kb ->
+  v ∈ γ[knownbits] kb ->
   b ∈ γ[qv_abs] (kb_testbit kb i) ->
-  setbit_to v i b ∈ γ[kb_abs] kb.
+  setbit_to v i b ∈ γ[knownbits] kb.
 Proof. exact: bits_setbit. Qed.
 
 (** If bit i is free (QTop) in kb, we can set it to any value
     and stay in gamma. *)
 Lemma kb_gamma_set_free_bit kb v i b :
-  v ∈ γ[kb_abs] kb ->
+  v ∈ γ[knownbits] kb ->
   kb_testbit kb i = QTop ->
-  setbit_to v i b ∈ γ[kb_abs] kb.
+  setbit_to v i b ∈ γ[knownbits] kb.
 Proof. move=> Hv Hfree. apply: kb_gamma_setbit Hv _. by rewrite Hfree; unfold_set. Qed.
 
 (** Setting a bit to its complement is [Z.lxor] with its power of two. *)
@@ -648,10 +653,10 @@ Qed.
 
 (** [kb_testbit] at position [i] is an exact abstraction of
     [fun v => testbit v i], for non-bottom known-bits. Equivalently:
-    [γ[qv_abs](kb_testbit kb i) = { testbit v i | v ∈ γ[kb_abs] kb }]. *)
+    [γ[qv_abs](kb_testbit kb i) = { testbit v i | v ∈ γ[knownbits] kb }]. *)
 Lemma kb_testbit_exact (a1 : nb_must0_must1) i :
   ExactlyRepresents (A:=qv_abs) (kb_testbit (`a1) i)
-    (collecting_forward (fun v => testbit v i) (γ[kb_abs] (`a1))).
+    (collecting_forward (fun v => testbit v i) (γ[knownbits] (`a1))).
 Proof.
   move: a1 => [kb /kb_non_bottom_non_empty [w Hw]] /=.
   rewrite /ExactlyRepresents. symmetry. exact: bits_proj Hw.
@@ -684,14 +689,14 @@ Qed.
 
 Definition kb_bottomb (kb : must0_must1) : bool := ~~ kb_non_bottomb kb.
 
-Global Instance kb_bottom_test : BottomTest kb_ad kb_bottomb.
+Global Instance kb_bottom_test : BottomTest knownbits kb_bottomb.
 Proof.
   move=> kb /negP Hnb.
   split=> v Hv; last by case: Hv. exfalso. apply: Hnb.
   apply/kb_non_bottomP. apply/kb_non_bottom_non_empty. by exists v.
 Qed.
 
-Global Instance kb_exact_bottom_test : ExactBottomTest kb_ad kb_bottomb.
+Global Instance kb_exact_bottom_test : ExactBottomTest knownbits kb_bottomb.
 Proof.
   move=> kb. apply: (iffP idP); first exact: bottomb_empty.
   move=> [Hemp _] /=. apply/negP => /kb_non_bottomP /kb_non_bottom_non_empty [v Hv].
@@ -701,7 +706,7 @@ Qed.
 (** γ as the conjunction of the two fields' constraints: [must0] bounds [z]'s
     [1] bits from above, [must1] from below. *)
 Lemma kb_gamma_fields (kb : must0_must1) :
-  γ[kb_ad] kb ⊆⊇ {[ z | Z.ldiff z kb.(must0) = 0 ]} ∩ {[ z | Z.ldiff kb.(must1) z = 0 ]}.
+  γ[knownbits] kb ⊆⊇ {[ z | Z.ldiff z kb.(must0) = 0 ]} ∩ {[ z | Z.ldiff kb.(must1) z = 0 ]}.
 Proof.
   apply/propset_equiv_iff => z. split.
   - move=> H. have Hb := proj1 (kb_gamma_impl kb z) H.
@@ -718,7 +723,7 @@ Proof.
 Qed.
 
 Lemma kb_gammaP (kb : must0_must1) (z : Z) :
-  reflect (z ∈ γ[kb_ad] kb) (kb_gammab kb z).
+  reflect (z ∈ γ[knownbits] kb) (kb_gammab kb z).
 Proof.
   have /propset_equiv_iff E := kb_gamma_fields kb.
   apply: (iffP andP) => [[/Z.eqb_spec H0 /Z.eqb_spec H1] | /E [H0 H1]].
@@ -726,8 +731,8 @@ Proof.
   - by split; apply/Z.eqb_spec.
 Qed.
 
-Global Instance kb_decide_membership : DecideMembership kb_ad :=
-  Build_DecideMembership _ kb_ad kb_gammab kb_gammaP.
+Global Instance kb_decide_membership : DecideMembership knownbits :=
+  Build_DecideMembership _ knownbits kb_gammab kb_gammaP.
 
 Lemma kb_eqbP (kb1 kb2 : must0_must1) : reflect (kb1 = kb2) (kb_eqb kb1 kb2).
 Proof.
@@ -737,7 +742,7 @@ Proof.
 Qed.
 
 Lemma kb_maximally_reducedP (kb : must0_must1) :
-  reflect (MaximallyReduced (A:=kb_ad) kb) (kb_maximally_reducedb kb).
+  reflect (MaximallyReduced (A:=knownbits) kb) (kb_maximally_reducedb kb).
 Proof.
   rewrite /kb_maximally_reducedb.
   case: (kb_non_bottomP kb) => Hnb /=.
@@ -747,12 +752,12 @@ Proof.
       have [v Hv] := proj1 (kb_non_bottom_non_empty kb) Hnb.
       exists v. exact: Ha' v Hv. }
     exact: (proj2 (nbkb_exact_order (exist _ kb Hnb) (exist _ a' Ha'nb)) Ha').
-  - have Hempty : forall v, ~ v ∈ γ[kb_ad] kb.
+  - have Hempty : forall v, ~ v ∈ γ[knownbits] kb.
     { move=> v Hv. apply: Hnb. apply/kb_non_bottom_non_empty. by exists v. }
     apply: (iffP (kb_eqbP kb kb_bottom)) => [-> | [_ Hopt]].
     + split; first done. move=> a' _ i.
       by rewrite /kb_testbit /kb_bottom /= testbit_0 testbit_m1.
-    + have Hle : kb ⊑[kb_ad] kb_bottom.
+    + have Hle : kb ⊑[knownbits] kb_bottom.
       { apply: Hopt. move=> v /Hempty []. }
       have Hbits i : testbit kb.(must0) i = false /\ testbit kb.(must1) i = true.
       { move: (Hle i). rewrite /kb_testbit /kb_bottom /= testbit_0 testbit_m1.
@@ -762,8 +767,8 @@ Proof.
         [rewrite testbit_0 | rewrite testbit_m1]; apply (Hbits i).
 Qed.
 
-Global Instance kb_decide_maximally_reduced : DecideMaximallyReduced kb_ad :=
-  @Build_DecideMaximallyReduced Z kb_ad kb_maximally_reducedb kb_maximally_reducedP.
+Global Instance kb_decide_maximally_reduced : DecideMaximallyReduced knownbits :=
+  @Build_DecideMaximallyReduced Z knownbits kb_maximally_reducedb kb_maximally_reducedP.
 
 (** ** Gamma-injectivity for non-bottom known-bits *)
 
@@ -818,12 +823,12 @@ Proof.
 Qed.
 
 Lemma kb_is_alpha_perbit (kb : must0_must1) (S : ℘ Z) :
-  IsAlpha (A:=kb_ad) kb S <->
+  IsAlpha (A:=knownbits) kb S <->
   forall i, IsAlpha (A:=qv) (kb_testbit kb i) (collecting_forward (fun v => testbit v i) S).
 Proof.
   split.
   - move=> Ha i q. have HS := gamma_alpha_extensive _ _ _ Ha. split.
-    + move=> Hq. suff /(proj1 (Ha _)) /(_ i) : S ⊆ γ[kb_ad] (kb_setbit_to kb i q)
+    + move=> Hq. suff /(proj1 (Ha _)) /(_ i) : S ⊆ γ[knownbits] (kb_setbit_to kb i q)
         by rewrite kb_testbit_over_setbit_same.
       move=> v Hv j. case: (Nat.eq_dec i j) => [<-|Hne].
       * rewrite kb_testbit_over_setbit_same. apply: Hq. unfold_set. by exists v.
@@ -843,7 +848,7 @@ Lemma kb_is_alpha_of_perbit (kb : must0_must1) (S : propset Z) :
   (forall i, ExactlyRepresents (A := qv_abs)
               (kb_testbit kb i)
               (collecting_forward (fun v => testbit v i) S))
-  -> IsAlpha (A := kb_ad) kb S.
+  -> IsAlpha (A := knownbits) kb S.
 Proof. move=> Hper. apply/kb_is_alpha_perbit => i. exact: exact_is_is_alpha. Qed.
 
 (** ** The point element [{k}].
@@ -857,7 +862,7 @@ Lemma kb_singleton_testbit (k : Z) (i : nat) :
 Proof. rewrite /kb_testbit /KnownBits.singleton /=. by case: (testbit k i). Qed.
 
 Lemma kb_singleton_gamma (k : Z) :
-  γ[kb_ad] (KnownBits.singleton k) ⊆⊇ {[ x | x = k ]}.
+  γ[knownbits] (KnownBits.singleton k) ⊆⊇ {[ x | x = k ]}.
 Proof.
   apply propset_equiv_iff => v. split.
   - move/kb_gammaE => Hv. apply/propset_elem_of_iff.
@@ -869,7 +874,7 @@ Proof.
 Qed.
 
 Lemma kb_singleton_is_alpha (k : Z) :
-  IsAlpha (A:=kb_ad) (KnownBits.singleton k) {[ x | x = k ]}.
+  IsAlpha (A:=knownbits) (KnownBits.singleton k) {[ x | x = k ]}.
 Proof.
   apply/kb_is_alpha_perbit => i. apply: exact_is_is_alpha.
   rewrite kb_singleton_testbit. split => b; unfold_set.
@@ -896,9 +901,9 @@ Qed.
     any member has it. *)
 Lemma kb_is_alpha_of_free_bits (kb : must0_must1) (S : ℘ Z) (z : Z) :
   z ∈ S ->
-  (forall v, v ∈ S -> v ∈ γ[kb_ad] kb) ->
+  (forall v, v ∈ S -> v ∈ γ[knownbits] kb) ->
   (forall j, kb_testbit kb j = QTop -> bit_takes_both S j) ->
-  IsAlpha (A := kb_ad) kb S.
+  IsAlpha (A := knownbits) kb S.
 Proof.
   move=> Hz Hsound Hfree.
   apply: kb_is_alpha_of_perbit => j. split; last first.
@@ -917,9 +922,9 @@ Qed.
 (** The usual source of the two witnesses: a member and its flip at [j],
     when [kb] leaves [j] free and [T] keeps both. *)
 Lemma kb_flip_bit_takes_both (kb : must0_must1) (T : ℘ Z) (x : Z) (j : nat) :
-  kb_testbit kb j = QTop -> x ∈ γ[kb_ad] kb -> x ∈ T ->
+  kb_testbit kb j = QTop -> x ∈ γ[knownbits] kb -> x ∈ T ->
   Z.lxor x (2 ^ Z.of_nat j) ∈ T ->
-  bit_takes_both (γ[kb_ad] kb ∩ T) j.
+  bit_takes_both (γ[knownbits] kb ∩ T) j.
 Proof.
   move=> Hj Hxk Hx Hy.
   apply: (bit_takes_both_differ _ _ x (Z.lxor x (2 ^ Z.of_nat j))) => //.
@@ -953,7 +958,7 @@ Qed.
     within [must0]'s, which orders them as numbers unless the two straddle
     zero ([land_subset_le]). *)
 Lemma kb_must1_le (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> kb.(must1) < 0 \/ 0 <= v -> kb.(must1) <= v.
+  v ∈ γ[knownbits] kb -> kb.(must1) < 0 \/ 0 <= v -> kb.(must1) <= v.
 Proof.
   move=> Hv. apply: land_subset_le.
   have E := kb_lor_must1 kb v Hv.
@@ -962,15 +967,15 @@ Proof.
 Qed.
 
 Lemma kb_le_must0 (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> v < 0 \/ 0 <= kb.(must0) -> v <= kb.(must0).
+  v ∈ γ[knownbits] kb -> v < 0 \/ 0 <= kb.(must0) -> v <= kb.(must0).
 Proof. move=> Hv. apply: land_subset_le. exact: kb_land_must0. Qed.
 
 Lemma kb_must1_least (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> 0 <= v -> kb.(must1) <= v.
+  v ∈ γ[knownbits] kb -> 0 <= v -> kb.(must1) <= v.
 Proof. move=> Hv Hnn. apply: kb_must1_le => //. by right. Qed.
 
 Lemma kb_must0_greatest (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> v < 0 -> v <= kb.(must0).
+  v ∈ γ[knownbits] kb -> v < 0 -> v <= kb.(must0).
 Proof. move=> Hv Hneg. apply: kb_le_must0 => //. by left. Qed.
 
 (** The contrapositives of the two above, and the other half of the headline:
@@ -979,14 +984,14 @@ Proof. move=> Hv Hneg. apply: kb_le_must0 => //. by left. Qed.
     has — it holds a member and wants to know the cut point is on the right
     side of zero. *)
 Lemma kb_must0_neg (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> v < 0 -> kb.(must0) < 0.
+  v ∈ γ[knownbits] kb -> v < 0 -> kb.(must0) < 0.
 Proof.
   move=> Hv Hneg. have E := kb_land_must0 kb v Hv.
   by have /Z.land_neg [_ ?] : Z.land v kb.(must0) < 0 by rewrite E.
 Qed.
 
 Lemma kb_must1_nonneg (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_ad] kb -> 0 <= v -> 0 <= kb.(must1).
+  v ∈ γ[knownbits] kb -> 0 <= v -> 0 <= kb.(must1).
 Proof.
   move=> Hv Hnn. have E := kb_lor_must1 kb v Hv.
   case: (Z.leb_spec 0 kb.(must1)) => // Hm.

@@ -15,7 +15,7 @@
 From Stdlib Require Import ZArith Lia Bool.
 Require Import ssreflect ssrbool.
 Require Import
-  base Abstraction AbstractionCombination
+  base Abstraction AbstractLattice AbstractionCombination
   Primitives ZTheory
   Quadrivalent QuadrivalentTheory KnownBits KnownBitsTheory
   ZCongruence ZCongruenceTheory
@@ -128,7 +128,7 @@ Qed.
 
 
 Theorem cong_kb_sound (r m : Z) (Hm : 0 <= m) :
-  γ[cong_ad] (mk_cong r m Hm) ⊆ γ[kb_abs] (kb_from_cong (mk_cong r m Hm)).
+  γ[cong_ad] (mk_cong r m Hm) ⊆ γ[knownbits] (kb_from_cong (mk_cong r m Hm)).
 Proof.
   move=> d Hd. apply/kb_gamma_impl => i. rewrite /kb_from_cong /= !testbitE. split.
   - rewrite /cong_must0 testbit_nat_lnot.
@@ -149,7 +149,7 @@ Qed.
 
 (** The γ of a point mask is the point. *)
 Lemma kb_gamma_point_eq (s d : Z) :
-  d ∈ γ[kb_abs] {| must0 := s; must1 := s |} <-> d = s.
+  d ∈ γ[knownbits] {| must0 := s; must1 := s |} <-> d = s.
 Proof.
   split.
   - move=> Hd. apply testbit_ext => i.
@@ -165,7 +165,7 @@ Qed.
     factor is the negative side ([cong_kb_not_exact_odd]). *)
 Theorem cong_kb_gamma_pow2 (r m : Z) (Hm : 0 <= m) :
   m = 0 \/ (exists n : nat, m = pow2_nat n) ->
-  γ[cong_ad] (mk_cong r m Hm) ⊆⊇ γ[kb_abs] (kb_from_cong (mk_cong r m Hm)).
+  γ[cong_ad] (mk_cong r m Hm) ⊆⊇ γ[knownbits] (kb_from_cong (mk_cong r m Hm)).
 Proof.
   move=> [Hm0 | [n Hn]].
   - (* the singleton: both sides are [{r}] *)
@@ -271,7 +271,7 @@ Qed.
 (** [kb_from_cong] is the best known-bits abstraction of a congruence class —
     everywhere, not only on the power-of-two fragment. *)
 Theorem cong_kb_best (r m : Z) (Hm : 0 <= m) :
-  BestAbstraction (A := kb_ad) (kb_from_cong (mk_cong r m Hm))
+  BestAbstraction (A := knownbits) (kb_from_cong (mk_cong r m Hm))
     (γ[cong_ad] (mk_cong r m Hm)).
 Proof.
   apply/is_alpha_iff_best_abstraction.
@@ -286,11 +286,11 @@ Qed.
     what confines every bestness claim that goes through this map to the
     power-of-two fragment. *)
 Remark cong_kb_not_exact_odd (Hm : 0 <= 3) :
-  ~ (γ[kb_abs] (kb_from_cong (mk_cong 0 3 Hm)) ⊆ γ[cong_ad] (mk_cong 0 3 Hm)).
+  ~ (γ[knownbits] (kb_from_cong (mk_cong 0 3 Hm)) ⊆ γ[cong_ad] (mk_cong 0 3 Hm)).
 Proof.
   move=> H.
   have Hkt : kb_from_cong (mk_cong 0 3 Hm) = kb_top by vm_compute.
-  have Hk : (1:Z) ∈ γ[kb_abs] kb_top.
+  have Hk : (1:Z) ∈ γ[knownbits] kb_top.
   { apply/kb_gamma_impl => i. rewrite /kb_top /testbit /=.
     have Hi : 0 <= Z.of_nat i by lia.
     by rewrite (Z.bits_m1 _ Hi) Z.bits_0. }
@@ -303,7 +303,7 @@ Qed.
     the two fields agree there and one of them pins it. No non-bottom
     hypothesis — a bottom bit has no member to speak of. *)
 #[local] Lemma kb_member_known_bit (kb : must0_must1) (v : Z) (i : nat) :
-  v ∈ γ[kb_abs] kb -> testbit (unknown_bits kb) i = false ->
+  v ∈ γ[knownbits] kb -> testbit (unknown_bits kb) i = false ->
   testbit v i = testbit kb.(must1) i.
 Proof.
   move=> Hv. rewrite /unknown_bits testbit_lxor.
@@ -314,7 +314,7 @@ Qed.
 
 (** Every member is congruent to the residue modulo [low_mask u]. *)
 #[local] Lemma cong_of_kb_divides (kb : must0_must1) (v : Z) :
-  v ∈ γ[kb_abs] kb ->
+  v ∈ γ[knownbits] kb ->
   (low_mask (unknown_bits kb) | v - Z.land kb.(must1) (Z.pred (low_mask (unknown_bits kb)))).
 Proof.
   move=> Hv. case: (Z.eq_dec (unknown_bits kb) 0) => [Hu|Hu].
@@ -332,14 +332,14 @@ Proof.
 Qed.
 
 Theorem cong_of_kb_sound (kb : must0_must1) :
-  γ[kb_abs] kb ⊆ γ[cong_ad] (cong_of_kb kb).
+  γ[knownbits] kb ⊆ γ[cong_ad] (cong_of_kb kb).
 Proof. move=> v Hv. exact: cong_of_kb_divides. Qed.
 
 (** The second witness: [must1] with its lowest unknown bit set, which
     [must1] has clear. At [u = 0] it is [must1] again. *)
 #[local] Lemma cong_of_kb_step_member (kb : must0_must1) :
   kb_non_bottom kb ->
-  kb.(must1) + low_mask (unknown_bits kb) ∈ γ[kb_abs] kb.
+  kb.(must1) + low_mask (unknown_bits kb) ∈ γ[knownbits] kb.
 Proof.
   move=> Hnb. have Hm1 := kb_must1_member kb Hnb.
   case: (Z.eq_dec (unknown_bits kb) 0) => [Hu|Hu].
@@ -359,7 +359,7 @@ Qed.
     [must1] and [must1 + low_mask u] has a modulus dividing [low_mask u]. *)
 Theorem cong_of_kb_best (kb : must0_must1) :
   kb_non_bottom kb ->
-  BestAbstraction (A := cong_ad) (cong_of_kb kb) (γ[kb_abs] kb).
+  BestAbstraction (A := cong_ad) (cong_of_kb kb) (γ[knownbits] kb).
 Proof.
   move=> Hnb. split; first exact: cong_of_kb_sound.
   move=> [[r' m'] Hm'] Hover.

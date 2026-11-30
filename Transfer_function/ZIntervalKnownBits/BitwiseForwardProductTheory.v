@@ -64,7 +64,7 @@ Proof.
 Qed.
 
 Lemma kb_val_of_gamma (W : nat) (kb : must0_must1) (c : Z) :
-  c ∈ γ[kb_ad] kb -> kb_val W kb.(must0) kb.(must1) c.
+  c ∈ γ[knownbits] kb -> kb_val W kb.(must0) kb.(must1) c.
 Proof.
   move/kb_gammaE => Hc k _. apply/digit_ok_gammaE. exact: Hc.
 Qed.
@@ -88,7 +88,7 @@ Qed.
     ([maximally_reduced_low_member] / [_high_member]), and the split carries
     that property to each piece ([zikb_split_bounds]). *)
 Lemma zikb_window_gamma (W : nat) (lo hi : Z) (kb : must0_must1) :
-  lo ∈ γ[kb_ad] kb -> hi ∈ γ[kb_ad] kb ->
+  lo ∈ γ[knownbits] kb -> hi ∈ γ[knownbits] kb ->
   - pow2_nat (W - 1) <= lo -> hi < pow2_nat (W - 1) ->
   {[ c | lo <= c <= hi /\ kb_val W kb.(must0) kb.(must1) c ]}
   ⊆⊇ γ[rawzikb] ((WithTop.NotTop lo, WithTop.NotTop hi), kb).
@@ -142,7 +142,7 @@ Qed.
 Lemma mr_is_alpha_split (a : rawzikb) :
   MaximallyReduced (A:=rawzikb) a ->
   IsAlpha (A:=itv) (fst a) (γ[rawzikb] a)
-  /\ IsAlpha (A:=kb_ad) (snd a) (γ[rawzikb] a).
+  /\ IsAlpha (A:=knownbits) (snd a) (γ[rawzikb] a).
 Proof.
   case: a => i kb Hmr.
   have Ha : IsAlpha (A:=rawzikb) (i, kb) (γ[rawzikb] (i, kb))
@@ -165,7 +165,7 @@ Qed.
     cross zero. [zikb_split_bounds] produces all four. *)
 Definition zikb_piece_ok (W : nat) (kb : must0_must1) (p : Z * Z) : Prop :=
   - pow2_nat (W - 1) <= fst p /\ fst p <= snd p /\ snd p < pow2_nat (W - 1)
-  /\ fst p ∈ γ[kb_ad] kb /\ snd p ∈ γ[kb_ad] kb
+  /\ fst p ∈ γ[knownbits] kb /\ snd p ∈ γ[knownbits] kb
   /\ (0 <= fst p \/ snd p < 0).
 
 Lemma zikb_cell_is_alpha
@@ -266,8 +266,8 @@ Theorem zikb_bitop_dp_is_alpha
   bitop_agree opZ op -> op false false = false ->
   (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
      kb_non_bottom k2 -> kb_non_bottom k1 ->
-     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
-     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+     IsAlpha (A:=knownbits) k2 S2 -> IsAlpha (A:=knownbits) k1 S1 ->
+     IsAlpha (A:=knownbits) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l2, WithTop.NotTop h2), kb2) ->
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l1, WithTop.NotTop h1), kb1) ->
   IsAlpha (A:=rawzikb)
@@ -335,8 +335,8 @@ Corollary zikb_bitop_dp_best
   bitop_agree opZ op -> op false false = false ->
   (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
      kb_non_bottom k2 -> kb_non_bottom k1 ->
-     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
-     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+     IsAlpha (A:=knownbits) k2 S2 -> IsAlpha (A:=knownbits) k1 S1 ->
+     IsAlpha (A:=knownbits) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l2, WithTop.NotTop h2), kb2) ->
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l1, WithTop.NotTop h1), kb1) ->
   BestAbstraction (A:=rawzikb)
@@ -362,8 +362,8 @@ Lemma zikb_bitop_pair_sound
   binary_overapproximation itv itv itv itvop (collecting_binary_forward opZ) ->
   (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
      kb_non_bottom k2 -> kb_non_bottom k1 ->
-     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
-     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+     IsAlpha (A:=knownbits) k2 S2 -> IsAlpha (A:=knownbits) k1 S1 ->
+     IsAlpha (A:=knownbits) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
   MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
   Overapproximates (A:=rawzikb) (itvop (fst a2) (fst a1), kbop (snd a2) (snd a1))
     (collecting_binary_forward opZ (γ[rawzikb] a2) (γ[rawzikb] a1)).
@@ -387,8 +387,8 @@ Lemma zikb_bitop_fallback_sound
   binary_overapproximation itv itv itv itvop (collecting_binary_forward opZ) ->
   (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
      kb_non_bottom k2 -> kb_non_bottom k1 ->
-     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
-     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+     IsAlpha (A:=knownbits) k2 S2 -> IsAlpha (A:=knownbits) k1 S1 ->
+     IsAlpha (A:=knownbits) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
   MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
   Overapproximates (A:=rawzikb)
     (ZIntervalKnownBits.reduce_ne (itvop (fst a2) (fst a1), kbop (snd a2) (snd a1)))
@@ -408,8 +408,8 @@ Lemma zikb_bitop_fallback_maximally_reduced
   binary_overapproximation itv itv itv itvop (collecting_binary_forward opZ) ->
   (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
      kb_non_bottom k2 -> kb_non_bottom k1 ->
-     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
-     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+     IsAlpha (A:=knownbits) k2 S2 -> IsAlpha (A:=knownbits) k1 S1 ->
+     IsAlpha (A:=knownbits) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
   MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
   MaximallyReduced (A:=rawzikb)
     (ZIntervalKnownBits.reduce_ne (itvop (fst a2) (fst a1), kbop (snd a2) (snd a1))).
@@ -437,8 +437,8 @@ Corollary zikb_bitop_dp_maximally_reduced
   binary_overapproximation itv itv itv itvop (collecting_binary_forward opZ) ->
   (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
      kb_non_bottom k2 -> kb_non_bottom k1 ->
-     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
-     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+     IsAlpha (A:=knownbits) k2 S2 -> IsAlpha (A:=knownbits) k1 S1 ->
+     IsAlpha (A:=knownbits) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
   MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
   MaximallyReduced (A:=rawzikb) (zikb_bitop_dp opZ op itvop kbop a2 a1).
 Proof.
@@ -461,8 +461,8 @@ Corollary zikb_bitop_dp_sound
   binary_overapproximation itv itv itv itvop (collecting_binary_forward opZ) ->
   (forall (k2 k1 : must0_must1) (S2 S1 : ℘ Z),
      kb_non_bottom k2 -> kb_non_bottom k1 ->
-     IsAlpha (A:=kb_ad) k2 S2 -> IsAlpha (A:=kb_ad) k1 S1 ->
-     IsAlpha (A:=kb_ad) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
+     IsAlpha (A:=knownbits) k2 S2 -> IsAlpha (A:=knownbits) k1 S1 ->
+     IsAlpha (A:=knownbits) (kbop k2 k1) (collecting_binary_forward opZ S2 S1)) ->
   MaximallyReduced (A:=rawzikb) a2 -> MaximallyReduced (A:=rawzikb) a1 ->
   Overapproximates (A:=rawzikb) (zikb_bitop_dp opZ op itvop kbop a2 a1)
     (collecting_binary_forward opZ (γ[rawzikb] a2) (γ[rawzikb] a1)).
@@ -679,7 +679,7 @@ Qed.
 Section Bitop_no_alpha_complete.
 
 (** [lw_mask] is "three free low bits": bits 0-2 unconstrained, every bit from
-    3 up forced to 0, so [γ[kb_ad] lw_mask = [0,8) ∩ ℤ]. It is the component
+    3 up forced to 0, so [γ[knownbits] lw_mask = [0,8) ∩ ℤ]. It is the component
     that lets a small witness set share the pair's abstraction. *)
 Local Definition lw_mask : must0_must1 := {| must0 := 7; must1 := 0 |}.
 
@@ -688,7 +688,7 @@ Local Definition lw_mask : must0_must1 := {| must0 := 7; must1 := 0 |}.
 Local Lemma lw_mask_is_alpha (T : ℘ Z)
     (H8 : forall v, v ∈ T -> 0 <= v < 8)
     (Hpol : forall i, (i < 3)%nat -> bit_takes_both T i) :
-  IsAlpha (A:=kb_ad) lw_mask T.
+  IsAlpha (A:=knownbits) lw_mask T.
 Proof.
   have [v0 [_ [Hv0 _]]] := Hpol 0%nat ltac:(lia).
   apply: (kb_is_alpha_of_free_bits _ _ v0 Hv0) => [v /H8 Hv | j Hj].
@@ -706,7 +706,7 @@ Qed.
 
 Local Definition lorT : ℘ Z := {[ z | z = 1 \/ z = 2 \/ z = 4 ]}.
 
-Local Lemma lorT_alpha_mask : IsAlpha (A:=kb_ad) lw_mask lorT.
+Local Lemma lorT_alpha_mask : IsAlpha (A:=knownbits) lw_mask lorT.
 Proof.
   apply: lw_mask_is_alpha.
   - move=> v Hv. rewrite /lorT in Hv. move: Hv; rewrite propset_elem_of_iff.
@@ -769,7 +769,7 @@ Qed.
 
 Local Definition landT : ℘ Z := {[ z | z = 3 \/ z = 5 \/ z = 6 ]}.
 
-Local Lemma landT_alpha_mask : IsAlpha (A:=kb_ad) lw_mask landT.
+Local Lemma landT_alpha_mask : IsAlpha (A:=knownbits) lw_mask landT.
 Proof.
   apply: lw_mask_is_alpha.
   - move=> v Hv. rewrite /landT in Hv. move: Hv; rewrite propset_elem_of_iff.
