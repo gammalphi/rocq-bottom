@@ -1,6 +1,6 @@
 (* ZIntervalCongruenceBackwardOps.v - Backward (refinement) transfer
-   functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.land], [Z.lor], [Z.lxor], [Z.shiftr],
-   [Z.leb], [Z.ltb] and [Z.eqb] on the
+   functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.land], [Z.lor], [Z.lxor], [Z.shiftl],
+   [Z.shiftr],   [Z.leb], [Z.ltb] and [Z.eqb] on the
    interval × congruence product: the executable core, on the raw pair.
    Packaging is [BackwardInterface.v], the glue
    [ZIntervalCongruenceTransferAPI.v]; the proofs are [AddBackwardTheory.v],
@@ -240,6 +240,24 @@ Definition lxor_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
 Definition impl_backward_zic_lxor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
   Backward.iterate land_rounds
     (product_round lxor_forward impl_backward_interval_ixor (kb_classes kb_backward_lxor_left)).
+
+(** * [Z.shiftl].
+
+    Against a singleton count [n] in [[0, shiftl_alloc_limit]],
+    [x << n = x · 2^n]: [times], exact, as [mul] against a singleton.
+    Otherwise the interval step. *)
+Definition impl_backward_zic_shiftl (a2 a1 a0 : non_empty) : zic_binary_result :=
+  match ZInterval.is_singleton (fst (`a1)) with
+  | Some n =>
+      match Sumbool.sumbool_of_bool ((0 <=? n) && (n <=? shiftl_alloc_limit)) with
+      | left Hn =>
+          Backward.pair
+            (impl_backward_zic_times (shiftl_positive_or_zero 1 n (count_in_range n Hn)) a2 a0)
+            (WithBottom.NotBot None)
+      | right _ => impl_backward_zic_of_itv impl_backward_interval_shiftl_capped a2 a1 a0
+      end
+  | None => impl_backward_zic_of_itv impl_backward_interval_shiftl_capped a2 a1 a0
+  end.
 
 (** * [Z.shiftr].
 
