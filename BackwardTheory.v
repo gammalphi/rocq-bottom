@@ -163,6 +163,30 @@ End BinarySpec.
 Section Pairing.
   Context `{A2 : abstract_domain C2} `{A1 : abstract_domain C1}
           `{A0 : abstraction C0}.
+
+  (** The pairing at one point: the two answers, given for two sets that are
+      empty together. *)
+  Lemma pair_spec_at
+    (rel2 : A2 -> ℘ C2 -> Prop) (rel1 : A1 -> ℘ C1 -> Prop)
+    (r2 : unary_result A2) (r1 : unary_result A1) a2 a1 (S2 : ℘ C2) (S1 : ℘ C1) :
+    (S2 ⊆⊇ ∅ <-> S1 ⊆⊇ ∅) ->
+    result_spec rel2 r2 a2 S2 -> result_spec rel1 r1 a1 S1 ->
+    match Backward.pair r2 r1 with
+    | WithBottom.Bot => S2 ⊆⊇ ∅ /\ S1 ⊆⊇ ∅
+    | WithBottom.NotBot (o2, o1) => operand_spec rel2 o2 a2 S2 /\ operand_spec rel1 o1 a1 S1
+    end.
+  Proof.
+    move=> Hempty. rewrite /Backward.pair.
+    case: r2 => [|o2]; case: r1 => [|o1] /= HL HR.
+    (* Both sides detected the contradiction, or one did: either report is
+       reliable, and [Hempty] carries it to the other operand. *)
+    - by split.
+    - by split; last exact: (proj1 Hempty HL).
+    - by split; first exact: (proj2 Hempty HR).
+    (* Neither did: the pair is the two answers, unchanged. *)
+    - by split.
+  Qed.
+
   Variables (FL : setop3 C2 C1 C0 C2) (FR : setop3 C2 C1 C0 C1).
   Hypothesis Hempty : forall S2 S1 S0, FL S2 S1 S0 ⊆⊇ ∅ <-> FR S2 S1 S0 ⊆⊇ ∅.
 
@@ -177,15 +201,7 @@ Section Pairing.
     binary_spec rel2 rel1 FL FR
       (fun a2 a1 a0 => Backward.pair (f2 a2 a1 a0) (f1 a2 a1 a0)).
   Proof using Hempty.
-    move=> H2 H1 a2 a1 a0. move: (H2 a2 a1 a0) (H1 a2 a1 a0). rewrite /Backward.pair.
-    case: (f2 a2 a1 a0) => [|o2]; case: (f1 a2 a1 a0) => [|o1] /= HL HR.
-    (* Both sides detected the contradiction, or one did: either report is
-       reliable, and [Hempty] carries it to the other operand. *)
-    - by split.
-    - by split; last exact: (proj1 (Hempty _ _ _) HL).
-    - by split; first exact: (proj2 (Hempty _ _ _) HR).
-    (* Neither did: the pair is the two answers, unchanged. *)
-    - by split.
+    move=> H2 H1 a2 a1 a0.
+    exact: (pair_spec_at rel2 rel1 _ _ a2 a1 _ _ (Hempty _ _ _) (H2 a2 a1 a0) (H1 a2 a1 a0)).
   Qed.
 End Pairing.
-

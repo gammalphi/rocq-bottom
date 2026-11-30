@@ -1317,6 +1317,17 @@ Proof.
   - exists c'. unfold_set. by exists c, c0.
 Qed.
 
+(** A backward projection only keeps values of its own operand. *)
+Lemma collecting_binary_backward_left_sub
+  {C2 C1 C0: Type} (f: C2 -> C1 -> C0) (S2: ℘ C2) (S1: ℘ C1) (S0: ℘ C0) :
+  collecting_binary_backward_left f S2 S1 S0 ⊆ S2.
+Proof. unfold_set => c [c1 [c0 [H2 _]]]. exact: H2. Qed.
+
+Lemma collecting_binary_backward_right_sub
+  {C2 C1 C0: Type} (f: C2 -> C1 -> C0) (S2: ℘ C2) (S1: ℘ C1) (S0: ℘ C0) :
+  collecting_binary_backward_right f S2 S1 S0 ⊆ S1.
+Proof. unfold_set => c [c2 [c0 [_ [H1 _]]]]. exact: H1. Qed.
+
 (** ** Congruence of the collecting semantics under [⊆⊇].
 
 Declaring these as [Proper] instances lets [setoid_rewrite] lift a [⊆⊇] fact
@@ -1858,6 +1869,18 @@ Proof.
   - exists c'. unfold_set. by exists c, c0.
   - exists c'. unfold_set. by exists c, c0.
 Qed.
+
+Lemma collecting_binary_backward_left_partial_sub
+  {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0)
+  (S2: ℘ C2) (S1: ℘ C1) (S0: ℘ C0) :
+  collecting_binary_backward_left_partial P f S2 S1 S0 ⊆ S2.
+Proof. unfold_set => c [c1 [c0 [H2 _]]]. exact: H2. Qed.
+
+Lemma collecting_binary_backward_right_partial_sub
+  {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0)
+  (S2: ℘ C2) (S1: ℘ C1) (S0: ℘ C0) :
+  collecting_binary_backward_right_partial P f S2 S1 S0 ⊆ S1.
+Proof. unfold_set => c [c2 [c0 [_ [H1 _]]]]. exact: H1. Qed.
 
 (** Restricting an operand to a subset the partiality already forces is a
     no-op: the collecting set never looked at the elements dropped. The
