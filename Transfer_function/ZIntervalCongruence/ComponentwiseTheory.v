@@ -54,7 +54,7 @@ Lemma componentwise_raw_alpha_complete
         binary_alpha_complete itv itv itv fi
           (collecting_binary_forward f) i2 i1 S2 S1)
   (Hc : forall c2 c1 S2 S1,
-        binary_alpha_complete cong_ad cong_ad cong_ad fc
+        binary_alpha_complete cong cong cong fc
           (collecting_binary_forward f) c2 c1 S2 S1)
   (Hop : forall i2 c2 i1 c1, op (i2, c2) (i1, c1) = (fi i2 i1, fc c2 c1))
   (a2 a1 : rawzic) (S2 S1 : ℘ Z) :

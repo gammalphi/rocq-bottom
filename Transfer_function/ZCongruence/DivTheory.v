@@ -56,13 +56,13 @@ Definition divide_mod_eq (m d : Z) (Hd : d <> 0) (H : m mod d = 0) : (d | m) :=
 
 
 Lemma cong_div_sound:
-  binary_overapproximation cong_ad cong_ad (WithBottom.ad cong_ad) cong_div
+  binary_overapproximation cong cong (WithBottom.ad cong) cong_div
     (collecting_div).
 Proof.
   move=> a2 a1 c0 [c2 [c1 [Hc2_in_a2 [Hc1_in_a1 [Hc1_ne Hc0]]]]].
   move: a2 a1 Hc2_in_a2 Hc1_in_a1 => [[ra ma] Hma] [[rb mb] Hmb] Ha Hb.
   rewrite /cong_div. cbn [proj1_sig proj2_sig].
-  have Htop (z : Z) : z ∈ γ[cong_ad] top_cong.
+  have Htop (z : Z) : z ∈ γ[cong] top_cong.
   { unfold_set. apply Z.divide_1_l. }
   case Hmbz: (mb =? 0); last first.
   { (* mb ≠ 0: dividend_zero if dividend is {0}, else top. *)
@@ -100,7 +100,7 @@ Proof.
                  Hkey).
 Qed.
 
-(** ** Total-semantics case lemmas (on [cong_ad]).
+(** ** Total-semantics case lemmas (on [cong]).
 
     Each branch of [cong_div]'s dispatch — keyed by the shape of the
     divisor and dividend — is proved here as a standalone
@@ -111,9 +111,9 @@ Qed.
 
 (** Divisor is the constant {0}: the result set is {0}, best is (0,0). *)
 Lemma cong_div_exact_divisor_zero_total (r1 m1 : Z) (Hm1 : 0 <= m1) :
-  ExactlyRepresents (A:=cong_ad) (singleton 0)
-    (collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (singleton 0))).
+  ExactlyRepresents (A:=cong) (singleton 0)
+    (collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (singleton 0))).
 Proof.
   split.
   - (* γ(0,0) ⊆ S *)
@@ -129,9 +129,9 @@ Proof.
 Qed.
 
 Lemma cong_div_best_divisor_zero_total (r1 m1 : Z) (Hm1 : 0 <= m1) :
-  BestAbstraction (A:=cong_ad) (singleton 0)
-    (collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (singleton 0))).
+  BestAbstraction (A:=cong) (singleton 0)
+    (collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (singleton 0))).
 Proof.
   apply: is_alpha_is_best_abstraction.
   apply: exact_is_is_alpha. exact: cong_div_exact_divisor_zero_total.
@@ -142,10 +142,10 @@ Qed.
     [modulus_quot], the same set by [modulus_quot_divide]. *)
 Lemma cong_div_exact_const_divides_total (r1 m1 r2 : Z) (Hm1 : 0 <= m1)
       (Hr2 : r2 <> 0) (Hdivs : (r2 | m1)) :
-  ExactlyRepresents (A:=cong_ad)
+  ExactlyRepresents (A:=cong)
     (mk_cong (r1 / r2) (Z.abs (Z.quot m1 r2)) (Z.abs_nonneg _))
-    (collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (singleton r2))).
+    (collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (singleton r2))).
 Proof.
   have Hm1_eq : m1 = (m1 / r2) * r2.
   { case: Hdivs => q ->. by rewrite (Z.div_mul _ _ Hr2). }
@@ -176,10 +176,10 @@ Qed.
 
 Lemma cong_div_best_const_divides_total (r1 m1 r2 : Z) (Hm1 : 0 <= m1)
       (Hr2 : r2 <> 0) (Hdivs : (r2 | m1)) :
-  BestAbstraction (A:=cong_ad)
+  BestAbstraction (A:=cong)
     (mk_cong (r1 / r2) (Z.abs (Z.quot m1 r2)) (Z.abs_nonneg _))
-    (collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (singleton r2))).
+    (collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (singleton r2))).
 Proof.
   apply: is_alpha_is_best_abstraction.
   apply: exact_is_is_alpha. exact: cong_div_exact_const_divides_total.
@@ -214,9 +214,9 @@ Qed.
 
 Lemma cong_div_best_const_pos_total r1 m1 r2 (Hm1 : 0 <= m1) :
   0 < r2 -> ~(r2 | m1) ->
-  BestAbstraction (A:=cong_ad) top_cong
-    (collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (singleton r2))).
+  BestAbstraction (A:=cong) top_cong
+    (collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (singleton r2))).
 Proof.
   move=> Hr2 Hnd.
   split.
@@ -224,7 +224,7 @@ Proof.
   - move=> [[r' m'] Hm'] HS.
     have V_in : forall k, 0 <= k <= r2 -> (m' | (r1 + k*m1) / r2 - r').
     { move=> k _.
-      have Hmem : (r1 + k*m1) / r2 ∈ γ[cong_ad] (mk_cong r' m' Hm').
+      have Hmem : (r1 + k*m1) / r2 ∈ γ[cong] (mk_cong r' m' Hm').
       { apply: HS. unfold_set. exists (r1 + k*m1), r2.
         split; [by exists k; lia
                |split; [by exists 0; lia | reflexivity]]. }
@@ -245,9 +245,9 @@ Qed.
     (−r2, 0). We transport [BestAbstraction] across this set equality. *)
 Lemma cong_div_best_const_neg_total r1 m1 r2 (Hm1 : 0 <= m1) :
   r2 < 0 -> ~(r2 | m1) ->
-  BestAbstraction (A:=cong_ad) top_cong
-    (collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (singleton r2))).
+  BestAbstraction (A:=cong) top_cong
+    (collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (singleton r2))).
 Proof.
   move=> Hr2 Hnd.
   have Hr2_ne : r2 <> 0 by lia.
@@ -256,8 +256,8 @@ Proof.
   { move=> [k Hk]. apply: Hnd. by exists (-k); lia. }
   have HC := cong_div_best_const_pos_total (-r1) m1 (-r2) Hm1 Hr2' Hnd'.
   have Hset : forall z,
-    z ∈ collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))
-    <-> z ∈ collecting_binary_forward Z.div (γ[cong_ad] (mk_cong (-r1) m1 Hm1)) (γ[cong_ad] (singleton (-r2))).
+    z ∈ collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (singleton r2))
+    <-> z ∈ collecting_binary_forward Z.div (γ[cong] (mk_cong (-r1) m1 Hm1)) (γ[cong] (singleton (-r2))).
   { move=> z. split.
     - move=> H. unfold_set in H. move: H => [c1 [c2 [Hc1 [Hc2 Hd]]]].
       unfold_set. exists (-c1), (-c2). split; [|split].
@@ -292,9 +292,9 @@ Qed.
     picking c1 = 0 and any c2 ∈ γ(r2,m2). Thus S = {0} = γ(0,0). *)
 Lemma cong_div_exact_dividend_zero_total r2 m2 (Hm2 : 0 <= m2) :
   m2 <> 0 ->
-  ExactlyRepresents (A:=cong_ad) (singleton 0)
-    (collecting_binary_forward Z.div (γ[cong_ad] (singleton 0))
-                                     (γ[cong_ad] (mk_cong r2 m2 Hm2))).
+  ExactlyRepresents (A:=cong) (singleton 0)
+    (collecting_binary_forward Z.div (γ[cong] (singleton 0))
+                                     (γ[cong] (mk_cong r2 m2 Hm2))).
 Proof.
   move=> Hm2nz.
   split.
@@ -311,9 +311,9 @@ Qed.
 
 Lemma cong_div_best_dividend_zero_total r2 m2 (Hm2 : 0 <= m2) :
   m2 <> 0 ->
-  BestAbstraction (A:=cong_ad) (singleton 0)
-    (collecting_binary_forward Z.div (γ[cong_ad] (singleton 0))
-                                     (γ[cong_ad] (mk_cong r2 m2 Hm2))).
+  BestAbstraction (A:=cong) (singleton 0)
+    (collecting_binary_forward Z.div (γ[cong] (singleton 0))
+                                     (γ[cong] (mk_cong r2 m2 Hm2))).
 Proof.
   move=> Hm2nz.
   apply: is_alpha_is_best_abstraction.
@@ -337,9 +337,9 @@ Qed.
 Lemma cong_div_best_nonconstant_divisor_total r1 m1 r2 m2
       (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   m2 <> 0 -> (r1 <> 0 \/ m1 <> 0) ->
-  BestAbstraction (A:=cong_ad) top_cong
-    (collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (mk_cong r2 m2 Hm2))).
+  BestAbstraction (A:=cong) top_cong
+    (collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (mk_cong r2 m2 Hm2))).
 Proof.
   move=> Hm2nz Hne.
   split.
@@ -347,7 +347,7 @@ Proof.
     move=> c _. unfold_set. exact: Z.divide_1_l.
   - move=> [[r' m'] Hm'] HS.
     (* Step 1: pick c1 ∈ γ(r1,m1) with c1 ≠ 0. *)
-    have [c1 [Hc1_in Hc1_ne]] : exists c1, c1 ∈ γ[cong_ad] (mk_cong r1 m1 Hm1) /\ c1 <> 0.
+    have [c1 [Hc1_in Hc1_ne]] : exists c1, c1 ∈ γ[cong] (mk_cong r1 m1 Hm1) /\ c1 <> 0.
     { case: (Z.eq_dec r1 0) => [Hr1|Hr1].
       - (* r1 = 0; then m1 ≠ 0 *)
         have Hm1nz : m1 <> 0 by case: Hne => //; rewrite Hr1.
@@ -382,14 +382,14 @@ Proof.
     { have := Z.abs_nonneg c1. lia. }
     have Hc2n_neg : c2n < 0.
     { have := Z.abs_nonneg c1. lia. }
-    have Hc2p_in : c2p ∈ γ[cong_ad] (mk_cong r2 m2 Hm2).
+    have Hc2p_in : c2p ∈ γ[cong] (mk_cong r2 m2 Hm2).
     { unfold_set. exists (A * Z.sgn m2). rewrite /c2p. ring. }
-    have Hc2n_in : c2n ∈ γ[cong_ad] (mk_cong r2 m2 Hm2).
+    have Hc2n_in : c2n ∈ γ[cong] (mk_cong r2 m2 Hm2).
     { unfold_set. exists (- (A * Z.sgn m2)). rewrite /c2n. ring. }
     (* Step 3: show 0 ∈ S and -1 ∈ S *)
     have Hc1_bounds : - c2p < c1 < c2p.
     { have := Z.abs_nonneg c1. case: (Z.abs_spec c1); lia. }
-    have H0_in : 0 ∈ collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (mk_cong r2 m2 Hm2)).
+    have H0_in : 0 ∈ collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (mk_cong r2 m2 Hm2)).
     { case: (Z_lt_le_dec 0 c1) => Hsgn.
       - (* c1 > 0: c1/c2p = 0 *)
         unfold_set. exists c1, c2p. split; first done. split; first done.
@@ -398,7 +398,7 @@ Proof.
         unfold_set. exists c1, c2n. split; first done. split; first done.
         have Hc2n_ne : c2n <> 0 by lia.
         apply/Z.div_small_iff => //. right. lia. }
-    have Hm1_in : (-1) ∈ collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (mk_cong r2 m2 Hm2)).
+    have Hm1_in : (-1) ∈ collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (mk_cong r2 m2 Hm2)).
     { case: (Z_lt_le_dec 0 c1) => Hsgn.
       - (* c1 > 0, c2n < 0 < c1 < -c2n: c1/c2n = -1 *)
         unfold_set. exists c1, c2n. split; first done. split; first done.
@@ -440,9 +440,9 @@ Qed.
 (** ** Best-abstraction case lemmas lifted to [WithBottom]. *)
 
 Lemma cong_div_best_divisor_zero (r1 m1 : Z) (Hm1 : 0 <= m1) :
-  BestAbstraction (A:=WithBottom.ad cong_ad) WithBottom.Bot
+  BestAbstraction (A:=WithBottom.ad cong) WithBottom.Bot
     (collecting_div
-       (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton 0))).
+       (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (singleton 0))).
 Proof.
   apply: WithBottom.BestAbstraction_Bot.
   move=> c [c2 [c1 [_ [Hc1 [Hne _]]]]].
@@ -455,7 +455,7 @@ Qed.
 Local Lemma const_divisor_elem r1 m1 r2 (Hm1 : 0 <= m1) :
   r2 <> 0 ->
   (r1 / r2) ∈ collecting_div
-                (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2)).
+                (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (singleton r2)).
 Proof.
   move=> Hr2. exists r1, r2.
   split; [by exists 0; lia|].
@@ -465,13 +465,13 @@ Qed.
 
 Lemma cong_div_best_const_divides (r1 m1 r2 : Z) (Hm1 : 0 <= m1)
       (Hr2 : r2 <> 0) (Hdivs : (r2 | m1)) :
-  BestAbstraction (A:=WithBottom.ad cong_ad)
+  BestAbstraction (A:=WithBottom.ad cong)
     (WithBottom.NotBot
        (mk_cong (r1 / r2) (Z.abs (Z.quot m1 r2)) (Z.abs_nonneg _)))
     (collecting_div
-       (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))).
+       (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (singleton r2))).
 Proof.
-  have Hnz : forall c, c ∈ γ[cong_ad] (singleton r2) -> c <> 0.
+  have Hnz : forall c, c ∈ γ[cong] (singleton r2) -> c <> 0.
   { move=> c. move/gamma_singleton => ->. exact: Hr2. }
   have Heq := collecting_div_partial_total_nz _ _ Hnz.
   apply: WithBottom.BestAbstraction_NotBot; first by exists (r1 / r2); exact: const_divisor_elem.
@@ -481,12 +481,12 @@ Qed.
 
 Lemma cong_div_best_const_pos (r1 m1 r2 : Z) (Hm1 : 0 <= m1) :
   0 < r2 -> ~(r2 | m1) ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot top_cong)
+  BestAbstraction (A:=WithBottom.ad cong) (WithBottom.NotBot top_cong)
     (collecting_div
-       (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))).
+       (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (singleton r2))).
 Proof.
   move=> Hr2 Hnd.
-  have Hnz : forall c, c ∈ γ[cong_ad] (singleton r2) -> c <> 0.
+  have Hnz : forall c, c ∈ γ[cong] (singleton r2) -> c <> 0.
   { move=> c. move/gamma_singleton => ->. lia. }
   have Heq := collecting_div_partial_total_nz _ _ Hnz.
   apply: WithBottom.BestAbstraction_NotBot;
@@ -497,12 +497,12 @@ Qed.
 
 Lemma cong_div_best_const_neg (r1 m1 r2 : Z) (Hm1 : 0 <= m1) :
   r2 < 0 -> ~(r2 | m1) ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot top_cong)
+  BestAbstraction (A:=WithBottom.ad cong) (WithBottom.NotBot top_cong)
     (collecting_div
-       (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (singleton r2))).
+       (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (singleton r2))).
 Proof.
   move=> Hr2 Hnd.
-  have Hnz : forall c, c ∈ γ[cong_ad] (singleton r2) -> c <> 0.
+  have Hnz : forall c, c ∈ γ[cong] (singleton r2) -> c <> 0.
   { move=> c. move/gamma_singleton => ->. lia. }
   have Heq := collecting_div_partial_total_nz _ _ Hnz.
   apply: WithBottom.BestAbstraction_NotBot;
@@ -516,22 +516,22 @@ Qed.
     {0} under m2 ≠ 0, so the transport is direct. *)
 Lemma cong_div_best_dividend_zero (r2 m2 : Z) (Hm2 : 0 <= m2) :
   m2 <> 0 ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot (singleton 0))
+  BestAbstraction (A:=WithBottom.ad cong) (WithBottom.NotBot (singleton 0))
     (collecting_div
-       (γ[cong_ad] (singleton 0)) (γ[cong_ad] (mk_cong r2 m2 Hm2))).
+       (γ[cong] (singleton 0)) (γ[cong] (mk_cong r2 m2 Hm2))).
 Proof.
   move=> Hm2nz.
   (* γ(r2, m2) is infinite and has elements ≠ 0. *)
-  have [c1 [Hc1_in Hc1_ne]] : exists c1, c1 ∈ γ[cong_ad] (mk_cong r2 m2 Hm2) /\ c1 <> 0.
+  have [c1 [Hc1_in Hc1_ne]] : exists c1, c1 ∈ γ[cong] (mk_cong r2 m2 Hm2) /\ c1 <> 0.
   { case: (Z.eq_dec r2 0) => Hr2.
     - exists (r2 + m2). split; last by rewrite Hr2; lia.
       unfold_set. by exists 1; lia.
     - exists r2. split; last exact Hr2.
       unfold_set. by exists 0; lia. }
-  have Heq : collecting_binary_forward Z.div (γ[cong_ad] (singleton 0)) (γ[cong_ad] (mk_cong r2 m2 Hm2))
+  have Heq : collecting_binary_forward Z.div (γ[cong] (singleton 0)) (γ[cong] (mk_cong r2 m2 Hm2))
              ⊆⊇
              collecting_div
-               (γ[cong_ad] (singleton 0)) (γ[cong_ad] (mk_cong r2 m2 Hm2)).
+               (γ[cong] (singleton 0)) (γ[cong] (mk_cong r2 m2 Hm2)).
   { split.
     - move=> c [c2 [c1' [Ha [Hb Hd]]]].
       move/gamma_singleton in Ha.
@@ -556,9 +556,9 @@ Qed.
     quotient is then forced to [0]. With that, partial ⊆⊇ total. *)
 Lemma cong_div_d2_partial_total r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   m2 <> 0 ->
-  collecting_binary_forward Z.div (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (mk_cong r2 m2 Hm2)) ⊆⊇
+  collecting_binary_forward Z.div (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (mk_cong r2 m2 Hm2)) ⊆⊇
   collecting_div
-    (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (mk_cong r2 m2 Hm2)).
+    (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (mk_cong r2 m2 Hm2)).
 Proof.
   move=> Hm2nz.
   have Hsgn_mul : Z.sgn m2 * m2 = Z.abs m2 by have := Z.abs_sgn m2; nia.
@@ -592,7 +592,7 @@ Proof.
   have Hc1'_eq : c1' = r2 + s * A * Z.abs m2.
   { rewrite /c1'. have := Hsgn_mul. nia. }
   have Hc1'_ne : c1' <> 0 by rewrite Hc1'_eq /A; case: Hs_val => ->; nia.
-  have Hc1'_in : c1' ∈ γ[cong_ad] (mk_cong r2 m2 Hm2).
+  have Hc1'_in : c1' ∈ γ[cong] (mk_cong r2 m2 Hm2).
   { unfold_set. by exists (s * A * Z.sgn m2); rewrite /c1'; ring. }
   exists c2, c1'. split; first done. split; first done. split; first exact Hc1'_ne.
   apply/Z.div_small_iff => //. rewrite Hc1'_eq /A.
@@ -604,9 +604,9 @@ Qed.
 Lemma cong_div_best_nonconstant_divisor (r1 m1 r2 m2 : Z)
       (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   m2 <> 0 -> (r1 <> 0 \/ m1 <> 0) ->
-  BestAbstraction (A:=WithBottom.ad cong_ad) (WithBottom.NotBot top_cong)
+  BestAbstraction (A:=WithBottom.ad cong) (WithBottom.NotBot top_cong)
     (collecting_div
-       (γ[cong_ad] (mk_cong r1 m1 Hm1)) (γ[cong_ad] (mk_cong r2 m2 Hm2))).
+       (γ[cong] (mk_cong r1 m1 Hm1)) (γ[cong] (mk_cong r2 m2 Hm2))).
 Proof.
   move=> Hm2nz Hne.
   have Heq := cong_div_d2_partial_total r1 m1 r2 m2 Hm1 Hm2 Hm2nz.
@@ -622,7 +622,7 @@ Qed.
 (** Aggregate: [cong_div] is a best abstraction for [Z.div] under
     partial semantics (divisor ≠ 0). Dispatches on the [if]-structure. *)
 Lemma cong_div_best :
-  binary_best cong_ad cong_ad (WithBottom.ad cong_ad) cong_div
+  binary_best cong cong (WithBottom.ad cong) cong_div
     (collecting_div).
 Proof.
   move=> a2 a1.

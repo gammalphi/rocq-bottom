@@ -35,17 +35,17 @@ Generalizable All Variables.
     So non-exactness is a property of integer multiplication itself, not
     of [cong_mul]: the best enclosing congruence simply cannot be exact. *)
 Lemma cong_mul_not_gamma_exact :
-  ~ binary_exact cong_ad cong_ad cong_ad cong_mul
+  ~ binary_exact cong cong cong cong_mul
       (collecting_binary_forward Z.mul).
 Proof.
   move=> Hex.
-  have Hc0_in : (3 : Z) ∈ γ[cong_ad] (cong_mul (mk_cong 1 6 ltac:(lia))
+  have Hc0_in : (3 : Z) ∈ γ[cong] (cong_mul (mk_cong 1 6 ltac:(lia))
                                                (mk_cong 1 10 ltac:(lia))).
   { rewrite /cong_mul. unfold_set. by exists 1. }
   (* Exactness forces 3 into the collecting product set of two odds. *)
   have Hin : (3 : Z) ∈ collecting_binary_forward Z.mul
-               (γ[cong_ad] (mk_cong 1 6 ltac:(lia)))
-               (γ[cong_ad] (mk_cong 1 10 ltac:(lia)))
+               (γ[cong] (mk_cong 1 6 ltac:(lia)))
+               (γ[cong] (mk_cong 1 10 ltac:(lia)))
     by case: (Hex (mk_cong 1 6 ltac:(lia)) (mk_cong 1 10 ltac:(lia)))
        => [Hsub _]; exact: (Hsub 3 Hc0_in).
   clear Hex Hc0_in.
@@ -62,7 +62,7 @@ Proof.
 Qed.
 
 Lemma cong_mul_sound:
-  binary_overapproximation cong_ad cong_ad cong_ad cong_mul
+  binary_overapproximation cong cong cong cong_mul
     (collecting_binary_forward Z.mul).
 Proof.
   overapproximation_proof.
@@ -104,7 +104,7 @@ Qed.
     non-emptiness hypothesis on S2, S1 is needed: the goal [order ...] is
     decidable, so the two witnesses come from [alpha_non_empty_witness]. *)
 Lemma cong_mul_alpha_complete (c2 c1 : zcongruence) (S2 S1 : ℘ Z) :
-  binary_alpha_complete cong_ad cong_ad cong_ad cong_mul
+  binary_alpha_complete cong cong cong cong_mul
     (collecting_binary_forward Z.mul) c2 c1 S2 S1.
 Proof.
   rewrite /binary_alpha_complete => Ha2 Ha1 a.
@@ -117,7 +117,7 @@ Proof.
     (* Every product of an element of S2 by one of S1 lands in γ(r,m). *)
     have Hprod : forall x y, x ∈ S2 -> y ∈ S1 -> (m | x * y - r).
     { move=> x y Hx Hy.
-      have Hxy : x * y ∈ γ[cong_ad] (mk_cong r m Hm)
+      have Hxy : x * y ∈ γ[cong] (mk_cong r m Hm)
         by apply: HT; unfold_set; exists x, y.
       by unfold_set in Hxy. }
     (* Differences of two products, and of all four. *)
@@ -171,7 +171,7 @@ Proof.
       exact: Hprod.
   - (* cong_mul c2 c1 ⊑ a  ->  T ⊆ γ a *)
     move=> Hle x Hx.
-    apply (ad_sqsubseteq_order_preserving cong_ad _ _ Hle).
+    apply (ad_sqsubseteq_order_preserving cong _ _ Hle).
     apply (cong_mul_sound c2 c1).
     unfold_set in Hx. move: Hx => [x2 [x1 [Hx2 [Hx1 Hxeq]]]].
     exists x2, x1.
@@ -181,10 +181,10 @@ Proof.
 Qed.
 
 (** [cong_mul_best] is now the [γ]-pinned instance of the above:
-    [cong_ad] has [ExactOrder], so every element is maximally reduced and
+    [cong] has [ExactOrder], so every element is maximally reduced and
     [binary_alpha_complete_to_binary_best] applies. *)
 Lemma cong_mul_best :
-  binary_best cong_ad cong_ad cong_ad cong_mul
+  binary_best cong cong cong cong_mul
     (collecting_binary_forward Z.mul).
 Proof.
   apply: binary_alpha_complete_to_binary_best.

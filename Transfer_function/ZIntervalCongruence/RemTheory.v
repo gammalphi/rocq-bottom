@@ -756,7 +756,7 @@ Qed.
     lies in the class computed by [rem_cong]. *)
 Lemma rem_cong_sound (a2 a1 : rawzic) (c2 c1 : Z) :
   c2 ∈ γ[rawzic] a2 -> c1 ∈ γ[rawzic] a1 ->
-  Z.rem c2 c1 ∈ γ[cong_ad] (rem_cong (snd a2) (snd a1)).
+  Z.rem c2 c1 ∈ γ[cong] (rem_cong (snd a2) (snd a1)).
 Proof.
   case: a2 => [i2 [[r2 m2] Hm2ge]]; case: a1 => [i1 [[r1 m1] Hm1ge]].
   move=> [_ Hc2] [_ Hc1] /=.

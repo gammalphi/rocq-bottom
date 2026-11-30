@@ -865,11 +865,11 @@ Qed.
 Lemma quot_cong_unopt_best_const (a2 a1 : ZIntervalCongruence.t) (z2 z1 d b : Z) :
   MaximallyReduced (A:=rawzic) a2 ->
   z2 ∈ γ[rawzic] a2 -> z1 ∈ γ[rawzic] a1 ->
-  IsAlpha (A:=cong_ad) (snd a2) (γ[rawzic] a2) ->
+  IsAlpha (A:=cong) (snd a2) (γ[rawzic] a2) ->
   ZInterval.is_singleton (fst a1) = Some d ->
   dividend_witness a2 = Some b ->
   d <> 0 -> snd (proj1_sig (snd a2)) mod d = 0 ->
-  IsAlpha (A:=cong_ad) (quot_cong_unopt a2 a1)
+  IsAlpha (A:=cong) (quot_cong_unopt a2 a1)
     (collecting_quot (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
   move=> Hmr Hz2 Hz1 Ha2 Hsing Hwit Hd Hmod.
@@ -877,7 +877,7 @@ Proof.
   have HS1 := const_divisor_set a1 d z1 Hsing Hz1.
   have Hdm : (d | snd (proj1_sig (snd a2))) by apply/Z.mod_divide.
   (* move the residue onto the member [b] *)
-  have Ha2' : IsAlpha (A:=cong_ad)
+  have Ha2' : IsAlpha (A:=cong)
                 (mk_cong b (snd (proj1_sig (snd a2))) (proj2_sig (snd a2)))
                 (γ[rawzic] a2).
   { move: Ha2; case: a2 Hbmem Hsign {Hwit Hdm Hz2 Hmod Hmr}
@@ -946,13 +946,13 @@ Proof.
     exact: (is_alpha_overapproximates _ _ Hitv c Hc).
   - (* congruence: best where the constant-divisor rule fires, else
        [cong_quot], which is sound on the larger congruence-only sets *)
-    have Hfallback : c ∈ γ[cong_ad] (quot_cong (snd (rd_car x)) (snd (rd_car y))).
+    have Hfallback : c ∈ γ[cong] (quot_cong (snd (rd_car x)) (snd (rd_car y))).
     { have Hcong : c ∈ collecting_quot
-                         (γ[cong_ad] (snd (rd_car x))) (γ[cong_ad] (snd (rd_car y))).
+                         (γ[cong] (snd (rd_car x))) (γ[cong] (snd (rd_car y))).
       { exists c2, c1; split; last split; last split => //;
           [exact: gamma_snd_cong Hc2 | exact: gamma_snd_cong Hc1]. }
       have Hbest := cong_quot_best (snd (rd_car x)) (snd (rd_car y)).
-      have Hover := best_abstraction_overapproximates (A:=WithBottom.ad cong_ad)
+      have Hover := best_abstraction_overapproximates (A:=WithBottom.ad cong)
                       _ _ (BestAbstraction:=Hbest).
       move: (Hover c Hcong); rewrite /quot_cong.
       by case: (cong_quot (snd (rd_car x)) (snd (rd_car y))). }
@@ -973,11 +973,11 @@ Proof.
                             (nb_maximally_reduced x) Hc2 Hwit.
     have HS1 := const_divisor_set (rd_car y) d c1 Hsing Hc1.
     have Hdm : (d | snd (proj1_sig (snd (rd_car x)))) by apply/Z.mod_divide.
-    have Ha2' : IsAlpha (A:=cong_ad)
+    have Ha2' : IsAlpha (A:=cong)
                   (mk_cong b (snd (proj1_sig (snd (rd_car x))))
                              (proj2_sig (snd (rd_car x))))
                   (γ[rawzic] (rd_car x)).
-      have Hcx : IsAlpha (A:=cong_ad) (snd (rd_car x)) (γ[rawzic] (rd_car x))
+      have Hcx : IsAlpha (A:=cong) (snd (rd_car x)) (γ[rawzic] (rd_car x))
         := nb_cong_is_alpha x.
       move: Hcx; case: (rd_car x) Hbmem Hsign
         {Hwit Hdm Hc2 Hmod0} => [i [[r m] Hmge]] Hbmem Hsign /= Ha2.

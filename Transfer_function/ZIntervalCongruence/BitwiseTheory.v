@@ -146,7 +146,7 @@ Section Split_tools.
       modulo any divisor of the modulus. This is the only use made of the
       congruence component, and the reason the odd part contributes nothing. *)
   Lemma cong_mod_const (r m : Z) (Hm : 0 <= m) (t x : Z) : 0 < t -> (t | m) ->
-    x ∈ γ[cong_ad] (mk_cong r m Hm) -> x mod t = r mod t.
+    x ∈ γ[cong] (mk_cong r m Hm) -> x mod t = r mod t.
   Proof.
     move=> Ht Hdm Hx.
     have Hd : (t | x - r) by apply: (Z.divide_trans _ m) => //; move: Hx; unfold_set.
@@ -293,7 +293,7 @@ Section Bitop_sound.
       by rewrite Hval; apply: itv_scale_sound.
     (* the low part is exactly [c], so the result is [c] modulo [t] *)
     have Hlow : c0 - c = op (d2 / t) (d1 / t) * t by rewrite Hval; ring.
-    have Hcong : c0 ∈ γ[cong_ad] (mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1)))
+    have Hcong : c0 ∈ γ[cong] (mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1)))
       by exists (op (d2 / t) (d1 / t)).
     by split.
   Qed.
@@ -328,7 +328,7 @@ Qed.
 Section Land_sound.
 
   Lemma cong_lnot_sound (cc : zcongruence) (x : Z) :
-    x ∈ γ[cong_ad] cc -> Z.lnot x ∈ γ[cong_ad] (cong_lnot cc).
+    x ∈ γ[cong] cc -> Z.lnot x ∈ γ[cong] (cong_lnot cc).
   Proof.
     case: cc => [[r m] Hm] Hx. move: Hx; unfold_set => -[z Hz].
     exists (- z). rewrite !Zlnot_alt. lia.

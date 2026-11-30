@@ -7,7 +7,7 @@
 
    Two layers of structure:
 
-   - [Conjunction.ajsl] over [itv] and [cong_ajsl] gives the carrier,
+   - [Conjunction.ajsl] over [itv] and [cong] gives the carrier,
      the componentwise γ, the componentwise [⊑], and the componentwise
      join. We use the *plain* interval [itv] (not the [CollapsedBottom]
      variant [itv_canon]): a single [CollapsedBottom] on top of the
@@ -18,7 +18,7 @@
      any γ-empty pair is below every element. This is what makes
      our chosen [bottom] a [⊑]-minimum: the per-component order on
      the conjunction is *not* enough, because the cong component
-     [(0, 0)] (singleton {0}) is not ⊑-minimum in [cong_ajsl].
+     [(0, 0)] (singleton {0}) is not ⊑-minimum in [cong].
 
    The "reduced" part is a [Reduction] (in the sense of
    [Abstraction.v]) that propagates information across the two
@@ -50,7 +50,7 @@ Open Scope Z_scope.
     then with the order widened so γ-empty pairs are universal
     bottoms. *)
 Definition rawzic : abstract_join_semilattice Z :=
-  Conjunction.ajsl itv cong_ajsl.
+  Conjunction.ajsl itv cong.
 
 Instance rawzic_join_is_lub: JoinIsLUB rawzic.
 Proof.
@@ -463,9 +463,9 @@ Lemma cong_le_via_two_pts (r m' : Z) (Hm'ge : 0 <= m')
       (ac : ZCongruence.zcongruence) (x : Z) :
   0 < m' ->
   (m' | x - r) ->
-  x ∈ γ[cong_ajsl] ac ->
-  (x + m') ∈ γ[cong_ajsl] ac ->
-  ZCongruence.mk_cong r m' Hm'ge ⊑[cong_ajsl] ac.
+  x ∈ γ[cong] ac ->
+  (x + m') ∈ γ[cong] ac ->
+  ZCongruence.mk_cong r m' Hm'ge ⊑[cong] ac.
 Proof.
   move=> Hm' Hxr Hx Hxm.
   apply: (proj2 (cong_exact_order _ _)).
@@ -520,7 +520,7 @@ Qed.
 
 (** The meet with the class is unchanged by the cong → itv direction... *)
 Lemma itv_reduce_from_cong_sound (i : ZInterval.interval) (c : ZCongruence.zcongruence) z :
-  z ∈ γ[itv] i -> z ∈ γ[cong_ad] c -> z ∈ γ[itv] (itv_reduce_from_cong i c).
+  z ∈ γ[itv] i -> z ∈ γ[cong] c -> z ∈ γ[itv] (itv_reduce_from_cong i c).
 Proof.
   case: i c => l h [[r m] Hm] Hz Hc. rewrite /itv_reduce_from_cong.
   case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm0.
@@ -536,8 +536,8 @@ Qed.
     meet. *)
 Lemma itv_reduce_from_cong_between (i : ZInterval.interval) (c : ZCongruence.zcongruence) y :
   y ∈ γ[itv] (itv_reduce_from_cong i c) ->
-  exists lo hi, (lo ∈ γ[itv] i /\ lo ∈ γ[cong_ad] c) /\
-                (hi ∈ γ[itv] i /\ hi ∈ γ[cong_ad] c) /\ lo <= y <= hi.
+  exists lo hi, (lo ∈ γ[itv] i /\ lo ∈ γ[cong] c) /\
+                (hi ∈ γ[itv] i /\ hi ∈ γ[cong] c) /\ lo <= y <= hi.
 Proof.
   case: i c => l h [[r m] Hm]. rewrite /itv_reduce_from_cong.
   case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm0.
@@ -545,14 +545,14 @@ Proof.
     case Hin: (ZInterval.itv_gammab (l, h) r); last by unfold_set; simpl; lia.
     move=> Hy. have Ey : y = r by unfold_set in Hy; simpl in Hy; lia.
     subst y. have Hr : r ∈ γ[itv] (l, h) by apply/itv_gammaP.
-    have Hrc : r ∈ γ[cong_ad] (exist _ (r, 0) Hm) by exists 0; lia.
+    have Hrc : r ∈ γ[cong] (exist _ (r, 0) Hm) by exists 0; lia.
     exists r, r. repeat split=> //; lia.
   - set Hpos := modulus_pos m Hm Hm0. clearbody Hpos.
     have E := gamma_pair_bounds_reduced_eq (l, h) r m Hm Hpos _ _ eq_refl eq_refl.
     move=> Hy.
     have [Hlo Hhi] := class_bracket _ _ r m y Hpos (low_bound_reduce_reduced l r m Hpos)
                         (high_bound_reduce_reduced h r m Hpos) Hy.
-    have Hc : forall x, (m | x - r) -> x ∈ γ[cong_ad] (exist _ (r, m) Hm) by [].
+    have Hc : forall x, (m | x - r) -> x ∈ γ[cong] (exist _ (r, m) Hm) by [].
     exists (high_bound_reduce_z y r m Hpos), (low_bound_reduce_z y r m Hpos).
     split; [|split].
     + apply: (proj1 (proj1 (propset_equiv_iff _ _) E _)). split=> //.
@@ -565,7 +565,7 @@ Qed.
 (** The cong → itv direction is the best interval for the meet, flagging an
     empty one. *)
 Global Instance itv_reduce_from_cong_best :
-  Conjunction.BestGrangerReduction (X:=itv) (Y:=cong_ad) itv_bottomb itv_reduce_from_cong.
+  Conjunction.BestGrangerReduction (X:=itv) (Y:=cong) itv_bottomb itv_reduce_from_cong.
 Proof.
   move=> i c. rewrite /BestAbstractionOrBottom. case Hb: (itv_bottomb _).
   - split; last by move=> ? [].
@@ -573,18 +573,18 @@ Proof.
     exact: (proj1 (bottomb_empty (A:=itv) _ Hb) z (itv_reduce_from_cong_sound i c z Hz Hc)).
   - apply: most_precise_maximally_reduced_best.
     + apply: non_bottom_MaximallyReduced. apply/non_bottombP. exact: negbFE Hb.
-    + apply: (most_precise_itv_of_between _ (fun z => z ∈ γ[itv] i /\ z ∈ γ[cong_ad] c)).
+    + apply: (most_precise_itv_of_between _ (fun z => z ∈ γ[itv] i /\ z ∈ γ[cong] c)).
       * move=> z [Hz Hc]. exact: itv_reduce_from_cong_sound.
       * exact: itv_reduce_from_cong_between.
 Qed.
 
 Global Instance itv_reduce_from_cong_granger :
-  Conjunction.GrangerReduction (X:=itv) (Y:=cong_ad) itv_reduce_from_cong :=
+  Conjunction.GrangerReduction (X:=itv) (Y:=cong) itv_reduce_from_cong :=
   Conjunction.best_granger_reduction_granger _ itv_reduce_from_cong_best.
 
 #[local] Lemma cong_singleton_best (z : Z) (S : ℘ Z) :
   z ∈ S -> (forall x, x ∈ S -> x = z) ->
-  BestAbstraction (A:=cong_ad) (ZCongruence.singleton z) S.
+  BestAbstraction (A:=cong) (ZCongruence.singleton z) S.
 Proof.
   move=> Hz Huniq. apply: most_precise_is_best_abstraction. split.
   - move=> x /Huniq ->. exact/gamma_singleton.
@@ -596,8 +596,8 @@ Qed.
     points in the snapped interval. *)
 Theorem cong_reduce_from_itv_best_after (i : ZInterval.interval) (c : ZCongruence.zcongruence) :
   itv_bottomb (itv_reduce_from_cong i c) = false ->
-  BestAbstraction (A:=cong_ad) (cong_reduce_from_itv c (itv_reduce_from_cong i c))
-                  (γ[cong_ad] c ∩ γ[itv] (itv_reduce_from_cong i c)).
+  BestAbstraction (A:=cong) (cong_reduce_from_itv c (itv_reduce_from_cong i c))
+                  (γ[cong] c ∩ γ[itv] (itv_reduce_from_cong i c)).
 Proof.
   case: i c => l h [[r m] Hm]. rewrite /itv_reduce_from_cong.
   case: (Sumbool.sumbool_of_bool (m =? 0)) => Hm0.
@@ -613,10 +613,10 @@ Proof.
       => l' h' Hl Hh Hb.
     have Hnb : ZInterval.non_bottom (l', h') by apply/non_bottombP; exact: negbFE Hb.
     clear Hb.
-    have Hc : forall x, (m | x - r) -> x ∈ γ[cong_ad] (exist _ (r, m) Hm) by [].
+    have Hc : forall x, (m | x - r) -> x ∈ γ[cong] (exist _ (r, m) Hm) by [].
     have Htwo : (exists y, y ∈ γ[itv] (l', h') /\ (y + 1) ∈ γ[itv] (l', h')) ->
-        BestAbstraction (A:=cong_ad) (exist _ (r, m) Hm)
-          (γ[cong_ad] (exist _ (r, m) Hm) ∩ γ[itv] (l', h')).
+        BestAbstraction (A:=cong) (exist _ (r, m) Hm)
+          (γ[cong] (exist _ (r, m) Hm) ∩ γ[itv] (l', h')).
     { move=> [y [Hy Hy1]]. split; first by move=> x [].
       move=> a Ha. set x := high_bound_reduce_z y r m Hpos.
       have Hx := high_bound_reduce_z_cong y r m Hpos.
@@ -649,7 +649,7 @@ Qed.
     against the class. So γ is kept by [gamma_alpha_idempotent], not by
     [Conjunction.reduce_by_halves_gamma]. *)
 Lemma cong_reduce_from_itv_not_granger :
-  ~ Conjunction.GrangerReduction (X:=cong_ad) (Y:=itv) cong_reduce_from_itv.
+  ~ Conjunction.GrangerReduction (X:=cong) (Y:=itv) cong_reduce_from_itv.
 Proof.
   move=> [Hpres _].
   have E := Hpres (ZCongruence.singleton 0) (ZInterval.singleton 1).
@@ -661,7 +661,7 @@ Proof.
 Qed.
 
 #[local] Lemma reduce_by_halvesE (p : collapsbot_rawzic) :
-  reduce p = Conjunction.reduce_by_halves itv cong_ad
+  reduce p = Conjunction.reduce_by_halves itv cong
                itv_reduce_from_cong cong_reduce_from_itv p.
 Proof. by case: p. Qed.
 
@@ -759,12 +759,12 @@ Qed.
 (** ** Splitting [IsAlpha] over the reduced product.
 
     [IsAlpha] on the reduced product splits into its two components, the
-    plain [Conjunction] of [itv] and [cong_ad]. *)
+    plain [Conjunction] of [itv] and [cong]. *)
 Lemma rawzic_is_alpha_split (i : ZInterval.interval)
       (c : ZCongruence.zcongruence) (S : ℘ Z) :
   IsAlpha (A:=rawzic) (i, c) S <->
-  IsAlpha (A:=itv) i S /\ IsAlpha (A:=cong_ad) c S.
-Proof. exact: (Conjunction.is_alpha_pair_iff itv cong_ajsl i c S). Qed.
+  IsAlpha (A:=itv) i S /\ IsAlpha (A:=cong) c S.
+Proof. exact: (Conjunction.is_alpha_pair_iff itv cong i c S). Qed.
 
 (** γ of the product, on a *variable* pair. [Conjunction.gammaE] says the
     same thing, but only of an explicit [(i, c)]: the product γ is a
@@ -772,8 +772,8 @@ Proof. exact: (Conjunction.is_alpha_pair_iff itv cong_ajsl i c S). Qed.
     casing is what a caller usually cannot do, the operand being fixed in the
     goal and in the other hypotheses. *)
 Lemma rawzic_gammaE (a : rawzic) (c : Z) :
-  c ∈ γ[rawzic] a <-> c ∈ γ[itv] (fst a) /\ c ∈ γ[cong_ad] (snd a).
-Proof. case: a => ia ca. exact: (Conjunction.gammaE itv cong_ajsl c ia ca). Qed.
+  c ∈ γ[rawzic] a <-> c ∈ γ[itv] (fst a) /\ c ∈ γ[cong] (snd a).
+Proof. case: a => ia ca. exact: (Conjunction.gammaE itv cong c ia ca). Qed.
 
 (** Membership of an explicit finite pair, in the plain vocabulary. *)
 Lemma rawzic_gamma_finE (l h r m : Z) (Hm : 0 <= m) (z : Z) :
@@ -791,7 +791,7 @@ Lemma gamma_fst_itv (a : rawzic) (c : Z) :
 Proof. by move/rawzic_gammaE => [Hi _]. Qed.
 
 Lemma gamma_snd_cong (a : rawzic) (c : Z) :
-  c ∈ γ[rawzic] a -> c ∈ γ[cong_ad] (snd a).
+  c ∈ γ[rawzic] a -> c ∈ γ[cong] (snd a).
 Proof. by move/rawzic_gammaE => [_ Hc]. Qed.
 
 (* The [Z.add] transfer function (add / add_sound / add_alpha_complete)
@@ -900,7 +900,7 @@ Proof.
   case: a => i c Hmr.
   have Ha : IsAlpha (A:=rawzic) (i, c) (γ[rawzic] (i, c))
     by apply/is_alpha_iff_best_abstraction.
-  have [Hitv _] := proj1 (Conjunction.is_alpha_pair_iff itv cong_ajsl i c _) Ha.
+  have [Hitv _] := proj1 (Conjunction.is_alpha_pair_iff itv cong i c _) Ha.
   apply: (itv_is_alpha_nonempty_witness i (γ[rawzic] (i, c)) Hitv).
   by [].
 Qed.
@@ -1245,8 +1245,8 @@ Proof.
   { apply: Hopt => y [Hyi _]. split; first exact: Hyi. apply/gamma_singleton.
     have := gamma_itv_low _ _ _ Hyi. have := gamma_itv_high _ _ _ Hyi. lia. }
   case: Hle => _ Hc.
-  have Hsub : γ[cong_ad] c ⊆ γ[cong_ad] (ZCongruence.singleton z)
-    by apply: (sound_order (A:=cong_ad) _ _ Hc).
+  have Hsub : γ[cong] c ⊆ γ[cong] (ZCongruence.singleton z)
+    by apply: (sound_order (A:=cong) _ _ Hc).
   apply/ZCongruenceTheory.is_singleton_spec => y.
   split=> [/Hsub /gamma_singleton // | ->]. exact: Hxc.
 Qed.
@@ -1538,7 +1538,7 @@ Proof.
 Qed.
 
 Lemma nb_cong_is_alpha (x : nbzic) :
-  IsAlpha (A:=cong_ad) (snd (nb_car x)) (γ[rawzic] (nb_car x)).
+  IsAlpha (A:=cong) (snd (nb_car x)) (γ[rawzic] (nb_car x)).
 Proof.
   case: x => [[i c] m] /=.
   have Ha : IsAlpha (A:=rawzic) (i, c) (γ[rawzic] (i, c))
@@ -1588,7 +1588,7 @@ Proof. exact: singleton_gamma_eq k. Qed.
     γ-non-empty can still have a ⊑-minimum — in a one-element domain, that
     element is the minimum.
 
-    Stated as a refutation, like [cong_ad]'s [alpha_non_empty]: the
+    Stated as a refutation, like [cong]'s [alpha_non_empty]: the
     hypothesis yields a contradiction, never an element of [S]. *)
 Lemma nbzic_alpha_non_empty (a : nbzic) (S : ℘ Z) :
   IsAlpha (A:=nbzic) a S -> (forall z, ~ (z ∈ S)) -> False.
@@ -1835,7 +1835,7 @@ Definition zic_piece_gamma (c : ZCongruence.zcongruence) (p : Z * Z) : ℘ Z :=
   γ[rawzic] ((WithTop.NotTop (fst p), WithTop.NotTop (snd p)), c).
 
 Lemma zic_piece_gamma_E (c : ZCongruence.zcongruence) (p : Z * Z) :
-  zic_piece_gamma c p ⊆⊇ restrict_to_bounds (γ[cong_ad] c) p.
+  zic_piece_gamma c p ⊆⊇ restrict_to_bounds (γ[cong] c) p.
 Proof.
   case: p => a b. apply/propset_equiv_iff => z. split.
   - move/rawzic_gammaE => [Hi Hc]. apply/restrict_to_bounds_E.
@@ -1850,16 +1850,16 @@ Qed.
     member" — one bound per side, which is all [Split]'s clamp asks. *)
 Lemma zic_snap_strictly_negative_spec (l h r m : Z) (Hm : 0 <= m) :
   bound_reduced r m (WithTop.NotTop h) -> l <= h ->
-  is_snap_low (restrict_to_bounds (γ[cong_ad] (ZCongruence.mk_cong r m Hm)) (l, h))
+  is_snap_low (restrict_to_bounds (γ[cong] (ZCongruence.mk_cong r m Hm)) (l, h))
               (-1) (zic_snap_strictly_negative l h r m Hm).
 Proof.
   rewrite /bound_reduced => Hh0 Hlh.
-  have HhM : h ∈ γ[cong_ad] (ZCongruence.mk_cong r m Hm)
+  have HhM : h ∈ γ[cong] (ZCongruence.mk_cong r m Hm)
     by apply/ZCongruenceTheory.cong_gammaE.
   rewrite /zic_snap_strictly_negative.
   case: (Sumbool.sumbool_of_bool (Z.eqb m 0)) => [Hm0 | Hnz].
   - move: Hm0 => /Z.eqb_eq Hm0. subst m.
-    have Hpin : forall c, c ∈ γ[cong_ad] (ZCongruence.mk_cong r 0 Hm) -> c = r
+    have Hpin : forall c, c ∈ γ[cong] (ZCongruence.mk_cong r 0 Hm) -> c = r
       by move=> c /ZCongruenceTheory.cong_gammaE [k Hk]; lia.
     case: (Z.ltb_spec r 0) => Hr.
     + apply: (snap_strictly_negative_spec _ l h _ Hlh HhM).
@@ -1877,16 +1877,16 @@ Qed.
 
 Lemma zic_snap_positive_or_zero_spec (l h r m : Z) (Hm : 0 <= m) :
   bound_reduced r m (WithTop.NotTop l) -> l <= h ->
-  is_snap_high (restrict_to_bounds (γ[cong_ad] (ZCongruence.mk_cong r m Hm)) (l, h))
+  is_snap_high (restrict_to_bounds (γ[cong] (ZCongruence.mk_cong r m Hm)) (l, h))
                0 (zic_snap_positive_or_zero l h r m Hm).
 Proof.
   rewrite /bound_reduced => Hl0 Hlh.
-  have HlM : l ∈ γ[cong_ad] (ZCongruence.mk_cong r m Hm)
+  have HlM : l ∈ γ[cong] (ZCongruence.mk_cong r m Hm)
     by apply/ZCongruenceTheory.cong_gammaE.
   rewrite /zic_snap_positive_or_zero.
   case: (Sumbool.sumbool_of_bool (Z.eqb m 0)) => [Hm0 | Hnz].
   - move: Hm0 => /Z.eqb_eq Hm0. subst m.
-    have Hpin : forall c, c ∈ γ[cong_ad] (ZCongruence.mk_cong r 0 Hm) -> c = r
+    have Hpin : forall c, c ∈ γ[cong] (ZCongruence.mk_cong r 0 Hm) -> c = r
       by move=> c /ZCongruenceTheory.cong_gammaE [k Hk]; lia.
     case: (Z.leb_spec 0 r) => Hr.
     + apply: (snap_positive_or_zero_spec _ l h _ Hlh HlM).
@@ -1912,14 +1912,14 @@ Lemma zic_split_exact (l h r m : Z) (Hm : 0 <= m) :
 Proof.
   move=> Hl0 Hh0 Hlh.
   set c := ZCongruence.mk_cong r m Hm.
-  have HE := split_at_zero_exact (γ[cong_ad] c) l h _ _
+  have HE := split_at_zero_exact (γ[cong] c) l h _ _
                (zic_snap_strictly_negative_spec l h r m Hm Hh0 Hlh)
                (zic_snap_positive_or_zero_spec l h r m Hm Hl0 Hlh).
   rewrite /zic_split.
-  transitivity (restrict_to_bounds (γ[cong_ad] c) (l, h));
+  transitivity (restrict_to_bounds (γ[cong] c) (l, h));
     first exact: (zic_piece_gamma_E c (l, h)).
-  transitivity (split_gamma (restrict_to_bounds (γ[cong_ad] c))
-                            (restrict_to_bounds (γ[cong_ad] c))
+  transitivity (split_gamma (restrict_to_bounds (γ[cong] c))
+                            (restrict_to_bounds (γ[cong] c))
                             (split_at l h
                                (zic_snap_strictly_negative l h r m Hm)
                                (zic_snap_positive_or_zero l h r m Hm)));
@@ -1934,9 +1934,9 @@ Lemma zic_split_not_none (l h r m : Z) (Hm : 0 <= m) :
   zic_split l h r m Hm <> SplitNone.
 Proof.
   move=> Hl0 Hh0 Hlh.
-  have HlM : l ∈ γ[cong_ad] (ZCongruence.mk_cong r m Hm)
+  have HlM : l ∈ γ[cong] (ZCongruence.mk_cong r m Hm)
     by apply/ZCongruenceTheory.cong_gammaE.
-  apply: (split_at_zero_not_none (γ[cong_ad] (ZCongruence.mk_cong r m Hm)) l h l);
+  apply: (split_at_zero_not_none (γ[cong] (ZCongruence.mk_cong r m Hm)) l h l);
     [by apply/restrict_to_bounds_E; split=> //; split; lia
     | exact: (zic_snap_strictly_negative_spec l h r m Hm Hh0 Hlh)
     | exact: (zic_snap_positive_or_zero_spec l h r m Hm Hl0 Hlh)].
@@ -1955,9 +1955,9 @@ Proof.
   move=> Hl0 Hh0 Hlh.
   have Hd := zic_snap_strictly_negative_spec l h r m Hm Hh0 Hlh.
   have Hu := zic_snap_positive_or_zero_spec l h r m Hm Hl0 Hlh.
-  have HlM : l ∈ γ[cong_ad] (ZCongruence.mk_cong r m Hm)
+  have HlM : l ∈ γ[cong] (ZCongruence.mk_cong r m Hm)
     by apply/ZCongruenceTheory.cong_gammaE.
-  have HhM : h ∈ γ[cong_ad] (ZCongruence.mk_cong r m Hm)
+  have HhM : h ∈ γ[cong] (ZCongruence.mk_cong r m Hm)
     by apply/ZCongruenceTheory.cong_gammaE.
   have HB := split_at_zero_bounds _ l h _ _ Hd Hu.
   have HM := split_at_zero_members _ l h _ _ HlM HhM Hd Hu.

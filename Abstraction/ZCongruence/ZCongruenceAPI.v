@@ -17,9 +17,9 @@ Definition concr : Type := Z.
 Definition non_empty : Type := zcongruence.
 Definition possibly_empty : Type := WithBottom.with_bottom zcongruence.
 
-Definition gamma_ne (x : non_empty) : propset concr := γ[cong_ad] x.
+Definition gamma_ne (x : non_empty) : propset concr := γ[cong] x.
 Definition gamma_pe (x : possibly_empty) : propset concr :=
-  γ[WithBottom.ad cong_ad] x.
+  γ[WithBottom.ad cong] x.
 
 Definition singleton (k : concr) : non_empty := ZCongruence.singleton k.
 

@@ -1,5 +1,5 @@
 (* STATUS: the congruence domain  (r, m) ↦ { z | m | z - r }.
-   order : exact (ExactOrder)          join : least upper bound (cong_ajsl, cong_join_is_lub)
+   order : exact (ExactOrder)          join : least upper bound (cong, cong_join_is_lub)
    meet  : exact (cong_meet, cong_meet_gammaE) -- a class or empty, by CRT
 
    All transfer functions now live in Transfer_function/Congruence/; what is
@@ -134,14 +134,12 @@ Qed.
 Definition cong_gamma (a : zcongruence) : ℘ Z :=
   let (r, m) := `a in {[ z | (m | (z - r)) ]}.
 
-Definition cong_abs : abstraction Z := BuildAbstraction cong_gamma.
-
 (** * Abstract domain. *)
 
 Existing Instance order_preorder.
 
 Program Instance cong_ad_laws :
-  abstract_domain_laws (A:=cong_abs) cong_gamma order.
+  abstract_domain_laws (A:=BuildAbstraction cong_gamma) cong_gamma order.
 Next Obligation.
   move=> [[r1 m1] Hm1] [[r2 m2] Hm2] [Hm Hr] z Hz.
   have Hz1 : (m1 | z - r1) := Hz.
@@ -149,256 +147,6 @@ Next Obligation.
   { replace (z - r2) with ((z - r1) + (r1 - r2)) by lia.
     apply Z.divide_add_r; [by transitivity m1 | done]. }
   exact: Hd.
-Qed.
-
-Definition cong_ad : abstract_domain Z :=
-  BuildAbstractDomain cong_gamma order cong_ad_laws.
-Global Hint Unfold cong_ad cong_gamma : unfold_gamma.
-
-(** The γ of [mk_cong r m Hm], in the plain divisibility vocabulary —
-    the bridge every element-wise proof goes through (iota reduces
-    through the opaque proof component). *)
-Lemma cong_gammaE (r m : Z) (Hm : 0 <= m) (z : Z) :
-  z ∈ γ[cong_ad] (mk_cong r m Hm) <-> (m | z - r).
-Proof. reflexivity. Qed.
-
-(** [ZCongruence.gammab] is the boolean form of γ-membership, the
-    companion of [cong_is_includedP] above. *)
-Lemma cong_gammaP (a : zcongruence) (z : Z) :
-  reflect (z ∈ γ[cong_ad] a) (ZCongruence.gammab a z).
-Proof.
-  (* [cbn]: [gammab] reads its argument through [sval], which does not
-     reduce on its own, and the [Z.eq_dec] below is under that projection. *)
-  case: a => [[r m] Hm]. rewrite /ZCongruence.gammab. cbn [sval proj1_sig].
-  case: (Z.eq_dec m 0) => [Hm0|Hm0].
-  - subst m. apply: (iffP (Z.eqb_spec z r)).
-    + move=> ->. have H : (0 | r - r) by rewrite Z.sub_diag; exact: Z.divide_0_r.
-      exact: H.
-    + move=> Hin. have /Z.divide_0_l H : (0 | z - r) := Hin. lia.
-  - rewrite /divisible. apply: (iffP (Z.eqb_spec ((z - r) mod m) 0)).
-    + move=> H. have Hd : (m | z - r) by apply (Z.mod_divide _ _ Hm0).
-      exact: Hd.
-    + move=> Hin. have H : (m | z - r) := Hin.
-      by apply (Z.mod_divide _ _ Hm0).
-Qed.
-
-Global Instance cong_decide_membership : DecideMembership cong_ad :=
-  Build_DecideMembership _ cong_ad ZCongruence.gammab cong_gammaP.
-
-(** * Stability.
-
-    Both leaves of an [IsAlpha (A:=cong_ad) …] are decided by the
-    reflections above, hence [¬¬]-stable, and the [∀/↔/→] around them is
-    stable by [base.v]'s closure instances. Stated at the [⊑[cong_ad]] /
-    [γ[cong_ad]] forms, which is what typeclass resolution keys on; [itv]
-    states [itv_le_stable] / [itv_gamma_stable] for the same reason. *)
-Global Instance cong_le_stable (a b : zcongruence) :
-  Stable (a ⊑[cong_ad] b) := dec_stable (decP (cong_is_includedP a b)).
-
-Global Instance cong_gamma_stable (z : Z) (a : zcongruence) :
-  Stable (z ∈ γ[cong_ad] a) := dec_stable (decP (cong_gammaP a z)).
-
-(** * ExactOrder. *)
-
-Instance cong_exact_order : ExactOrder cong_ad.
-Proof.
-  move=> [[r1 m1] Hm1] [[r2 m2] Hm2]. split.
-  - apply sound_order.
-  - move=> Hsub.
-    have H : forall z : Z, (m1 | z - r1) -> (m2 | z - r2).
-    { move=> z Hz. have Hmem : z ∈ γ[cong_ad] (mk_cong r1 m1 Hm1) := Hz.
-      have Hmem2 := Hsub z Hmem.
-      have Hd : (m2 | z - r2) := Hmem2. exact Hd. }
-    split.
-    + (* m2 | m1 *)
-      replace m1 with ((r1 + m1 - r2) - (r1 - r2)) by lia.
-      apply Z.divide_sub_r.
-      * apply H. exists 1. lia.
-      * apply H. exists 0. lia.
-    + (* m2 | (r1 - r2) *)
-      apply H. exists 0. lia.
-Qed.
-
-(** * γ is never empty. *)
-
-(** Every congruence class is inhabited: r ∈ γ(r, m). *)
-Lemma gamma_non_empty (a : zcongruence) : exists z, z ∈ γ[cong_ad] a.
-Proof.
-  move: a => [[r m] Hm]. exists r. rewrite cong_gammaE. exists 0. lia.
-Qed.
-
-(** γ(r, 0) = {r}: the only element of a singleton congruence class is r. *)
-Lemma gamma_singleton c r : c ∈ γ[cong_ad] (singleton r) <-> c = r.
-Proof.
-  split.
-  - move=> H. have H' : (0 | c - r) := H. case: H' => k. lia.
-  - move=> ->. rewrite cong_gammaE. exists 0. lia.
-Qed.
-
-(** [is_singleton c = Some x] exactly when [γ c] is the singleton [{x}].
-    The [None] case covers every non-singleton class — one with at least
-    two elements (for a congruence, in fact an infinite progression, as
-    [γ] is never empty). *)
-Lemma is_singleton_spec (c : zcongruence) (x : Z) :
-  is_singleton c = Some x <-> (forall z, z ∈ γ[cong_ad] c <-> z = x).
-Proof.
-  move: c => [[r m] Hm]. unfold is_singleton. cbn [sval proj1_sig]. split.
-  - destruct (Z.eqb m 0) eqn:Hmb; [| discriminate].
-    apply Z.eqb_eq in Hmb. subst m.
-    move=> H. injection H as Heq. subst x.
-    move=> z. exact: gamma_singleton.
-  - move=> Hchar.
-    have Hr : r ∈ γ[cong_ad] (mk_cong r m Hm) by (rewrite cong_gammaE; exists 0; lia).
-    have Hrx : r = x := proj1 (Hchar r) Hr.
-    have Hm0 : m = 0.
-    { have Hrm : r + m ∈ γ[cong_ad] (mk_cong r m Hm)
-        by (rewrite cong_gammaE; exists 1; lia).
-      have Hrmx : r + m = x := proj1 (Hchar (r + m)) Hrm. lia. }
-    subst m. simpl. by rewrite Hrx.
-Qed.
-
-(** There is no best abstraction of the empty set: given any (r,m),
-    (r+1,0) is also an overapproximation of ∅, but (r,m) ⊑ (r+1,0)
-    leads to 0 | -1, a contradiction. *)
-Lemma alpha_non_empty a S:
-  IsAlpha (A:=cong_ad) a S ->
-  (forall z, ~(z ∈ S)) -> False.
-Proof.
-  move: a => [[r m] Hm].
-  rewrite is_alpha_iff_best_abstraction.
-  move=> [Hsound Hopt] Hempty.
-  have Hsub: Overapproximates (A:=cong_ad) (mk_cong (r + 1) 0 ltac:(lia)) S.
-  { move=> z Hz. exfalso. by apply Hempty in Hz. }
-  move: (Hopt _ Hsub).
-  move=> [_ [k Hk]]. lia.
-Qed.
-
-(** Extract a concrete witness of a non-empty abstracted set: to prove
-    any [¬¬]-stable goal [G], one may assume [∃z, z ∈ S]. The witness
-    cannot be produced unconditionally (that would need classical
-    logic), but it is available when the goal is stable. *)
-Lemma alpha_non_empty_witness {G : Prop} `{Stable G} (a : zcongruence) (S : ℘ Z) :
-  IsAlpha (A:=cong_ad) a S -> ((exists z, z ∈ S) -> G) -> G.
-Proof.
-  move=> Ha Hf. apply: stable => Hng.
-  apply: (alpha_non_empty a S Ha) => z Hz.
-  by apply/Hng/Hf; exists z.
-Qed.
-
-(** * α of a congruence: the modulus is the gcd of the differences.
-
-    [IsAlpha (r,m) S] pins [m] down as the gcd of the differences between
-    members of [S]. The three lemmas below are the usable forms of that
-    fact, and they are what stands in for the corner points [r], [r + m]
-    of a γ once the abstracted set is an arbitrary [S]. *)
-
-(** Any member of the set may serve as the residue: two congruences with
-    the same modulus and mutually congruent residues have the same γ. *)
-Lemma cong_alpha_shift_rep (r m b : Z) (Hm : 0 <= m) (S : ℘ Z) :
-  IsAlpha (A:=cong_ad) (mk_cong r m Hm) S -> b ∈ S ->
-  IsAlpha (A:=cong_ad) (mk_cong b m Hm) S.
-Proof.
-  move=> Ha Hb a'.
-  have Hmb : (m | b - r) := is_alpha_overapproximates _ _ Ha b Hb.
-  rewrite (Ha a'); case: a' => [[r' m'] Hm'] /=; split;
-    move=> [Hdiv Hres]; (split; first exact: Hdiv).
-  - by have [k Hk] := Hmb; have [j Hj] := Hres;
-      have [i Hi] := Hdiv; exists (k * i + j); lia.
-  - by have [k Hk] := Hmb; have [j Hj] := Hres;
-      have [i Hi] := Hdiv; exists (j - k * i); lia.
-Qed.
-
-(** With the representative moved onto a member [s], over-approximating [S] is
-    pure divisibility of moduli:the residue conjunct of [order] becomes
-    trivial. This is the "[mm] is the gcd of the differences" statement in the
-    form the callers want. *)
-Lemma cong_alpha_modulus_iff (r mm s M : Z) (Hm : 0 <= mm) (HM : 0 <= M)
-      (S : ℘ Z) :
-  IsAlpha (A:=cong_ad) (mk_cong r mm Hm) S -> s ∈ S ->
-  ((S ⊆ γ[cong_ad] (mk_cong s M HM)) <-> (M | mm)).
-Proof.
-  move=> Ha Hs.
-  rewrite (cong_alpha_shift_rep r mm s Hm S Ha Hs (mk_cong s M HM)) /order.
-  split; first by move=> [H _].
-  by move=> H; split; [exact: H | exists 0; lia].
-Qed.
-
-(** The same with both sides scaled by an arbitrary [t]: [mm] being the
-    gcd of the differences, one may still replace "every [x - s]" by
-    "[mm]" under a common factor [t].
-
-    Scaling is what costs. [∀ x ∈ S, m | (x-s)·t] does confine [S] to a
-    congruence around [s], but one of modulus [m/gcd(m,t)] rather than
-    [m] — so the hypothesis has to have [t] divided out of [m] before
-    [cong_alpha_modulus_iff] applies, and the conclusion has to have it
-    put back. [Z_divide_mul_iff_div_gcd] is both of those steps.
-
-    [Hm0] is the non-negativity of the divided modulus, needed to build
-    the γ it appears in; [m] is a modulus at every call site. *)
-Lemma cong_alpha_modulus_divide (r mm s t m : Z) (Hm : 0 <= mm) (Hm0 : 0 <= m)
-      (S : ℘ Z) :
-  IsAlpha (A:=cong_ad) (mk_cong r mm Hm) S -> s ∈ S ->
-  ((forall x, x ∈ S -> (m | (x - s) * t)) <-> (m | mm * t)).
-Proof.
-  move=> Ha Hs.
-  case: (Z.eq_dec t 0) => [->|Ht].
-  { by split=> [_|_ x _]; rewrite Z.mul_0_r; apply Z.divide_0_r. }
-  have Hg : 0 <= Z.gcd m t := Z.gcd_nonneg m t.
-  have Hdm : 0 <= m / Z.gcd m t by apply Z_div_nonneg_nonneg; lia.
-  rewrite (Z_divide_mul_iff_div_gcd m t mm Ht)
-          -(cong_alpha_modulus_iff r mm s (m / Z.gcd m t) Hm Hdm S Ha Hs).
-  split=> H x Hx.
-  - unfold_set. by apply/(Z_divide_mul_iff_div_gcd m t _ Ht); apply: H.
-  - apply/(Z_divide_mul_iff_div_gcd m t _ Ht). by move: (H x Hx); unfold_set.
-Qed.
-
-(** * LUB layer (proof machinery). *)
-
-Definition lub_ad : abstract_domain zcongruence :=
-  BoundAbstraction.LUB.ad order.
-
-(** * StrongAlphaRelation via LUB layer. *)
-
-(** Embed integers into congruence pairs: z ↦ (z, 0). *)
-Definition singleton_embed (S : propset Z) : propset zcongruence :=
-  {[ p | exists z, z ∈ S /\ p = singleton z ]}.
-
-(** The key bijection: singleton z ≤ (r, m) ⟺ z ∈ γ(r, m). *)
-Lemma singleton_order_gamma z r m (Hm : 0 <= m) :
-  order (singleton z) (mk_cong r m Hm) <-> z ∈ γ[cong_ad] (mk_cong r m Hm).
-Proof.
-  rewrite /order. split.
-  - move=> [_ H]. exact: H.
-  - move=> /cong_gammaE H. split; [apply Z.divide_0_r | exact: H].
-Qed.
-
-(** Lifting: membership in γ[lub_ad] via singleton_embed
-    is the same as membership in γ[cong_ad]. *)
-Lemma singleton_embed_sub_gamma (S : propset Z) (a : zcongruence) :
-  singleton_embed S ⊆ γ[lub_ad] a <-> S ⊆ γ[cong_ad] a.
-Proof.
-  move: a => [[r m] Hm]. split.
-  - move=> Hsub z Hz.
-    have Hd : (m | z - r).
-    { have Hl : order (singleton z) (mk_cong r m Hm)
-        := Hsub (singleton z) (ex_intro _ z (conj Hz eq_refl)).
-      move: Hl => [_ H]. exact H. }
-    exact: Hd.
-  - move=> Hsub p Hp. move: Hp => [z [Hz Heq]].
-    have Hp1 : p = singleton z := Heq. subst p.
-    unfold_set. rewrite /order. cbn [sval proj1_sig]. split.
-    + apply Z.divide_0_r.
-    + exact (Hsub z Hz).
-Qed.
-
-(** IsAlpha on the LUB layer (for singleton-embedded sets)
-    is equivalent to IsAlpha on the direct layer. *)
-Lemma is_alpha_lub_cong (a : zcongruence) (S : propset Z) :
-  IsAlpha (A:=lub_ad) a (singleton_embed S) <-> IsAlpha (A:=cong_ad) a S.
-Proof.
-  split.
-  - move=> Hadj_lub a'. rewrite -singleton_embed_sub_gamma. apply Hadj_lub.
-  - move=> Hadj_cong a'. rewrite singleton_embed_sub_gamma. apply Hadj_cong.
 Qed.
 
 (** * Join operation. *)
@@ -475,7 +223,8 @@ Proof.
 Qed.
 
 Instance cong_ajsl_laws :
-  abstract_join_semilattice_laws cong_ad cong_join cong_equiv.
+  abstract_join_semilattice_laws
+    (BuildAbstractDomain cong_gamma order cong_ad_laws) cong_join cong_equiv.
 Proof.
   constructor.
   - exact cong_ad_laws.
@@ -484,11 +233,14 @@ Proof.
   - apply cong_join_compat_r.
 Qed.
 
-Definition cong_ajsl : abstract_join_semilattice Z :=
-  BuildAbstractJoinSemilattice cong_ad cong_join cong_equiv cong_ajsl_laws.
+Definition cong : abstract_join_semilattice Z :=
+  BuildAbstractJoinSemilattice
+    (BuildAbstractDomain cong_gamma order cong_ad_laws)
+    cong_join cong_equiv cong_ajsl_laws.
+Global Hint Unfold cong cong_gamma : unfold_gamma.
 
 (** Join is a true LUB: if a1 ⊑ c and a2 ⊑ c, then join(a1,a2) ⊑ c. *)
-Instance cong_join_is_lub : JoinIsLUB cong_ajsl.
+Instance cong_join_is_lub : JoinIsLUB cong.
 Proof.
   move=> [[r1 m1] Hm1] [[r2 m2] Hm2] [[rc mc] Hmc]. rewrite /= /order.
   move=> [Hmc_m1 Hmc_r1] [Hmc_m2 Hmc_r2]. split.
@@ -499,17 +251,263 @@ Proof.
   - done.
 Qed.
 
-(** The strong α relation for cong_ad, derived from LUB.is_lub. *)
+(** The γ of [mk_cong r m Hm], in the plain divisibility vocabulary —
+    the bridge every element-wise proof goes through (iota reduces
+    through the opaque proof component). *)
+Lemma cong_gammaE (r m : Z) (Hm : 0 <= m) (z : Z) :
+  z ∈ γ[cong] (mk_cong r m Hm) <-> (m | z - r).
+Proof. reflexivity. Qed.
+
+(** [ZCongruence.gammab] is the boolean form of γ-membership, the
+    companion of [cong_is_includedP] above. *)
+Lemma cong_gammaP (a : zcongruence) (z : Z) :
+  reflect (z ∈ γ[cong] a) (ZCongruence.gammab a z).
+Proof.
+  (* [cbn]: [gammab] reads its argument through [sval], which does not
+     reduce on its own, and the [Z.eq_dec] below is under that projection. *)
+  case: a => [[r m] Hm]. rewrite /ZCongruence.gammab. cbn [sval proj1_sig].
+  case: (Z.eq_dec m 0) => [Hm0|Hm0].
+  - subst m. apply: (iffP (Z.eqb_spec z r)).
+    + move=> ->. have H : (0 | r - r) by rewrite Z.sub_diag; exact: Z.divide_0_r.
+      exact: H.
+    + move=> Hin. have /Z.divide_0_l H : (0 | z - r) := Hin. lia.
+  - rewrite /divisible. apply: (iffP (Z.eqb_spec ((z - r) mod m) 0)).
+    + move=> H. have Hd : (m | z - r) by apply (Z.mod_divide _ _ Hm0).
+      exact: Hd.
+    + move=> Hin. have H : (m | z - r) := Hin.
+      by apply (Z.mod_divide _ _ Hm0).
+Qed.
+
+Global Instance cong_decide_membership : DecideMembership cong :=
+  Build_DecideMembership _ cong ZCongruence.gammab cong_gammaP.
+
+(** * Stability.
+
+    Both leaves of an [IsAlpha (A:=cong) …] are decided by the
+    reflections above, hence [¬¬]-stable, and the [∀/↔/→] around them is
+    stable by [base.v]'s closure instances. Stated at the [⊑[cong]] /
+    [γ[cong]] forms, which is what typeclass resolution keys on; [itv]
+    states [itv_le_stable] / [itv_gamma_stable] for the same reason. *)
+Global Instance cong_le_stable (a b : zcongruence) :
+  Stable (a ⊑[cong] b) := dec_stable (decP (cong_is_includedP a b)).
+
+Global Instance cong_gamma_stable (z : Z) (a : zcongruence) :
+  Stable (z ∈ γ[cong] a) := dec_stable (decP (cong_gammaP a z)).
+
+(** * ExactOrder. *)
+
+Instance cong_exact_order : ExactOrder cong.
+Proof.
+  move=> [[r1 m1] Hm1] [[r2 m2] Hm2]. split.
+  - apply sound_order.
+  - move=> Hsub.
+    have H : forall z : Z, (m1 | z - r1) -> (m2 | z - r2).
+    { move=> z Hz. have Hmem : z ∈ γ[cong] (mk_cong r1 m1 Hm1) := Hz.
+      have Hmem2 := Hsub z Hmem.
+      have Hd : (m2 | z - r2) := Hmem2. exact Hd. }
+    split.
+    + (* m2 | m1 *)
+      replace m1 with ((r1 + m1 - r2) - (r1 - r2)) by lia.
+      apply Z.divide_sub_r.
+      * apply H. exists 1. lia.
+      * apply H. exists 0. lia.
+    + (* m2 | (r1 - r2) *)
+      apply H. exists 0. lia.
+Qed.
+
+(** * γ is never empty. *)
+
+(** Every congruence class is inhabited: r ∈ γ(r, m). *)
+Lemma gamma_non_empty (a : zcongruence) : exists z, z ∈ γ[cong] a.
+Proof.
+  move: a => [[r m] Hm]. exists r. rewrite cong_gammaE. exists 0. lia.
+Qed.
+
+(** γ(r, 0) = {r}: the only element of a singleton congruence class is r. *)
+Lemma gamma_singleton c r : c ∈ γ[cong] (singleton r) <-> c = r.
+Proof.
+  split.
+  - move=> H. have H' : (0 | c - r) := H. case: H' => k. lia.
+  - move=> ->. rewrite cong_gammaE. exists 0. lia.
+Qed.
+
+(** [is_singleton c = Some x] exactly when [γ c] is the singleton [{x}].
+    The [None] case covers every non-singleton class — one with at least
+    two elements (for a congruence, in fact an infinite progression, as
+    [γ] is never empty). *)
+Lemma is_singleton_spec (c : zcongruence) (x : Z) :
+  is_singleton c = Some x <-> (forall z, z ∈ γ[cong] c <-> z = x).
+Proof.
+  move: c => [[r m] Hm]. unfold is_singleton. cbn [sval proj1_sig]. split.
+  - destruct (Z.eqb m 0) eqn:Hmb; [| discriminate].
+    apply Z.eqb_eq in Hmb. subst m.
+    move=> H. injection H as Heq. subst x.
+    move=> z. exact: gamma_singleton.
+  - move=> Hchar.
+    have Hr : r ∈ γ[cong] (mk_cong r m Hm) by (rewrite cong_gammaE; exists 0; lia).
+    have Hrx : r = x := proj1 (Hchar r) Hr.
+    have Hm0 : m = 0.
+    { have Hrm : r + m ∈ γ[cong] (mk_cong r m Hm)
+        by (rewrite cong_gammaE; exists 1; lia).
+      have Hrmx : r + m = x := proj1 (Hchar (r + m)) Hrm. lia. }
+    subst m. simpl. by rewrite Hrx.
+Qed.
+
+(** There is no best abstraction of the empty set: given any (r,m),
+    (r+1,0) is also an overapproximation of ∅, but (r,m) ⊑ (r+1,0)
+    leads to 0 | -1, a contradiction. *)
+Lemma alpha_non_empty a S:
+  IsAlpha (A:=cong) a S ->
+  (forall z, ~(z ∈ S)) -> False.
+Proof.
+  move: a => [[r m] Hm].
+  rewrite is_alpha_iff_best_abstraction.
+  move=> [Hsound Hopt] Hempty.
+  have Hsub: Overapproximates (A:=cong) (mk_cong (r + 1) 0 ltac:(lia)) S.
+  { move=> z Hz. exfalso. by apply Hempty in Hz. }
+  move: (Hopt _ Hsub).
+  move=> [_ [k Hk]]. lia.
+Qed.
+
+(** Extract a concrete witness of a non-empty abstracted set: to prove
+    any [¬¬]-stable goal [G], one may assume [∃z, z ∈ S]. The witness
+    cannot be produced unconditionally (that would need classical
+    logic), but it is available when the goal is stable. *)
+Lemma alpha_non_empty_witness {G : Prop} `{Stable G} (a : zcongruence) (S : ℘ Z) :
+  IsAlpha (A:=cong) a S -> ((exists z, z ∈ S) -> G) -> G.
+Proof.
+  move=> Ha Hf. apply: stable => Hng.
+  apply: (alpha_non_empty a S Ha) => z Hz.
+  by apply/Hng/Hf; exists z.
+Qed.
+
+(** * α of a congruence: the modulus is the gcd of the differences.
+
+    [IsAlpha (r,m) S] pins [m] down as the gcd of the differences between
+    members of [S]. The three lemmas below are the usable forms of that
+    fact, and they are what stands in for the corner points [r], [r + m]
+    of a γ once the abstracted set is an arbitrary [S]. *)
+
+(** Any member of the set may serve as the residue: two congruences with
+    the same modulus and mutually congruent residues have the same γ. *)
+Lemma cong_alpha_shift_rep (r m b : Z) (Hm : 0 <= m) (S : ℘ Z) :
+  IsAlpha (A:=cong) (mk_cong r m Hm) S -> b ∈ S ->
+  IsAlpha (A:=cong) (mk_cong b m Hm) S.
+Proof.
+  move=> Ha Hb a'.
+  have Hmb : (m | b - r) := is_alpha_overapproximates _ _ Ha b Hb.
+  rewrite (Ha a'); case: a' => [[r' m'] Hm'] /=; split;
+    move=> [Hdiv Hres]; (split; first exact: Hdiv).
+  - by have [k Hk] := Hmb; have [j Hj] := Hres;
+      have [i Hi] := Hdiv; exists (k * i + j); lia.
+  - by have [k Hk] := Hmb; have [j Hj] := Hres;
+      have [i Hi] := Hdiv; exists (j - k * i); lia.
+Qed.
+
+(** With the representative moved onto a member [s], over-approximating [S] is
+    pure divisibility of moduli:the residue conjunct of [order] becomes
+    trivial. This is the "[mm] is the gcd of the differences" statement in the
+    form the callers want. *)
+Lemma cong_alpha_modulus_iff (r mm s M : Z) (Hm : 0 <= mm) (HM : 0 <= M)
+      (S : ℘ Z) :
+  IsAlpha (A:=cong) (mk_cong r mm Hm) S -> s ∈ S ->
+  ((S ⊆ γ[cong] (mk_cong s M HM)) <-> (M | mm)).
+Proof.
+  move=> Ha Hs.
+  rewrite (cong_alpha_shift_rep r mm s Hm S Ha Hs (mk_cong s M HM)) /order.
+  split; first by move=> [H _].
+  by move=> H; split; [exact: H | exists 0; lia].
+Qed.
+
+(** The same with both sides scaled by an arbitrary [t]: [mm] being the
+    gcd of the differences, one may still replace "every [x - s]" by
+    "[mm]" under a common factor [t].
+
+    Scaling is what costs. [∀ x ∈ S, m | (x-s)·t] does confine [S] to a
+    congruence around [s], but one of modulus [m/gcd(m,t)] rather than
+    [m] — so the hypothesis has to have [t] divided out of [m] before
+    [cong_alpha_modulus_iff] applies, and the conclusion has to have it
+    put back. [Z_divide_mul_iff_div_gcd] is both of those steps.
+
+    [Hm0] is the non-negativity of the divided modulus, needed to build
+    the γ it appears in; [m] is a modulus at every call site. *)
+Lemma cong_alpha_modulus_divide (r mm s t m : Z) (Hm : 0 <= mm) (Hm0 : 0 <= m)
+      (S : ℘ Z) :
+  IsAlpha (A:=cong) (mk_cong r mm Hm) S -> s ∈ S ->
+  ((forall x, x ∈ S -> (m | (x - s) * t)) <-> (m | mm * t)).
+Proof.
+  move=> Ha Hs.
+  case: (Z.eq_dec t 0) => [->|Ht].
+  { by split=> [_|_ x _]; rewrite Z.mul_0_r; apply Z.divide_0_r. }
+  have Hg : 0 <= Z.gcd m t := Z.gcd_nonneg m t.
+  have Hdm : 0 <= m / Z.gcd m t by apply Z_div_nonneg_nonneg; lia.
+  rewrite (Z_divide_mul_iff_div_gcd m t mm Ht)
+          -(cong_alpha_modulus_iff r mm s (m / Z.gcd m t) Hm Hdm S Ha Hs).
+  split=> H x Hx.
+  - unfold_set. by apply/(Z_divide_mul_iff_div_gcd m t _ Ht); apply: H.
+  - apply/(Z_divide_mul_iff_div_gcd m t _ Ht). by move: (H x Hx); unfold_set.
+Qed.
+
+(** * LUB layer (proof machinery). *)
+
+Definition lub_ad : abstract_domain zcongruence :=
+  BoundAbstraction.LUB.ad order.
+
+(** * StrongAlphaRelation via LUB layer. *)
+
+(** Embed integers into congruence pairs: z ↦ (z, 0). *)
+Definition singleton_embed (S : propset Z) : propset zcongruence :=
+  {[ p | exists z, z ∈ S /\ p = singleton z ]}.
+
+(** The key bijection: singleton z ≤ (r, m) ⟺ z ∈ γ(r, m). *)
+Lemma singleton_order_gamma z r m (Hm : 0 <= m) :
+  order (singleton z) (mk_cong r m Hm) <-> z ∈ γ[cong] (mk_cong r m Hm).
+Proof.
+  rewrite /order. split.
+  - move=> [_ H]. exact: H.
+  - move=> /cong_gammaE H. split; [apply Z.divide_0_r | exact: H].
+Qed.
+
+(** Lifting: membership in γ[lub_ad] via singleton_embed
+    is the same as membership in γ[cong]. *)
+Lemma singleton_embed_sub_gamma (S : propset Z) (a : zcongruence) :
+  singleton_embed S ⊆ γ[lub_ad] a <-> S ⊆ γ[cong] a.
+Proof.
+  move: a => [[r m] Hm]. split.
+  - move=> Hsub z Hz.
+    have Hd : (m | z - r).
+    { have Hl : order (singleton z) (mk_cong r m Hm)
+        := Hsub (singleton z) (ex_intro _ z (conj Hz eq_refl)).
+      move: Hl => [_ H]. exact H. }
+    exact: Hd.
+  - move=> Hsub p Hp. move: Hp => [z [Hz Heq]].
+    have Hp1 : p = singleton z := Heq. subst p.
+    unfold_set. rewrite /order. cbn [sval proj1_sig]. split.
+    + apply Z.divide_0_r.
+    + exact (Hsub z Hz).
+Qed.
+
+(** IsAlpha on the LUB layer (for singleton-embedded sets)
+    is equivalent to IsAlpha on the direct layer. *)
+Lemma is_alpha_lub_cong (a : zcongruence) (S : propset Z) :
+  IsAlpha (A:=lub_ad) a (singleton_embed S) <-> IsAlpha (A:=cong) a S.
+Proof.
+  split.
+  - move=> Hadj_lub a'. rewrite -singleton_embed_sub_gamma. apply Hadj_lub.
+  - move=> Hadj_cong a'. rewrite singleton_embed_sub_gamma. apply Hadj_cong.
+Qed.
+
+(** The strong α relation for cong, derived from LUB.is_lub. *)
 
 (* The strong α relation is obtained from the LUB machinery: α(S) is the
-   least upper bound of the singleton embedding of S. Since cong_ad has
+   least upper bound of the singleton embedding of S. Since cong has
    ExactOrder, this coincides with MostPrecise; we phrase it as an LUB
    because the bound form is more convenient in the precision proofs. *)
-Program Instance cong_strong_alpha : StrongAlphaRelation cong_ad :=
+Program Instance cong_strong_alpha : StrongAlphaRelation cong :=
   {| strong_α_relation (a : zcongruence) (S : propset Z) :=
        BoundAbstraction.LUB.is_lub order a (singleton_embed S) |}.
 Next Obligation.
-  (* is_lub ⟺ IsAlpha(lub_ad) ⟺ IsAlpha(cong_ad) *)
+  (* is_lub ⟺ IsAlpha(lub_ad) ⟺ IsAlpha(cong) *)
   split.
   - move=> Hlub. apply is_alpha_lub_cong.
     by apply (strong_α_relation_spec (StrongAlphaRelation:=BoundAbstraction.LUB.galois order)).
@@ -657,14 +655,14 @@ Qed.
 (** Helper: every [r + k·m] lies in [γ(r, m)] — with the modulus
     non-negative no absolute value is needed. *)
 Lemma cong_in_progression r m k (Hm : 0 <= m) :
-  r + k * m ∈ γ[cong_ad] (mk_cong r m Hm).
+  r + k * m ∈ γ[cong] (mk_cong r m Hm).
 Proof.
   rewrite cong_gammaE. exists k. lia.
 Qed.
 
 (** When [m ≠ 0], [γ(r, m)] is unbounded above and below. *)
 Lemma cong_unbounded_above r m N (Hm : 0 <= m) :
-  m <> 0 -> exists z, z ∈ γ[cong_ad] (mk_cong r m Hm) /\ N <= z.
+  m <> 0 -> exists z, z ∈ γ[cong] (mk_cong r m Hm) /\ N <= z.
 Proof.
   move=> Hm0.
   pose k := Z.abs (N - r) + 1.
@@ -675,7 +673,7 @@ Proof.
 Qed.
 
 Lemma cong_unbounded_below r m N (Hm : 0 <= m) :
-  m <> 0 -> exists z, z ∈ γ[cong_ad] (mk_cong r m Hm) /\ z <= N.
+  m <> 0 -> exists z, z ∈ γ[cong] (mk_cong r m Hm) /\ z <= N.
 Proof.
   move=> Hm0.
   pose k := - (Z.abs (N - r) + 1).
@@ -688,7 +686,7 @@ Qed.
     of [m] leaves γ where it was. *)
 Lemma cong_gamma_rep (r r' m : Z) (Hm Hm' : 0 <= m) :
   (m | r - r') ->
-  γ[cong_ad] (mk_cong r m Hm) ⊆⊇ γ[cong_ad] (mk_cong r' m Hm').
+  γ[cong] (mk_cong r m Hm) ⊆⊇ γ[cong] (mk_cong r' m Hm').
 Proof.
   move=> Hd. apply/propset_equiv_iff => z. split.
   - move=> Hz. have Hz' : (m | z - r) := Hz.
@@ -712,19 +710,19 @@ Proof. move=> [k Hk]. exists (-k). lia. Qed.
     zero-modulus membership tests and the two [g = m] shortcuts each say
     exactly [order]. *)
 Lemma cong_meet_of_order (a2 a1 : zcongruence) :
-  order a2 a1 -> γ[cong_ad] a2 ⊆⊇ γ[cong_ad] a2 ∩ γ[cong_ad] a1.
+  order a2 a1 -> γ[cong] a2 ⊆⊇ γ[cong] a2 ∩ γ[cong] a1.
 Proof.
   move=> Ho. apply/propset_equiv_iff => z. split; last by case.
-  move=> Hz. split; [exact: Hz | exact: (sound_order (A := cong_ad) _ _ Ho z Hz)].
+  move=> Hz. split; [exact: Hz | exact: (sound_order (A := cong) _ _ Ho z Hz)].
 Qed.
 
 (** Dually, all four [Bot] branches: a common element makes [gcd m2 m1]
     divide [r1 - r2], and the zero moduli need no separate argument since
     [Z.gcd] degenerates to the other modulus there. Stated with [∅] on the
-    left, the side [γ[WithBottom.ad cong_ad] Bot] reduces to. *)
+    left, the side [γ[WithBottom.ad cong] Bot] reduces to. *)
 Lemma cong_meet_empty (r2 m2 r1 m1 : Z) (Hm2 : 0 <= m2) (Hm1 : 0 <= m1) :
   ~ (Z.gcd m2 m1 | r1 - r2) ->
-  ∅ ⊆⊇ γ[cong_ad] (mk_cong r2 m2 Hm2) ∩ γ[cong_ad] (mk_cong r1 m1 Hm1).
+  ∅ ⊆⊇ γ[cong] (mk_cong r2 m2 Hm2) ∩ γ[cong] (mk_cong r1 m1 Hm1).
 Proof.
   move=> Hnd. apply/propset_equiv_iff => z. split; first by [].
   move=> [H2 H1]. exfalso. apply: Hnd.
@@ -736,8 +734,8 @@ Qed.
 
 (** cong_meet is exact. *)
 Lemma cong_meet_gammaE (c2 c1 : zcongruence) :
-  γ[WithBottom.ad cong_ad] (cong_meet c2 c1)
-    ⊆⊇ γ[cong_ad] c2 ∩ γ[cong_ad] c1.
+  γ[WithBottom.ad cong] (cong_meet c2 c1)
+    ⊆⊇ γ[cong] c2 ∩ γ[cong] c1.
 Proof.
   move: c2 c1 => [[r2 m2] Hm2] [[r1 m1] Hm1].
   rewrite /cong_meet. cbn [proj1_sig]. cbv zeta.

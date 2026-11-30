@@ -22,8 +22,8 @@ Open Scope Z_scope.
 
 Lemma may_be_true_eqb_spec r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   may_be_true_eqb r1 m1 r2 m2 = true <->
-  exists c2 c1, c2 ∈ γ[cong_ad] (mk_cong r1 m1 Hm1) /\
-                c1 ∈ γ[cong_ad] (mk_cong r2 m2 Hm2) /\
+  exists c2 c1, c2 ∈ γ[cong] (mk_cong r1 m1 Hm1) /\
+                c1 ∈ γ[cong] (mk_cong r2 m2 Hm2) /\
                 Z.eqb c2 c1 = true.
 Proof.
   rewrite /may_be_true_eqb.
@@ -60,8 +60,8 @@ Qed.
 
 Lemma may_be_false_eqb_spec r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   may_be_false_eqb r1 m1 r2 m2 = true <->
-  exists c2 c1, c2 ∈ γ[cong_ad] (mk_cong r1 m1 Hm1) /\
-                c1 ∈ γ[cong_ad] (mk_cong r2 m2 Hm2) /\
+  exists c2 c1, c2 ∈ γ[cong] (mk_cong r1 m1 Hm1) /\
+                c1 ∈ γ[cong] (mk_cong r2 m2 Hm2) /\
                 Z.eqb c2 c1 = false.
 Proof.
   rewrite /may_be_false_eqb. split.
@@ -116,8 +116,8 @@ Qed.
 Lemma cong_eqb_exact r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   ExactlyRepresents (A:=QuadrivalentTheory.qv)
     (cong_eqb (mk_cong r1 m1 Hm1) (mk_cong r2 m2 Hm2))
-    (collecting_binary_forward Z.eqb (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (mk_cong r2 m2 Hm2))).
+    (collecting_binary_forward Z.eqb (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (mk_cong r2 m2 Hm2))).
 Proof.
   rewrite /cong_eqb. apply: to_quadrivalent_exact.
   - rewrite (may_be_true_eqb_spec r1 m1 r2 m2 Hm1 Hm2). by [].
@@ -127,8 +127,8 @@ Qed.
 Lemma cong_eqb_best r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   BestAbstraction (A:=QuadrivalentTheory.qv)
     (cong_eqb (mk_cong r1 m1 Hm1) (mk_cong r2 m2 Hm2))
-    (collecting_binary_forward Z.eqb (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (mk_cong r2 m2 Hm2))).
+    (collecting_binary_forward Z.eqb (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (mk_cong r2 m2 Hm2))).
 Proof.
   apply: is_alpha_is_best_abstraction.
   apply: exact_is_is_alpha. exact: cong_eqb_exact.

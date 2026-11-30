@@ -34,7 +34,7 @@ Generalizable All Variables.
 (** * Addition operation. *)
 
 Lemma cong_add_sound:
-  binary_overapproximation cong_ad cong_ad cong_ad cong_add
+  binary_overapproximation cong cong cong cong_add
     (collecting_binary_forward Z.add).
 Proof.
   overapproximation_proof.
@@ -50,7 +50,7 @@ Qed.
     c = c2 + c1 with c2 ∈ γ(r1,m1), c1 ∈ γ(r2,m2). The decomposition
     comes from Bezout's identity: gcd m1 m2 = u·m1 + v·m2. *)
 Lemma cong_add_gamma_complete:
-  binary_underapproximation cong_ad cong_ad cong_ad cong_add
+  binary_underapproximation cong cong cong cong_add
     (collecting_binary_forward Z.add).
 Proof.
   move=> [[ra ma] Hma] [[rb mb] Hmb] c Hc.
@@ -64,7 +64,7 @@ Proof.
 Qed.
 
 Lemma cong_add_exact:
-  binary_exact cong_ad cong_ad cong_ad cong_add
+  binary_exact cong cong cong cong_add
     (collecting_binary_forward Z.add).
 Proof.
   move=> a2 a1; split; [apply cong_add_gamma_complete|apply cong_add_sound].
@@ -77,7 +77,7 @@ Qed.
     goal [order ...] is decidable, so we argue by contradiction and
     extract them via [alpha_non_empty] (see the first branch). *)
 Lemma cong_add_alpha_complete (c2 c1 : zcongruence) (S2 S1 : ℘ Z) :
-  binary_alpha_complete cong_ad cong_ad cong_ad cong_add
+  binary_alpha_complete cong cong cong cong_add
     (collecting_binary_forward Z.add) c2 c1 S2 S1.
 Proof.
   rewrite /binary_alpha_complete => Ha2 Ha1 a.
@@ -89,17 +89,17 @@ Proof.
     apply: (alpha_non_empty_witness c2 S2 Ha2) => -[s2 Hs2].
     apply: (alpha_non_empty_witness c1 S1 Ha1) => -[s1 Hs1].
     (* Every x ∈ S2 lands in γ(r - s1, m), via x + s1 ∈ T ⊆ γ(r,m). *)
-    have HS2 : S2 ⊆ γ[cong_ad] (mk_cong (r - s1) m Hm).
+    have HS2 : S2 ⊆ γ[cong] (mk_cong (r - s1) m Hm).
     { move=> x Hx.
-      have Hxs1 : (x + s1) ∈ γ[cong_ad] (mk_cong r m Hm) by apply HT; exists x, s1.
+      have Hxs1 : (x + s1) ∈ γ[cong] (mk_cong r m Hm) by apply HT; exists x, s1.
       unfold_set in Hxs1. move: Hxs1 => [k Hk]. by exists k; lia. }
-    have HS1 : S1 ⊆ γ[cong_ad] (mk_cong (r - s2) m Hm).
+    have HS1 : S1 ⊆ γ[cong] (mk_cong (r - s2) m Hm).
     { move=> x Hx.
-      have Hs2x : (s2 + x) ∈ γ[cong_ad] (mk_cong r m Hm) by apply HT; exists s2, x.
+      have Hs2x : (s2 + x) ∈ γ[cong] (mk_cong r m Hm) by apply HT; exists s2, x.
       unfold_set in Hs2x. move: Hs2x => [k Hk]. by exists k; lia. }
     have Hc2 := proj1 (Ha2 (mk_cong (r - s1) m Hm)) HS2.
     have Hc1 := proj1 (Ha1 (mk_cong (r - s2) m Hm)) HS1.
-    have Hs2s1 : (s2 + s1) ∈ γ[cong_ad] (mk_cong r m Hm) by apply HT; exists s2, s1.
+    have Hs2s1 : (s2 + s1) ∈ γ[cong] (mk_cong r m Hm) by apply HT; exists s2, s1.
     unfold_set in Hs2s1. move: Hs2s1 => [ks Hks].
     move: c2 c1 Ha2 Ha1 Hc2 Hc1 => [[r2 m2] _p2] [[r1 m1] _p1] _ _.
     rewrite /order /cong_add. cbn [sval proj1_sig]. move=> [Hm2 Hr2] [Hm1 Hr1]. split.
@@ -110,7 +110,7 @@ Proof.
       by exists ks.
   - (* cong_add c2 c1 ⊑ a  ->  T ⊆ γ a *)
     move=> Hle x Hx.
-    apply (ad_sqsubseteq_order_preserving cong_ad _ _ Hle).
+    apply (ad_sqsubseteq_order_preserving cong _ _ Hle).
     apply (cong_add_sound c2 c1).
     unfold_set in Hx. move: Hx => [x2 [x1 [Hx2 [Hx1 Hxeq]]]].
     exists x2, x1.
@@ -122,7 +122,7 @@ Qed.
 (** * Negation. *)
 
 Lemma cong_opp_sound:
-  unary_overapproximation cong_ad cong_ad cong_opp (collecting_forward Z.opp).
+  unary_overapproximation cong cong cong_opp (collecting_forward Z.opp).
 Proof.
   overapproximation_proof.
   move: a1 Hc1_in_a1 => [[r m] Hm] Hc.
@@ -131,7 +131,7 @@ Proof.
 Qed.
 
 Lemma cong_opp_gamma_complete:
-  unary_underapproximation cong_ad cong_ad cong_opp (collecting_forward Z.opp).
+  unary_underapproximation cong cong cong_opp (collecting_forward Z.opp).
 Proof.
   move=> [[r m] Hm] c. unfold_set. move=> [k Hk].
   exists (-c). split; [|lia].
@@ -145,44 +145,44 @@ Qed.
     whole α layer.  None of it existed for this domain before: [cong_opp]
     had soundness and exactness only. *)
 
-Lemma cong_opp_involutive (a : cong_ad) : cong_opp (cong_opp a) = a.
+Lemma cong_opp_involutive (a : cong) : cong_opp (cong_opp a) = a.
 Proof. case: a => [[r m] Hm]. by rewrite /cong_opp /mk_cong /= Z.opp_involutive. Qed.
 
-(** [cong_ad] has [ExactOrder], so monotonicity needs no work on the
+(** [cong] has [ExactOrder], so monotonicity needs no work on the
     representation — unlike [interval_opp_monotone], which does. *)
-Lemma cong_opp_monotone (a b : cong_ad) :
-  a ⊑[cong_ad] b -> cong_opp a ⊑[cong_ad] cong_opp b.
+Lemma cong_opp_monotone (a b : cong) :
+  a ⊑[cong] b -> cong_opp a ⊑[cong] cong_opp b.
 Proof.
-  exact: (bijection_monotone_of_exact_order cong_ad Z.opp Z.opp cong_opp cong_opp
+  exact: (bijection_monotone_of_exact_order cong Z.opp Z.opp cong_opp cong_opp
             Z.opp_involutive cong_opp_involutive cong_opp_sound cong_opp_sound a b).
 Qed.
 
-Lemma best_abstraction_cong_opp (a : cong_ad) (S : ℘ Z) :
-  BestAbstraction (A:=cong_ad) a S ->
-  BestAbstraction (A:=cong_ad) (cong_opp a) {[ z | -z ∈ S ]}.
+Lemma best_abstraction_cong_opp (a : cong) (S : ℘ Z) :
+  BestAbstraction (A:=cong) a S ->
+  BestAbstraction (A:=cong) (cong_opp a) {[ z | -z ∈ S ]}.
 Proof.
-  exact: (best_abstraction_bijection cong_ad Z.opp Z.opp cong_opp cong_opp
+  exact: (best_abstraction_bijection cong Z.opp Z.opp cong_opp cong_opp
             Z.opp_involutive Z.opp_involutive
             cong_opp_involutive cong_opp_involutive
             cong_opp_monotone cong_opp_monotone
             cong_opp_sound cong_opp_sound a S).
 Qed.
 
-Lemma is_alpha_cong_opp_iff (a : cong_ad) (S : ℘ Z) :
-  IsAlpha (A:=cong_ad) a S <->
-  IsAlpha (A:=cong_ad) (cong_opp a) {[ z | -z ∈ S ]}.
+Lemma is_alpha_cong_opp_iff (a : cong) (S : ℘ Z) :
+  IsAlpha (A:=cong) a S <->
+  IsAlpha (A:=cong) (cong_opp a) {[ z | -z ∈ S ]}.
 Proof.
-  exact: (is_alpha_bijection_iff cong_ad Z.opp Z.opp cong_opp cong_opp
+  exact: (is_alpha_bijection_iff cong Z.opp Z.opp cong_opp cong_opp
             Z.opp_involutive Z.opp_involutive
             cong_opp_involutive cong_opp_involutive
             cong_opp_monotone cong_opp_monotone
             cong_opp_sound cong_opp_sound a S).
 Qed.
 
-Lemma cong_opp_alpha_complete (a : cong_ad) (S : ℘ Z) :
-  unary_alpha_complete cong_ad cong_ad cong_opp (collecting_forward Z.opp) a S.
+Lemma cong_opp_alpha_complete (a : cong) (S : ℘ Z) :
+  unary_alpha_complete cong cong cong_opp (collecting_forward Z.opp) a S.
 Proof.
-  exact: (bijection_alpha_complete cong_ad Z.opp Z.opp cong_opp cong_opp
+  exact: (bijection_alpha_complete cong Z.opp Z.opp cong_opp cong_opp
             Z.opp_involutive Z.opp_involutive
             cong_opp_involutive cong_opp_involutive
             cong_opp_monotone cong_opp_monotone
@@ -190,7 +190,7 @@ Proof.
 Qed.
 
 Lemma cong_opp_exact:
-  unary_exact cong_ad cong_ad cong_opp (collecting_forward Z.opp).
+  unary_exact cong cong cong_opp (collecting_forward Z.opp).
 Proof.
   move=> a; split; [apply cong_opp_gamma_complete|apply cong_opp_sound].
 Qed.
@@ -198,7 +198,7 @@ Qed.
 (** * Subtraction. *)
 
 Lemma cong_sub_sound:
-  binary_overapproximation cong_ad cong_ad cong_ad cong_sub
+  binary_overapproximation cong cong cong cong_sub
     (collecting_binary_forward Z.sub).
 Proof.
   overapproximation_proof.
@@ -208,7 +208,7 @@ Proof.
 Qed.
 
 Lemma cong_sub_gamma_complete:
-  binary_underapproximation cong_ad cong_ad cong_ad cong_sub
+  binary_underapproximation cong cong cong cong_sub
     (collecting_binary_forward Z.sub).
 Proof.
   move=> a2 a1 c Hc.
@@ -220,7 +220,7 @@ Proof.
 Qed.
 
 Lemma cong_sub_exact:
-  binary_exact cong_ad cong_ad cong_ad cong_sub
+  binary_exact cong cong cong cong_sub
     (collecting_binary_forward Z.sub).
 Proof.
   move=> a2 a1; split; [apply cong_sub_gamma_complete|apply cong_sub_sound].
@@ -231,7 +231,7 @@ Qed.
     ([collecting_sub_eq_add_opp]). No non-emptiness hypothesis, for the same
     reason as [cong_add_alpha_complete]. *)
 Lemma cong_sub_alpha_complete (c2 c1 : zcongruence) (S2 S1 : ℘ Z) :
-  binary_alpha_complete cong_ad cong_ad cong_ad cong_sub
+  binary_alpha_complete cong cong cong cong_sub
     (collecting_binary_forward Z.sub) c2 c1 S2 S1.
 Proof.
   move=> Ha2 Ha1.

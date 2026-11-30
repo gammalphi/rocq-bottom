@@ -51,7 +51,7 @@ Lemma zic_bitop_cong_sound (opZ : Z -> Z -> Z)
     (kb_op : must0_must1 -> must0_must1 -> must0_must1) :
   binary_overapproximation knownbits knownbits knownbits kb_op (collecting_binary_forward opZ) ->
   forall a2 a1 : rawzic,
-  Overapproximates (A:=cong_ad) (zic_bitop_cong kb_op a2 a1)
+  Overapproximates (A:=cong) (zic_bitop_cong kb_op a2 a1)
     (collecting_binary_forward opZ (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
   move=> Hkb a2 a1 z [x2 [x1 [Hx2 [Hx1 <-]]]].
@@ -68,7 +68,7 @@ Theorem zic_bitop_cong_best_kb (opZ : Z -> Z -> Z)
      γ[knownbits] (kb_op kb2 kb1)
        ⊆⊇ collecting_binary_forward opZ (γ[knownbits] kb2) (γ[knownbits] kb1)) ->
   kb_non_bottom (zic_kb a2) -> kb_non_bottom (zic_kb a1) ->
-  BestAbstraction (A:=cong_ad) (zic_bitop_cong kb_op a2 a1)
+  BestAbstraction (A:=cong) (zic_bitop_cong kb_op a2 a1)
     (collecting_binary_forward opZ (γ[knownbits] (zic_kb a2)) (γ[knownbits] (zic_kb a1))).
 Proof.
   move=> Hex H2 H1. have [_ Hsup] := Hex _ _ H2 H1.
@@ -98,7 +98,7 @@ Let exact_lxor kb2 kb1 (H2 : kb_non_bottom kb2) (H1 : kb_non_bottom kb1) :
 
 Theorem zic_lor_split_raw_cong_best_kb (a2 a1 : rawzic) (x2 x1 : Z) :
   x2 ∈ γ[rawzic] a2 -> x1 ∈ γ[rawzic] a1 ->
-  BestAbstraction (A:=cong_ad) (snd (zic_lor_split_raw a2 a1))
+  BestAbstraction (A:=cong) (snd (zic_lor_split_raw a2 a1))
     (collecting_binary_forward Z.lor (γ[knownbits] (zic_kb a2)) (γ[knownbits] (zic_kb a1))).
 Proof.
   move=> Hx2 Hx1.
@@ -108,7 +108,7 @@ Qed.
 
 Theorem zic_land_split_raw_cong_best_kb (a2 a1 : rawzic) (x2 x1 : Z) :
   x2 ∈ γ[rawzic] a2 -> x1 ∈ γ[rawzic] a1 ->
-  BestAbstraction (A:=cong_ad) (snd (zic_land_split_raw a2 a1))
+  BestAbstraction (A:=cong) (snd (zic_land_split_raw a2 a1))
     (collecting_binary_forward Z.land (γ[knownbits] (zic_kb a2)) (γ[knownbits] (zic_kb a1))).
 Proof.
   move=> Hx2 Hx1.
@@ -118,7 +118,7 @@ Qed.
 
 Theorem zic_lxor_split_raw_cong_best_kb (a2 a1 : rawzic) (x2 x1 : Z) :
   x2 ∈ γ[rawzic] a2 -> x1 ∈ γ[rawzic] a1 ->
-  BestAbstraction (A:=cong_ad) (snd (zic_lxor_split_raw a2 a1))
+  BestAbstraction (A:=cong) (snd (zic_lxor_split_raw a2 a1))
     (collecting_binary_forward Z.lxor (γ[knownbits] (zic_kb a2)) (γ[knownbits] (zic_kb a1))).
 Proof.
   move=> Hx2 Hx1.
@@ -135,7 +135,7 @@ End Ops.
     bounds on the class ([kb_reduce_from_itv_best]). *)
 Lemma zic_kb_is_alpha_pow2 (l h : Z) (c : zcongruence) :
   pow2_fragment c -> non_bottom (WithTop.NotTop l, WithTop.NotTop h) ->
-  l ∈ γ[cong_ad] c -> h ∈ γ[cong_ad] c ->
+  l ∈ γ[cong] c -> h ∈ γ[cong] c ->
   IsAlpha (A:=knownbits) (zic_kb ((WithTop.NotTop l, WithTop.NotTop h), c))
     (γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), c)).
 Proof.
@@ -154,7 +154,7 @@ Proof.
 Qed.
 
 #[local] Lemma zic_low_member (l h : Z) (c : zcongruence) :
-  non_bottom (WithTop.NotTop l, WithTop.NotTop h) -> l ∈ γ[cong_ad] c ->
+  non_bottom (WithTop.NotTop l, WithTop.NotTop h) -> l ∈ γ[cong] c ->
   l ∈ γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), c).
 Proof.
   move=> Hnb Hl. split=> //. move: Hnb => /= Hnb. unfold_set; simpl; lia.
@@ -171,15 +171,15 @@ Theorem zic_bitop_cong_best_pow2 (opZ : Z -> Z -> Z)
      IsAlpha (A:=knownbits) kb2 S2 -> IsAlpha (A:=knownbits) kb1 S1 ->
      IsAlpha (A:=knownbits) (kb_op kb2 kb1) (collecting_binary_forward opZ S2 S1)) ->
   pow2_fragment c2 -> non_bottom (WithTop.NotTop l2, WithTop.NotTop h2) ->
-  l2 ∈ γ[cong_ad] c2 -> h2 ∈ γ[cong_ad] c2 ->
+  l2 ∈ γ[cong] c2 -> h2 ∈ γ[cong] c2 ->
   pow2_fragment c1 -> non_bottom (WithTop.NotTop l1, WithTop.NotTop h1) ->
-  l1 ∈ γ[cong_ad] c1 -> h1 ∈ γ[cong_ad] c1 ->
+  l1 ∈ γ[cong] c1 -> h1 ∈ γ[cong] c1 ->
   pow2_fragment c' ->
   collecting_binary_forward opZ
     (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), c2))
-    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong_ad] c' ->
+    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong] c' ->
   zic_bitop_cong kb_op ((WithTop.NotTop l2, WithTop.NotTop h2), c2)
-                       ((WithTop.NotTop l1, WithTop.NotTop h1), c1) ⊑[cong_ad] c'.
+                       ((WithTop.NotTop l1, WithTop.NotTop h1), c1) ⊑[cong] c'.
 Proof.
   move=> Hac Hf2 Hnb2 Hl2 Hh2 Hf1 Hnb1 Hl1 Hh1 Hf' Hsub.
   have Hm2 := zic_low_member l2 h2 c2 Hnb2 Hl2.
@@ -204,8 +204,8 @@ Qed.
 Remark zic_lor_cong_not_best (H3 : 0 <= 3) :
   let a2 := ((WithTop.NotTop 3, WithTop.NotTop 4), top_cong) in
   let a1 := ((WithTop.NotTop 2, WithTop.NotTop 2), ZCongruence.singleton 2) in
-  collecting_binary_forward Z.lor (γ[rawzic] a2) (γ[rawzic] a1) ⊆ γ[cong_ad] (mk_cong 0 3 H3)
-  /\ ~ (snd (zic_lor_split_raw a2 a1) ⊑[cong_ad] mk_cong 0 3 H3).
+  collecting_binary_forward Z.lor (γ[rawzic] a2) (γ[rawzic] a1) ⊆ γ[cong] (mk_cong 0 3 H3)
+  /\ ~ (snd (zic_lor_split_raw a2 a1) ⊑[cong] mk_cong 0 3 H3).
 Proof.
   move=> a2 a1. split.
   - move=> z [x2 [x1 [[Hi2 _] [[_ Hc1] <-]]]].

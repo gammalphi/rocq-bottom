@@ -22,22 +22,22 @@ Open Scope Z_scope.
 Lemma cong_le_exact r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   ExactlyRepresents (A:=QuadrivalentTheory.qv)
     (cong_le (mk_cong r1 m1 Hm1) (mk_cong r2 m2 Hm2))
-    (collecting_binary_forward Z.leb (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (mk_cong r2 m2 Hm2))).
+    (collecting_binary_forward Z.leb (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (mk_cong r2 m2 Hm2))).
 Proof.
   rewrite /cong_le.
   have HS_bool : forall b, b ∈ collecting_binary_forward Z.leb
-                              (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                              (γ[cong_ad] (mk_cong r2 m2 Hm2)) ->
+                              (γ[cong] (mk_cong r1 m1 Hm1))
+                              (γ[cong] (mk_cong r2 m2 Hm2)) ->
                             b = true \/ b = false.
   { move=> b _. by case: b; [left|right]. }
   cbn [mk_cong proj1_sig].
   case Hm1z : (m1 =? 0); case Hm2z : (m2 =? 0); rewrite /=.
   - (* m1 = 0 ∧ m2 = 0: γ(r1,0) = {r1}, γ(r2,0) = {r2}, S = {Z.leb r1 r2}. *)
     move/Z.eqb_eq: Hm1z => Hm1eq. move/Z.eqb_eq: Hm2z => Hm2eq. subst m1 m2.
-    have Ha_eq : forall a, a ∈ γ[cong_ad] (singleton r1) -> a = r1
+    have Ha_eq : forall a, a ∈ γ[cong] (singleton r1) -> a = r1
       by move=> a; exact (proj1 (gamma_singleton _ _)).
-    have Hb_eq : forall b, b ∈ γ[cong_ad] (singleton r2) -> b = r2
+    have Hb_eq : forall b, b ∈ γ[cong] (singleton r2) -> b = r2
       by move=> b; exact (proj1 (gamma_singleton _ _)).
     case Hcmp : (r1 <=? r2); split.
     + move=> b. rewrite in_QTrue_iff => ->.
@@ -110,7 +110,7 @@ Proof.
 Qed.
 
 Lemma cong_le_sound :
-  binary_overapproximation cong_ad cong_ad QuadrivalentTheory.qv cong_le
+  binary_overapproximation cong cong QuadrivalentTheory.qv cong_le
     (collecting_binary_forward Z.leb).
 Proof.
   move=> [[r1 m1] Hm1] [[r2 m2] Hm2].
@@ -120,8 +120,8 @@ Qed.
 Lemma cong_le_best r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :
   BestAbstraction (A:=QuadrivalentTheory.qv)
     (cong_le (mk_cong r1 m1 Hm1) (mk_cong r2 m2 Hm2))
-    (collecting_binary_forward Z.leb (γ[cong_ad] (mk_cong r1 m1 Hm1))
-                                     (γ[cong_ad] (mk_cong r2 m2 Hm2))).
+    (collecting_binary_forward Z.leb (γ[cong] (mk_cong r1 m1 Hm1))
+                                     (γ[cong] (mk_cong r2 m2 Hm2))).
 Proof.
   apply: is_alpha_is_best_abstraction.
   apply: exact_is_is_alpha. exact: cong_le_exact.
@@ -149,13 +149,13 @@ Let c1 : zcongruence := ZCongruence.singleton 20.
 
 (** [{0,10}] and its class [10ℤ] have the same congruence abstractions: a
     class containing [0] and [10] has a modulus dividing [10]. *)
-Lemma le_S2_is_alpha : IsAlpha (A:=cong_ad) c2 le_S2.
+Lemma le_S2_is_alpha : IsAlpha (A:=cong) c2 le_S2.
 Proof.
-  apply/(is_alpha_same_abstraction (A:=cong_ad) c2 (γ[cong_ad] c2) le_S2).
+  apply/(is_alpha_same_abstraction (A:=cong) c2 (γ[cong] c2) le_S2).
   - move=> z /propset_elem_of_iff [->|->]; rewrite /c2; [by exists 0 | by exists 1].
   - move=> b Hb z Hz.
-    have H0 : (0:Z) ∈ γ[cong_ad] b by apply: Hb; apply/propset_elem_of_iff; left.
-    have H10 : (10:Z) ∈ γ[cong_ad] b by apply: Hb; apply/propset_elem_of_iff; right.
+    have H0 : (0:Z) ∈ γ[cong] b by apply: Hb; apply/propset_elem_of_iff; left.
+    have H10 : (10:Z) ∈ γ[cong] b by apply: Hb; apply/propset_elem_of_iff; right.
     move: Hz. rewrite /c2 => -[k Hk]. clear Hb.
     move: b H0 H10 => [[rb mb] Hmb] [i Hi] [j Hj].
     have Hg : (mb | z - rb).
@@ -165,16 +165,16 @@ Proof.
       rewrite -H10'. lia. }
     exact: Hg.
   - apply/is_alpha_iff_best_abstraction.
-    exact: (proj2 (exact_order_is_all_maximally_reduced cong_ad) cong_exact_order c2).
+    exact: (proj2 (exact_order_is_all_maximally_reduced cong) cong_exact_order c2).
 Qed.
 
 Lemma cong_le_no_alpha_complete :
   ~ (forall (a2 a1 : zcongruence) (S2 S1 : ℘ Z),
-       binary_alpha_complete cong_ad cong_ad QuadrivalentTheory.qv cong_le
+       binary_alpha_complete cong cong QuadrivalentTheory.qv cong_le
          (collecting_binary_forward Z.leb) a2 a1 S2 S1).
 Proof.
   move=> Hac.
-  have Ha1 : IsAlpha (A:=cong_ad) c1 le_S1.
+  have Ha1 : IsAlpha (A:=cong) c1 le_S1.
   { apply: exact_is_is_alpha. rewrite /ExactlyRepresents /le_S1 /c1.
     apply/propset_equiv_iff => z. rewrite gamma_singleton.
     by rewrite propset_elem_of_iff. }

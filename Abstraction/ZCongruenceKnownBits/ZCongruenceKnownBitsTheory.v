@@ -37,7 +37,7 @@ Proof. by rewrite -!testbitE testbit_lnot. Qed.
 (** A set bit of [cong_must1] is a bit the operand both knows and has
     set, and conversely. Both directions at once because neither is the
     expensive one: [testbit_pred_low_mask] already settles the mask, uniformly
-    in [0 <= m], and "knows bit [p]" is the divisibility the [cong_ad]
+    in [0 <= m], and "knows bit [p]" is the divisibility the [cong]
     membership proof consumes rather than a comparison against a width. *)
 Lemma cong_must1_bit (r m : Z) (p : nat) : 0 <= m ->
   testbit_nat (cong_must1 r m) p = true
@@ -49,7 +49,7 @@ Proof.
 Qed.
 
 (** Two values that agree on every bit below [n] are congruent mod [2^n].
-    Stated as an equality of remainders because that is what the [cong_ad]
+    Stated as an equality of remainders because that is what the [cong]
     membership proof consumes. *)
 Lemma mod_pow2_eq_of_bits (n : nat) (x y : Z) :
   (forall p : nat, (p < n)%nat -> testbit_nat x p = testbit_nat y p) ->
@@ -100,7 +100,7 @@ Qed.
 (** * The two known-bit values, against a class. *)
 
 Lemma cong_must1_bit_cong (r m : Z) (d : Z) (p : nat) (Hm : 0 <= m) :
-  d ∈ γ[cong_ad] (mk_cong r m Hm) ->
+  d ∈ γ[cong] (mk_cong r m Hm) ->
   testbit_nat (cong_must1 r m) p = true -> testbit_nat d p = true.
 Proof.
   move=> Hd E. have [Hdvd Hr] := proj1 (cong_must1_bit r m p Hm) E.
@@ -112,14 +112,14 @@ Qed.
     modulus unchanged, so the known-0 position mask is the known-1 one read
     through the complement. *)
 Lemma cong_must0_position_mask_bit_cong (r m : Z) (d : Z) (p : nat) (Hm : 0 <= m) :
-  d ∈ γ[cong_ad] (mk_cong r m Hm) ->
+  d ∈ γ[cong] (mk_cong r m Hm) ->
   testbit_nat (cong_must0_position_mask r m) p = true -> testbit_nat d p = false.
 Proof.
   move=> Hd E.
   have Hz : exists z, Z.lnot d - Z.lnot r = z * m.
   { have [z Hzz] : exists z, d - r = z * m := Hd.
     exists (- z). rewrite !zlnot_alt. lia. }
-  have Hdn : Z.lnot d ∈ γ[cong_ad] (mk_cong (Z.lnot r) m Hm) := Hz.
+  have Hdn : Z.lnot d ∈ γ[cong] (mk_cong (Z.lnot r) m Hm) := Hz.
   have := cong_must1_bit_cong (Z.lnot r) m (Z.lnot d) p Hm Hdn E.
   rewrite testbit_nat_lnot. by case: (testbit_nat d p).
 Qed.
@@ -128,7 +128,7 @@ Qed.
 
 
 Theorem cong_kb_sound (r m : Z) (Hm : 0 <= m) :
-  γ[cong_ad] (mk_cong r m Hm) ⊆ γ[knownbits] (kb_from_cong (mk_cong r m Hm)).
+  γ[cong] (mk_cong r m Hm) ⊆ γ[knownbits] (kb_from_cong (mk_cong r m Hm)).
 Proof.
   move=> d Hd. apply/kb_gamma_impl => i. rewrite /kb_from_cong /= !testbitE. split.
   - rewrite /cong_must0 testbit_nat_lnot.
@@ -165,7 +165,7 @@ Qed.
     factor is the negative side ([cong_kb_not_exact_odd]). *)
 Theorem cong_kb_gamma_pow2 (r m : Z) (Hm : 0 <= m) :
   m = 0 \/ (exists n : nat, m = pow2_nat n) ->
-  γ[cong_ad] (mk_cong r m Hm) ⊆⊇ γ[knownbits] (kb_from_cong (mk_cong r m Hm)).
+  γ[cong] (mk_cong r m Hm) ⊆⊇ γ[knownbits] (kb_from_cong (mk_cong r m Hm)).
 Proof.
   move=> [Hm0 | [n Hn]].
   - (* the singleton: both sides are [{r}] *)
@@ -209,7 +209,7 @@ Qed.
     soundness. *)
 Lemma cong_bit_free (r m : Z) (i : nat) (Hm : 0 <= m) :
   ~ (pow2_nat (S i) | m) ->
-  exists d, d ∈ γ[cong_ad] (mk_cong r m Hm)
+  exists d, d ∈ γ[cong] (mk_cong r m Hm)
             /\ testbit_nat d i = negb (testbit_nat r i).
 Proof.
   move=> Hnd.
@@ -250,7 +250,7 @@ Qed.
     member disagreeing with [r]. *)
 Lemma cong_kb_free_bit_takes_both (r m : Z) (Hm : 0 <= m) (i : nat) :
   kb_testbit (kb_from_cong (mk_cong r m Hm)) i = QTop ->
-  bit_takes_both (γ[cong_ad] (mk_cong r m Hm)) i.
+  bit_takes_both (γ[cong] (mk_cong r m Hm)) i.
 Proof.
   rewrite /kb_testbit /kb_from_cong /= /cong_must0 /cong_must0_position_mask
           !testbitE testbit_nat_lnot.
@@ -272,7 +272,7 @@ Qed.
     everywhere, not only on the power-of-two fragment. *)
 Theorem cong_kb_best (r m : Z) (Hm : 0 <= m) :
   BestAbstraction (A := knownbits) (kb_from_cong (mk_cong r m Hm))
-    (γ[cong_ad] (mk_cong r m Hm)).
+    (γ[cong] (mk_cong r m Hm)).
 Proof.
   apply/is_alpha_iff_best_abstraction.
   apply: (kb_is_alpha_of_free_bits _ _ r); last exact: cong_kb_free_bit_takes_both.
@@ -286,7 +286,7 @@ Qed.
     what confines every bestness claim that goes through this map to the
     power-of-two fragment. *)
 Remark cong_kb_not_exact_odd (Hm : 0 <= 3) :
-  ~ (γ[knownbits] (kb_from_cong (mk_cong 0 3 Hm)) ⊆ γ[cong_ad] (mk_cong 0 3 Hm)).
+  ~ (γ[knownbits] (kb_from_cong (mk_cong 0 3 Hm)) ⊆ γ[cong] (mk_cong 0 3 Hm)).
 Proof.
   move=> H.
   have Hkt : kb_from_cong (mk_cong 0 3 Hm) = kb_top by vm_compute.
@@ -332,7 +332,7 @@ Proof.
 Qed.
 
 Theorem cong_of_kb_sound (kb : must0_must1) :
-  γ[knownbits] kb ⊆ γ[cong_ad] (cong_of_kb kb).
+  γ[knownbits] kb ⊆ γ[cong] (cong_of_kb kb).
 Proof. move=> v Hv. exact: cong_of_kb_divides. Qed.
 
 (** The second witness: [must1] with its lowest unknown bit set, which
@@ -359,7 +359,7 @@ Qed.
     [must1] and [must1 + low_mask u] has a modulus dividing [low_mask u]. *)
 Theorem cong_of_kb_best (kb : must0_must1) :
   kb_non_bottom kb ->
-  BestAbstraction (A := cong_ad) (cong_of_kb kb) (γ[knownbits] kb).
+  BestAbstraction (A := cong) (cong_of_kb kb) (γ[knownbits] kb).
 Proof.
   move=> Hnb. split; first exact: cong_of_kb_sound.
   move=> [[r' m'] Hm'] Hover.

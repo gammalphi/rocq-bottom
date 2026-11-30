@@ -46,7 +46,7 @@ Open Scope Z_scope.
 Section Cong_shift.
 
 (** Everything in γ, top included, in the divisibility vocabulary. *)
-Lemma cong_gamma_top (z : Z) : z ∈ γ[cong_ad] top_cong.
+Lemma cong_gamma_top (z : Z) : z ∈ γ[cong] top_cong.
 Proof. apply/cong_gammaE. exact: Z.divide_1_l. Qed.
 
 Lemma cong_shiftl_at_E (c2 : zcongruence) (k m1 : Z)
@@ -76,8 +76,8 @@ Qed.
 Lemma cong_shiftl_at_sound (c2 : zcongruence) (k m1 : Z)
       (Hk : 0 <= k <= shiftl_alloc_limit) (Hm1 : 0 <= m1 <= shiftl_alloc_limit)
       (x s : Z) :
-  x ∈ γ[cong_ad] c2 -> k <= s -> (m1 | s - k) ->
-  Z.shiftl x s ∈ γ[cong_ad] (cong_shiftl_at c2 k m1 Hk Hm1).
+  x ∈ γ[cong] c2 -> k <= s -> (m1 | s - k) ->
+  Z.shiftl x s ∈ γ[cong] (cong_shiftl_at c2 k m1 Hk Hm1).
 Proof.
   case: c2 => [[r2 m2] Hm2] Hx Hks Hdvd.
   move: Hx => /cong_gammaE Hxr. apply/cong_gammaE.
@@ -120,8 +120,8 @@ Qed.
     contributes nothing beyond [k <= s]. *)
 Lemma cong_shiftl_at_coarse_sound (c2 : zcongruence) (k : Z)
       (Hk : 0 <= k <= shiftl_alloc_limit) (x s : Z) :
-  x ∈ γ[cong_ad] c2 -> k <= s ->
-  Z.shiftl x s ∈ γ[cong_ad] (cong_shiftl_at_coarse c2 k Hk).
+  x ∈ γ[cong] c2 -> k <= s ->
+  Z.shiftl x s ∈ γ[cong] (cong_shiftl_at_coarse c2 k Hk).
 Proof.
   case: c2 => [[r2 m2] Hm2] Hx Hks.
   move: Hx => /cong_gammaE Hxr. apply/cong_gammaE.
@@ -146,8 +146,8 @@ Qed.
     non-negative shift multiplies by a power of two, which cannot lose a
     divisor. No count fact beyond [0 <= s]. *)
 Lemma cong_shiftl_gcd_sound (c2 : zcongruence) (x s : Z) :
-  x ∈ γ[cong_ad] c2 -> 0 <= s ->
-  Z.shiftl x s ∈ γ[cong_ad] (cong_shiftl_gcd c2).
+  x ∈ γ[cong] c2 -> 0 <= s ->
+  Z.shiftl x s ∈ γ[cong] (cong_shiftl_gcd c2).
 Proof.
   case: c2 => [[r2 m2] Hm2] /cong_gammaE Hx Hs. apply/cong_gammaE => /=.
   rewrite Z.sub_0_r Z.shiftl_mul_pow2 //. apply: Z.divide_mul_l.
@@ -176,7 +176,7 @@ Qed.
     and [2^k] dividing [r2] is not needed. *)
 Lemma cong_shiftr_at_sound_point (c2 : zcongruence) (k : Z)
       (Hk : 0 <= k <= shiftl_alloc_limit) (x : Z) :
-  x ∈ γ[cong_ad] c2 -> Z.shiftr x k ∈ γ[cong_ad] (cong_shiftr_at c2 k Hk).
+  x ∈ γ[cong] c2 -> Z.shiftr x k ∈ γ[cong] (cong_shiftr_at c2 k Hk).
 Proof.
   case: c2 => [[r2 m2] Hm2] Hx.
   move: Hx => /cong_gammaE Hxr.
@@ -198,8 +198,8 @@ Qed.
     the largest count. *)
 Lemma cong_shiftr_at_sound_zero (c2 : zcongruence) (h : Z)
       (Hh : 0 <= h <= shiftl_alloc_limit) (x s : Z) :
-  0 ∈ γ[cong_ad] c2 -> x ∈ γ[cong_ad] c2 -> 0 <= s <= h ->
-  Z.shiftr x s ∈ γ[cong_ad] (cong_shiftr_at c2 h Hh).
+  0 ∈ γ[cong] c2 -> x ∈ γ[cong] c2 -> 0 <= s <= h ->
+  Z.shiftr x s ∈ γ[cong] (cong_shiftr_at c2 h Hh).
 Proof.
   case: c2 => [[r2 m2] Hm2] H0 Hx Hsh.
   move: H0 => /cong_gammaE H0. move: Hx => /cong_gammaE Hxr.
@@ -281,7 +281,7 @@ Section Raw_sound.
 Lemma shiftl_cong_sound (a2 a1 : rawzic) (x s : Z) :
   MaximallyReduced (A:=rawzic) a1 ->
   x ∈ γ[rawzic] a2 -> s ∈ γ[rawzic] a1 ->
-  Z.shiftl x s ∈ γ[cong_ad] (shiftl_cong a2 a1).
+  Z.shiftl x s ∈ γ[cong] (shiftl_cong a2 a1).
 Proof.
   move=> Hmr Hx Hs. rewrite /shiftl_cong.
   case Ek: (count_min_witness a1) => [k|]; last exact: cong_gamma_top.
@@ -299,7 +299,7 @@ Qed.
 
 Lemma shiftr_cong_sound (a2 a1 : rawzic) (x s : Z) :
   x ∈ γ[rawzic] a2 -> s ∈ γ[rawzic] a1 ->
-  Z.shiftr x s ∈ γ[cong_ad] (shiftr_cong a2 a1).
+  Z.shiftr x s ∈ γ[cong] (shiftr_cong a2 a1).
 Proof.
   move=> Hx Hs. rewrite /shiftr_cong.
   case Ek: (count_min_witness a1) => [k|]; last exact: cong_gamma_top.
@@ -363,7 +363,7 @@ Section Cong_alpha.
     Starting the search needs a count other than [k], which exists as soon
     as the modulus is nonzero — the goal is decidable, so ¬¬ produces it. *)
 Lemma cong_alpha_pow2_ones (c1 : zcongruence) (S1 : ℘ Z) (k d : Z) :
-  IsAlpha (A:=cong_ad) c1 S1 -> k ∈ S1 -> (forall s, s ∈ S1 -> k <= s) ->
+  IsAlpha (A:=cong) c1 S1 -> k ∈ S1 -> (forall s, s ∈ S1 -> k <= s) ->
   (forall s, s ∈ S1 -> (d | 2 ^ (s - k) - 1)) ->
   (d | 2 ^ (snd (` c1)) - 1).
 Proof.
@@ -376,7 +376,7 @@ Proof.
     have Hall : forall s, s ∈ S1 -> s = k.
     { move=> s Hs. case: (Z.eq_dec s k) => // Hne.
       exfalso. by apply: Hno; exists s. }
-    have Hsub : S1 ⊆ γ[cong_ad] (ZCongruence.singleton k).
+    have Hsub : S1 ⊆ γ[cong] (ZCongruence.singleton k).
     { move=> s Hs. apply/cong_gammaE.
       rewrite (Hall s Hs) Z.sub_diag. exact: Z.divide_0_r. }
     have := proj1 (Ha (ZCongruence.singleton k)) Hsub.
@@ -401,9 +401,9 @@ Qed.
 Lemma cong_shiftl_at_alpha_complete (c2 c1 : zcongruence) (S2 S1 : ℘ Z) (k : Z)
       (Hk : 0 <= k <= shiftl_alloc_limit)
       (Hm1 : 0 <= snd (` c1) <= shiftl_alloc_limit) :
-  IsAlpha (A:=cong_ad) c2 S2 -> IsAlpha (A:=cong_ad) c1 S1 ->
+  IsAlpha (A:=cong) c2 S2 -> IsAlpha (A:=cong) c1 S1 ->
   k ∈ S1 -> (forall s, s ∈ S1 -> k <= s) ->
-  IsAlpha (A:=cong_ad) (cong_shiftl_at c2 k (snd (` c1)) Hk Hm1)
+  IsAlpha (A:=cong) (cong_shiftl_at c2 k (snd (` c1)) Hk Hm1)
     (collecting_binary_forward Z.shiftl S2 S1).
 Proof.
   move=> Ha2 Ha1 Hk1 Hlow.
@@ -536,7 +536,7 @@ Lemma shiftl_cong_alpha_complete (a2 a1 : rawzic) (S2 S1 : ℘ Z) (k : Z) :
   count_min_witness a1 = Some k -> k ∈ S1 ->
   0 <= k <= shiftl_alloc_limit ->
   snd (` (snd a1)) <= shiftl_alloc_limit ->
-  IsAlpha (A:=cong_ad) (shiftl_cong a2 a1)
+  IsAlpha (A:=cong) (shiftl_cong a2 a1)
     (collecting_binary_forward Z.shiftl S2 S1).
 Proof.
   move=> Ha2 Ha1 Hw Hk1 Hk Hm1.
@@ -760,7 +760,7 @@ Lemma shiftr_no_alpha_complete :
   ~ (exists f : rawzic -> rawzic -> zcongruence,
        forall (a2 a1 : rawzic) (S2 S1 : ℘ Z),
          IsAlpha (A:=rawzic) a2 S2 -> IsAlpha (A:=rawzic) a1 S1 ->
-         IsAlpha (A:=cong_ad) (f a2 a1)
+         IsAlpha (A:=cong) (f a2 a1)
            (collecting_binary_forward Z.shiftr S2 S1)).
 Proof.
   move=> [f Hf].
@@ -768,7 +768,7 @@ Proof.
   have Ha' := Hf shr_box shr_count shr_S' shr_S1 shr_S'_is_alpha shr_count_is_alpha.
   (* the first image is [{0,2}], so the answer is at most the class [2ℤ] *)
   have Hsub : collecting_binary_forward Z.shiftr shr_S shr_S1
-              ⊆ γ[cong_ad] (mk_cong 0 2 shr_le_0_2).
+              ⊆ γ[cong] (mk_cong 0 2 shr_le_0_2).
   { move=> z [x [s [/propset_elem_of_iff Hx [/propset_elem_of_iff -> <-]]]].
     apply/cong_gammaE.
     by case: Hx => [->|[->|->]]; [exists 0 | exists 0 | exists 1]. }
@@ -778,10 +778,10 @@ Proof.
   have H1 : 1 ∈ collecting_binary_forward Z.shiftr shr_S' shr_S1.
   { exists 6, 2. split; first by apply/propset_elem_of_iff; right; left.
     by split; [apply/propset_elem_of_iff |]. }
-  have Hg : γ[cong_ad] (f shr_box shr_count)
-            ⊆ γ[cong_ad] (mk_cong 0 2 shr_le_0_2) := Hγ _.
+  have Hg : γ[cong] (f shr_box shr_count)
+            ⊆ γ[cong] (mk_cong 0 2 shr_le_0_2) := Hγ _.
   have Hmem := is_alpha_overapproximates _ _ Ha' 1 H1.
-  have Hinst : SoundOrder cong_ad by apply _.
+  have Hinst : SoundOrder cong by apply _.
   have := Hg Hinst 1 Hmem. move=> /cong_gammaE [c Hc]. lia.
 Qed.
 

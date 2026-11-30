@@ -539,7 +539,7 @@ Qed.
 Lemma maximally_reduced_dp_operand (l h : Z) (c : zcongruence) :
   MaximallyReduced (A:=rawzic) ((WithTop.NotTop l, WithTop.NotTop h), c) ->
   non_bottom (WithTop.NotTop l, WithTop.NotTop h)
-  /\ l ∈ γ[cong_ad] c /\ h ∈ γ[cong_ad] c.
+  /\ l ∈ γ[cong] c /\ h ∈ γ[cong] c.
 Proof.
   move=> Hmr.
   have [Hli Hlc] : l ∈ γ[rawzic] ((WithTop.NotTop l, WithTop.NotTop h), c)
@@ -801,9 +801,9 @@ Corollary zic_lor_split_raw_cong_best_pow2
   pow2_fragment c2 -> pow2_fragment c1 -> pow2_fragment c' ->
   collecting_binary_forward Z.lor
     (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), c2))
-    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong_ad] c' ->
+    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong] c' ->
   snd (zic_lor_split_raw ((WithTop.NotTop l2, WithTop.NotTop h2), c2)
-                        ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊑[cong_ad] c'.
+                        ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊑[cong] c'.
 Proof.
   move=> H2 H1 Hf2 Hf1 Hf'.
   have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
@@ -820,9 +820,9 @@ Corollary zic_land_split_raw_cong_best_pow2
   pow2_fragment c2 -> pow2_fragment c1 -> pow2_fragment c' ->
   collecting_binary_forward Z.land
     (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), c2))
-    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong_ad] c' ->
+    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong] c' ->
   snd (zic_land_split_raw ((WithTop.NotTop l2, WithTop.NotTop h2), c2)
-                        ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊑[cong_ad] c'.
+                        ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊑[cong] c'.
 Proof.
   move=> H2 H1 Hf2 Hf1 Hf'.
   have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.
@@ -839,9 +839,9 @@ Corollary zic_lxor_split_raw_cong_best_pow2
   pow2_fragment c2 -> pow2_fragment c1 -> pow2_fragment c' ->
   collecting_binary_forward Z.lxor
     (γ[rawzic] ((WithTop.NotTop l2, WithTop.NotTop h2), c2))
-    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong_ad] c' ->
+    (γ[rawzic] ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊆ γ[cong] c' ->
   snd (zic_lxor_split_raw ((WithTop.NotTop l2, WithTop.NotTop h2), c2)
-                        ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊑[cong_ad] c'.
+                        ((WithTop.NotTop l1, WithTop.NotTop h1), c1)) ⊑[cong] c'.
 Proof.
   move=> H2 H1 Hf2 Hf1 Hf'.
   have [Hnb2 [Hl2 Hh2]] := maximally_reduced_dp_operand _ _ _ H2.

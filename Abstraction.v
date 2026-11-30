@@ -2246,7 +2246,7 @@ End AbstractBijection.
     monotonicity hypotheses of [Section AbstractBijection] come for free
     from [bijection_gamma_pre] — which needs neither of them.  An instance
     on such a domain therefore owes only soundness and the inverse
-    equations.  [cong_ad], [nbitv] and [nbkb] are all such domains.
+    equations.  [cong], [nbitv] and [nbkb] are all such domains.
 
     Raw [itv] is not: two distinct γ-empty intervals are ⊑-incomparable,
     so there the order has to be checked on the representation, which is
