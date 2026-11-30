@@ -309,6 +309,23 @@ Lemma kb_gamma_bits (kb : must0_must1) :
   γ[knownbits] kb = bits (fun i => γ[qv] (kb_testbit kb i)).
 Proof. by []. Qed.
 
+(** [testbit_choice] inside a known-bits γ: a member of [γ kb] whose bits
+    also satisfy a decidable per-bit constraint on the bits of [ms], given a
+    bit that does at every position. *)
+Lemma kb_choice (kb : must0_must1) (ms : list Z) (p : list bool -> bool -> bool) :
+  (forall i, exists b, b ∈ γ[qv] (kb_testbit kb i) /\
+                       p (List.map (fun m => testbit m i) ms) b) ->
+  exists y, y ∈ γ[knownbits] kb /\
+            forall i, p (List.map (fun m => testbit m i) ms) (testbit y i).
+Proof.
+  move=> H.
+  have [i|y Hy] := testbit_choice (cons kb.(must0) (cons kb.(must1) ms))
+    (fun l b => qv_gammab (qv_of_bits (List.nth 0 l false) (List.nth 1 l false)) b &&
+                p (List.tl (List.tl l)) b).
+  { have [b [Hb Hp]] := H i. exists b. by apply/andP; split; first apply/qv_gammaP. }
+  exists y. split=> i; by case/andP: (Hy i) => // /qv_gammaP.
+Qed.
+
 
 (** kb_testbit is used to define gamma, but is also a sound transfer
 function abstracting testbit. *)

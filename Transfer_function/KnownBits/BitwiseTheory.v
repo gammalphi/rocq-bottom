@@ -47,9 +47,7 @@ Class KbPointwise (kbop : must0_must1 -> must0_must1 -> must0_must1)
 Proof. move=> ? ? ->. reflexivity. Qed.
 
 (** Bit-by-bit choices of operand bits assemble into operand integers: two
-    uses of [testbit_choice], one per operand. What it needs from known bits
-    is that [kb_testbit] is a decidable family of bit sets computed from two
-    integers. *)
+    uses of [kb_choice], one per operand. *)
 Lemma kb_bits_choice bop (kb2 kb1 : must0_must1) v :
   (forall i, testbit v i ∈ collecting_binary_forward bop
                (γ[qv] (kb_testbit kb2 i)) (γ[qv] (kb_testbit kb1 i))) ->
@@ -57,34 +55,23 @@ Lemma kb_bits_choice bop (kb2 kb1 : must0_must1) v :
                 forall i, testbit v i = bop (testbit v2 i) (testbit v1 i).
 Proof.
   move=> Hv.
-  pose ms := cons kb2.(must0) (cons kb2.(must1)
-               (cons kb1.(must0) (cons kb1.(must1) (cons v nil)))).
-  pose bits_at i := List.map (fun m => testbit m i).
-  (* Operand bits the masks admit, with image the bit of [v]. *)
+  (* A right operand bit the masks admit, with image the bit of [v]. *)
   pose ok l b2 b1 :=
-    qv_gammab (qv_of_bits (List.nth 0 l false) (List.nth 1 l false)) b2 &&
-    (qv_gammab (qv_of_bits (List.nth 2 l false) (List.nth 3 l false)) b1 &&
-     bool_eq (bop b2 b1) (List.nth 4 l false)).
+    qv_gammab (qv_of_bits (List.nth 0 l false) (List.nth 1 l false)) b1 &&
+    bool_eq (bop b2 b1) (List.nth 2 l false).
   have OK i b2 b1 :
-    reflect (b2 ∈ γ[qv] (kb_testbit kb2 i) /\
-             b1 ∈ γ[qv] (kb_testbit kb1 i) /\ bop b2 b1 = testbit v i)
-            (ok (bits_at i ms) b2 b1)
-    by exact: (andPP (qv_gammaP _ _) (andPP (qv_gammaP _ _) (bool_eqP _ _))).
-  have [v2 H2] :
-    exists w, forall i, bool_exists (ok (bits_at i ms) (testbit w i)).
-  { apply: (testbit_choice ms (fun l b2 => bool_exists (ok l b2))) => i.
-    have := Hv i. unfold_set => -[b2 [b1 [Hb2 [Hb1 E]]]]. exists b2.
-    have Hok : ok (bits_at i ms) b2 b1 by apply/OK; repeat split.
-    apply/orP. by case: b1 Hok {Hb1 E} => Hok; [right | left]. }
-  have [v1 H1] :
-    exists w, forall i, ok (bits_at i ms) (testbit v2 i) (testbit w i).
-  { apply: (testbit_choice (cons v2 ms)
-              (fun l => ok (List.tl l) (List.hd false l))).
-    move=> i. by case/orP: (H2 i) => H; eexists; exact: H. }
-  exists v2, v1; split; [|split].
-  - unfold_set => i. by case/OK: (H1 i).
-  - unfold_set => i. by case/OK: (H1 i) => _ [].
-  - move=> i. by case/OK: (H1 i) => _ [_ ->].
+    reflect (b1 ∈ γ[qv] (kb_testbit kb1 i) /\ bop b2 b1 = testbit v i)
+            (ok (List.map (fun m => testbit m i) (cons kb1.(must0) (cons kb1.(must1) (cons v nil)))) b2 b1)
+    by exact: (andPP (qv_gammaP _ _) (bool_eqP _ _)).
+  have [i|v2 [Hv2 H2]] := kb_choice kb2 (cons kb1.(must0) (cons kb1.(must1) (cons v nil)))
+                            (fun l b2 => bool_exists (ok l b2)).
+  { have := Hv i. unfold_set => -[b2 [b1 [Hb2 [Hb1 E]]]]. exists b2.
+    split=> //. apply/orP. have Hok := introT (OK i b2 b1) (conj Hb1 E).
+    by case: b1 Hok {Hb1 E} => Hok; [right | left]. }
+  have [i|v1 [Hv1 H1]] := kb_choice kb1 (cons v2 (cons v nil))
+                            (fun l b1 => bool_eq (bop (List.hd false l) b1) (List.nth 1 l false)).
+  { case/orP: (H2 i) => /OK [Hb1 E]; eexists; split; try exact: Hb1; exact/bool_eqP. }
+  exists v2, v1. do 2 split => //. move=> i. symmetry. exact: (elimT (bool_eqP _ _) (H1 i)).
 Qed.
 
 (** The one set identity: a bitwise operation on known-bits sets acts on
