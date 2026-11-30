@@ -3,7 +3,8 @@
    interval × congruence product: the executable core, on the raw pair.
    Packaging is [BackwardInterface.v], the glue
    [ZIntervalCongruenceTransferAPI.v]; the proofs are [AddBackwardTheory.v],
-   [MulBackwardTheory.v], [RemBackwardTheory.v], [LandBackwardTheory.v], [LeBackwardTheory.v] and
+   [MulBackwardTheory.v], [RemBackwardTheory.v], [BitopBackwardTheory.v], [LandBackwardTheory.v],
+   [LeBackwardTheory.v] and
    [EqbBackwardTheory.v].
 
    Each one refines an operand by a solve set. For [Z.leb] / [Z.ltb] it is the
@@ -21,6 +22,7 @@ Require Import
   ZCongruence ZIntervalCongruence KnownBits ZCongruenceKnownBits
   Transfer_function.Quadrivalent.QuadrivalentOps
   Transfer_function.KnownBits.KnownBitsOps
+  Transfer_function.ZInterval.BackwardInterface
   Transfer_function.ZInterval.ZIntervalBackwardOps
   Transfer_function.ZInterval.BackwardMulOps
   Transfer_function.ZInterval.BackwardRemOps
@@ -138,16 +140,39 @@ Definition impl_backward_zic_rem (a2 a1 a0 : non_empty) : zic_binary_result :=
   | None => impl_backward_zic_of_itv impl_backward_interval_rem a2 a1 a0
   end.
 
+(** * Bitwise operations.
+
+    The operands of a commutative bitwise operation solved as known bits
+    ([zic_kb]: the class's met with the interval's common prefix), by [bl]
+    for the left one and [bl] swapped for the right, and read back as the
+    class of the low known run ([cong_of_kb], best). A contradictory bit is
+    the empty relation; one side is tested, the two being empty together. *)
+Definition kb_classes (bl : must0_must1 -> must0_must1 -> must0_must1 -> must0_must1)
+  (a2 a1 a0 : non_empty) : WithBottom.with_bottom (zcongruence * zcongruence) :=
+  let k2 := BitopSplitOps.zic_kb (`a2) in
+  let k1 := BitopSplitOps.zic_kb (`a1) in
+  let k0 := BitopSplitOps.zic_kb (`a0) in
+  let x2 := bl k2 k1 k0 in
+  if kb_non_bottomb x2 then WithBottom.NotBot (cong_of_kb x2, cong_of_kb (bl k1 k2 k0))
+  else WithBottom.Bot.
+
+(** One round: the result narrowed by the forward image [fwd], then the
+    interval step [itv], then the class step [cls] on what it left. *)
+Definition bitop_round (fwd : non_empty -> non_empty -> ZIntervalCongruence.t)
+  (itv : nb_interval -> nb_interval -> nb_interval -> itv_binary_result)
+  (cls : non_empty -> non_empty -> non_empty -> WithBottom.with_bottom (zcongruence * zcongruence))
+  : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+  Backward.narrow_result (narrow_zic fwd)
+    (Backward.seq (impl_backward_zic_of_itv itv) (impl_backward_zic_of_cong cls)).
+
 (** * [Z.land].
 
     The interval step, met with a class per operand. A class is per bit only
-    in its 2-power part, so the operands are solved as known bits, the class's
-    met with the interval's common prefix ([zic_kb]: [x & y ∈ [2, 3]] knows
-    bit 1), by [kb_backward_land_left] (exact there), and read back as the
-    class of the low known run ([cong_of_kb], best). The meet happens on known bits, before
-    the projection: [x & 6 = 2] leaves [x mod 8 ∈ {2, 3}], no class, but with
-    [x] odd it is [3]. A contradictory bit is the empty relation; one side is
-    tested, the two being empty together.
+    in its 2-power part, so the operands are solved as known bits
+    ([kb_classes]: [x & y ∈ [2, 3]] knows bit 1), by [kb_backward_land_left]
+    (exact there). The meet happens on known bits, before the projection:
+    [x & 6 = 2] leaves [x mod 8 ∈ {2, 3}], no class, but with [x] odd it is
+    [3].
 
     Against a point mask [m = 2^k − 1], [x & m] is [x mod 2^k], so
     [x ∈ (γ a0 ∩ [0, m]) + 2^kℤ], as for [Z.rem]. This reads what known bits
@@ -176,28 +201,21 @@ Definition land_class (a1 a0 : non_empty) (c : zcongruence) : WithBottom.with_bo
   end.
 
 Definition land_classes (a2 a1 a0 : non_empty) : WithBottom.with_bottom (zcongruence * zcongruence) :=
-  let k2 := BitopSplitOps.zic_kb (`a2) in
-  let k1 := BitopSplitOps.zic_kb (`a1) in
-  let k0 := BitopSplitOps.zic_kb (`a0) in
-  let x2 := kb_backward_land_left k2 k1 k0 in
-  if kb_non_bottomb x2 then
-    match land_class a1 a0 (cong_of_kb x2),
-          land_class a2 a0 (cong_of_kb (kb_backward_land_left k1 k2 k0)) with
-    | WithBottom.NotBot c2, WithBottom.NotBot c1 => WithBottom.NotBot (c2, c1)
-    | _, _ => WithBottom.Bot
-    end
-  else WithBottom.Bot.
+  match kb_classes kb_backward_land_left a2 a1 a0 with
+  | WithBottom.Bot => WithBottom.Bot
+  | WithBottom.NotBot (c2, c1) =>
+      match land_class a1 a0 c2, land_class a2 a0 c1 with
+      | WithBottom.NotBot c2', WithBottom.NotBot c1' => WithBottom.NotBot (c2', c1')
+      | _, _ => WithBottom.Bot
+      end
+  end.
 
 (** The forward image the result is narrowed by. *)
 Definition land_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
   BitopSplitOps.zic_land_split_raw (`a2) (`a1).
 
-(** One round: the result narrowed by the forward image, then the interval
-    step, then the class step on what it left. *)
 Definition land_round : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-  Backward.narrow_result (narrow_zic land_forward)
-    (Backward.seq (impl_backward_zic_of_itv impl_backward_interval_iand)
-       (impl_backward_zic_of_cong land_classes)).
+  bitop_round land_forward impl_backward_interval_iand land_classes.
 
 (** Rounds are rerun until one learns nothing, at most [land_rounds] more
     times. They need not stop ([Backward.iterate]), and more often without the
