@@ -164,6 +164,15 @@ Section Pairing.
   Context `{A2 : abstract_domain C2} `{A1 : abstract_domain C1}
           `{A0 : abstraction C0}.
 
+  (** [binary_spec] at one point, for the two sets it answers for. *)
+  Definition binary_spec_at
+    (rel2 : A2 -> ℘ C2 -> Prop) (rel1 : A1 -> ℘ C1 -> Prop)
+    (r : binary_result A2 A1) a2 a1 (S2 : ℘ C2) (S1 : ℘ C1) : Prop :=
+    match r with
+    | WithBottom.Bot => S2 ⊆⊇ ∅ /\ S1 ⊆⊇ ∅
+    | WithBottom.NotBot (o2, o1) => operand_spec rel2 o2 a2 S2 /\ operand_spec rel1 o1 a1 S1
+    end.
+
   (** The pairing at one point: the two answers, given for two sets that are
       empty together. *)
   Lemma pair_spec_at
@@ -171,12 +180,9 @@ Section Pairing.
     (r2 : unary_result A2) (r1 : unary_result A1) a2 a1 (S2 : ℘ C2) (S1 : ℘ C1) :
     (S2 ⊆⊇ ∅ <-> S1 ⊆⊇ ∅) ->
     result_spec rel2 r2 a2 S2 -> result_spec rel1 r1 a1 S1 ->
-    match Backward.pair r2 r1 with
-    | WithBottom.Bot => S2 ⊆⊇ ∅ /\ S1 ⊆⊇ ∅
-    | WithBottom.NotBot (o2, o1) => operand_spec rel2 o2 a2 S2 /\ operand_spec rel1 o1 a1 S1
-    end.
+    binary_spec_at rel2 rel1 (Backward.pair r2 r1) a2 a1 S2 S1.
   Proof.
-    move=> Hempty. rewrite /Backward.pair.
+    move=> Hempty. rewrite /binary_spec_at /Backward.pair.
     case: r2 => [|o2]; case: r1 => [|o1] /= HL HR.
     (* Both sides detected the contradiction, or one did: either report is
        reliable, and [Hempty] carries it to the other operand. *)

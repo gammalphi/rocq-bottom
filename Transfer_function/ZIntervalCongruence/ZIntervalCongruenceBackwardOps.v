@@ -1,14 +1,14 @@
 (* ZIntervalCongruenceBackwardOps.v - Backward (refinement) transfer
-   functions for [Z.leb], [Z.ltb] and [Z.eqb] on the interval × congruence
-   product: the executable core, on the raw pair. Packaging is
-   [BackwardInterface.v], the glue [ZIntervalCongruenceTransferAPI.v]; the
-   proofs are [LeBackwardTheory.v] and [EqbBackwardTheory.v].
+   functions for [Z.add], [Z.sub], [Z.leb], [Z.ltb] and [Z.eqb] on the
+   interval × congruence product: the executable core, on the raw pair.
+   Packaging is [BackwardInterface.v], the glue
+   [ZIntervalCongruenceTransferAPI.v]; the proofs are [AddBackwardTheory.v],
+   [LeBackwardTheory.v] and [EqbBackwardTheory.v].
 
    Each one refines an operand by a solve set. For [Z.leb] / [Z.ltb] it is the
    interval step's answer paired with [top_cong]: the constraint bounds the
-   operand and says nothing about its class. [Z.eqb] at [QTrue] is the
-   exception: its solve set is the other operand's whole pair, so the meet
-   intersects the classes too. *)
+   operand and says nothing about its class. [Z.add], [Z.sub] and [Z.eqb] at
+   [QTrue] solve on whole pairs, so the meet intersects the classes too. *)
 
 From Stdlib Require Import ZArith Bool Lia.
 From Stdlib Require Import ssreflect.
@@ -19,11 +19,27 @@ Require Import
   ZCongruence ZIntervalCongruence
   Transfer_function.Quadrivalent.QuadrivalentOps
   Transfer_function.ZInterval.ZIntervalBackwardOps
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.BackwardInterface.
 Require ZIntervalCongruenceAPI.
 Import ZIntervalCongruence.Fields.
 
 Open Scope Z_scope.
+
+(** * [Z.add] / [Z.sub].
+
+    Both are invertible in each argument, so an operand is met with the
+    forward image of the inverse: [c2 + c1 = c0] refines [a2] by [a0 - a1].
+    The forward step is best but not γ-exact, and α does not commute with
+    [∩]: exact against a point, not best in general. *)
+Definition solve_zic_add_left (a2 a1 a0 : non_empty) : ZIntervalCongruence.t :=
+  sub_raw (`a0) (`a1).
+Definition solve_zic_add_right (a2 a1 a0 : non_empty) : ZIntervalCongruence.t :=
+  sub_raw (`a0) (`a2).
+Definition solve_zic_sub_left (a2 a1 a0 : non_empty) : ZIntervalCongruence.t :=
+  add_raw (`a0) (`a1).
+Definition solve_zic_sub_right (a2 a1 a0 : non_empty) : ZIntervalCongruence.t :=
+  sub_raw (`a2) (`a0).
 
 (** * [Z.leb] / [Z.ltb]. *)
 Definition solve_zic_leb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)

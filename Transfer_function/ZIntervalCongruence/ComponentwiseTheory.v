@@ -425,3 +425,120 @@ Proof.
 Qed.
 
 End AddNotExact.
+
+(** * Exact against a point.
+
+    [add_reduced_not_gamma_exact] needs two operands of two points each.
+    Against a point [{k}] both components are translates by [k], each exact,
+    and the two witnesses they give agree by cancellation. *)
+
+Section AgainstPoint.
+  Variables (f : Z -> Z -> Z)
+    (fi : ZInterval.interval -> ZInterval.interval -> ZInterval.interval)
+    (fc : zcongruence -> zcongruence -> zcongruence)
+    (op : rawzic -> rawzic -> rawzic).
+  Hypothesis Hop : forall i2 c2 i1 c1, op (i2, c2) (i1, c1) = (fi i2 i1, fc c2 c1).
+  Hypothesis Hi : forall i2 i1, ZInterval.non_bottom i2 -> ZInterval.non_bottom i1 ->
+    γ[itv] (fi i2 i1) ⊆ collecting_binary_forward f (γ[itv] i2) (γ[itv] i1).
+  Hypothesis Hc : forall c2 c1,
+    γ[cong] (fc c2 c1) ⊆ collecting_binary_forward f (γ[cong] c2) (γ[cong] c1).
+  Hypothesis Hsound : forall a2 a1 : nbzic,
+    collecting_binary_forward f (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))
+    ⊆ γ[rawzic] (op (nb_car a2) (nb_car a1)).
+
+  Local Lemma componentwise_witnesses (a2 a1 : nbzic) (z : Z) :
+    z ∈ γ[rawzic] (op (nb_car a2) (nb_car a1)) ->
+    (exists x2 x1, x2 ∈ γ[itv] (fst (nb_car a2)) /\ x1 ∈ γ[itv] (fst (nb_car a1))
+                   /\ f x2 x1 = z) /\
+    (exists y2 y1, y2 ∈ γ[cong] (snd (nb_car a2)) /\ y1 ∈ γ[cong] (snd (nb_car a1))
+                   /\ f y2 y1 = z).
+  Proof using Hop Hi Hc.
+    move: (nb_itv_non_bottom a2) (nb_itv_non_bottom a1).
+    case: (nb_car a2) => i2 c2; case: (nb_car a1) => i1 c1; cbn [fst snd] => H2 H1.
+    rewrite Hop => /rawzic_gammaE [Hzi Hzc].
+    split; [exact: (Hi _ _ H2 H1 z Hzi) | exact: (Hc _ _ z Hzc)].
+  Qed.
+
+  Lemma componentwise_point_right_exact (a2 a1 : nbzic) (k : Z) :
+    γ[rawzic] (nb_car a1) ⊆ {[ z | z = k ]} ->
+    (forall x y, f x k = f y k -> x = y) ->
+    ExactlyRepresents (A:=rawzic) (op (nb_car a2) (nb_car a1))
+      (collecting_binary_forward f (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))).
+  Proof using Hop Hi Hc Hsound.
+    move=> Hk Hinj. split; last exact: Hsound.
+    move=> z /componentwise_witnesses [[x2 [x1 [Hx2 [Hx1 Ex]]]] [y2 [y1 [Hy2 [Hy1 Ey]]]]].
+    have [Hpi Hpc] := nbzic_point_parts a1 k Hk.
+    move: Ex Ey. rewrite (Hpi _ Hx1) (Hpc _ Hy1) => Ex Ey.
+    have Exy : x2 = y2 by apply: Hinj; rewrite Ex Ey.
+    exists x2, k. split; first by apply/rawzic_gammaE; split; last rewrite Exy.
+    split=> //. have [w Hw] := nb_nonempty a1. have Ew : w = k := Hk w Hw. by rewrite -Ew.
+  Qed.
+
+  Lemma componentwise_point_left_exact (a2 a1 : nbzic) (k : Z) :
+    γ[rawzic] (nb_car a2) ⊆ {[ z | z = k ]} ->
+    (forall x y, f k x = f k y -> x = y) ->
+    ExactlyRepresents (A:=rawzic) (op (nb_car a2) (nb_car a1))
+      (collecting_binary_forward f (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))).
+  Proof using Hop Hi Hc Hsound.
+    move=> Hk Hinj. split; last exact: Hsound.
+    move=> z /componentwise_witnesses [[x2 [x1 [Hx2 [Hx1 Ex]]]] [y2 [y1 [Hy2 [Hy1 Ey]]]]].
+    have [Hpi Hpc] := nbzic_point_parts a2 k Hk.
+    move: Ex Ey. rewrite (Hpi _ Hx2) (Hpc _ Hy2) => Ex Ey.
+    have Exy : x1 = y1 by apply: Hinj; rewrite Ex Ey.
+    exists k, x1. split.
+    { have [w Hw] := nb_nonempty a2. have Ew : w = k := Hk w Hw. by rewrite -Ew. }
+    split=> //. by apply/rawzic_gammaE; split; last rewrite Exy.
+  Qed.
+End AgainstPoint.
+
+(** Bestness, read as soundness on the raw carrier. *)
+Lemma forward_reduced_sound (f : Z -> Z -> Z) (op : nbzic -> nbzic -> nbzic)
+  (Hbest : binary_best nbzic nbzic nbzic op (collecting_binary_forward f))
+  (a2 a1 : nbzic) :
+  collecting_binary_forward f (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))
+  ⊆ γ[rawzic] (nb_car (op a2 a1)).
+Proof. rewrite -!nb_gamma_car. by case: (Hbest a2 a1). Qed.
+
+Section AddSubPoint.
+  Variables (a2 a1 : nbzic) (k : Z).
+
+  Lemma add_raw_point_right_exact : γ[rawzic] (nb_car a1) ⊆ {[ z | z = k ]} ->
+    ExactlyRepresents (A:=rawzic) (add_raw (nb_car a2) (nb_car a1))
+      (collecting_binary_forward Z.add (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))).
+  Proof.
+    move=> Hk. apply: (componentwise_point_right_exact Z.add interval_add cong_add add_raw
+      (fun _ _ _ _ => eq_refl) (fun i2 i1 H2 H1 => proj1 (interval_add_exact i2 i1 H2 H1))
+      (fun c2 c1 => proj1 (cong_add_exact c2 c1))
+      (forward_reduced_sound Z.add add_reduced add_reduced_best) a2 a1 k Hk). lia.
+  Qed.
+
+  Lemma add_raw_point_left_exact : γ[rawzic] (nb_car a2) ⊆ {[ z | z = k ]} ->
+    ExactlyRepresents (A:=rawzic) (add_raw (nb_car a2) (nb_car a1))
+      (collecting_binary_forward Z.add (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))).
+  Proof.
+    move=> Hk. apply: (componentwise_point_left_exact Z.add interval_add cong_add add_raw
+      (fun _ _ _ _ => eq_refl) (fun i2 i1 H2 H1 => proj1 (interval_add_exact i2 i1 H2 H1))
+      (fun c2 c1 => proj1 (cong_add_exact c2 c1))
+      (forward_reduced_sound Z.add add_reduced add_reduced_best) a2 a1 k Hk). lia.
+  Qed.
+
+  Lemma sub_raw_point_right_exact : γ[rawzic] (nb_car a1) ⊆ {[ z | z = k ]} ->
+    ExactlyRepresents (A:=rawzic) (sub_raw (nb_car a2) (nb_car a1))
+      (collecting_binary_forward Z.sub (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))).
+  Proof.
+    move=> Hk. apply: (componentwise_point_right_exact Z.sub interval_sub cong_sub sub_raw
+      (fun _ _ _ _ => eq_refl) (fun i2 i1 H2 H1 => proj1 (interval_sub_exact i2 i1 H2 H1))
+      (fun c2 c1 => proj1 (cong_sub_exact c2 c1))
+      (forward_reduced_sound Z.sub sub_reduced sub_reduced_best) a2 a1 k Hk). lia.
+  Qed.
+
+  Lemma sub_raw_point_left_exact : γ[rawzic] (nb_car a2) ⊆ {[ z | z = k ]} ->
+    ExactlyRepresents (A:=rawzic) (sub_raw (nb_car a2) (nb_car a1))
+      (collecting_binary_forward Z.sub (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))).
+  Proof.
+    move=> Hk. apply: (componentwise_point_left_exact Z.sub interval_sub cong_sub sub_raw
+      (fun _ _ _ _ => eq_refl) (fun i2 i1 H2 H1 => proj1 (interval_sub_exact i2 i1 H2 H1))
+      (fun c2 c1 => proj1 (cong_sub_exact c2 c1))
+      (forward_reduced_sound Z.sub sub_reduced sub_reduced_best) a2 a1 k Hk). lia.
+  Qed.
+End AddSubPoint.

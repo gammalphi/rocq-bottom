@@ -159,6 +159,17 @@ Section Solve.
       exact: (zic_operand_result_spec relR relA Hup Hov Hequiv _ _ _ (HR a2 a1 a0)).
   Qed.
 
+  Lemma impl_backward_zic_solve_overapproximation :
+    ternary_overapproximation nbzic nbzic A0 rawzic (refine_left sleft) FL ->
+    ternary_overapproximation nbzic nbzic A0 rawzic (refine_right sright) FR ->
+    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=A0)
+      FL FR (impl_backward_zic_solve sleft sright).
+  Proof using Hempty.
+    apply: (impl_backward_zic_solve_spec (Overapproximates (A:=rawzic))
+              (Overapproximates (A:=nbzic)) (fun _ _ H => H) (fun _ _ H => H)
+              (overapproximates_gamma_equiv (A:=rawzic))).
+  Qed.
+
   Lemma impl_backward_zic_solve_exact :
     ternary_exact nbzic nbzic A0 rawzic (refine_left sleft) FL ->
     ternary_exact nbzic nbzic A0 rawzic (refine_right sright) FR ->
@@ -197,6 +208,16 @@ Proof.
             (fun b T H => Induced.Transport.most_precise _ b T H)
             (fun y T H => most_precise_overapproximates)
             (most_precise_gamma_equiv (A:=rawzic))).
+Qed.
+
+Lemma zic_operand_result_exact (x : nbzic) (s : ZIntervalCongruence.t) (S : ℘ Z) :
+  ExactlyRepresents (A:=rawzic) (refine_zic x s) S ->
+  BackwardTheory.result_spec (ExactlyRepresents (A:=nbzic)) (zic_operand_result x s) x S.
+Proof.
+  apply: (zic_operand_result_spec (ExactlyRepresents (A:=rawzic))
+            (ExactlyRepresents (A:=nbzic)) (fun _ _ H => H)
+            (fun y T H => Exactly_represents_overapproximates (A:=rawzic) y T)
+            (exactly_represents_gamma_equiv (A:=rawzic))).
 Qed.
 
 Lemma result_none_most_precise (x : nbzic) (s : ZIntervalCongruence.t) (S : ℘ Z) :

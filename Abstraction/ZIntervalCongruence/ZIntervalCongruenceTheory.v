@@ -2273,6 +2273,36 @@ Proof.
   by have := proj1 (Hspec w) (gamma_fst_itv _ _ Hw) => <-.
 Qed.
 
+(** Both components of a point are that point: the interval by the attained
+    bounds, the class by maximal reduction. *)
+Lemma nbzic_point_parts (a : nbzic) (k : Z) :
+  γ[rawzic] (nb_car a) ⊆ {[ z | z = k ]} ->
+  (forall z, z ∈ γ[itv] (fst (nb_car a)) -> z = k) /\
+  (forall z, z ∈ γ[cong] (snd (nb_car a)) -> z = k).
+Proof.
+  move=> Hk.
+  have Hi : forall z, z ∈ γ[itv] (fst (nb_car a)) -> z = k.
+  { move=> z /nbzic_itv_hull [l [h [/Hk Hl [/Hk Hh Hlh]]]].
+    unfold_set in Hl. unfold_set in Hh. lia. }
+  split=> //.
+  have [w Hw] := nb_nonempty a.
+  have Hkk : k ∈ γ[itv] (fst (nb_car a)).
+  { have <- : w = k := Hk w Hw. exact: gamma_fst_itv. }
+  have Hmr : MaximallyReduced (A:=rawzic) (nb_car a) := proj2_sig a.
+  move: Hi Hkk Hmr. case: (nb_car a) => [[[|l] [|h]] c]; cbn [fst snd] => Hi Hkk Hmr.
+  - have := Hi (k + 1) ltac:(by unfold_set; split). lia.
+  - have Hh := gamma_itv_high _ _ _ Hkk.
+    have := Hi (k - 1) ltac:(by unfold_set; split=> //=; lia). lia.
+  - have Hl := gamma_itv_low _ _ _ Hkk.
+    have := Hi (k + 1) ltac:(by unfold_set; split=> //=; lia). lia.
+  - have Hl := gamma_itv_low _ _ _ Hkk. have Hh := gamma_itv_high _ _ _ Hkk.
+    have El := Hi l ltac:(by unfold_set; split=> /=; lia).
+    have Eh := Hi h ltac:(by unfold_set; split=> /=; lia).
+    subst l h. move=> z.
+    exact: (proj1 (proj1 (ZCongruenceTheory.is_singleton_spec c k)
+                     (maximally_reduced_singleton_cong _ _ Hmr) z)).
+Qed.
+
 (** ** Best abstractions of explicit sets. *)
 
 (** Two members one step [m] apart, and nothing off the class: the class is
