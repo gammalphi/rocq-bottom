@@ -2303,6 +2303,26 @@ Proof.
                      (maximally_reduced_singleton_cong _ _ Hmr) z)).
 Qed.
 
+(** A point met with anything is the point or empty; non-empty, both
+    components are the point ([meet] reduces). *)
+Lemma meet_point_parts (a : nbzic) (s : rawzic) (k : Z) :
+  γ[nbzic] a ⊆ {[ z | z = k ]} -> is_bottomb (meet (nb_car a) s) = false ->
+  k ∈ γ[rawzic] (meet (nb_car a) s) /\
+  (forall z, z ∈ γ[itv] (fst (meet (nb_car a) s)) -> z = k) /\
+  (forall z, z ∈ γ[cong] (snd (meet (nb_car a) s)) -> z = k).
+Proof.
+  move=> Hk Hb.
+  have Hmr : MaximallyReduced (A:=rawzic) (meet (nb_car a) s).
+  { case: (meet_zic_pred (nb_car a) s) => // /is_bottomP. by rewrite Hb. }
+  pose w : nbzic := exist _ _ Hmr.
+  have Hw : γ[rawzic] (nb_car w) ⊆ {[ z | z = k ]}.
+  { move=> z /(proj1 (proj1 (propset_equiv_iff _ _) (meet_gamma _ _) z)) [Hz _].
+    apply: Hk. by rewrite nb_gamma_car. }
+  have [z Hz] := nb_nonempty w.
+  have Ez : z = k := Hw z Hz. subst z.
+  split; first exact: Hz. exact: nbzic_point_parts w k Hw.
+Qed.
+
 (** ** Best abstractions of explicit sets. *)
 
 (** Two members one step [m] apart, and nothing off the class: the class is

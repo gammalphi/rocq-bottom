@@ -13,6 +13,8 @@ Require Import
   ZIntervalCongruence ZIntervalCongruenceTheory ZTheory
   Transfer_function.Quadrivalent.QuadrivalentOps
   Transfer_function.Quadrivalent.OpsTheory
+  Transfer_function.ZCongruence.ZCongruenceOps
+  Transfer_function.ZCongruence.AddTheory
   Transfer_function.ZInterval.ZIntervalBackwardOps
   Transfer_function.ZInterval.BackwardInterface
   Transfer_function.ZInterval.BackwardInterfaceTheory
@@ -329,6 +331,29 @@ Proof.
   apply: (@exact_is_is_alpha _ nbqv _ _ (Induced.Induced_ExactOrder qv _)).
   rewrite /ExactlyRepresents. apply/propset_equiv_iff => b.
   rewrite nbqv_gammaE in_QTrue_iff. by unfold_set.
+Qed.
+
+(** * Residues: the class [γ (snd w) + nℤ].
+
+    A residue step (a remainder, a low mask) solves [x] from the residues it
+    can have, [w]: then [x] is a residue plus a multiple of [n]. Exact when [w]
+    is one point. *)
+
+Lemma residue_class_sound (w : rawzic) (n : Z) (Hn : 0 <= n) (x c0 : Z) :
+  c0 ∈ γ[rawzic] w -> (n | x - c0) ->
+  x ∈ γ[cong] (cong_add (snd w) (ZCongruence.mk_cong 0 n Hn)).
+Proof.
+  move=> Hw Hd. apply: cong_add_sound. exists c0, (x - c0).
+  split; first exact: gamma_snd_cong _ _ Hw.
+  split; last ring. by apply/cong_gammaE; rewrite Z.sub_0_r.
+Qed.
+
+Lemma residue_class_point (w : rawzic) (n : Z) (Hn : 0 <= n) (p x : Z) :
+  (forall z, z ∈ γ[cong] (snd w) -> z = p) ->
+  x ∈ γ[cong] (cong_add (snd w) (ZCongruence.mk_cong 0 n Hn)) -> (n | x - p).
+Proof.
+  move=> Hp /(cong_add_gamma_complete _ _ x) [u [v [/Hp -> [/cong_gammaE Hv <-]]]].
+  move: Hv. rewrite Z.sub_0_r. by have -> : p + v - p = v by ring.
 Qed.
 
 (** * Backward steps inherited from the interval component, sound.

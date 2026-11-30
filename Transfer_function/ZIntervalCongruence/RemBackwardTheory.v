@@ -114,10 +114,7 @@ Section PointDivisor.
       + apply: backward_interval_rem_dividend_sound. exists k, c0.
         by split; [|split; [|split]]; try exact: nbzic_gamma_itv.
       + exact: rem_sign_itv_sound (gamma_fst_itv _ _ Hw) Hsign.
-    - apply: cong_add_sound. exists c0, (c - c0).
-      split; first exact: gamma_snd_cong _ _ Hw.
-      split; last ring.
-      by apply/cong_gammaE; rewrite Z.sub_0_r Z.divide_abs_l.
+    - apply: residue_class_sound Hw _. exact/Z.divide_abs_l.
   Qed.
 
   (** Against a single remainder [p] the window keeps [{p}] or nothing, so
@@ -131,21 +128,9 @@ Section PointDivisor.
     rewrite /solve_zic_rem_left. case: (Z.eqb_spec k 0) => [_ /not_in_bottom // | Hnz].
     rewrite -/w. case Hb: (ZIntervalCongruence.is_bottomb w); first by move/not_in_bottom.
     move=> /rawzic_gammaE [/itv_meetE [_ Hsg] Hcl].
-    have Hmr : MaximallyReduced (A:=rawzic) w.
-    { case: (meet_zic_pred (nb_car a0) (rem_window k)) => // /is_bottomP.
-      by rewrite -/w Hb. }
-    pose wn : nbzic := exist _ w Hmr.
-    have Hwp : γ[rawzic] (nb_car wn) ⊆ {[ z | z = p ]}.
-    { by move=> z /w_gamma [/Hp]. }
-    have [Hpi Hpc] := nbzic_point_parts wn p Hwp.
-    have [z0 Hz0] := nb_nonempty wn.
-    have Ez0 : z0 = p := Hwp z0 Hz0. subst z0.
+    have [Hz0 [Hpi Hpc]] := meet_point_parts a0 (rem_window k) p Hp Hb.
     have [Hp0 Hpk] := proj1 (w_gamma p) Hz0.
-    have Hdiv : (k | c - p).
-    { have [x [y [Hx [Hy Exy]]]] := cong_add_gamma_complete _ _ c Hcl.
-      have Ex : x = p := Hpc x Hx. subst x.
-      move: Hy => /cong_gammaE. rewrite Z.sub_0_r Z.divide_abs_l.
-      by have -> : c - p = y by lia. }
+    have Hdiv : (k | c - p) by apply/Z.divide_abs_l; exact: residue_class_point Hpc Hcl.
     have Hsign : 0 <= c * p := rem_sign_itv_exact (fst w) p c Hpi (gamma_fst_itv _ _ Hz0) Hsg.
     have Hr : Z.rem c k = p := proj2 (Z_rem_char c k p Hnz Hpk) (conj Hdiv Hsign).
     exists k, p. split; first by rewrite nb_gamma_car.
