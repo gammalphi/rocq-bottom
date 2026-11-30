@@ -1,9 +1,10 @@
 (* ZIntervalCongruenceBackwardOps.v - Backward (refinement) transfer
-   functions for [Z.add], [Z.sub], [Z.mul], [Z.leb], [Z.ltb] and [Z.eqb] on the
+   functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.leb], [Z.ltb] and [Z.eqb] on the
    interval × congruence product: the executable core, on the raw pair.
    Packaging is [BackwardInterface.v], the glue
    [ZIntervalCongruenceTransferAPI.v]; the proofs are [AddBackwardTheory.v],
-   [MulBackwardTheory.v], [LeBackwardTheory.v] and [EqbBackwardTheory.v].
+   [MulBackwardTheory.v], [RemBackwardTheory.v], [LeBackwardTheory.v] and
+   [EqbBackwardTheory.v].
 
    Each one refines an operand by a solve set. For [Z.leb] / [Z.ltb] it is the
    interval step's answer paired with [top_cong]: the constraint bounds the
@@ -21,6 +22,7 @@ Require Import
   Transfer_function.Quadrivalent.QuadrivalentOps
   Transfer_function.ZInterval.ZIntervalBackwardOps
   Transfer_function.ZInterval.BackwardMulOps
+  Transfer_function.ZInterval.BackwardRemOps
   Transfer_function.ZCongruence.ZCongruenceOps
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.BackwardInterface.
@@ -78,6 +80,60 @@ Definition impl_backward_zic_mul (a2 a1 a0 : non_empty) : zic_binary_result :=
       | Some k => Backward.pair (WithBottom.NotBot None) (impl_backward_zic_times k a1 a0)
       | None => impl_backward_zic_of_itv impl_backward_interval_mul a2 a1 a0
       end
+  end.
+
+(** * [Z.rem] by a constant.
+
+    [c rem k = c0] says [c ≡ c0 (mod k)], with [c] of [c0]'s sign and
+    [|c0| < |k|] ([Z_rem_char]). So against the point [k] the dividend is met
+    with the class [γ a0 + kℤ], with the sign of [γ a0], and with the interval
+    step, after [a0] is cut to the window [|c0| < |k|]: the cut is what lets
+    the class and the sign be read off the remainders that can occur. Exact
+    when [a0] is a point too, where the class and the sign are the whole
+    condition. A divisor of [0] makes the relation empty. *)
+Definition rem_window (k : Z) : ZIntervalCongruence.t :=
+  ((WithTop.NotTop (- Z.pred (Z.abs k)), WithTop.NotTop (Z.pred (Z.abs k))),
+   ZCongruence.top_cong).
+
+(** The dividends of the remainders [i0]: the sign half-line [i0] lies in,
+    [⊤] if it straddles [0]. *)
+Definition rem_sign_below (h : WithTop.with_top Z) : interval :=
+  match h with
+  | WithTop.NotTop h => if Z.ltb h 0 then (WithTop.Top, WithTop.NotTop 0) else ZInterval.itv_top
+  | WithTop.Top => ZInterval.itv_top
+  end.
+
+Definition rem_sign_itv (i0 : interval) : interval :=
+  let '(l, h) := i0 in
+  match l with
+  | WithTop.NotTop l => if Z.ltb 0 l then (WithTop.NotTop 0, WithTop.Top) else rem_sign_below h
+  | WithTop.Top => rem_sign_below h
+  end.
+
+(** [d] is the interval step's dividend. *)
+Definition solve_zic_rem_left (k : Z) (d : interval) (a0 : non_empty) : ZIntervalCongruence.t :=
+  if Z.eqb k 0 then ZIntervalCongruence.bottom
+  else
+    let w := ZIntervalCongruence.meet (`a0) (rem_window k) in
+    if ZIntervalCongruence.is_bottomb w then ZIntervalCongruence.bottom
+    else (ZInterval.meet d (rem_sign_itv (fst w)),
+          cong_add (snd w) (ZCongruence.mk_cong 0 (Z.abs k) (Z.abs_nonneg k))).
+
+(** A point divisor learns nothing but emptiness, as for [Z.mul], and the
+    interval step is run once for both: its dividend is met in, and an empty
+    divisor answer is [Bot] — which keeps the step at least as precise as the
+    interval step lifted ([impl_backward_zic_rem_le_lift]). Otherwise the
+    interval step. *)
+Definition impl_backward_zic_rem (a2 a1 a0 : non_empty) : zic_binary_result :=
+  match ZInterval.is_singleton (fst (`a1)) with
+  | Some k =>
+      let p := rem_bwd_pair (ZIntervalCongruenceAPI.to_nb_interval a2)
+                 (ZIntervalCongruenceAPI.to_nb_interval a1) (ZIntervalCongruenceAPI.to_nb_interval a0) in
+      if ZInterval.non_bottomb (snd p)
+      then Backward.pair (zic_operand_result a2 (solve_zic_rem_left k (fst p) a0))
+                         (WithBottom.NotBot None)
+      else WithBottom.Bot
+  | None => impl_backward_zic_of_itv impl_backward_interval_rem a2 a1 a0
   end.
 
 (** * [Z.leb] / [Z.ltb]. *)

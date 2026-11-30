@@ -29,13 +29,14 @@
    STATUS. Implemented below: [const], [add], [sub], [mul], [times], [land],
    [lor], [lxor], [shiftl], [shiftr], [quot], [rem], [eqb], [leb], [ltb];
    backward [add], [sub] (sound, exact against a point), [times] (exact),
-   [mul] (sound, exact against a point operand), [leb], [ltb] (exact)
+   [mul] (sound, exact against a point operand), [rem] (sound, exact against
+   a point divisor and result), [leb], [ltb] (exact)
    and [eqb] (best), not yet extracted. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
    [APICheck.v] pin the domain to [NONEMPTY_ABSTRACT_LATTICE]. *)
 
 From Stdlib Require Import ZArith.
 From Stdlib Require Import ssreflect ssrbool.
-Require Import Abstraction AbstractLattice AbstractionCombination Quadrivalent
+Require Import Abstraction AbstractLattice AbstractionCombination Quadrivalent ZTheory
   ZInterval ZCongruence ZIntervalCongruence ZIntervalCongruenceTheory
   ZIntervalCongruenceAPI.
 Require Import Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
@@ -55,6 +56,7 @@ Require Import Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory.
 Require Import Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.
 Require Import Transfer_function.ZIntervalCongruence.AddBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.MulBackwardTheory.
+Require Import Transfer_function.ZIntervalCongruence.RemBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.LeBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.EqbBackwardTheory.
 Require BackwardTheory.
@@ -349,6 +351,15 @@ Module Backward.
   Definition mul : non_empty -> non_empty -> non_empty -> zic_binary_result :=
     impl_backward_zic_mul.
 
+  (** Against a point divisor [k], O(1): the dividend is met with the class
+      [γ a0 + kℤ] and the sign of [a0], after [a0] is cut to [|c0| < |k|], and
+      with the interval step. Exact when the result is a point too
+      ([backward_rem_exact_at_point]). Otherwise the interval step, whose cost
+      is [ZIntervalTransferAPI.Backward.rem]'s. Sound
+      ([backward_rem_overapproximation]). *)
+  Definition rem : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+    impl_backward_zic_rem.
+
   (** O(1), exact ([backward_leb_exact]). *)
   Definition leb : non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result :=
     impl_backward_zic_solve solve_zic_leb_left solve_zic_leb_right.
@@ -428,6 +439,19 @@ Theorem backward_mul_exact_at_point (a2 a1 a0 : non_empty) :
     (collecting_binary_backward_left Z.mul (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0))
     (collecting_binary_backward_right Z.mul (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
 Proof. exact: impl_backward_zic_mul_exact_at_point. Qed.
+
+Theorem backward_rem_overapproximation :
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+    collecting_rem_backward_left collecting_rem_backward_right Backward.rem.
+Proof. exact: impl_backward_zic_rem_overapproximation. Qed.
+
+Theorem backward_rem_exact_at_point (a2 a1 a0 : non_empty) :
+  nbzic_point a1 -> nbzic_point a0 ->
+  BackwardTheory.binary_spec_at (ExactlyRepresents (A:=nbzic)) (ExactlyRepresents (A:=nbzic))
+    (Backward.rem a2 a1 a0) a2 a1
+    (collecting_rem_backward_left (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0))
+    (collecting_rem_backward_right (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
+Proof. exact: impl_backward_zic_rem_exact_at_point. Qed.
 
 Theorem backward_leb_exact :
   BackwardTheory.binary_exact (A2:=nbzic) (A1:=nbzic) (A0:=QuadrivalentTheory.nbqv)

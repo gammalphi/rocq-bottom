@@ -679,6 +679,22 @@ Definition collecting_rem_backward_right (S2 S1 S0 : propset Z) : propset Z :=
   collecting_binary_backward_right_partial is_nonzero Z.rem S2 S1 S0.
 Hint Unfold collecting_rem_backward_right: to_set.
 
+(** The dividends of a given remainder [c0] modulo [k]: the class [c0 + kℤ],
+    restricted to [c0]'s sign — [Z.rem] takes the dividend's. The product
+    [c * c0] states the sign condition at once, [c0 = 0] included; and
+    [c = 0] with [c0 <> 0] is ruled out by the class, since [|c0| < |k|]. *)
+Lemma Z_rem_char (c k c0 : Z) : k <> 0 -> Z.abs c0 < Z.abs k ->
+  (Z.rem c k = c0 <-> (k | c - c0) /\ 0 <= c * c0).
+Proof.
+  move=> Hk Hc0. split.
+  - move=> <-. split.
+    + exists (Z.quot c k). rewrite {1}(Z.quot_rem' c k). ring.
+    + rewrite Z.mul_comm. exact: Z.rem_sign_mul.
+  - move=> [[q Hq] Hs]. have -> : c = c0 + q * k by lia.
+    rewrite Z.rem_add //; first by have -> : c0 + q * k = c by lia.
+    exact: (proj2 (Z.rem_small_iff c0 k Hk) Hc0).
+Qed.
+
 (** Restricting the divisor to its nonzero elements leaves [collecting_quot]
     unchanged, so a ⊆⊇-equivalence between a divisor set and "divisors of [S1']
     distinct from 0" lifts to [collecting_quot].  Used by the dispatcher to

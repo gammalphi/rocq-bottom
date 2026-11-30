@@ -1927,6 +1927,17 @@ Proof.
   - exists c'. unfold_set. by exists c, c0.
 Qed.
 
+Lemma collecting_binary_backward_partial_inhabited_iff
+  {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0)
+  (S2: ℘ C2) (S1: ℘ C1) (S0: ℘ C0) :
+  (exists c2, c2 ∈ collecting_binary_backward_left_partial P f S2 S1 S0) <->
+  (exists c1, c1 ∈ collecting_binary_backward_right_partial P f S2 S1 S0).
+Proof.
+  split.
+  - move=> [c2 [c1 [c0 H]]]. by exists c1, c2, c0.
+  - move=> [c1 [c2 [c0 H]]]. by exists c2, c1, c0.
+Qed.
+
 Lemma collecting_binary_backward_left_partial_sub
   {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0)
   (S2: ℘ C2) (S1: ℘ C1) (S0: ℘ C0) :

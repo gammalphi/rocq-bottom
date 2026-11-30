@@ -74,6 +74,10 @@ Proof. move=> a a0. exact: (times_answer_exact k a a0 _ (reflexivity _)). Qed.
     the point's [None] is exact once that answer supplies a witness
     ([pair_exact_point_right]). *)
 
+Lemma nbzic_singleton_gamma (a : nbzic) (k : Z) :
+  ZInterval.is_singleton (fst (nb_car a)) = Some k -> γ[nbzic] a ⊆⊇ {[ z | z = k ]}.
+Proof. move=> Hs. apply/propset_equiv_iff => z. rewrite nb_gamma_car. exact: nbzic_is_point. Qed.
+
 Section PointOperand.
   Variables (a2 a1 a0 : nbzic).
   Let S2 := collecting_binary_backward_left Z.mul (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
@@ -81,16 +85,12 @@ Section PointOperand.
   Let Hempty : S2 ⊆⊇ ∅ <-> S1 ⊆⊇ ∅ := collecting_binary_backward_empty_iff _ _ _ _.
   Let W := collecting_binary_backward_inhabited_iff Z.mul (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
 
-  Local Lemma point_gamma (a : nbzic) (k : Z) :
-    ZInterval.is_singleton (fst (nb_car a)) = Some k -> γ[nbzic] a ⊆⊇ {[ z | z = k ]}.
-  Proof. move=> Hs. apply/propset_equiv_iff => z. rewrite nb_gamma_car. exact: nbzic_is_point. Qed.
-
   Lemma mul_point_right_exact (k : Z) :
     ZInterval.is_singleton (fst (nb_car a1)) = Some k ->
     BackwardTheory.binary_spec_at (ExactlyRepresents (A:=nbzic)) (ExactlyRepresents (A:=nbzic))
       (Backward.pair (impl_backward_zic_times k a2 a0) (WithBottom.NotBot None)) a2 a1 S2 S1.
   Proof using.
-    move=> /point_gamma Hk.
+    move=> /nbzic_singleton_gamma Hk.
     apply: (pair_exact_point_right _ _ _ _ _ _ Hempty (proj1 W)).
     - apply: times_answer_exact. rewrite /S2 Hk. reflexivity.
     - move=> Hne. split=> //. apply: (exactly_represents_point _ k) => //; first by rewrite Hk.
@@ -103,7 +103,7 @@ Section PointOperand.
     BackwardTheory.binary_spec_at (ExactlyRepresents (A:=nbzic)) (ExactlyRepresents (A:=nbzic))
       (Backward.pair (WithBottom.NotBot None) (impl_backward_zic_times k a1 a0)) a2 a1 S2 S1.
   Proof using.
-    move=> /point_gamma Hk.
+    move=> /nbzic_singleton_gamma Hk.
     apply: (pair_exact_point_left _ _ _ _ _ _ Hempty (proj2 W)).
     - move=> Hne. split=> //. apply: (exactly_represents_point _ k) => //; first by rewrite Hk.
       exact: collecting_binary_backward_left_sub.
@@ -151,4 +151,20 @@ Proof.
   { apply: BackwardTheory.binary_spec_at_exact_overapproximation. exact: mul_point_left_exact. }
   exact: (impl_backward_zic_of_itv_total_overapproximation Z.mul _
             impl_backward_interval_mul_overapproximation a2 a1 a0).
+Qed.
+
+(** At least as precise as the interval step lifted: against a point operand
+    the answer is exact. *)
+Theorem impl_backward_zic_mul_le_lift (a2 a1 a0 : nbzic) :
+  BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_mul a2 a1 a0)
+    (impl_backward_zic_of_itv impl_backward_interval_mul a2 a1 a0).
+Proof.
+  have Hl := impl_backward_zic_of_itv_total_overapproximation Z.mul _
+               impl_backward_interval_mul_overapproximation a2 a1 a0.
+  rewrite /impl_backward_zic_mul.
+  case E1: (ZInterval.is_singleton (fst (`a1))) => [k|].
+  { exact: exact_le_overapproximation (mul_point_right_exact a2 a1 a0 k E1) Hl. }
+  case E2: (ZInterval.is_singleton (fst (`a2))) => [k|].
+  { exact: exact_le_overapproximation (mul_point_left_exact a2 a1 a0 k E2) Hl. }
+  exact: BackwardTheory.binary_result_le_refl.
 Qed.

@@ -228,3 +228,42 @@ Section Pairing.
     exact: (pair_spec_at rel2 rel1 _ _ a2 a1 _ _ (Hempty _ _ _) (H2 a2 a1 a0) (H1 a2 a1 a0)).
   Qed.
 End Pairing.
+
+(** * Comparing two answers.
+
+    [r] is at least as precise as [r'] on the same operands: [Bot] is below
+    everything, a non-[Bot] answer is never below [Bot], and otherwise the
+    refined operands are compared by γ. *)
+
+Definition unary_result_le `{A : abstract_domain C} (x : A) (r r' : unary_result A) : Prop :=
+  match r, r' with
+  | WithBottom.Bot, _ => True
+  | WithBottom.NotBot o, WithBottom.NotBot o' =>
+      γ[A] (refined_operand x o) ⊆ γ[A] (refined_operand x o')
+  | WithBottom.NotBot _, WithBottom.Bot => False
+  end.
+
+Definition binary_result_le `{A2 : abstract_domain C2} `{A1 : abstract_domain C1}
+  (a2 : A2) (a1 : A1) (r r' : binary_result A2 A1) : Prop :=
+  match r, r' with
+  | WithBottom.Bot, _ => True
+  | WithBottom.NotBot (o2, o1), WithBottom.NotBot (o2', o1') =>
+      γ[A2] (refined_operand a2 o2) ⊆ γ[A2] (refined_operand a2 o2') /\
+      γ[A1] (refined_operand a1 o1) ⊆ γ[A1] (refined_operand a1 o1')
+  | WithBottom.NotBot _, WithBottom.Bot => False
+  end.
+
+Section ResultOrder.
+  Context `{A2 : abstract_domain C2} `{A1 : abstract_domain C1}.
+
+  Lemma binary_result_le_refl (a2 : A2) (a1 : A1) r : binary_result_le a2 a1 r r.
+  Proof. case: r => [|[o2 o1]] //=. split; reflexivity. Qed.
+
+  Lemma pair_le (a2 : A2) (a1 : A1) r2 r1 r2' r1' :
+    unary_result_le a2 r2 r2' -> unary_result_le a1 r1 r1' ->
+    binary_result_le a2 a1 (Backward.pair r2 r1) (Backward.pair r2' r1').
+  Proof.
+    case: r2 => [|o2]; case: r1 => [|o1]; case: r2' => [|o2']; case: r1' => [|o1'] //=;
+      by [move=> _ [] | move=> [] | split].
+  Qed.
+End ResultOrder.
