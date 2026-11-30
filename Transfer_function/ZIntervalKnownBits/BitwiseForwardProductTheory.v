@@ -56,7 +56,7 @@ Open Scope Z_scope.
 Lemma digit_ok_gammaE (kb : must0_must1) (c : Z) (k : nat) :
   digit_ok (testbit_nat kb.(must0) k) (testbit_nat kb.(must1) k)
            (testbit_nat c k) = true
-  <-> testbit c k ∈ γ[qv_abs] (kb_testbit kb k).
+  <-> testbit c k ∈ γ[qv] (kb_testbit kb k).
 Proof.
   rewrite /digit_ok /kb_testbit /testbit_nat /testbit.
   by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _);

@@ -267,7 +267,7 @@ Qed.
     a concrete integer [v] is in [γ kb] iff at every bit position,
     [testbit v i] belongs to [γ(kb_testbit kb i)]. *)
 Definition kb_gamma (kb : must0_must1) : ℘ Z :=
-  bits (fun i => γ[qv_abs] (kb_testbit kb i)).
+  bits (fun i => γ[qv] (kb_testbit kb i)).
 
 (** ** Ordering (pointwise quadrivalent ordering) *)
 
@@ -318,14 +318,14 @@ Definition knownbits : abstract_lattice Z :=
 Global Hint Unfold knownbits kb_gamma : unfold_gamma.
 
 Lemma kb_gamma_bits (kb : must0_must1) :
-  γ[knownbits] kb = bits (fun i => γ[qv_abs] (kb_testbit kb i)).
+  γ[knownbits] kb = bits (fun i => γ[qv] (kb_testbit kb i)).
 Proof. by []. Qed.
 
 
 (** kb_testbit is used to define gamma, but is also a sound transfer
 function abstracting testbit. *)
 Lemma kb_testbit_sound (i : nat) :
-  unary_overapproximation knownbits qv_abs
+  unary_overapproximation knownbits qv
     (fun kb => kb_testbit kb i)
     (collecting_forward (fun v => testbit v i)).
 Proof.
@@ -339,7 +339,7 @@ Lemma kb_testbit_gamma_iff (kb : must0_must1) (v : Z) (i : nat) :
   ((testbit kb.(must0) i = false -> testbit v i = false) /\
    (testbit kb.(must1) i = true  -> testbit v i = true))
   <->
-  testbit v i ∈ γ[qv_abs] (kb_testbit kb i).
+  testbit v i ∈ γ[qv] (kb_testbit kb i).
 Proof.
   rewrite /kb_testbit.
   case_kb_testbit kb i;
@@ -420,7 +420,7 @@ Proof. move=> Hsub. apply: bits_mono => i. exact/qv_sqsubseteq_exact. Qed.
     [¬¬]-witness on a comparison's answer. *)
 
 Lemma kb_gammaE (kb : must0_must1) (v : Z) :
-  v ∈ γ[knownbits] kb <-> forall i : nat, testbit v i ∈ γ[qv_abs] (kb_testbit kb i).
+  v ∈ γ[knownbits] kb <-> forall i : nat, testbit v i ∈ γ[qv] (kb_testbit kb i).
 Proof. by unfold_set. Qed.
 
 Global Instance kb_le_stable (a b : must0_must1) : Stable (a ⊑[knownbits] b).
@@ -433,7 +433,7 @@ Qed.
 Global Instance kb_gamma_stable (v : Z) (a : must0_must1) :
   Stable (v ∈ γ[knownbits] a).
 Proof.
-  have HQ : Stable (forall i, testbit v i ∈ γ[qv_abs] (kb_testbit a i))
+  have HQ : Stable (forall i, testbit v i ∈ γ[qv] (kb_testbit a i))
     by apply: stable_forall => i; exact: dec_stable (decP (qv_gammaP _ _)).
   exact: (stable_of_iff _ _ (kb_gammaE a v) HQ).
 Qed.
@@ -627,7 +627,7 @@ Qed.
     stays in [γ kb]. *)
 Lemma kb_gamma_setbit (kb : must0_must1) (v : Z) (i : nat) (b : bool) :
   v ∈ γ[knownbits] kb ->
-  b ∈ γ[qv_abs] (kb_testbit kb i) ->
+  b ∈ γ[qv] (kb_testbit kb i) ->
   setbit_to v i b ∈ γ[knownbits] kb.
 Proof. exact: bits_setbit. Qed.
 
@@ -653,9 +653,9 @@ Qed.
 
 (** [kb_testbit] at position [i] is an exact abstraction of
     [fun v => testbit v i], for non-bottom known-bits. Equivalently:
-    [γ[qv_abs](kb_testbit kb i) = { testbit v i | v ∈ γ[knownbits] kb }]. *)
+    [γ[qv](kb_testbit kb i) = { testbit v i | v ∈ γ[knownbits] kb }]. *)
 Lemma kb_testbit_exact (a1 : nb_must0_must1) i :
-  ExactlyRepresents (A:=qv_abs) (kb_testbit (`a1) i)
+  ExactlyRepresents (A:=qv) (kb_testbit (`a1) i)
     (collecting_forward (fun v => testbit v i) (γ[knownbits] (`a1))).
 Proof.
   move: a1 => [kb /kb_non_bottom_non_empty [w Hw]] /=.
@@ -845,7 +845,7 @@ Qed.
 (** The sufficient direction in exactness form, as transfer functions meet
     it. *)
 Lemma kb_is_alpha_of_perbit (kb : must0_must1) (S : propset Z) :
-  (forall i, ExactlyRepresents (A := qv_abs)
+  (forall i, ExactlyRepresents (A := qv)
               (kb_testbit kb i)
               (collecting_forward (fun v => testbit v i) S))
   -> IsAlpha (A := knownbits) kb S.
@@ -910,7 +910,7 @@ Proof.
   - move=> b. unfold_set => -[v [Hv <-]].
     by have := Hsound v Hv; rewrite kb_gammaE; apply.
   - move=> b Hb.
-    have Hzj : testbit z j ∈ γ[qv_abs] (kb_testbit kb j)
+    have Hzj : testbit z j ∈ γ[qv] (kb_testbit kb j)
       by have := Hsound z Hz; rewrite kb_gammaE; apply.
     case Eq: (kb_testbit kb j) Hb Hzj => Hb Hzj; unfold_set;
       first [ have [v0 [v1 [Hv0 [Hb0 [Hv1 Hb1]]]]] := Hfree j Eq;

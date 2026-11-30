@@ -43,7 +43,7 @@ Class KbPointwise (kbop : must0_must1 -> must0_must1 -> must0_must1)
     the product: the per-bit correspondence ([kb_testbit_lor]), then the
     quadrivalent exactness ([abs_orb_exact]). *)
 
-#[local] Instance qv_gamma_eq_proper : Proper (eq ==> (⊆⊇)) (γ[qv_abs] ).
+#[local] Instance qv_gamma_eq_proper : Proper (eq ==> (⊆⊇)) (γ[qv] ).
 Proof. move=> ? ? ->. reflexivity. Qed.
 
 (** Bit-by-bit choices of operand bits assemble into operand integers: two
@@ -52,7 +52,7 @@ Proof. move=> ? ? ->. reflexivity. Qed.
     integers. *)
 Lemma kb_bits_choice bop (kb2 kb1 : must0_must1) v :
   (forall i, testbit v i ∈ collecting_binary_forward bop
-               (γ[qv_abs] (kb_testbit kb2 i)) (γ[qv_abs] (kb_testbit kb1 i))) ->
+               (γ[qv] (kb_testbit kb2 i)) (γ[qv] (kb_testbit kb1 i))) ->
   exists v2 v1, v2 ∈ γ[knownbits] kb2 /\ v1 ∈ γ[knownbits] kb1 /\
                 forall i, testbit v i = bop (testbit v2 i) (testbit v1 i).
 Proof.
@@ -66,8 +66,8 @@ Proof.
     (qv_gammab (qv_of_bits (List.nth 2 l false) (List.nth 3 l false)) b1 &&
      bool_eq (bop b2 b1) (List.nth 4 l false)).
   have OK i b2 b1 :
-    reflect (b2 ∈ γ[qv_abs] (kb_testbit kb2 i) /\
-             b1 ∈ γ[qv_abs] (kb_testbit kb1 i) /\ bop b2 b1 = testbit v i)
+    reflect (b2 ∈ γ[qv] (kb_testbit kb2 i) /\
+             b1 ∈ γ[qv] (kb_testbit kb1 i) /\ bop b2 b1 = testbit v i)
             (ok (bits_at i ms) b2 b1)
     by exact: (andPP (qv_gammaP _ _) (andPP (qv_gammaP _ _) (bool_eqP _ _))).
   have [v2 H2] :
@@ -93,7 +93,7 @@ Lemma collecting_bitwise_bits zop bop `{!Bitwise zop bop}
   (kb2 kb1 : must0_must1) :
   collecting_binary_forward zop (γ[knownbits] kb2) (γ[knownbits] kb1) ⊆⊇
   bits (fun i => collecting_binary_forward bop
-                   (γ[qv_abs] (kb_testbit kb2 i)) (γ[qv_abs] (kb_testbit kb1 i))).
+                   (γ[qv] (kb_testbit kb2 i)) (γ[qv] (kb_testbit kb1 i))).
 Proof.
   split => v.
   - unfold_set => [[v2 [v1 [Hv2 [Hv1 <-]]]]] i.
@@ -116,8 +116,8 @@ Proof.
   move=> Hnb2 Hnb1.
   have Ekb i : kb_testbit (kbop kb2 kb1) i = qvop (kb_testbit kb2 i) (kb_testbit kb1 i)
     := HK _ _ _ (Hnb2 i) (Hnb1 i).
-  have Eqv q2 q1 : γ[qv_abs] (qvop q2 q1) ⊆⊇
-                   collecting_binary_forward bop (γ[qv_abs] q2) (γ[qv_abs] q1)
+  have Eqv q2 q1 : γ[qv] (qvop q2 q1) ⊆⊇
+                   collecting_binary_forward bop (γ[qv] q2) (γ[qv] q1)
     := Hqvop q2 q1.
   have B := @collecting_bitwise_bits zop bop HB kb2 kb1.
   rewrite /ExactlyRepresents B /= /kb_gamma.

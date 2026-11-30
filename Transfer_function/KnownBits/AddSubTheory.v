@@ -261,16 +261,16 @@ Definition bit_step_concrete : Type := bool -> bool -> bool -> bool.
 (** [step_sound step f]: [f] is a sound concretization of [step]. *)
 Definition step_sound (step : bit_step) (f : bit_step_concrete) : Prop :=
   forall x y z a b c,
-    a ∈ γ[qv_abs] x -> b ∈ γ[qv_abs] y -> c ∈ γ[qv_abs] z ->
-    f a b c ∈ γ[qv_abs] (step x y z).
+    a ∈ γ[qv] x -> b ∈ γ[qv] y -> c ∈ γ[qv] z ->
+    f a b c ∈ γ[qv] (step x y z).
 
 (** [step_realize step f]: every abstract output of [step] is realized by
     some triple of concrete inputs drawn from the γ-sets of the arguments. *)
 Definition step_realize (step : bit_step) (f : bit_step_concrete) : Prop :=
   forall x y z c,
-    c ∈ γ[qv_abs] (step x y z) ->
+    c ∈ γ[qv] (step x y z) ->
     exists a b d,
-      a ∈ γ[qv_abs] x /\ b ∈ γ[qv_abs] y /\ d ∈ γ[qv_abs] z /\
+      a ∈ γ[qv] x /\ b ∈ γ[qv] y /\ d ∈ γ[qv] z /\
       c = f a b d.
 
 (** Generic recursive abstract chain. *)
@@ -335,10 +335,10 @@ Definition abs_carry := abs_chain add_step QFalse.
 Definition result_bit := chain_result_bit add_step QFalse.
 
 (** Carry and borrow both start at [QFalse]: the bit [false], and only it. *)
-Lemma qfalse_mem : false ∈ γ[qv_abs] QFalse.
+Lemma qfalse_mem : false ∈ γ[qv] QFalse.
 Proof. by unfold_set. Qed.
 
-Lemma qfalse_only (c : bool) : c ∈ γ[qv_abs] QFalse -> c = false.
+Lemma qfalse_only (c : bool) : c ∈ γ[qv] QFalse -> c = false.
 Proof. unfold_set. Qed.
 
 (** Per-bit abstract carry and result_bit are defined above as instances
@@ -384,7 +384,7 @@ Qed.
 Lemma abs_chain_sound
   (step : bit_step) (f : bit_step_concrete) (init : quadrivalent) (init_b : bool)
   (Hstep : step_sound step f)
-  (Hinit : init_b ∈ γ[qv_abs] init)
+  (Hinit : init_b ∈ γ[qv] init)
   (kb1 kb2 : must0_must1) (p q : Z)
   (Hp : p ∈ γ[knownbits] kb1) (Hq : q ∈ γ[knownbits] kb2)
   (c : Z)
@@ -392,7 +392,7 @@ Lemma abs_chain_sound
   (Hcrec : forall j : nat,
       Z.testbit c (Z.of_nat (S j)) =
         f (testbit p j) (testbit q j) (Z.testbit c (Z.of_nat j)))
-  : forall i, Z.testbit c (Z.of_nat i) ∈ γ[qv_abs] (abs_chain step init kb1 kb2 i).
+  : forall i, Z.testbit c (Z.of_nat i) ∈ γ[qv] (abs_chain step init kb1 kb2 i).
 Proof.
   move=> i.
   elim: i => [|i IH].
@@ -412,7 +412,7 @@ Lemma abs_carry_sound (kb1 kb2 : must0_must1) (p q : Z) :
     (forall j : nat,
       Z.testbit c (Z.of_nat (S j)) =
         (testbit p j && testbit q j) || (Z.testbit c (Z.of_nat j) && (testbit p j || testbit q j))) ->
-    Z.testbit c (Z.of_nat i) ∈ γ[qv_abs] (abs_carry kb1 kb2 i).
+    Z.testbit c (Z.of_nat i) ∈ γ[qv] (abs_carry kb1 kb2 i).
 Proof.
   move=> Hp Hq i c Hc0 Hrec.
   exact: abs_chain_sound add_step add_bit QFalse false
@@ -428,7 +428,7 @@ Lemma chain_result_bit_sound
   (step : bit_step) (f : bit_step_concrete)
   (init : quadrivalent) (init_b : bool)
   (Hstep  : step_sound step f)
-  (Hinit  : init_b ∈ γ[qv_abs] init)
+  (Hinit  : init_b ∈ γ[qv] init)
   (op chain : Z -> Z -> Z)
   (Hbit : forall p q i,
       testbit (op p q) i =
@@ -439,7 +439,7 @@ Lemma chain_result_bit_sound
         f (testbit p j) (testbit q j) (testbit (chain p q) j))
   (kb1 kb2 : must0_must1) (p q : Z) :
   p ∈ γ[knownbits] kb1 -> q ∈ γ[knownbits] kb2 ->
-  forall i, testbit (op p q) i ∈ γ[qv_abs] (chain_result_bit step init kb1 kb2 i).
+  forall i, testbit (op p q) i ∈ γ[qv] (chain_result_bit step init kb1 kb2 i).
 Proof.
   move=> Hp Hq i.
   rewrite Hbit. rewrite /chain_result_bit.
@@ -579,7 +579,7 @@ Qed.
     Paper: Lemma 2 specialised to the result bit (carry + XOR). *)
 Lemma result_bit_sound (kb1 kb2 : must0_must1) (p q : Z) :
   p ∈ γ[knownbits] kb1 -> q ∈ γ[knownbits] kb2 ->
-  forall i, testbit (p + q) i ∈ γ[qv_abs] (result_bit kb1 kb2 i).
+  forall i, testbit (p + q) i ∈ γ[qv] (result_bit kb1 kb2 i).
 Proof.
   exact: chain_result_bit_sound add_step add_bit QFalse false
     add_step_sound qfalse_mem
@@ -744,7 +744,7 @@ Lemma abs_chain_joint_exact
   (step : bit_step) (f : bit_step_concrete)
   (init : quadrivalent) (init_b : bool)
   (Hreal : step_realize step f)
-  (Hinit_only : forall c, c ∈ γ[qv_abs] init -> c = init_b)
+  (Hinit_only : forall c, c ∈ γ[qv] init -> c = init_b)
   (chain : Z -> Z -> Z)
   (Hchain0    : forall p q, testbit (chain p q) 0 = init_b)
   (Hchainrec  : forall p q j,
@@ -755,9 +755,9 @@ Lemma abs_chain_joint_exact
       (forall j, (j < i)%nat -> testbit q j = testbit q' j) ->
       testbit (chain p q) i = testbit (chain p' q') i)
   (a1 a2 : nb_must0_must1) (i : nat) (b1 b2 c : bool) :
-  b1 ∈ γ[qv_abs] (kb_testbit (`a1) i) ->
-  b2 ∈ γ[qv_abs] (kb_testbit (`a2) i) ->
-  c  ∈ γ[qv_abs] (abs_chain step init (`a1) (`a2) i) ->
+  b1 ∈ γ[qv] (kb_testbit (`a1) i) ->
+  b2 ∈ γ[qv] (kb_testbit (`a2) i) ->
+  c  ∈ γ[qv] (abs_chain step init (`a1) (`a2) i) ->
   exists p q,
     p ∈ γ[knownbits] (`a1) /\ q ∈ γ[knownbits] (`a2) /\
     testbit p i = b1 /\ testbit q i = b2 /\
@@ -802,9 +802,9 @@ Qed.
     [γ a1 × γ a2] realizing them at bit [i], including the carry.
     Paper: Lemma 4 (Capture uncertainty) + Eqn 6 (bitwise-exact α). *)
 Lemma abs_carry_joint_exact (a1 a2 : nb_must0_must1) (i : nat) (b1 b2 c : bool) :
-  b1 ∈ γ[qv_abs] (kb_testbit (`a1) i) ->
-  b2 ∈ γ[qv_abs] (kb_testbit (`a2) i) ->
-  c ∈ γ[qv_abs] (abs_carry (`a1) (`a2) i) ->
+  b1 ∈ γ[qv] (kb_testbit (`a1) i) ->
+  b2 ∈ γ[qv] (kb_testbit (`a2) i) ->
+  c ∈ γ[qv] (abs_carry (`a1) (`a2) i) ->
   exists p q,
     p ∈ γ[knownbits] (`a1) /\ q ∈ γ[knownbits] (`a2) /\
     testbit p i = b1 /\ testbit q i = b2 /\
@@ -831,8 +831,8 @@ Lemma chain_result_bit_exact
   (init : quadrivalent) (init_b : bool)
   (Hstep  : step_sound step f)
   (Hreal  : step_realize step f)
-  (Hinit_mem : init_b ∈ γ[qv_abs] init)
-  (Hinit_only : forall c, c ∈ γ[qv_abs] init -> c = init_b)
+  (Hinit_mem : init_b ∈ γ[qv] init)
+  (Hinit_only : forall c, c ∈ γ[qv] init -> c = init_b)
   (op chain   : Z -> Z -> Z)
   (Hbit : forall p q i,
       testbit (op p q) i =
@@ -846,7 +846,7 @@ Lemma chain_result_bit_exact
       (forall j, (j < i)%nat -> testbit q j = testbit q' j) ->
       testbit (chain p q) i = testbit (chain p' q') i)
   (a1 a2 : nb_must0_must1) (i : nat) :
-  ExactlyRepresents (A := qv_abs)
+  ExactlyRepresents (A := qv)
     (chain_result_bit step init (`a1) (`a2) i)
     (collecting_forward (fun v => testbit v i)
        (collecting_binary_forward op (γ[knownbits] (`a1)) (γ[knownbits] (`a2)))).
@@ -873,7 +873,7 @@ Qed.
 
 (** Paper: Lemma 4 (Capture uncertainty) at the result-bit level. *)
 Lemma result_bit_exact (a1 a2 : nb_must0_must1) i :
-  ExactlyRepresents (A := qv_abs)
+  ExactlyRepresents (A := qv)
     (result_bit (`a1) (`a2) i)
     (collecting_forward (fun v => testbit v i)
        (collecting_binary_forward Z.add

@@ -34,18 +34,16 @@ Definition qv_gamma q : ℘ bool:=
   | QTop => {[ x | True ]}
   end.
 
-Definition qv_abs : abstraction bool :=
-  BuildAbstraction qv_gamma.
-
-Instance qv_gammaP q b: AutoReflect(b ∈ γ[qv_abs] q)(qv_gammab q b).
+Instance qv_gammaP q b:
+  AutoReflect(b ∈ γ[BuildAbstraction qv_gamma] q)(qv_gammab q b).
 Proof.
   case: q.
   all: apply: (iffP idP); unfold_set; by case: b.
 Qed.
 
 
-Global Hint Unfold qv_gamma qv_abs : unfold_gamma.
-Local Instance qv_gamma_abs: Gamma qv_abs := γ[qv_abs].
+Global Hint Unfold qv_gamma : unfold_gamma.
+Local Instance qv_gamma_abs: Gamma (BuildAbstraction qv_gamma) := qv_gamma.
 
 (** We avoid giving a new name to equality, by simplicity. *)
 Definition qv_setoidabsmixin : abstraction_setoid_laws (Gamma0:=qv_gamma_abs) (Equiv0:=(=)).
@@ -116,13 +114,15 @@ Proof.
   - move => x y z. rewrite !qv_sqsubseteq_exact. to_set. by transitivity (γ y).
 Qed.
 
-Program Instance qv_admixin : abstract_domain_laws (A:=qv_abs) qv_gamma (⊑).
+Program Instance qv_admixin :
+  abstract_domain_laws (A:=BuildAbstraction qv_gamma) qv_gamma (⊑).
 Next Obligation.
   to_set; apply qv_sqsubseteq_exact.
 Defined.
 
 (* Definition qv: abstraction bool := BuildAbstractDomain qv_admixin. *)
-Definition qv: abstraction bool := BuildAbstractDomain qv_gamma qv_sqsubseteq qv_admixin.
+Definition qv: abstract_domain bool :=
+  BuildAbstractDomain qv_gamma qv_sqsubseteq qv_admixin.
 
 Definition concr := bool.
 Definition ad: abstract_domain concr := qv.
@@ -172,7 +172,7 @@ Lemma in_QTop_iff b : b ∈ γ QTop <-> True.
 Proof. unfold_set; reflexivity. Qed.
 
 Lemma in_gamma_not_bottom (q : quadrivalent) (b : bool) :
-  b ∈ γ[qv_abs] q -> q <> QBottom.
+  b ∈ γ[qv] q -> q <> QBottom.
 Proof. by destruct q; unfold_set. Qed.
 
 (** [nbqv]'s defining predicate is [NonEmpty]'s, spelled decidably. *)
