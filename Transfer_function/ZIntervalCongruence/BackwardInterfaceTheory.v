@@ -98,25 +98,22 @@ Proof.
     by [apply/is_includedP | apply/cong_is_includedP].
 Qed.
 
-(** [BackwardTheory.operand_result_spec] on the product. [relR] is the claim
-    on the meet, [relA] its pullback to [nbzic]; an operand inside the solve
-    set is γ-equivalent to the meet, so the claim moves along [Hequiv]. *)
-Lemma zic_operand_result_spec
-  (relR : rawzic -> ℘ Z -> Prop) (relA : nbzic -> ℘ Z -> Prop)
-  (Hup : forall (b : nbzic) T, relR (nb_car b) T -> relA b T)
+(** [BackwardTheory.operand_result_spec] on the product, the claim [relR]
+    on the meet read on the answer's carrier; an operand inside the solve set
+    is γ-equivalent to the meet, so the claim moves along [Hequiv]. *)
+Local Lemma zic_operand_result_ref_spec
+  (relR : rawzic -> ℘ Z -> Prop)
   (Hov : forall (y : rawzic) T, relR y T -> Overapproximates (A:=rawzic) y T)
   (Hequiv : forall (y y' : rawzic) T, γ[rawzic] y ⊆⊇ γ[rawzic] y' -> relR y T -> relR y' T)
   (x : nbzic) (s : ZIntervalCongruence.t) (S : ℘ Z) :
   relR (refine_zic x s) S ->
-  BackwardTheory.result_spec relA (zic_operand_result x s) x S.
+  BackwardTheory.result_spec (fun a T => relR (nb_car a) T) (zic_operand_result_ref x s) x S.
 Proof.
   move=> Hrel.
   have Hsub : γ[rawzic] (refine_zic x s) ⊆ γ[rawzic] (nb_car x).
   { rewrite /refine_zic meet_gamma. by move=> z [Hz _]. }
   have Hs : γ[rawzic] (refine_zic x s) ⊆ γ[rawzic] s.
   { rewrite /refine_zic meet_gamma. by move=> z [_ Hz]. }
-  apply: (BackwardTheory.result_spec_weaken (fun a T => relR (nb_car a) T)) => [b T|];
-    first exact: Hup.
   apply: BackwardTheory.operand_result_spec.
   - (* complete: [x] is maximally reduced. *)
     move=> b. move: (ZIntervalCongruenceAPI.to_non_emptyP (refine_zic_pe x s)).
@@ -139,6 +136,71 @@ Proof.
     case: (ZIntervalCongruenceAPI.to_non_empty _) => [//|] Hb _.
     move/zic_gamma_emptyP: Hb. rewrite zic_gamma_car => H0.
     exact: (empty_overapproximation_is_empty _ _ (Hov _ _ Hrel) H0).
+Qed.
+
+(** The fused answer and the reference agree: when [x]'s class is inside the
+    solve set's, both meets have the same γ, and both answers are maximally
+    reduced. *)
+Lemma zic_operand_result_equiv (x : nbzic) (s : ZIntervalCongruence.t) :
+  BackwardTheory.result_equiv (A:=nbzic) (zic_operand_result_ref x s) (zic_operand_result x s).
+Proof.
+  rewrite /zic_operand_result.
+  case Hc: (ZCongruence.is_included _ _); last exact: BackwardTheory.result_equiv_refl.
+  rewrite /zic_operand_result_ref /Backward.operand_result.
+  have -> : ZIntervalCongruence.is_included (nb_car x) s = ZInterval.is_included (fst (nb_car x)) (fst s).
+  { move: Hc. case: x => [[ix cx] Hx]. case: s => [i1 c1] /= ->. by rewrite andbT. }
+  case: (ZInterval.is_included _ _) => //.
+  have Hγ : γ[rawzic] (meet_itv_keep_cong x (fst s)) ⊆⊇ γ[rawzic] (refine_zic x s).
+  { rewrite meet_itv_keep_cong_E.
+    transitivity (γ[rawzic] (ZInterval.meet (fst (nb_car x)) (fst s), snd (nb_car x)));
+      first exact: reduce_preserves_gamma.
+    have Hcs : γ[cong] (snd (nb_car x)) ⊆ γ[cong] (snd s)
+      by apply: sound_order; apply/cong_is_includedP.
+    rewrite /refine_zic meet_gamma. apply/propset_equiv_iff => z.
+    rewrite !rawzic_gammaE itv_meetE /=. split.
+    - move=> [[Hi His] Hcx].
+      exact: (conj (proj2 (rawzic_gammaE _ _) (conj Hi Hcx))
+                   (proj2 (rawzic_gammaE _ _) (conj His (Hcs z Hcx)))).
+    - by move=> [/rawzic_gammaE [Hi Hcx] /rawzic_gammaE [His _]]. }
+  move: (ZIntervalCongruenceAPI.to_non_emptyP (refine_zic_pe x s))
+        (ZIntervalCongruenceAPI.to_non_emptyP (meet_itv_keep_cong_pe x (fst s))).
+  case: (ZIntervalCongruenceAPI.to_non_empty (refine_zic_pe x s)) => [b|];
+    case: (ZIntervalCongruenceAPI.to_non_empty (meet_itv_keep_cong_pe x (fst s))) => [b'|] // Hb Hb'.
+  - have Eb : nb_car b = refine_zic x s := Hb.
+    have Eb' : nb_car b' = meet_itv_keep_cong x (fst s) := Hb'.
+    split; apply: (best_abstraction_is_optimal (BestAbstraction:=nb_maximally_reduced _)) => z Hz.
+    + change (z ∈ γ[rawzic] (nb_car b')). rewrite Eb'.
+      apply/(proj1 (propset_equiv_iff _ _) Hγ z). by rewrite -Eb.
+    + change (z ∈ γ[rawzic] (nb_car b)). rewrite Eb.
+      apply/(proj1 (propset_equiv_iff _ _) Hγ z). by rewrite -Eb'.
+  - have Eb : nb_car b = refine_zic x s := Hb.
+    move/zic_gamma_emptyP: Hb'. rewrite zic_gamma_car => /propset_equiv_iff H0.
+    have [w Hw] := nb_nonempty b. rewrite Eb in Hw.
+    by apply: (proj1 (H0 w)); apply/(proj1 (propset_equiv_iff _ _) Hγ w).
+  - have Eb' : nb_car b' = meet_itv_keep_cong x (fst s) := Hb'.
+    move/zic_gamma_emptyP: Hb. rewrite zic_gamma_car => /propset_equiv_iff H0.
+    have [w Hw] := nb_nonempty b'. rewrite Eb' in Hw.
+    by apply: (proj1 (H0 w)); apply/(proj1 (propset_equiv_iff _ _) Hγ w).
+Qed.
+
+(** [relR] is the claim on the meet, [relA] its pullback to [nbzic]. *)
+Lemma zic_operand_result_spec
+  (relR : rawzic -> ℘ Z -> Prop) (relA : nbzic -> ℘ Z -> Prop)
+  (Hup : forall (b : nbzic) T, relR (nb_car b) T -> relA b T)
+  (Hov : forall (y : rawzic) T, relR y T -> Overapproximates (A:=rawzic) y T)
+  (Hequiv : forall (y y' : rawzic) T, γ[rawzic] y ⊆⊇ γ[rawzic] y' -> relR y T -> relR y' T)
+  (x : nbzic) (s : ZIntervalCongruence.t) (S : ℘ Z) :
+  relR (refine_zic x s) S ->
+  BackwardTheory.result_spec relA (zic_operand_result x s) x S.
+Proof.
+  move=> Hrel.
+  apply: (BackwardTheory.result_spec_weaken (fun a T => relR (nb_car a) T)) => [b T|];
+    first exact: Hup.
+  apply: (BackwardTheory.result_spec_equiv (A:=nbzic) _ (zic_operand_result_ref x s)).
+  - move=> a a' [H1 H2]. apply: Hequiv. rewrite -!nb_gamma_car.
+    by split; apply: sound_order.
+  - exact: zic_operand_result_equiv.
+  - exact: (zic_operand_result_ref_spec relR Hov Hequiv).
 Qed.
 
 Section Solve.

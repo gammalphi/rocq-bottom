@@ -34,14 +34,86 @@ Definition refine_zic_pe (x : non_empty) (s : ZIntervalCongruence.t)
   let H := meet_zic_pred (`x) s in
   exist _ (exist _ (refine_zic x s) (zic_pred_cbot _ H)) (zic_pred_maximally_reduced _ H).
 
-(** One operand's answer, [Backward.operand_result] on the product. An operand
-    already inside the solve set learns nothing, and that is decided on the
-    bounds, without the meet; operands are maximally reduced, so otherwise the
-    meet is a strict refinement, γ-emptiness by [to_non_empty]. *)
-Definition zic_operand_result (x : non_empty) (s : ZIntervalCongruence.t)
+(** One operand's answer, [Backward.operand_result] on the product: the
+    reference [zic_operand_result] is proved against. An operand already inside
+    the solve set learns nothing, and that is decided on the bounds, without
+    the meet; operands are maximally reduced, so otherwise the meet is a strict
+    refinement, γ-emptiness by [to_non_empty]. *)
+Definition zic_operand_result_ref (x : non_empty) (s : ZIntervalCongruence.t)
   : zic_unary_result :=
   Backward.operand_result (fun x s => ZIntervalCongruence.is_included (`x) s)
     (fun x s => ZIntervalCongruenceAPI.to_non_empty (refine_zic_pe x s)) x s.
+
+(** [itv_reduce_from_cong], leaving alone the bounds [kl], [kh] mark as
+    already in the class. *)
+Definition itv_reduce_from_cong_except (kl kh : bool) (i : interval) (c : zcongruence)
+  : interval :=
+  let (l, h) := i in
+  let '(exist _ (r, m) Hmge) := c in
+  match Sumbool.sumbool_of_bool (Z.eqb m 0) with
+  | left _ =>
+      if itv_gammab (l, h) r then ZInterval.singleton r else ZInterval.bottom
+  | right Hnz =>
+      (if kl then l else low_bound_reduce l r m (modulus_pos m Hmge Hnz),
+       if kh then h else high_bound_reduce h r m (modulus_pos m Hmge Hnz))
+  end.
+
+Lemma itv_reduce_from_cong_except_E (kl kh : bool) (l h : WithTop.with_top Z) (r m : Z)
+  (Hm : 0 <= m) :
+  (0 < m -> kl = true -> bound_reduced r m l) ->
+  (0 < m -> kh = true -> bound_reduced r m h) ->
+  itv_reduce_from_cong_except kl kh (l, h) (exist _ (r, m) Hm)
+  = itv_reduce_from_cong (l, h) (exist _ (r, m) Hm).
+Proof.
+  intros Hl Hh. unfold itv_reduce_from_cong_except, itv_reduce_from_cong.
+  destruct (Sumbool.sumbool_of_bool (Z.eqb m 0)) as [E|E]; [reflexivity|].
+  pose proof (modulus_pos m Hm E) as Hpos. f_equal.
+  - destruct kl; [|reflexivity]. symmetry. apply low_bound_reduce_id. auto.
+  - destruct kh; [|reflexivity]. symmetry. apply high_bound_reduce_id. auto.
+Qed.
+
+(** The meet of [x] with an interval, keeping [x]'s class: [x]'s bounds
+    inside the interval are class points already, so only the interval's are
+    snapped. *)
+Definition meet_itv_keep_cong (x : non_empty) (i : interval) : ZIntervalCongruence.t :=
+  let kl := ZInterval.glbtop_is_includedb (fst (fst (`x))) (fst i) in
+  let kh := ZInterval.lubtop_is_includedb (snd (fst (`x))) (snd i) in
+  let i' := itv_reduce_from_cong_except kl kh (ZInterval.meet (fst (`x)) i) (snd (`x)) in
+  (i', cong_reduce_from_itv (snd (`x)) i').
+
+Lemma meet_itv_keep_cong_E (x : non_empty) (i : interval) :
+  meet_itv_keep_cong x i = reduce (ZInterval.meet (fst (`x)) i, snd (`x)).
+Proof.
+  destruct x as [[[l h] [[r m] Hm]] Hx], i as [sl sh].
+  pose proof (nb_maximally_reduced (exist _ _ Hx)) as Hmr.
+  unfold meet_itv_keep_cong, reduce. cbn [proj1_sig fst snd ZInterval.meet].
+  rewrite (itv_reduce_from_cong_except_E _ _ _ _ r m Hm).
+  - reflexivity.
+  - intros Hpos Hk. rewrite ZIntervalTheory.meet_lb_E, Hk.
+    exact (proj1 (maximally_reduced_bound_reduced _ _ _ _ _ Hmr Hpos)).
+  - intros Hpos Hk. rewrite ZIntervalTheory.meet_ub_E, Hk.
+    exact (proj2 (maximally_reduced_bound_reduced _ _ _ _ _ Hmr Hpos)).
+Qed.
+
+Definition meet_itv_keep_cong_pe (x : non_empty) (i : interval)
+  : ZIntervalCongruenceAPI.possibly_empty :=
+  let H := eq_ind_r zic_pred (reduce_zic_pred _) (meet_itv_keep_cong_E x i) in
+  exist _ (exist _ (meet_itv_keep_cong x i) (zic_pred_cbot _ H))
+    (zic_pred_maximally_reduced _ H).
+
+(** One operand's answer. When [x]'s class is inside the solve set's — always
+    against the lift's [top_cong] — the class meet is [x]'s class, and the
+    meet is [meet_itv_keep_cong]; otherwise [zic_operand_result_ref]. *)
+Definition zic_operand_result (x : non_empty) (s : ZIntervalCongruence.t)
+  : zic_unary_result :=
+  if ZCongruence.is_included (snd (`x)) (snd s) then
+    if ZInterval.is_included (fst (`x)) (fst s) then WithBottom.NotBot None
+    else
+      match ZIntervalCongruenceAPI.to_non_empty (meet_itv_keep_cong_pe x (fst s)) with
+      | Some b => WithBottom.NotBot (Some b)
+      | None => WithBottom.Bot
+      end
+  else zic_operand_result_ref x s.
 
 (** Both operands, each by its solve set. *)
 Definition impl_backward_zic_solve {I0 : Type}

@@ -70,6 +70,31 @@ Lemma result_spec_weaken `{A : abstract_domain C}
   (forall x T, rel x T -> rel' x T) -> result_spec rel res input S -> result_spec rel' res input S.
 Proof. move=> Hw. case: res => [|result] //=. exact: operand_spec_weaken. Qed.
 
+(** Two answers alike: the same shape, and [⊑⊒] refinements. Not equality,
+    which would compare the proofs a subset carrier holds; not equal γ, along
+    which [⊏] does not move in general. *)
+Definition result_equiv `{A : abstract_domain C} (r r' : unary_result A) : Prop :=
+  match r, r' with
+  | WithBottom.Bot, WithBottom.Bot => True
+  | WithBottom.NotBot None, WithBottom.NotBot None => True
+  | WithBottom.NotBot (Some b), WithBottom.NotBot (Some b') => b ⊑⊒[A] b'
+  | _, _ => False
+  end.
+
+Lemma result_equiv_refl `{A : abstract_domain C} (r : unary_result A) : result_equiv r r.
+Proof. case: r => [|[b|]] //=. reflexivity. Qed.
+
+Lemma result_spec_equiv `{A : abstract_domain C}
+  (rel : A -> ℘ C -> Prop) (r r' : unary_result A) (x : A) (T : ℘ C) :
+  (forall a a', a ⊑⊒[A] a' -> rel a T -> rel a' T) ->
+  result_equiv r r' -> result_spec rel r x T -> result_spec rel r' x T.
+Proof.
+  move=> Hrel. case: r => [|[b|]]; case: r' => [|[b'|]] //= Hbb' [Hb [Hbx Hxb]].
+  have [H1 H2] := Hbb'. split; first exact: Hrel Hb.
+  split; first by transitivity b.
+  move=> Hxb'. apply: Hxb. by transitivity b'.
+Qed.
+
 (** [operand_result] carries whatever precision its meet has. The meet is
     strict because [incl] is complete: an operand below its meet is inside
     the solve set. *)
