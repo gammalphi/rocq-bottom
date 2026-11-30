@@ -1,6 +1,6 @@
 (* ZIntervalCongruenceBackwardOps.v - Backward (refinement) transfer
-   functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.land], [Z.lor], [Z.lxor], [Z.leb], [Z.ltb]
-   and [Z.eqb] on the
+   functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.land], [Z.lor], [Z.lxor], [Z.shiftr],
+   [Z.leb], [Z.ltb] and [Z.eqb] on the
    interval × congruence product: the executable core, on the raw pair.
    Packaging is [BackwardInterface.v], the glue
    [ZIntervalCongruenceTransferAPI.v]; the proofs are [AddBackwardTheory.v],
@@ -27,6 +27,7 @@ Require Import
   Transfer_function.ZInterval.ZIntervalBackwardOps
   Transfer_function.ZInterval.BackwardMulOps
   Transfer_function.ZInterval.BackwardRemOps
+  Transfer_function.ZInterval.BackwardShiftOps
   Transfer_function.ZCongruence.ZCongruenceOps
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.BackwardInterface.
@@ -239,6 +240,38 @@ Definition lxor_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
 Definition impl_backward_zic_lxor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
   Backward.iterate land_rounds
     (product_round lxor_forward impl_backward_interval_ixor (kb_classes kb_backward_lxor_left)).
+
+(** * [Z.shiftr].
+
+    The interval step, then, against a singleton count [n] in
+    [[0, shiftl_alloc_limit]], the class step: [x >> n = ⌊x / 2^n⌋], so the
+    operand's class is [cong_div_preimage_in] (best). The count has nothing
+    left to learn but emptiness. The forward narrowing would add nothing:
+    the interval step already reads every image, and the class step reads
+    the operand's class itself. *)
+Lemma pow2_count_pos (n : Z) (Hn : 0 <= n <= shiftl_alloc_limit) :
+  0 < shiftl_positive_or_zero 1 n Hn.
+Proof. unfold shiftl_positive_or_zero. rewrite Z.shiftl_1_l. apply Z.pow_pos_nonneg; lia. Qed.
+
+Definition shiftr_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
+  match ZInterval.is_singleton (fst (`a1)) with
+  | Some n =>
+      match Sumbool.sumbool_of_bool ((0 <=? n) && (n <=? shiftl_alloc_limit)) with
+      | left Hn =>
+          match cong_div_preimage_in (snd (`a2)) (snd (`a0))
+                  (shiftl_positive_or_zero 1 n (count_in_range n Hn))
+                  (pow2_count_pos n (count_in_range n Hn)) with
+          | WithBottom.Bot => WithBottom.Bot
+          | WithBottom.NotBot c =>
+              Backward.pair (zic_operand_result a2 (fst (`a2), c)) (WithBottom.NotBot None)
+          end
+      | right _ => WithBottom.NotBot (None, None)
+      end
+  | None => WithBottom.NotBot (None, None)
+  end.
+
+Definition impl_backward_zic_shiftr : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+  Backward.seq (impl_backward_zic_of_itv impl_backward_interval_shiftr_capped) shiftr_class_step.
 
 (** * [Z.leb] / [Z.ltb]. *)
 Definition solve_zic_leb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)
