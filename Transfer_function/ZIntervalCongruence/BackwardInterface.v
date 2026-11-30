@@ -10,7 +10,8 @@
 
 From Stdlib Require Import ZArith.
 Require Import base Abstraction AbstractLattice AbstractionCombination ZInterval ZCongruence
-  ZIntervalCongruence ZIntervalCongruenceTheory.
+  ZIntervalCongruence ZIntervalCongruenceTheory
+  Transfer_function.ZInterval.BackwardInterface.
 Require Backward ZIntervalCongruenceAPI.
 
 Open Scope Z_scope.
@@ -74,3 +75,28 @@ Definition zic_answer (x : non_empty) (r : zic_refinement)
   | Meet s => fun _ => zic_operand_result x s
   | Refined p => fun E => WithBottom.NotBot (Some (exist _ p (H p E)))
   end eq_refl.
+
+(** * Backward steps inherited from the interval component.
+
+    Run the interval step on the operands' interval components, and meet each
+    operand with what it learned, paired with [top_cong]. Sound for every
+    operation; the result operand's congruence is not read. *)
+
+(** An interval operand that learned nothing leaves the product operand
+    unchanged too: only its interval could have moved. *)
+Definition lift_itv_operand (x : non_empty) (o : option nb_interval)
+  : zic_unary_result :=
+  match o with
+  | None => WithBottom.NotBot None
+  | Some i => zic_operand_result x (`i, ZCongruence.top_cong)
+  end.
+
+Definition impl_backward_zic_of_itv
+  (f : nb_interval -> nb_interval -> nb_interval -> itv_binary_result)
+  (a2 a1 a0 : non_empty) : zic_binary_result :=
+  match f (ZIntervalCongruenceAPI.to_nb_interval a2) (ZIntervalCongruenceAPI.to_nb_interval a1)
+    (ZIntervalCongruenceAPI.to_nb_interval a0) with
+  | WithBottom.Bot => WithBottom.Bot
+  | WithBottom.NotBot (o2, o1) =>
+      Backward.pair (lift_itv_operand a2 o2) (lift_itv_operand a1 o1)
+  end.

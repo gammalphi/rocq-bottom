@@ -15,6 +15,7 @@ Require Import
   Transfer_function.Quadrivalent.OpsTheory
   Transfer_function.ZInterval.ZIntervalBackwardOps
   Transfer_function.ZInterval.BackwardInterface
+  Transfer_function.ZInterval.BackwardInterfaceTheory
   Transfer_function.ZIntervalCongruence.BackwardInterface.
 Require BackwardTheory ZIntervalCongruenceAPI.
 
@@ -220,6 +221,41 @@ Proof.
             (exactly_represents_gamma_equiv (A:=rawzic))).
 Qed.
 
+(** An exact answer that is not [Bot] answers for a non-empty set. *)
+Lemma exact_answer_witness (o : option nbzic) (a : nbzic) (S : ℘ Z) :
+  BackwardTheory.operand_spec (ExactlyRepresents (A:=nbzic)) o a S -> exists z, z ∈ S.
+Proof.
+  move=> [H _]. have [w Hw] := nb_nonempty (BackwardTheory.refined_operand a o).
+  exists w. apply: (proj1 H w). by rewrite nb_gamma_car.
+Qed.
+
+(** Pairing an exact answer with one that is exact only on a non-empty
+    backward set — a point operand's. The first supplies the witness, or
+    reports [Bot] for both. *)
+Lemma pair_exact_point_right (r2 r1 : zic_unary_result) (a2 a1 : nbzic) (S2 S1 : ℘ Z) :
+  (S2 ⊆⊇ ∅ <-> S1 ⊆⊇ ∅) -> ((exists z, z ∈ S2) -> exists z, z ∈ S1) ->
+  BackwardTheory.result_spec (ExactlyRepresents (A:=nbzic)) r2 a2 S2 ->
+  ((exists z, z ∈ S1) -> BackwardTheory.result_spec (ExactlyRepresents (A:=nbzic)) r1 a1 S1) ->
+  BackwardTheory.binary_spec_at (ExactlyRepresents (A:=nbzic)) (ExactlyRepresents (A:=nbzic))
+    (Backward.pair r2 r1) a2 a1 S2 S1.
+Proof.
+  move=> Hempty W H2 H1. case: r2 H2 => [|o2] H2.
+  - by case: r1 H1 => [|o1] _; split=> //; apply/Hempty.
+  - apply: BackwardTheory.pair_spec_at => //. exact: H1 (W (exact_answer_witness _ _ _ H2)).
+Qed.
+
+Lemma pair_exact_point_left (r2 r1 : zic_unary_result) (a2 a1 : nbzic) (S2 S1 : ℘ Z) :
+  (S2 ⊆⊇ ∅ <-> S1 ⊆⊇ ∅) -> ((exists z, z ∈ S1) -> exists z, z ∈ S2) ->
+  ((exists z, z ∈ S2) -> BackwardTheory.result_spec (ExactlyRepresents (A:=nbzic)) r2 a2 S2) ->
+  BackwardTheory.result_spec (ExactlyRepresents (A:=nbzic)) r1 a1 S1 ->
+  BackwardTheory.binary_spec_at (ExactlyRepresents (A:=nbzic)) (ExactlyRepresents (A:=nbzic))
+    (Backward.pair r2 r1) a2 a1 S2 S1.
+Proof.
+  move=> Hempty W H2 H1. case: r1 H1 => [|o1] H1.
+  - by case: r2 H2 => [|o2] _; split=> //; apply/Hempty.
+  - apply: BackwardTheory.pair_spec_at => //. exact: H2 (W (exact_answer_witness _ _ _ H1)).
+Qed.
+
 Lemma result_none_most_precise (x : nbzic) (s : ZIntervalCongruence.t) (S : ℘ Z) :
   MostPrecise (A:=rawzic) (refine_zic x s) S ->
   γ[rawzic] (nb_car x) ⊆ γ[rawzic] s ->
@@ -293,4 +329,83 @@ Proof.
   apply: (@exact_is_is_alpha _ nbqv _ _ (Induced.Induced_ExactOrder qv _)).
   rewrite /ExactlyRepresents. apply/propset_equiv_iff => b.
   rewrite nbqv_gammaE in_QTrue_iff. by unfold_set.
+Qed.
+
+(** * Backward steps inherited from the interval component, sound.
+
+    One theorem for every operation: the product step is the interval one
+    met with the operand, and the collecting set only shrinks when its
+    operands do. *)
+
+(** One operand's answer is sound once the set it answers for is inside the
+    meet. *)
+Lemma zic_operand_result_over (x : nbzic) (s : ZIntervalCongruence.t) (S : ℘ Z) :
+  S ⊆ γ[rawzic] (nb_car x) ∩ γ[rawzic] s ->
+  BackwardTheory.result_spec (Overapproximates (A:=nbzic))
+    (zic_operand_result x s) x S.
+Proof.
+  move=> HS.
+  apply: (zic_operand_result_spec (Overapproximates (A:=rawzic))
+            (Overapproximates (A:=nbzic)) (fun _ _ H => H) (fun _ _ H => H)
+            (overapproximates_gamma_equiv (A:=rawzic))).
+  by rewrite /Overapproximates /refine_zic meet_gamma.
+Qed.
+
+Section OfItv.
+  Variable f : nb_interval -> nb_interval -> nb_interval -> itv_binary_result.
+  Variables FL FR : setop3 Z Z Z Z.
+  Hypothesis Hempty : forall S2 S1 S0, FL S2 S1 S0 ⊆⊇ ∅ <-> FR S2 S1 S0 ⊆⊇ ∅.
+  Hypothesis HmonoL : Proper ((⊆) ==> (⊆) ==> (⊆) ==> (⊆)) FL.
+  Hypothesis HmonoR : Proper ((⊆) ==> (⊆) ==> (⊆) ==> (⊆)) FR.
+  Hypothesis HsubL : forall S2 S1 S0, FL S2 S1 S0 ⊆ S2.
+  Hypothesis HsubR : forall S2 S1 S0, FR S2 S1 S0 ⊆ S1.
+
+  Theorem impl_backward_zic_of_itv_overapproximation :
+    backward_itv_overapproximation FL FR f ->
+    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+      FL FR (impl_backward_zic_of_itv f).
+  Proof using Hempty HmonoL HmonoR HsubL HsubR.
+    move=> Hf a2 a1 a0.
+    have Hitv : forall a : nbzic, γ[nbzic] a ⊆ γ[nbitv] (ZIntervalCongruenceAPI.to_nb_interval a).
+    { move=> a. rewrite nb_gamma_car.
+      move=> z. exact: gamma_fst_itv. }
+    have HL := HmonoL _ _ (Hitv a2) _ _ (Hitv a1) _ _ (Hitv a0).
+    have HR := HmonoR _ _ (Hitv a2) _ _ (Hitv a1) _ _ (Hitv a0).
+    move: (Hf (ZIntervalCongruenceAPI.to_nb_interval a2) (ZIntervalCongruenceAPI.to_nb_interval a1) (ZIntervalCongruenceAPI.to_nb_interval a0)).
+    rewrite /impl_backward_zic_of_itv.
+    case: (f _ _ _) => [|[o2 o1]].
+    - (* The interval step found the relation empty; so is the product's. *)
+      move=> [/propset_equiv_iff HL0 /propset_equiv_iff HR0].
+      by split; apply/propset_equiv_iff => z; split => //;
+        [move/HL/HL0 | move/HR/HR0].
+    - move=> [H2 H1].
+      apply: BackwardTheory.pair_spec_at; first exact: Hempty.
+      + case: o2 H2 => [i|] [H2 _] /=; last by split=> //; exact: HsubL.
+        apply: zic_operand_result_over.
+        move=> z Hz. split; first by rewrite -nb_gamma_car; exact: HsubL Hz.
+        apply/rawzic_gammaE. split; last exact: cong_gamma_top.
+        exact: H2 (HL z Hz).
+      + case: o1 H1 => [i|] [H1 _] /=; last by split=> //; exact: HsubR.
+        apply: zic_operand_result_over.
+        move=> z Hz. split; first by rewrite -nb_gamma_car; exact: HsubR Hz.
+        apply/rawzic_gammaE. split; last exact: cong_gamma_top.
+        exact: H1 (HR z Hz).
+  Qed.
+End OfItv.
+
+(** The hypotheses discharged once for a total operation. *)
+Corollary impl_backward_zic_of_itv_total_overapproximation
+  (op : Z -> Z -> Z) (f : nb_interval -> nb_interval -> nb_interval -> itv_binary_result) :
+  backward_itv_overapproximation
+    (collecting_binary_backward_left op) (collecting_binary_backward_right op) f ->
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+    (collecting_binary_backward_left op) (collecting_binary_backward_right op)
+    (impl_backward_zic_of_itv f).
+Proof.
+  exact: (impl_backward_zic_of_itv_overapproximation f _ _
+            (collecting_binary_backward_empty_iff op)
+            (collecting_binary_backward_left_mono op)
+            (collecting_binary_backward_right_mono op)
+            (collecting_binary_backward_left_sub op)
+            (collecting_binary_backward_right_sub op)).
 Qed.

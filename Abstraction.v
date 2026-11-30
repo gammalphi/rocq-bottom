@@ -743,6 +743,17 @@ Proof.
   exact: (proj1 (propset_elem_of_empty c) (proj1 Hemp c (Hover c Hc))).
 Qed.
 
+(** An element whose γ is at most one point exactly represents any non-empty
+    set it over-approximates. *)
+Lemma exactly_represents_point `{A : abstraction C} (a : A) (k : C) (S : propset C) :
+  γ[A] a ⊆ {[ c | c = k ]} -> Overapproximates a S -> (exists c, c ∈ S) ->
+  ExactlyRepresents a S.
+Proof.
+  move=> Hk Hover [w Hw]. split; last exact: Hover.
+  move=> c /Hk Hc. have Hw' := Hk w (Hover w Hw). unfold_set in Hc. unfold_set in Hw'.
+  by rewrite Hc -Hw'.
+Qed.
+
 (** ** Transporting a precision claim between γ-equivalent abstractions.
 
     All three notions are stated through γ alone, so a γ-equivalence carries
@@ -1317,6 +1328,17 @@ Proof.
   - exists c'. unfold_set. by exists c, c0.
 Qed.
 
+(** The same, constructively: a witness on one side gives one on the other. *)
+Lemma collecting_binary_backward_inhabited_iff
+  {C2 C1 C0: Type} (f: C2 -> C1 -> C0) (S2: ℘ C2) (S1: ℘ C1) (S0: ℘ C0) :
+  (exists c2, c2 ∈ collecting_binary_backward_left f S2 S1 S0) <->
+  (exists c1, c1 ∈ collecting_binary_backward_right f S2 S1 S0).
+Proof.
+  split.
+  - move=> [c2 [c1 [c0 H]]]. by exists c1, c2, c0.
+  - move=> [c1 [c2 [c0 H]]]. by exists c2, c1, c0.
+Qed.
+
 (** A backward projection only keeps values of its own operand. *)
 Lemma collecting_binary_backward_left_sub
   {C2 C1 C0: Type} (f: C2 -> C1 -> C0) (S2: ℘ C2) (S1: ℘ C1) (S0: ℘ C0) :
@@ -1719,6 +1741,16 @@ Lemma collecting_binary_backward_right_inverse
 Proof.
   rewrite (collecting_binary_backward_right_split f).
   rewrite (collecting_binary_solve_right_inverse f g Hinv). reflexivity.
+Qed.
+
+(** Against a point, the solve set is a preimage. *)
+Lemma collecting_binary_solve_left_point
+  {C2 C1 C0: Type} (f: C2 -> C1 -> C0) (k: C1) (S0: ℘ C0) :
+  collecting_binary_solve_left f {[ c | c = k ]} S0 ⊆⊇ {[ c2 | f c2 k ∈ S0 ]}.
+Proof.
+  unfold_set_equiv => c2; unfold_set; split.
+  - by move=> [c1 [c0 [-> [Hc0 E]]]]; rewrite E.
+  - move=> H. by exists k, (f c2 k).
 Qed.
 
 (** The abstract half of the same calculation, stated once and for all.

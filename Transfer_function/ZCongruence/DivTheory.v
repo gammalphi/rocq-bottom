@@ -654,3 +654,30 @@ Proof.
       right. case: (Z.eq_dec m1 0) => [Hm1z|//].
       exfalso. move: Hcond. by rewrite Hr1 Hm1z.
 Qed.
+
+(** * Preimage under [· k]: exact. *)
+
+Lemma cong_times_preimage_gammaE (c0 : zcongruence) (k : Z) (Hk : k <> 0) (z : Z) :
+  z ∈ γ[WithBottom.ad cong] (cong_times_preimage c0 k Hk) <-> z * k ∈ γ[cong] c0.
+Proof.
+  have Hmul : forall x, (Z.abs k | x * k - 0).
+  { move=> x. rewrite Z.divide_abs_l Z.sub_0_r. exact: Z.divide_factor_r. }
+  have Hm := proj1 (propset_equiv_iff _ _)
+               (cong_meet_gammaE c0 (mk_cong 0 (Z.abs k) (Z.abs_nonneg k))).
+  rewrite /cong_times_preimage. move: Hm.
+  case: (cong_meet _ _) => [|[[r m] Hm0]] Hm.
+  - split=> // Hz. by apply: (proj2 (Hm (z * k))); split; [|exact: Hmul].
+  - (* [k] divides [r] and [m]: the meet is below [kℤ], and the order is exact. *)
+    have [[mk Em] [rk Er]] : (k | m) /\ (k | r).
+    { have [] : (Z.abs k | m) /\ (Z.abs k | r - 0).
+      { apply: (proj2 (cong_exact_order (mk_cong r m Hm0) (mk_cong 0 (Z.abs k) (Z.abs_nonneg k)))).
+        by move=> x /(proj1 (Hm x)) []. }
+      by rewrite !Z.divide_abs_l Z.sub_0_r. }
+    cbn [WithBottom.gamma proj1_sig]. rewrite cong_gammaE.
+    rewrite (modulus_quot_divide m k Hk Hm0 ltac:(by exists mk)).
+    rewrite /fdiv_non_zero Er Em !Z.div_mul //.
+    rewrite -(Z.mul_divide_cancel_r _ _ k Hk) Z.mul_sub_distr_r -Er -Em.
+    split.
+    + by move=> /(proj1 (Hm (z * k))) [].
+    + move=> H. exact: (proj2 (Hm (z * k)) (conj H (Hmul z))).
+Qed.

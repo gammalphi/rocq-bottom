@@ -1,14 +1,15 @@
 (* ZIntervalCongruenceBackwardOps.v - Backward (refinement) transfer
-   functions for [Z.add], [Z.sub], [Z.leb], [Z.ltb] and [Z.eqb] on the
+   functions for [Z.add], [Z.sub], [Z.mul], [Z.leb], [Z.ltb] and [Z.eqb] on the
    interval × congruence product: the executable core, on the raw pair.
    Packaging is [BackwardInterface.v], the glue
    [ZIntervalCongruenceTransferAPI.v]; the proofs are [AddBackwardTheory.v],
-   [LeBackwardTheory.v] and [EqbBackwardTheory.v].
+   [MulBackwardTheory.v], [LeBackwardTheory.v] and [EqbBackwardTheory.v].
 
    Each one refines an operand by a solve set. For [Z.leb] / [Z.ltb] it is the
    interval step's answer paired with [top_cong]: the constraint bounds the
-   operand and says nothing about its class. [Z.add], [Z.sub] and [Z.eqb] at
-   [QTrue] solve on whole pairs, so the meet intersects the classes too. *)
+   operand and says nothing about its class. [Z.add], [Z.sub], [Z.mul] by a
+   point and [Z.eqb] at [QTrue] solve on whole pairs, so the meet intersects
+   the classes too. *)
 
 From Stdlib Require Import ZArith Bool Lia.
 From Stdlib Require Import ssreflect.
@@ -19,6 +20,8 @@ Require Import
   ZCongruence ZIntervalCongruence
   Transfer_function.Quadrivalent.QuadrivalentOps
   Transfer_function.ZInterval.ZIntervalBackwardOps
+  Transfer_function.ZInterval.BackwardMulOps
+  Transfer_function.ZCongruence.ZCongruenceOps
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.BackwardInterface.
 Require ZIntervalCongruenceAPI.
@@ -40,6 +43,42 @@ Definition solve_zic_sub_left (a2 a1 a0 : non_empty) : ZIntervalCongruence.t :=
   add_raw (`a0) (`a1).
 Definition solve_zic_sub_right (a2 a1 a0 : non_empty) : ZIntervalCongruence.t :=
   sub_raw (`a2) (`a0).
+
+(** * [Z.mul] by a constant, and [Z.mul].
+
+    [c · k = c0] has the solution set [{ z | z·k ∈ γ a0 }], and each component
+    computes its own half exactly: [mul_block] the interval, rounding inward,
+    and [cong_times_preimage] the class. γ of a pair is the intersection of
+    its components', so the pair is exact, and so is the meet with the
+    operand. At [k = 0] the set is everything or nothing, as [0 ∈ γ a0]. *)
+Definition solve_zic_times (k : Z) (a0 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
+  match Z.eq_dec k 0 with
+  | left _ =>
+      if ZInterval.itv_gammab (fst a0) 0 && ZCongruence.gammab (snd a0) 0
+      then zic_top else ZIntervalCongruence.bottom
+  | right Hk =>
+      match cong_times_preimage (snd a0) k Hk with
+      | WithBottom.Bot => ZIntervalCongruence.bottom
+      | WithBottom.NotBot c => (mul_block (fst a0) k Hk, c)
+      end
+  end.
+
+Definition impl_backward_zic_times (k : Z) (a a0 : non_empty) : zic_unary_result :=
+  zic_operand_result a (solve_zic_times k (`a0)).
+
+(** A point operand makes [Z.mul] a [times]; the point itself has nothing left
+    to learn but emptiness, which [Backward.pair] hoists from the other
+    answer. On [nbzic] a point is a point interval, maximal reduction having
+    snapped the bounds onto the class. Otherwise the interval step. *)
+Definition impl_backward_zic_mul (a2 a1 a0 : non_empty) : zic_binary_result :=
+  match ZInterval.is_singleton (fst (`a1)) with
+  | Some k => Backward.pair (impl_backward_zic_times k a2 a0) (WithBottom.NotBot None)
+  | None =>
+      match ZInterval.is_singleton (fst (`a2)) with
+      | Some k => Backward.pair (WithBottom.NotBot None) (impl_backward_zic_times k a1 a0)
+      | None => impl_backward_zic_of_itv impl_backward_interval_mul a2 a1 a0
+      end
+  end.
 
 (** * [Z.leb] / [Z.ltb]. *)
 Definition solve_zic_leb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)

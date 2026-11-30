@@ -173,6 +173,23 @@ Section Pairing.
     | WithBottom.NotBot (o2, o1) => operand_spec rel2 o2 a2 S2 /\ operand_spec rel1 o1 a1 S1
     end.
 
+  Lemma binary_spec_at_weaken
+    (rel2 rel2' : A2 -> ℘ C2 -> Prop) (rel1 rel1' : A1 -> ℘ C1 -> Prop) r a2 a1 S2 S1 :
+    (forall a S, rel2 a S -> rel2' a S) -> (forall a S, rel1 a S -> rel1' a S) ->
+    binary_spec_at rel2 rel1 r a2 a1 S2 S1 -> binary_spec_at rel2' rel1' r a2 a1 S2 S1.
+  Proof.
+    move=> H2 H1. case: r => [|[o2 o1]] //= [Hl Hr].
+    by split; [apply: (operand_spec_weaken _ _ _ _ _ H2 Hl)
+              | apply: (operand_spec_weaken _ _ _ _ _ H1 Hr)].
+  Qed.
+
+  Lemma binary_spec_at_exact_overapproximation r a2 a1 S2 S1 :
+    binary_spec_at ExactlyRepresents ExactlyRepresents r a2 a1 S2 S1 ->
+    binary_spec_at Overapproximates Overapproximates r a2 a1 S2 S1.
+  Proof.
+    apply: binary_spec_at_weaken => a S Hx; exact: Exactly_represents_overapproximates.
+  Qed.
+
   (** The pairing at one point: the two answers, given for two sets that are
       empty together. *)
   Lemma pair_spec_at

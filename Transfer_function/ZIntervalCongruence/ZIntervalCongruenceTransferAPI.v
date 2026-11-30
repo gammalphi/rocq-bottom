@@ -28,7 +28,8 @@
 
    STATUS. Implemented below: [const], [add], [sub], [mul], [times], [land],
    [lor], [lxor], [shiftl], [shiftr], [quot], [rem], [eqb], [leb], [ltb];
-   backward [add], [sub] (sound, exact against a point), [leb], [ltb] (exact)
+   backward [add], [sub] (sound, exact against a point), [times] (exact),
+   [mul] (sound, exact against a point operand), [leb], [ltb] (exact)
    and [eqb] (best), not yet extracted. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
    [APICheck.v] pin the domain to [NONEMPTY_ABSTRACT_LATTICE]. *)
 
@@ -53,6 +54,7 @@ Require Import Transfer_function.ZIntervalCongruence.BackwardInterface.
 Require Import Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory.
 Require Import Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.
 Require Import Transfer_function.ZIntervalCongruence.AddBackwardTheory.
+Require Import Transfer_function.ZIntervalCongruence.MulBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.LeBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.EqbBackwardTheory.
 Require BackwardTheory.
@@ -336,6 +338,17 @@ Module Backward.
   Definition sub : non_empty -> non_empty -> non_empty -> zic_binary_result :=
     impl_backward_zic_solve solve_zic_sub_left solve_zic_sub_right.
 
+  (** [c · k = c0], refining [c]. O(1), exact ([backward_times_exact]). *)
+  Definition times : Z -> non_empty -> non_empty -> zic_unary_result :=
+    impl_backward_zic_times.
+
+  (** [times] when an operand is a point, and then exact
+      ([backward_mul_exact_at_point]); otherwise the interval step, whose
+      cost is [ZIntervalTransferAPI.Backward.mul]'s. Sound
+      ([backward_mul_overapproximation]). *)
+  Definition mul : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+    impl_backward_zic_mul.
+
   (** O(1), exact ([backward_leb_exact]). *)
   Definition leb : non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result :=
     impl_backward_zic_solve solve_zic_leb_left solve_zic_leb_right.
@@ -395,6 +408,26 @@ Proof.
             backward_zic_sub_left_over backward_zic_sub_right_over
             backward_zic_sub_left_exact backward_zic_sub_right_exact).
 Qed.
+
+Theorem backward_times_exact (k : Z) :
+  BackwardTheory.unary_exact (A1:=nbzic) (A0:=nbzic)
+    (fun S S0 => collecting_binary_backward_left Z.mul S {[ z | z = k ]} S0)
+    (Backward.times k).
+Proof. exact: impl_backward_zic_times_exact. Qed.
+
+Theorem backward_mul_overapproximation :
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+    (collecting_binary_backward_left Z.mul) (collecting_binary_backward_right Z.mul)
+    Backward.mul.
+Proof. exact: impl_backward_zic_mul_overapproximation. Qed.
+
+Theorem backward_mul_exact_at_point (a2 a1 a0 : non_empty) :
+  nbzic_point a2 \/ nbzic_point a1 ->
+  BackwardTheory.binary_spec_at (ExactlyRepresents (A:=nbzic)) (ExactlyRepresents (A:=nbzic))
+    (Backward.mul a2 a1 a0) a2 a1
+    (collecting_binary_backward_left Z.mul (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0))
+    (collecting_binary_backward_right Z.mul (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
+Proof. exact: impl_backward_zic_mul_exact_at_point. Qed.
 
 Theorem backward_leb_exact :
   BackwardTheory.binary_exact (A2:=nbzic) (A1:=nbzic) (A0:=QuadrivalentTheory.nbqv)

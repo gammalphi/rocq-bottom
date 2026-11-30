@@ -284,19 +284,9 @@ Local Lemma point_refine_exact (x : nbzic) (s : ZIntervalCongruence.t) (S : ℘ 
   nbzic_point x -> (exists z, z ∈ S) -> Overapproximates (A:=rawzic) (refine_zic x s) S ->
   ExactlyRepresents (A:=rawzic) (refine_zic x s) S.
 Proof.
-  rewrite /nbzic_point nb_gamma_car => -[k Hk] [w Hw] Hov. split; last exact: Hov.
-  have Hin : forall z, z ∈ γ[rawzic] (refine_zic x s) -> z = k.
-  { move=> z /(proj1 (proj1 (propset_equiv_iff _ _) (meet_gamma _ _) z)) [Hz _].
-    exact: Hk z Hz. }
-  move=> z Hz. by rewrite (Hin z Hz) -(Hin w (Hov w Hw)).
-Qed.
-
-(** An exact answer that is not [Bot] answers for a non-empty set. *)
-Local Lemma exact_answer_witness (o : option nbzic) (a : nbzic) (S : ℘ Z) :
-  BackwardTheory.operand_spec (ExactlyRepresents (A:=nbzic)) o a S -> exists z, z ∈ S.
-Proof.
-  move=> [H _]. have [w Hw] := nb_nonempty (BackwardTheory.refined_operand a o).
-  exists w. apply: (proj1 H w). by rewrite nb_gamma_car.
+  rewrite /nbzic_point nb_gamma_car => -[k Hk] Hne Hov.
+  apply: (exactly_represents_point _ k) => //.
+  rewrite /refine_zic meet_gamma. by move=> z [/Hk].
 Qed.
 
 Section ExactAtPoint.
@@ -322,30 +312,18 @@ Section ExactAtPoint.
     set S2 := collecting_binary_backward_left f _ _ _.
     set S1 := collecting_binary_backward_right f _ _ _.
     have Hempty : S2 ⊆⊇ ∅ <-> S1 ⊆⊇ ∅ by exact: collecting_binary_backward_empty_iff.
-    have W21 : (exists z, z ∈ S2) -> exists z, z ∈ S1.
-    { move=> [c2 [c1 [c0 [H2 [H1 [H0 E]]]]]]. by exists c1, c2, c0. }
-    have W12 : (exists z, z ∈ S1) -> exists z, z ∈ S2.
-    { move=> [c1 [c2 [c0 [H2 [H1 [H0 E]]]]]]. by exists c2, c1, c0. }
+    have [W21 W12] := collecting_binary_backward_inhabited_iff f
+                        (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
     rewrite /impl_backward_zic_solve.
     have RL := zic_operand_result_exact a2 (sleft a2 a1 a0) S2.
     have RR := zic_operand_result_exact a1 (sright a2 a1 a0) S1.
     case=> [Hp | [Hp | Hp]].
-    - (* [a2] a point: the right answer first. *)
-      have HR := RR (HexR a2 a1 a0 (or_introl Hp)).
-      move: HR RL. rewrite /BackwardTheory.binary_spec_at /Backward.pair.
-      case: (zic_operand_result a1 _) => [|o1] HR RL.
-      + case: (zic_operand_result a2 _) => [|o2]; by split=> //; apply/Hempty.
-      + have Hne := W12 (exact_answer_witness _ _ _ HR).
-        have /= := RL (point_refine_exact a2 _ _ Hp Hne (HoverL a2 a1 a0)).
-        by case: (zic_operand_result a2 _) => [|o2] HL; [split=> //; apply/Hempty | split].
-    - (* [a1] a point: the left answer first. *)
-      have HL := RL (HexL a2 a1 a0 (or_introl Hp)).
-      move: HL RR. rewrite /BackwardTheory.binary_spec_at /Backward.pair.
-      case: (zic_operand_result a2 _) => [|o2] HL RR.
-      + by split=> //; apply/Hempty.
-      + have Hne := W21 (exact_answer_witness _ _ _ HL).
-        have /= := RR (point_refine_exact a1 _ _ Hp Hne (HoverR a2 a1 a0)).
-        by case: (zic_operand_result a1 _) => [|o1] HR; [split=> //; apply/Hempty | split].
+    - apply: (pair_exact_point_left _ _ _ _ _ _ Hempty W12).
+      + move=> Hne. exact: RL (point_refine_exact a2 _ _ Hp Hne (HoverL a2 a1 a0)).
+      + exact: RR (HexR a2 a1 a0 (or_introl Hp)).
+    - apply: (pair_exact_point_right _ _ _ _ _ _ Hempty W21).
+      + exact: RL (HexL a2 a1 a0 (or_introl Hp)).
+      + move=> Hne. exact: RR (point_refine_exact a1 _ _ Hp Hne (HoverR a2 a1 a0)).
     - apply: BackwardTheory.pair_spec_at => //.
       + exact: RL (HexL a2 a1 a0 (or_intror Hp)).
       + exact: RR (HexR a2 a1 a0 (or_intror Hp)).

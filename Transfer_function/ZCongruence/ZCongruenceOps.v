@@ -237,6 +237,24 @@ Program Definition cong_div (a1 a2 : zcongruence) : WithBottom.with_bottom zcong
     then WithBottom.NotBot (singleton 0) (* dividend_zero *)
     else WithBottom.NotBot top_cong (* nonconstant_divisor *).
 
+(** * Preimage under [· k]. See [DivTheory.v].
+
+    [{ z | z·k ∈ γ c0 }] for [k ≠ 0], exactly. The multiples of [k] in
+    [γ c0] are the meet with [kℤ], one class [(r, m)] in which [k] divides
+    both [r] and [m]; dividing a class by a divisor of both is exact,
+    [(r/k, |m/k|)], as in [cong_div]'s [const_divides] branch — whose
+    divisibility test is unnecessary here. [Bot] when [γ c0] holds no
+    multiple of [k]. *)
+Definition cong_times_preimage (c0 : zcongruence) (k : Z) (Hk : k <> 0)
+  : WithBottom.with_bottom zcongruence :=
+  match cong_meet c0 (mk_cong 0 (Z.abs k) (Z.abs_nonneg k)) with
+  | WithBottom.Bot => WithBottom.Bot
+  | WithBottom.NotBot c =>
+      let (r, m) := `c in
+      WithBottom.NotBot (mk_cong (fdiv_non_zero r k Hk) (modulus_quot m k Hk)
+                                 (Z.abs_nonneg _))
+  end.
+
 (** * Z.quot (truncating division). See [QuotTheory.v]. *)
 
 (** Contribution of a single arithmetic progression [d, d+step, d+2*step, ...]
