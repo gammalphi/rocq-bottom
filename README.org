@@ -88,16 +88,17 @@ Note that we have verified two different divisions: quot (truncated division), a
 
 We have defined a reduced product of the interval × congruence domain, where a pair of interval and congruence represents their intersection (e.g., "even numbers betwen 6 and 10"). We maintain the invariant the elements of this domain are maximally reduced: we always maximally improve the interval based on congruence information, and vice-versa. This is required to make sure that  /most precise/ and /best/ still correspond. The results here are partial for now, and completing them is high in our TODO list.
 
-| Operation       | Forward                                                       |
-|-----------------+---------------------------------------------------------------|
-| =add=             | O(1), best (α-complete); not γ-exact                          |
-| =sub=, =mul=, =times= | O(1), best (α-complete)                                       |
-| =quot=            | O(1), sound; interval component best on every nonzero divisor |
-| =rem=             | O(1), sound; interval component best on three detected cases  |
-| =lor=, =land=, =lxor= | O(W), sound; best when considering only 2^k moduli            |
-| =shiftl=, =shiftr=  | O(1), α-complete (if fits); =shiftr= exact in two regimes       |
-| =eqb=             | O(1), best; provably not α-complete                           |
-| =leb=, =ltb=        | O(1), best (α-complete)                                       |
+| Operation       | Forward                                                       | Backward                                      |
+|-----------------+---------------------------------------------------------------+-----------------------------------------------|
+| =add=, =sub=        | O(1), best (α-complete); =add= not γ-exact                      | O(1), sound; exact against a point; not best  |
+| =mul=             | O(1), best (α-complete)                                       | =times= against a point operand, hence exact; otherwise sound |
+| =times=           | O(1), best (α-complete)                                       | O(1), exact                                   |
+| =quot=            | O(1), sound; interval component best on every nonzero divisor | —                                             |
+| =rem=             | O(1), sound; interval component best on three detected cases  | —                                             |
+| =lor=, =land=, =lxor= | O(W), sound; best when considering only 2^k moduli            | —                                             |
+| =shiftl=, =shiftr=  | O(1), α-complete (if fits); =shiftr= exact in two regimes       | —                                             |
+| =eqb=             | O(1), best; provably not α-complete                           | O(1), best; provably not exact                |
+| =leb=, =ltb=        | O(1), best (α-complete)                                       | O(1), exact                                   |
 
 The comparisons (=eqb=, =leb=, =ltb=) leave the domain — their result is a
 quadrivalent — so they carry no reduction question. =leb= and =ltb= read the
@@ -160,7 +161,8 @@ We sometimes prove that the theorem we have cannot be strengthened, i.e. that th
 | interval×congruence =add= cannot be exact           | =add_reduced_not_gamma_exact=                                                       |
 | interval×congruence =eqb= cannot be α-complete       | =eqb_raw_no_alpha_complete=                                                          |
 | interval×known-bits =lor= / =land= / =lxor= cannot be α-complete | =zikb_lor_no_alpha_complete=, =zikb_land_no_alpha_complete=, =zikb_lxor_no_alpha_complete= |
-| backward =eqb= is not exact                         | =backward_interval_eqb_not_exact=                                                   |
+| backward =eqb= is not exact                         | =backward_interval_eqb_not_exact=, =backward_zic_eqb_left_not_exact=                  |
+| interval×congruence backward =add= cannot be best by the meet | =backward_zic_add_left_not_best_cong=, =backward_zic_add_left_not_best_bounds= |
 
 ** Organization
 
