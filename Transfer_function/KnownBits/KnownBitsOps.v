@@ -4,7 +4,7 @@
    files of this directory.
 
    STATUS: lor, land, lxor (BitwiseTheory), add, sub (AddSubTheory);
-   backward land (BackwardBitwiseTheory). *)
+   backward land, lor, lxor (BackwardBitwiseTheory). *)
 
 From Stdlib Require Import ZArith.
 Require Import KnownBits.
@@ -40,6 +40,24 @@ Definition kb_backward_land_left (kb2 kb1 kb0 : must0_must1) : must0_must1 :=
                 (Z.lor (Z.ldiff kb1.(must1) kb0.(must0))
                        (Z.ldiff kb0.(must1) kb1.(must0)));
      must1 := Z.lor kb2.(must1) kb0.(must1) |}.
+
+(** * Backward Z.lor, the dual of [Z.land]: where [c0] is a known 0, [x]'s
+    bit is 0; where [y] is a known 0 and [c0] a known 1, it is 1. A known 0 of
+    [c0] against a known 1 of [y] admits nothing, and setting [must1] there
+    makes the bit contradictory. *)
+Definition kb_backward_lor_left (kb2 kb1 kb0 : must0_must1) : must0_must1 :=
+  {| must0 := Z.land kb2.(must0) kb0.(must0);
+     must1 := Z.lor kb2.(must1)
+                (Z.lor (Z.ldiff kb0.(must1) kb1.(must0))
+                       (Z.ldiff kb1.(must1) kb0.(must0))) |}.
+
+(** * Backward Z.lxor: [x = c0 ^ y], so where [y] and [c0] are both known,
+    [x]'s bit is their xor [v]; elsewhere ([u]) it is [x]'s. *)
+Definition kb_backward_lxor_left (kb2 kb1 kb0 : must0_must1) : must0_must1 :=
+  let u := Z.lor (Z.lxor kb1.(must0) kb1.(must1)) (Z.lxor kb0.(must0) kb0.(must1)) in
+  let v := Z.lxor kb1.(must1) kb0.(must1) in
+  {| must0 := Z.land kb2.(must0) (Z.lor u v);
+     must1 := Z.lor kb2.(must1) (Z.ldiff v u) |}.
 
 (** * Z.add and Z.sub. See [AddSubTheory.v]. *)
 
