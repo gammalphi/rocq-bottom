@@ -255,6 +255,47 @@ Definition cong_times_preimage (c0 : zcongruence) (k : Z) (Hk : k <> 0)
                                  (Z.abs_nonneg _))
   end.
 
+(** * Backward [Z.div] by a positive constant. See [DivTheory.v].
+
+    The best class of [{ x ∈ γ c2 | x / k ∈ γ c0 }]. With [x = k·q + ρ] and
+    [0 <= ρ < k], the set is the union over [ρ] of the pieces
+    [γ c2 ∩ (k·γ c0 + ρ)], meets of two classes. A piece is non-empty only
+    for [ρ ≡ r2 − k·r0 (mod g)], [g = gcd(k·m0, m2)], so for [ρ1] and its
+    successors by [g]; successive pieces are translates by one step (a
+    Bezout multiple of [m2]), and the join of the first two is the union's.
+    [g = 0] is two singletons. *)
+Lemma div_piece_modulus_nonneg (k m0 : Z) : 0 < k -> 0 <= m0 -> 0 <= k * m0.
+Proof. intros; lia. Qed.
+
+Lemma gcd_pos_of_ne (a b : Z) : Z.gcd a b <> 0 -> 0 < Z.gcd a b.
+Proof. pose proof (Z.gcd_nonneg a b). lia. Qed.
+
+Definition cong_div_preimage_in (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k)
+  : WithBottom.with_bottom zcongruence :=
+  let '(r2, m2) := `c2 in
+  let '(exist _ (r0, m0) Hm0) := c0 in
+  let km0 := k * m0 in
+  let g := Z.gcd km0 m2 in
+  match Z.eq_dec g 0 with
+  | left _ => if (0 <=? r2 - k * r0) && (r2 - k * r0 <? k) then WithBottom.NotBot c2
+              else WithBottom.Bot
+  | right Hg =>
+      let rho := mod_positive (r2 - k * r0) g (gcd_pos_of_ne _ _ Hg) in
+      if rho <? k then
+        match cong_meet c2 (mk_cong (k * r0 + rho) km0 (div_piece_modulus_nonneg k m0 Hk Hm0)) with
+        | WithBottom.Bot => WithBottom.Bot
+        | WithBottom.NotBot p1 =>
+            if rho + g <? k then
+              match cong_meet c2 (mk_cong (k * r0 + (rho + g)) km0
+                                          (div_piece_modulus_nonneg k m0 Hk Hm0)) with
+              | WithBottom.Bot => WithBottom.NotBot p1
+              | WithBottom.NotBot p2 => WithBottom.NotBot (cong_join p1 p2)
+              end
+            else WithBottom.NotBot p1
+        end
+      else WithBottom.Bot
+  end.
+
 (** * Z.quot (truncating division). See [QuotTheory.v]. *)
 
 (** Contribution of a single arithmetic progression [d, d+step, d+2*step, ...]

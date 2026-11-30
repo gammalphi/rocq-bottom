@@ -681,3 +681,183 @@ Proof.
     + by move=> /(proj1 (Hm (z * k))) [].
     + move=> H. exact: (proj2 (Hm (z * k)) (conj H (Hmul z))).
 Qed.
+
+(** * Backward [Z.div] by a positive constant: best. *)
+
+Notation div_preimage c2 c0 k := {[ x | x ∈ γ[cong] c2 /\ x / k ∈ γ[cong] c0 ]}.
+
+(** A piece: [x] in [k·γ(r0, m0) + ρ] is [x / k ∈ γ(r0, m0)] with remainder
+    [ρ]. *)
+#[local] Lemma div_piece_char (k r0 m0 rho x : Z) :
+  0 < k -> 0 <= rho < k ->
+  (k * m0 | x - (k * r0 + rho)) <-> (m0 | x / k - r0) /\ x mod k = rho.
+Proof.
+  move=> Hk Hr. split.
+  - move=> [j Ej].
+    have Ex : x = k * (r0 + j * m0) + rho by lia.
+    have -> : x / k = r0 + j * m0 by symmetry; apply: (Z.div_unique_pos _ _ _ rho).
+    split; first by exists j; lia.
+    by symmetry; apply: (Z.mod_unique_pos _ _ (r0 + j * m0)).
+  - move=> [[j Ej] Er].
+    have Ex := Z.div_mod x k ltac:(lia). rewrite Er in Ex.
+    exists j. lia.
+Qed.
+
+#[local] Lemma div_piece_gammaE (c2 : zcongruence) (k r0 m0 rho : Z) H (x : Z) :
+  0 < k -> 0 <= rho < k ->
+  x ∈ γ[WithBottom.ad cong] (cong_meet c2 (mk_cong (k * r0 + rho) (k * m0) H)) <->
+  x ∈ γ[cong] c2 /\ (m0 | x / k - r0) /\ x mod k = rho.
+Proof.
+  move=> Hk Hr.
+  rewrite (proj1 (propset_equiv_iff _ _) (cong_meet_gammaE _ _) x).
+  split=> -[Hx Hp]; split=> //; first exact/div_piece_char.
+  exact/div_piece_char.
+Qed.
+
+(** Classes are closed under integer affine combinations. *)
+#[local] Lemma cong_gamma_affine (c : zcongruence) (x1 x2 t : Z) :
+  x1 ∈ γ[cong] c -> x2 ∈ γ[cong] c -> x1 + t * (x2 - x1) ∈ γ[cong] c.
+Proof.
+  move: c => [[r m] Hm]. rewrite !cong_gammaE => H1 H2.
+  have -> : x1 + t * (x2 - x1) - r = (x1 - r) + t * ((x2 - r) - (x1 - r)) by lia.
+  apply: Z.divide_add_r => //. apply: Z.divide_mul_r. exact: Z.divide_sub_r.
+Qed.
+
+#[local] Lemma cong_join_sub_l (p1 p2 : zcongruence) (x : Z) :
+  x ∈ γ[cong] p1 -> x ∈ γ[cong] (cong_join p1 p2).
+Proof. exact: (sound_order (A:=cong) _ _ (cong_join_compat_l p1 p2) x). Qed.
+
+#[local] Lemma cong_join_sub_r (p1 p2 : zcongruence) (x : Z) :
+  x ∈ γ[cong] p2 -> x ∈ γ[cong] (cong_join p1 p2).
+Proof. exact: (sound_order (A:=cong) _ _ (cong_join_compat_r p1 p2) x). Qed.
+
+Lemma cong_div_preimage_in_sound (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k) :
+  div_preimage c2 c0 k ⊆ γ[WithBottom.ad cong] (cong_div_preimage_in c2 c0 k Hk).
+Proof.
+  move: c2 c0 => [[r2 m2] Hm2] [[r0 m0] Hm0] x [Hx Hq].
+  set c2 := mk_cong r2 m2 Hm2. rewrite -/c2 in Hx.
+  move: (Hx) (Hq). rewrite !cong_gammaE => Hx' Hq'.
+  set rho := x mod k.
+  have Hr : 0 <= rho < k by apply: Z.mod_pos_bound.
+  have Hpiece : (k * m0 | x - (k * r0 + rho)) by apply/div_piece_char.
+  rewrite /cong_div_preimage_in. cbn [proj1_sig].
+  set g := Z.gcd (k * m0) m2.
+  case: (Z.eq_dec g 0) => [Hg0|Hg].
+  - (* Two singletons: [x = r2], [x / k = r0]. *)
+    have [Hkm Hm2z] := proj1 (Z.gcd_eq_0 _ _) Hg0.
+    have Em0 : m0 = 0 by nia.
+    rewrite Hm2z in Hx'. rewrite Em0 in Hq'.
+    have Ex1 : x = r2 by move/Z.divide_0_l: Hx'; lia.
+    have Eq1 : x / k = r0 by move/Z.divide_0_l: Hq'; lia.
+    have Edm := Z.div_mod x k ltac:(lia).
+    have -> : (0 <=? r2 - k * r0) && (r2 - k * r0 <? k) by apply/andP; split; apply/Z.leb_spec0 || apply/Z.ltb_spec0; lia.
+    exact: Hx.
+  - have Hgp : 0 < g by apply: gcd_pos_of_ne.
+    have Hgk : (g | k * m0) := Z.gcd_divide_l _ _.
+    have Hgm : (g | m2) := Z.gcd_divide_r _ _.
+    set rho1 := mod_positive (r2 - k * r0) g _.
+    (* [ρ ≡ r2 − k·r0 (mod g)], so [ρ = ρ1 + g·t]. *)
+    have Erho1 : rho1 = rho mod g.
+    { have H1 : (g | x - r2) := Z.divide_trans _ _ _ Hgm Hx'.
+      have H2 : (g | x - (k * r0 + rho)) := Z.divide_trans _ _ _ Hgk Hpiece.
+      have [j Ej] : (g | r2 - k * r0 - rho).
+      { have -> : r2 - k * r0 - rho = (x - (k * r0 + rho)) - (x - r2) by lia.
+        exact: Z.divide_sub_r. }
+      rewrite /rho1 /mod_positive.
+      have -> : r2 - k * r0 = rho + j * g by lia.
+      exact: Z_mod_plus_full. }
+    set t := rho / g.
+    have Et : rho = rho1 + g * t by rewrite Erho1 /t; have := Z.div_mod rho g ltac:(lia); lia.
+    have Ht : 0 <= t by apply: Z.div_pos; lia.
+    have Hr1 : 0 <= rho1 < g by rewrite Erho1; apply: Z.mod_pos_bound.
+    (* The Bezout step [d]: [d ≡ g (mod k·m0)], [d ≡ 0 (mod m2)]. *)
+    have [u [v Euv]] : exists u v, u * (k * m0) + v * m2 = g
+      := Z.gcd_bezout (k * m0) m2 g erefl.
+    set d := v * m2.
+    have Hshift s : 0 <= s <= t ->
+      x - s * d ∈ γ[WithBottom.ad cong]
+        (cong_meet c2 (mk_cong (k * r0 + (rho1 + g * (t - s))) (k * m0)
+                                 (div_piece_modulus_nonneg k m0 Hk Hm0))).
+    { move=> Hs. apply/(proj2 (proj1 (propset_equiv_iff _ _) (cong_meet_gammaE _ _) _)).
+      split.
+      - rewrite /c2 cong_gammaE.
+        have -> : x - s * d - r2 = (x - r2) - (s * v) * m2 by rewrite /d; lia.
+        apply: Z.divide_sub_r => //. exact: Z.divide_factor_r.
+      - rewrite cong_gammaE.
+        have -> : x - s * d - (k * r0 + (rho1 + g * (t - s)))
+                  = (x - (k * r0 + rho)) + (s * u) * (k * m0) by rewrite /d; nia.
+        apply: Z.divide_add_r => //. exact: Z.divide_factor_r. }
+    have -> : (rho1 <? k) by apply/Z.ltb_spec0; lia.
+    move: (Hshift t ltac:(lia)). rewrite Z.sub_diag Z.mul_0_r Z.add_0_r.
+    case: (cong_meet _ _) => [//|p1] Hp1.
+    case: (Z.eq_dec t 0) => [Et0|Ht1].
+    { rewrite Et0 Z.mul_0_l Z.sub_0_r in Hp1.
+      case: (Z.ltb_spec0 (rho1 + g) k) => _; last exact: Hp1.
+      case: (cong_meet _ _) => [|p2]; first exact: Hp1.
+      exact: cong_join_sub_l Hp1. }
+    have -> : (rho1 + g <? k) by apply/Z.ltb_spec0; nia.
+    move: (Hshift (t - 1) ltac:(lia)).
+    have -> : rho1 + g * (t - (t - 1)) = rho1 + g by lia.
+    case: (cong_meet _ _) => [//|p2] Hp2.
+    have := cong_gamma_affine (cong_join p1 p2) (x - t * d) (x - (t - 1) * d) t
+              (cong_join_sub_l _ _ _ Hp1) (cong_join_sub_r _ _ _ Hp2).
+    by have -> : x - t * d + t * (x - (t - 1) * d - (x - t * d)) = x by nia.
+Qed.
+
+#[local] Lemma cong_rep_mem (p : zcongruence) : fst (`p) ∈ γ[cong] p.
+Proof. move: p => [[r m] Hm]. rewrite cong_gammaE Z.sub_diag. exact: Z.divide_0_r. Qed.
+
+(** A class built from pieces of [S] and holding [S] is best. *)
+#[local] Lemma best_of_pieces (S : ℘ Z) (j p1 p2 : zcongruence) :
+  γ[cong] p1 ⊆ S -> γ[cong] p2 ⊆ S -> j = p1 \/ j = cong_join p1 p2 -> S ⊆ γ[cong] j ->
+  BestAbstraction (A:=WithBottom.ad cong) (WithBottom.NotBot j) S.
+Proof.
+  move=> H1 H2 Hj Hs.
+  have Hle (p : zcongruence) a : γ[cong] p ⊆ S -> S ⊆ γ[cong] a -> p ⊑[cong] a.
+  { move=> Hp Ha. apply/exact_order => z /Hp. exact: Ha. }
+  apply: WithBottom.BestAbstraction_NotBot; first by exists (fst (`p1)); apply: H1; exact: cong_rep_mem.
+  split=> // a Ha. case: Hj => ->; first exact: Hle.
+  apply: (join_lub (AJSL:=cong)); exact: Hle.
+Qed.
+
+Theorem cong_div_preimage_in_best (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k) :
+  BestAbstraction (A:=WithBottom.ad cong) (cong_div_preimage_in c2 c0 k Hk) (div_preimage c2 c0 k).
+Proof.
+  move: (cong_div_preimage_in_sound c2 c0 k Hk).
+  move: c2 c0 Hk => [[r2 m2] Hm2] [[r0 m0] Hm0] Hk.
+  set c2 := mk_cong r2 m2 Hm2. set c0 := mk_cong r0 m0 Hm0.
+  have Hpiece rho p : 0 <= rho < k ->
+    cong_meet c2 (mk_cong (k * r0 + rho) (k * m0) (div_piece_modulus_nonneg k m0 Hk Hm0))
+      = WithBottom.NotBot p ->
+    γ[cong] p ⊆ div_preimage c2 c0 k.
+  { move=> Hr E x Hx.
+    have := proj1 (div_piece_gammaE c2 k r0 m0 rho (div_piece_modulus_nonneg k m0 Hk Hm0) x Hk Hr). rewrite E => /(_ Hx) [? [? _]].
+    by split. }
+  have Hbot : div_preimage c2 c0 k ⊆ γ[WithBottom.ad cong] WithBottom.Bot ->
+              BestAbstraction (A:=WithBottom.ad cong) WithBottom.Bot (div_preimage c2 c0 k).
+  { move=> H. apply: WithBottom.BestAbstraction_Bot => x /H. by []. }
+  rewrite /cong_div_preimage_in. cbn [proj1_sig].
+  case: (Z.eq_dec _ 0) => [Hg0|Hg].
+  - case: andP => [[/Z.leb_spec0 H0 /Z.ltb_spec0 H1]|_]; last exact: Hbot.
+    have [Hkm Hm2z] := proj1 (Z.gcd_eq_0 _ _) Hg0.
+    have Em0 : m0 = 0 by nia.
+    have P : γ[cong] c2 ⊆ div_preimage c2 c0 k.
+    { move=> x Hx. have Ex : x = r2 by move: Hx; rewrite /c2 cong_gammaE Hm2z => /Z.divide_0_l; lia.
+      split=> //. rewrite /c0 cong_gammaE Em0 Ex.
+      have -> : r2 / k = r0 by symmetry; apply: (Z.div_unique_pos _ _ _ (r2 - k * r0)); lia.
+      rewrite Z.sub_diag. exact: Z.divide_0_r. }
+    move=> Hs. exact: (best_of_pieces _ _ c2 c2 P P (or_introl erefl) Hs).
+  - set g := Z.gcd _ _. set rho1 := mod_positive _ _ _.
+    have Hr1 : 0 <= rho1.
+    { have := Z.mod_pos_bound (r2 - k * r0) g (gcd_pos_of_ne _ _ Hg).
+      rewrite /rho1 /mod_positive. lia. }
+    case: (Z.ltb_spec0 rho1 k) => Hk1; last exact: Hbot.
+    case E1: (cong_meet _ _) => [|p1]; first exact: Hbot.
+    have P1 := Hpiece rho1 p1 (conj Hr1 Hk1) E1.
+    case: (Z.ltb_spec0 (rho1 + g) k) => Hk2.
+    + have Hg' : 0 <= g := Z.gcd_nonneg _ _.
+      case E2: (cong_meet _ _) => [|p2].
+      * move=> Hs. exact: (best_of_pieces _ _ p1 p1 P1 P1 (or_introl erefl) Hs).
+      * move=> Hs. exact: (best_of_pieces _ _ p1 p2 P1 (Hpiece (rho1 + g) p2 ltac:(lia) E2) (or_intror erefl) Hs).
+    + move=> Hs. exact: (best_of_pieces _ _ p1 p1 P1 P1 (or_introl erefl) Hs).
+Qed.
