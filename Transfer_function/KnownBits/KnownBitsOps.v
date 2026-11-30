@@ -3,7 +3,8 @@
    extracted 1:1 to OCaml. Their proofs are in the matching [*Theory.v]
    files of this directory.
 
-   STATUS: lor, land, lxor (BitwiseTheory), add, sub (AddSubTheory). *)
+   STATUS: lor, land, lxor (BitwiseTheory), add, sub (AddSubTheory);
+   backward land (BackwardBitwiseTheory). *)
 
 From Stdlib Require Import ZArith.
 Require Import KnownBits.
@@ -26,6 +27,19 @@ Definition kb_lxor (kb1 kb2 : must0_must1) : must0_must1 :=
   let unknown := Z.lxor kb1.(must0) kb1.(must1) in
   {| must0 := Z.lor (Z.lor xor00 xor11) unknown;
      must1 := Z.land xor00 xor11 |}.
+
+(** * Backward Z.land. See [BackwardBitwiseTheory.v].
+
+    The left operand of [x & y = c0], bit by bit: where [c0] is a known 1,
+    [x]'s bit is 1; where [y] is a known 1 and [c0] a known 0, it is 0. A
+    known 1 of [c0] against a known 0 of [y] admits nothing, and clearing
+    [must0] there makes the bit contradictory. The right operand is the same
+    with [x] and [y] swapped. *)
+Definition kb_backward_land_left (kb2 kb1 kb0 : must0_must1) : must0_must1 :=
+  {| must0 := Z.ldiff kb2.(must0)
+                (Z.lor (Z.ldiff kb1.(must1) kb0.(must0))
+                       (Z.ldiff kb0.(must1) kb1.(must0)));
+     must1 := Z.lor kb2.(must1) kb0.(must1) |}.
 
 (** * Z.add and Z.sub. See [AddSubTheory.v]. *)
 

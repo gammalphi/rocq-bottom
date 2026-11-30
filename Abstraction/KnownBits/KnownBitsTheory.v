@@ -143,13 +143,16 @@ Section Setbit.
   Lemma testbit_lnot a i : testbit (Z.lnot a) i = negb (testbit a i).
   Proof. rewrite /testbit. apply Z.lnot_spec. lia. Qed.
 
+  Lemma testbit_ldiff a b i : testbit (Z.ldiff a b) i = testbit a i && negb (testbit b i).
+  Proof. apply Z.ldiff_spec. Qed.
+
 End Setbit.
 
 (** Hint database for rewriting [testbit] of Z bitwise/add/carry ops
     into boolean expressions.  Hints are added incrementally as lemmas
     are proved.  Use [autorewrite with bitwise_to_boolean]. *)
 Create HintDb bitwise_to_boolean discriminated.
-Hint Rewrite @testbit_lor @testbit_land @testbit_lxor @testbit_lnot
+Hint Rewrite @testbit_lor @testbit_land @testbit_lxor @testbit_lnot @testbit_ldiff
   : bitwise_to_boolean.
 
 (** [case_testbits i z1 .. zn] case-splits on [testbit] of the given Z
