@@ -77,20 +77,34 @@ Definition view (r : itv_binary_result) : option (option interval * option inter
   end.
 
 
+(** [operand_result] with the emptiness test first: against a non-empty
+    operand, an inclusion [`i ⊑ r] makes [r] non-empty. *)
+Lemma operand_resultE (i : nb_interval) (r : interval) :
+  operand_result i r =
+  match ZIntervalAPI.to_non_empty r with
+  | Some b => WithBottom.NotBot (if ZInterval.is_included (`i) r then None else Some b)
+  | None => WithBottom.Bot
+  end.
+Proof.
+  rewrite /operand_result /Backward.operand_result.
+  case Hinc: (ZInterval.is_included _ _); last by case: (ZIntervalAPI.to_non_empty r).
+  move: (to_non_empty_spec r). case: (ZIntervalAPI.to_non_empty r) => [//|] /propset_equiv_iff H0.
+  have [z Hz] := proj1 (ZIntervalTheory.non_bottom_non_empty (`i)) (proj2_sig i).
+  exfalso. apply: (proj1 (H0 z)).
+  exact: (sound_order _ _ (elimT (is_includedP _ _) Hinc) z Hz).
+Qed.
+
 (** Connects the fused runtime operation [refine_operand] to [ZInterval.meet].
 
     At runtime, [refine_operand] avoids calling [ZInterval.meet] directly by using 
     inclusion tests ([meet_lb_E] / [meet_ub_E]) to select bounds. This lemma proves 
     it computes the exact same result as [operand_result] applied to [ZInterval.meet], 
-    allowing downstream specifications to be stated uniformly.
-
-    A key property: when both bounds survive, the meet is equal to the original operand
-    (not just ⊑⊒-equivalent). This allows [to_non_empty] to succeed by simplification. *)
+    allowing downstream specifications to be stated uniformly. *)
 Local Lemma refine_operandE (i : nb_interval) (solve : interval) :
   refine_operand i solve = operand_result i (ZInterval.meet (`i) solve).
 Proof.
   case: i => [[il ih] Hi]; case: solve => [sl sh].
-  rewrite /refine_operand /operand_result /= meet_lb_E meet_ub_E.
+  rewrite /refine_operand /operand_result /Backward.operand_result /= meet_lb_E meet_ub_E.
   have Hgr : ZInterval.glbtop_is_includedb il il = true
     by case: il {Hi} => //= x; exact: Z.leb_refl.
   have Hlr : ZInterval.lubtop_is_includedb ih ih = true
@@ -98,10 +112,6 @@ Proof.
   case Hkl: (ZInterval.glbtop_is_includedb il sl);
     case Hkh: (ZInterval.lubtop_is_includedb ih sh) => //=;
     rewrite /ZInterval.is_included ?Hgr ?Hlr ?Hkl ?Hkh //=.
-  (* Both bounds kept: the meet is [(il, ih)], which [Hi] already knows is
-     non-empty, so [to_non_empty] cannot fail. *)
-  move: (ZIntervalAPI.to_non_emptyP (il, ih)).
-  by case: (ZIntervalAPI.to_non_empty (il, ih)) => [b|] //= H; exfalso; exact: H.
 Qed.
 
 (** Bridges the solve-set interface and the refinement interface.
@@ -149,18 +159,13 @@ Qed.
 
 (** * One operand's answer is correct.
 
-    Three branches, each is one fact.  The relation is stated on two carriers:
-    [relR] is the precision claim on the raw interval [r] the function computed,
-    and [relA] its pullback to the non-empty carrier.
-
-    The interesting property is "nothing was learned". [operand_result] decides it by
-    the *order*: [`i ⊑ r`], which together with the caller's [r ⊑ `i`] says the
-    refinement and the operand are ⊑⊒-equivalent — not that they are equal. So
-    the precision claim has to be carried from [r] to [`i] along a
-    γ-equivalence, which is what [Hequiv] is for; the three transports that
-    discharge it are in [Abstraction.v]. Deciding [r = `i] instead would make
-    this a rewrite, at the price of needing antisymmetry of [⊑[itv]] in the
-    *other* branch to recover [¬ (`i ⊑ r)] from [r <> `i]. *)
+    [BackwardTheory.operand_result_spec], with the meet the refinement itself.
+    The relation is stated on two carriers: [relR] is the precision claim on
+    the raw interval [r] the function computed, and [relA] its pullback to the
+    non-empty carrier. "Nothing learned" is [`i ⊑ r], which together with the
+    caller's [r ⊑ `i] says the refinement and the operand are ⊑⊒-equivalent —
+    not that they are equal — so the claim is carried from [r] to [`i] along a
+    γ-equivalence ([Hequiv]). *)
 Local Lemma operand_result_spec
   (relR : interval -> ℘ Z -> Prop) (relA : nbitv -> ℘ Z -> Prop)
   (Hup : forall (b : nb_interval) T, relR (`b) T -> relA b T)
@@ -170,20 +175,22 @@ Local Lemma operand_result_spec
   r ⊑[itv] (`i) -> relR r S ->
   BackwardTheory.result_spec relA (operand_result i r) i S.
 Proof.
-  case: i => i Hi Hle Hrel. rewrite /operand_result.
-  move: (to_non_empty_spec r).
-  case: (ZIntervalAPI.to_non_empty r) => [[b Hb]|] /= Hbe; last first.
-  { exact: (empty_overapproximation_is_empty _ _ (Hov _ _ Hrel) Hbe). }
-  case Hinc: (ZInterval.is_included i r).
-  - (* [i ⊑ r] and [r ⊑ i]: nothing was learned. *)
-    have Hir : i ⊑[itv] r := elimT (is_includedP _ _) Hinc.
-    have Hg : γ[itv] r ⊆⊇ γ[itv] i := ad_equiv_proper itv r i (conj Hle Hir).
-    by split=> //; apply: (Hup (exist _ i Hi)); exact: (Hequiv _ _ _ Hg Hrel).
-  - (* [i ⋢ r]: a strict refinement, and the failed test *is* its second half. *)
-    split; first by apply: (Hup (exist _ b Hb)); rewrite /= Hbe.
-    split; first by apply: Induced.Transport.le; rewrite /= Hbe.
-    move=> /= Hab. rewrite Hbe in Hab.
-    by move: (introT (is_includedP i r) Hab); rewrite Hinc.
+  move=> Hle Hrel. apply: BackwardTheory.operand_result_spec.
+  - (* complete: the meet is [r]. *)
+    move=> b. move: (to_non_empty_spec r).
+    case: (ZIntervalAPI.to_non_empty r) => [b'|] // Hb' [<-] Hib.
+    apply/is_includedP. rewrite -Hb'. exact: Hib.
+  - (* [`i ⊑ r] and [r ⊑ `i]: nothing was learned. *)
+    move=> /is_includedP Hir.
+    have Hg : γ[itv] r ⊆⊇ γ[itv] (`i) := ad_equiv_proper itv r (`i) (conj Hle Hir).
+    apply: Hup. exact: (Hequiv _ _ _ Hg Hrel).
+  - move=> b. move: (to_non_empty_spec r).
+    case: (ZIntervalAPI.to_non_empty r) => [b'|] // Hb' [<-].
+    split; first by apply: Hup; rewrite Hb'.
+    apply: Induced.Transport.le. by rewrite Hb'.
+  - move: (to_non_empty_spec r).
+    case: (ZIntervalAPI.to_non_empty r) => [//|] Hbe _.
+    exact: (empty_overapproximation_is_empty _ _ (Hov _ _ Hrel) Hbe).
 Qed.
 
 (** The result operand's abstraction is a parameter here for the same reason

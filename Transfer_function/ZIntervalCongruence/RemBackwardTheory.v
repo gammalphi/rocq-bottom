@@ -211,7 +211,7 @@ Proof.
   set i1 := ZIntervalCongruenceAPI.to_nb_interval a1.
   set i0 := ZIntervalCongruenceAPI.to_nb_interval a0.
   rewrite /impl_backward_zic_of_itv /impl_backward_interval_rem /impl_backward_itv /hoist_itv
-          /operand_result.
+          !operand_resultE.
   move: (ZIntervalAPI.to_non_emptyP (backward_interval_rem_divisor i2 i1 i0)).
   case: (ZIntervalAPI.to_non_empty (backward_interval_rem_divisor i2 i1 i0)) => [b1|] Hb1;
     last by exfalso; apply: Hb1; apply/non_bottombP.

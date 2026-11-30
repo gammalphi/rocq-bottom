@@ -42,21 +42,17 @@ Open Scope Z_scope.
 Definition itv_unary_result : Type := Backward.unary_result nb_interval.
 Definition itv_binary_result : Type := Backward.binary_result nb_interval nb_interval.
 
-(** One operand's answer, from the interval it was refined to. Two decisions at
-    once, and both are ZInterval's to make: γ-emptiness by
-    [ZIntervalAPI.to_non_empty] (which also supplies the [non_bottom] proof),
-    and "was anything learned?" by [ZInterval.is_included].
-
-    The progress test compares by *order*, not by structural equality. Same cost
-    either way: two bound comparisons.
+(** One operand's answer, from the interval it was refined to:
+    [Backward.operand_result] against a refinement, whose meet with the operand
+    is itself. Two decisions, both ZInterval's to make: "was anything
+    learned?" by [ZInterval.is_included], and γ-emptiness by
+    [ZIntervalAPI.to_non_empty] (which also supplies the [non_bottom] proof).
 
     The caller owes [r ⊑[itv] `i]. Every backward function below establishes it,
     but not all of them by a meet: quot's two are a join of meets. *)
 Definition operand_result (i : nb_interval) (r : interval) : itv_unary_result :=
-  match ZIntervalAPI.to_non_empty r with
-  | Some b => WithBottom.NotBot (if ZInterval.is_included (`i) r then None else Some b)
-  | None => WithBottom.Bot
-  end.
+  Backward.operand_result (fun i r => ZInterval.is_included (`i) r)
+    (fun _ r => ZIntervalAPI.to_non_empty r) i r.
 
 (** Both operands at once, [Bot] hoisted out of the pair. All the content is
     in [Backward.pair] ([Backward.v]) and in [operand_result]; this only names

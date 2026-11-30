@@ -102,6 +102,7 @@ Extraction Inline
     into a direct three-argument function — two fewer indirect calls per
     backward step. It also simplifies the [.mli]. *)
 Extraction Inline
+  Backward.operand_result
   BackwardInterface.impl_backward_itv_solve
   ZIntervalBackwardOps.solve_add_left  ZIntervalBackwardOps.solve_add_right
   ZIntervalBackwardOps.solve_sub_left  ZIntervalBackwardOps.solve_sub_right

@@ -10,10 +10,11 @@ type itv_binary_result = (nb_interval, nb_interval) binary_result
 (** val operand_result : nb_interval -> interval -> itv_unary_result **)
 
 let operand_result i r =
-  match to_non_empty r with
-  | Some b ->
-    WithBottom.NotBot (if ZInterval.is_included i r then None else Some b)
-  | None -> WithBottom.Bot
+  if ZInterval.is_included i r
+  then WithBottom.NotBot None
+  else (match to_non_empty r with
+        | Some b -> WithBottom.NotBot (Some b)
+        | None -> WithBottom.Bot)
 
 (** val hoist_itv :
     nb_interval -> nb_interval -> interval -> interval -> itv_binary_result **)
