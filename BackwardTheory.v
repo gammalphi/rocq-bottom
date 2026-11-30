@@ -95,21 +95,21 @@ Proof.
   move=> Hxb'. apply: Hxb. by transitivity b'.
 Qed.
 
-(** [operand_result] carries whatever precision its meet has. The meet is
-    strict because [incl] is complete: an operand below its meet is inside
-    the solve set. *)
+(** [operand_result] carries whatever precision its refinement has. The
+    refinement is strict because [incl] is complete: an operand below its
+    refinement is inside the solve set. *)
 Lemma operand_result_spec `{A : abstract_domain C} {S : Type}
-  (incl : A -> S -> bool) (meet : A -> S -> option A)
+  (incl : A -> S -> bool) (refine : A -> S -> option A)
   (rel : A -> ℘ C -> Prop) (x : A) (s : S) (T : ℘ C) :
-  (forall b, meet x s = Some b -> x ⊑[A] b -> incl x s) ->
+  (forall b, refine x s = Some b -> x ⊑[A] b -> incl x s) ->
   (incl x s -> rel x T) ->
-  (forall b, meet x s = Some b -> rel b T /\ b ⊑[A] x) ->
-  (meet x s = None -> T ⊆⊇ ∅) ->
-  result_spec rel (operand_result incl meet x s) x T.
+  (forall b, refine x s = Some b -> rel b T /\ b ⊑[A] x) ->
+  (refine x s = None -> T ⊆⊇ ∅) ->
+  result_spec rel (operand_result incl refine x s) x T.
 Proof.
   move=> Hcomplete Hincl Hsome Hnone. rewrite /operand_result.
   case Hi: (incl x s); first by split=> //; exact: Hincl.
-  case Eb: (meet x s) => [b|]; last exact: Hnone.
+  case Eb: (refine x s) => [b|]; last exact: Hnone.
   have [Hb Hbx] := Hsome b Eb.
   split=> //. split=> // Hxb. by move: (Hcomplete b Eb Hxb); rewrite Hi.
 Qed.

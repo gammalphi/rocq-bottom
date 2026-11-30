@@ -159,7 +159,7 @@ Qed.
 
 (** * One operand's answer is correct.
 
-    [BackwardTheory.operand_result_spec], with the meet the refinement itself.
+    [BackwardTheory.operand_result_spec], [refine] returning [r] itself.
     The relation is stated on two carriers: [relR] is the precision claim on
     the raw interval [r] the function computed, and [relA] its pullback to the
     non-empty carrier. "Nothing learned" is [`i ⊑ r], which together with the
