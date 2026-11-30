@@ -417,31 +417,21 @@ Definition eqb_a2 : nbzic :=
     ltac:(lia) ltac:(lia) ltac:(by exists 0) ltac:(by exists 3) ltac:(lia).
 
 (** Every interval × congruence enclosure of [{0,2,6}] also admits [4]: the
-    interval covers [[0,6]] by convexity, and a modulus dividing both [2] and
-    [6] divides [4]. The shape of [quad_enclosure_has_1]
-    ([ComponentwiseTheory.v]). *)
+    interval covers [[0,6]] by convexity, and a class holding [0] and [2]
+    holds [4] ([cong_pin]). *)
 Lemma eqb_S2_enclosure_has_4 (b : rawzic) :
   eqb_S2 ⊆ γ[rawzic] b -> (4:Z) ∈ γ[rawzic] b.
 Proof.
-  case: b => [[l h] [[r m] Hm]] Hsub.
-  have mem : forall k : Z, k = 0 \/ k = 2 \/ k = 6 ->
-             k ∈ γ[rawzic] ((l, h), exist _ (r, m) Hm).
-  { move=> k Hk. apply: Hsub. rewrite /eqb_S2. by apply/propset_elem_of_iff. }
-  have [H0i H0c] := mem 0 (or_introl eq_refl).
-  have [H2i H2c] := mem 2 (or_intror (or_introl eq_refl)).
-  have [H6i H6c] := mem 6 (or_intror (or_intror eq_refl)).
-  have H0c' : (m | 0 - r) := H0c.
-  have H2c' : (m | 2 - r) := H2c.
-  split.
-  - apply: (itv_convex (l, h) 0 6 4 H0i H6i); lia.
-  - have Hm2 : (m | 2).
-    { have H := Z.divide_sub_r m (2 - r) (0 - r) H2c' H0c'.
-      by replace (2 - r - (0 - r)) with 2 in H by lia. }
-    have Hm4 : (m | 4) by have [k Hk] := Hm2; exists (2 * k); lia.
-    have Hd : (m | 4 - r).
-    { have H := Z.divide_add_r m 4 (0 - r) Hm4 H0c'.
-      by replace (4 + (0 - r)) with (4 - r) in H by lia. }
-    exact: Hd.
+  move=> Hsub.
+  have mem : forall k : Z, k = 0 \/ k = 2 \/ k = 6 -> k ∈ γ[rawzic] b
+    by move=> k Hk; apply: Hsub; rewrite /eqb_S2; apply/propset_elem_of_iff.
+  have H0 := mem 0 (or_introl eq_refl).
+  have H2 := mem 2 (or_intror (or_introl eq_refl)).
+  have H6 := mem 6 (or_intror (or_intror eq_refl)).
+  apply/rawzic_gammaE. split.
+  - apply: (itv_gamma_convex _ 0 6 4 (gamma_fst_itv _ _ H0) (gamma_fst_itv _ _ H6)); lia.
+  - apply: (cong_pin (snd b) 0 2 4 (gamma_snd_cong _ _ H0) (gamma_snd_cong _ _ H2)).
+    by exists 2.
 Qed.
 
 Lemma eqb_a2_is_alpha : IsAlpha (A:=nbzic) eqb_a2 eqb_S2.

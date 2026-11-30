@@ -812,3 +812,20 @@ Qed.
 (** Everything in γ, top included, in the divisibility vocabulary. *)
 Lemma cong_gamma_top (z : Z) : z ∈ γ[cong] top_cong.
 Proof. apply/cong_gammaE. exact: Z.divide_1_l. Qed.
+
+(** A class holding [u] and [v] has a modulus dividing [v - u], so it holds
+    every point [u] differs from by a multiple of [v - u]. *)
+Lemma cong_pin (d : zcongruence) (u v w : Z) :
+  u ∈ γ[cong] d -> v ∈ γ[cong] d -> (v - u | w - u) ->
+  w ∈ γ[cong] d.
+Proof.
+  case: d => [[r m] Hm] Hu Hv Hd.
+  have Hu' : (m | u - r) := Hu. have Hv' : (m | v - r) := Hv.
+  have Hvu : (m | (v - r) - (u - r)) by apply: Z.divide_sub_r.
+  have Evu : (v - r) - (u - r) = v - u by lia.
+  rewrite Evu in Hvu.
+  have Hwu : (m | w - u) by apply: (Z.divide_trans _ _ _ Hvu Hd).
+  have Hwr : (m | (w - u) + (u - r)) by apply: Z.divide_add_r.
+  have Ewr : (w - u) + (u - r) = w - r by lia.
+  rewrite Ewr in Hwr. exact: Hwr.
+Qed.
