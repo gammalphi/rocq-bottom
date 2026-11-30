@@ -120,7 +120,7 @@ Proof.
                    collecting_binary_forward bop (γ[qv] q2) (γ[qv] q1)
     := Hqvop q2 q1.
   have B := @collecting_bitwise_bits zop bop HB kb2 kb1.
-  rewrite /ExactlyRepresents B /= /kb_gamma.
+  rewrite /ExactlyRepresents B kb_gamma_bits.
   setoid_rewrite Ekb. setoid_rewrite Eqv. reflexivity.
 Qed.
 

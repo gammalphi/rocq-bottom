@@ -263,29 +263,17 @@ Qed.
 
 (** ** Gamma (concretization) *)
 
-(** Gamma is defined pointwise via the quadrivalent concretization:
-    a concrete integer [v] is in [γ kb] iff at every bit position,
-    [testbit v i] belongs to [γ(kb_testbit kb i)]. *)
-Definition kb_gamma (kb : must0_must1) : ℘ Z :=
-  bits (fun i => γ[qv] (kb_testbit kb i)).
-
-(** ** Ordering (pointwise quadrivalent ordering) *)
-
-Definition kb_sqsubseteq (kb1 kb2 : must0_must1) : Prop :=
-  forall i : nat, kb_testbit kb1 i ⊑ kb_testbit kb2 i.
-
-Instance kb_sqsubseteq_preorder : PreOrder kb_sqsubseteq.
-Proof.
-  constructor.
-  - move=> x i. reflexivity.
-  - move=> x y z Hxy Hyz i. by transitivity (kb_testbit y i).
-Qed.
-
-Program Instance kb_admixin :
-  abstract_domain_laws (A:=BuildAbstraction kb_gamma) kb_gamma kb_sqsubseteq.
-Next Obligation.
-  move=> a1 a2 Hsub. apply: bits_mono => i. exact/qv_sqsubseteq_exact.
-Defined.
+(** The carrier of [knownbits] is [must0_must1], the pair of masks; it is
+    reached in two steps.
+    - [kb_pointwise] has carrier [nat -> quadrivalent], one quadrivalent per
+      bit position, read on an integer's bits: [v ∈ γ f] iff
+      [testbit v i ∈ γ[qv] (f i)] at every [i]; order pointwise.
+    - [knownbits] is induced from it along
+      [kb_testbit : must0_must1 -> (nat -> quadrivalent)], partially applied:
+      [kb] has the γ and ⊑ of its family [kb_testbit kb].
+    So [v] is in [γ kb] iff at every bit position, [testbit v i] belongs to
+    [γ(kb_testbit kb i)]. *)
+Definition kb_pointwise : abstract_domain Z := Pointwise.ad qv testbit.
 
 Definition kb_equiv (kb1 kb2 : must0_must1) : Prop := kb1 = kb2.
 
@@ -299,11 +287,11 @@ Proof.
 Qed.
 
 Instance kb_ajsl_laws :
-  abstract_join_semilattice_laws (BuildAbstractDomain kb_gamma kb_sqsubseteq kb_admixin)
+  abstract_join_semilattice_laws (Induced.ad kb_pointwise kb_testbit)
     KnownBits.join kb_equiv.
 Proof.
   constructor.
-  - exact: kb_admixin.
+  - exact: ad_mixin.
   - move=> a1 a2 ->. split; reflexivity.
   - move=> a1 a2 i. rewrite kb_testbit_join.
     destruct (kb_testbit a1 i), (kb_testbit a2 i); done.
@@ -312,10 +300,10 @@ Proof.
 Qed.
 
 Definition knownbits : abstract_lattice Z :=
-  BuildAbstractLattice (BuildAbstractDomain kb_gamma kb_sqsubseteq kb_admixin)
+  BuildAbstractLattice (Induced.ad kb_pointwise kb_testbit)
     KnownBits.join kb_meet kb_equiv kb_ajsl_laws.
 
-Global Hint Unfold knownbits kb_gamma : unfold_gamma.
+Global Hint Unfold knownbits kb_pointwise : unfold_gamma.
 
 Lemma kb_gamma_bits (kb : must0_must1) :
   γ[knownbits] kb = bits (fun i => γ[qv] (kb_testbit kb i)).
@@ -405,6 +393,11 @@ Proof.
   rewrite testbit_0 in H. rewrite testbit_m1 in H. done.
 Qed.
 
+(** ** Ordering (pointwise quadrivalent ordering) *)
+
+Definition kb_sqsubseteq (kb1 kb2 : must0_must1) : Prop :=
+  forall i : nat, kb_testbit kb1 i ⊑ kb_testbit kb2 i.
+
 Lemma kb_sqsubseteq_sound (a1 a2 : must0_must1) :
   kb_sqsubseteq a1 a2 -> γ[knownbits] a1 ⊆ γ[knownbits] a2.
 Proof. move=> Hsub. apply: bits_mono => i. exact/qv_sqsubseteq_exact. Qed.
@@ -423,20 +416,12 @@ Lemma kb_gammaE (kb : must0_must1) (v : Z) :
   v ∈ γ[knownbits] kb <-> forall i : nat, testbit v i ∈ γ[qv] (kb_testbit kb i).
 Proof. by unfold_set. Qed.
 
-Global Instance kb_le_stable (a b : must0_must1) : Stable (a ⊑[knownbits] b).
-Proof.
-  have HQ : Stable (forall i, kb_testbit a i ⊑ kb_testbit b i)
-    by apply: stable_forall => i; exact: dec_stable (decP (qv_sqsubseteqP _ _)).
-  exact: HQ.
-Qed.
+Global Instance kb_le_stable (a b : must0_must1) : Stable (a ⊑[knownbits] b) :=
+  Pointwise.le_stable qv testbit (kb_testbit a) (kb_testbit b).
 
 Global Instance kb_gamma_stable (v : Z) (a : must0_must1) :
-  Stable (v ∈ γ[knownbits] a).
-Proof.
-  have HQ : Stable (forall i, testbit v i ∈ γ[qv] (kb_testbit a i))
-    by apply: stable_forall => i; exact: dec_stable (decP (qv_gammaP _ _)).
-  exact: (stable_of_iff _ _ (kb_gammaE a v) HQ).
-Qed.
+  Stable (v ∈ γ[knownbits] a) :=
+  Pointwise.gamma_stable qv testbit v (kb_testbit a).
 
 Global Instance is_alpha_kb_stable (a : must0_must1) (S : ℘ Z) :
   Stable (IsAlpha (A:=knownbits) a S).
@@ -670,7 +655,7 @@ Proof.
   - apply sound_order.
   - rewrite /(_ ⊑γ[nbkb] _) /(_ ⊑[nbkb] _) //=.
     move=> Hsub i.
-    rewrite qv_sqsubseteq_exact. unfold_set => b Hb.
+    apply/qv_sqsubseteq_exact. unfold_set => b Hb.
     have [v [Hv Hvi]] := (proj1 (kb_testbit_exact (exist _ a2 P2) i)) b Hb.
     have := Hsub v Hv. unfold_set. move /(_ i). by rewrite Hvi.
 Qed.
@@ -826,20 +811,9 @@ Lemma kb_is_alpha_perbit (kb : must0_must1) (S : ℘ Z) :
   IsAlpha (A:=knownbits) kb S <->
   forall i, IsAlpha (A:=qv) (kb_testbit kb i) (collecting_forward (fun v => testbit v i) S).
 Proof.
-  split.
-  - move=> Ha i q. have HS := gamma_alpha_extensive _ _ _ Ha. split.
-    + move=> Hq. suff /(proj1 (Ha _)) /(_ i) : S ⊆ γ[knownbits] (kb_setbit_to kb i q)
-        by rewrite kb_testbit_over_setbit_same.
-      move=> v Hv j. case: (Nat.eq_dec i j) => [<-|Hne].
-      * rewrite kb_testbit_over_setbit_same. apply: Hq. unfold_set. by exists v.
-      * rewrite kb_testbit_over_setbit_different //. exact: HS v Hv j.
-    + move=> /qv_sqsubseteq_exact Hle b. unfold_set => -[v [Hv <-]].
-      apply: Hle. exact: HS v Hv i.
-  - move=> Ha a'. split.
-    + move=> HS i. apply: (proj1 (Ha i _)) => b. unfold_set => -[v [Hv <-]].
-      exact: HS v Hv i.
-    + move=> Hle v Hv i. apply: (proj1 (qv_sqsubseteq_exact _ _) (Hle i)).
-      apply: (gamma_alpha_extensive _ _ _ (Ha i)). unfold_set. by exists v.
+  apply: (Pointwise.is_alpha_iff qv testbit Nat.eq_dec kb_testbit) => k i q.
+  exists (kb_setbit_to k i q). split; first exact: kb_testbit_over_setbit_same.
+  move=> j. exact: kb_testbit_over_setbit_different.
 Qed.
 
 (** The sufficient direction in exactness form, as transfer functions meet

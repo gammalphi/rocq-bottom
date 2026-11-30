@@ -699,6 +699,84 @@ Module Induced.
   End Transport.
 End Induced.
 
+(** ** Pointwise domain, read through a projection.
+
+    One abstract value per index [i], read on the [i]-th projection of the
+    concrete element: γ is the intersection over [i] of the preimages, the
+    order is pointwise. Known bits is the case [I = nat], [A = qv],
+    [proj = testbit], induced along [kb_testbit]. *)
+Module Pointwise.
+
+  Section AD.
+    Context {C I B : Type} (A : abstract_domain B) (proj : C -> I -> B).
+
+    Definition gamma (f : I -> A) : ℘ C := {[ c | forall i, proj c i ∈ γ[A] (f i) ]}.
+
+    Definition abs : abstraction C := BuildAbstraction gamma.
+
+    Definition is_included (f g : I -> A) : Prop := forall i, f i ⊑[A] g i.
+
+    Definition laws : abstract_domain_laws (γ[abs] ) is_included.
+    Proof.
+      refine {| ad_sqsubseteq_preorder := _ |}.
+      (* Order-preservation. *)
+      { move=> f g Hfg c Hc i. exact: (sound_order (A:=A) _ _ (Hfg i)) (Hc i). }
+      Unshelve.
+      (* PreOrder. *)
+      split.
+      + move=> f i. reflexivity.
+      + move=> f g h Hfg Hgh i. by transitivity (g i).
+    Qed.
+
+    Definition ad : abstract_domain C := BuildAbstractDomain (γ[abs] ) is_included laws.
+
+    (** Both relations are a [∀] over indices of a fact about [A]. *)
+    Global Instance le_stable `{forall a b : A, Stable (a ⊑[A] b)} (f g : I -> A) :
+      Stable (f ⊑[ad] g).
+    Proof. exact: stable_forall. Qed.
+
+    Global Instance gamma_stable `{forall (b : B) (a : A), Stable (b ∈ γ[A] a)}
+      (c : C) (f : I -> A) : Stable (c ∈ γ[ad] f).
+    Proof. apply: (stable_of_iff _ (forall i, proj c i ∈ γ[A] (f i))). by unfold_set. Qed.
+  End AD.
+  Global Hint Unfold gamma : unfold_gamma.
+
+  (** *** α, index by index.
+
+      α of a pointwise value is the α of each projection, as long as the
+      carrier can replace one index: that is the competitor testing that
+      index. Stated for the domain induced along [r] whose image is closed under
+      replacing one index ([Hupd]); the plain pointwise domain is [r = id],
+      closed by the update function. *)
+  Section Alpha.
+    Context {C I B K : Type} (A : abstract_domain B) (proj : C -> I -> B).
+    Context (eqI : forall i j : I, {i = j} + {i <> j}).
+    Context (r : K -> I -> A).
+    Context (Hupd : forall k i a, exists k', r k' i = a /\ forall j, i <> j -> r k' j = r k j).
+
+    Lemma is_alpha_iff (k : K) (S : ℘ C) :
+      IsAlpha (A:=Induced.ad (ad A proj) r) k S <->
+      forall i, IsAlpha (A:=A) (r k i) (collecting_forward (fun c => proj c i) S).
+    Proof using eqI Hupd.
+      split.
+      - move=> Ha i q. have HS := gamma_alpha_extensive _ _ _ Ha. split.
+        + move=> Hq. have [k' [Hi Hj]] := Hupd k i q.
+          suff /(proj1 (Ha k')) /(_ i) : S ⊆ γ[Induced.ad (ad A proj) r] k'
+            by rewrite Hi.
+          move=> c Hc j. case: (eqI i j) => [<-|Hne].
+          * rewrite Hi. apply: Hq. unfold_set. by exists c.
+          * rewrite Hj //. exact: HS c Hc j.
+        + move=> Hle b. unfold_set => -[c [Hc <-]].
+          exact: (sound_order (A:=A) _ _ Hle) (HS c Hc i).
+      - move=> Ha a'. split.
+        + move=> HS i. apply: (proj1 (Ha i _)) => b. unfold_set => -[c [Hc <-]].
+          exact: HS c Hc i.
+        + move=> Hle c Hc i. apply: (sound_order (A:=A) _ _ (Hle i)).
+          apply: (gamma_alpha_extensive _ _ _ (Ha i)). unfold_set. by exists c.
+    Qed.
+  End Alpha.
+End Pointwise.
+
 (** ** Subset types: the domain induced along [proj1_sig]. *)
 Module Subset.
 
