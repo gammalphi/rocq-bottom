@@ -276,6 +276,31 @@ Proof.
   by rewrite pow2_nat_S low_mask_double IH.
 Qed.
 
+(** A mask [m] with [m + 1] its own lowest set bit is [2^k − 1], and [&]-ing
+    with it is the remainder modulo [m + 1]. *)
+Lemma land_low_mask_mod (x m : Z) :
+  0 <= m -> low_mask (Z.succ m) = Z.succ m -> Z.land x m = x mod Z.succ m.
+Proof.
+  move=> Hm Hl. have [k [Hk _]] := low_mask_pow2 (Z.succ m) ltac:(lia).
+  have E : Z.succ m = 2 ^ Z.of_nat k by rewrite -Hl Hk.
+  have -> : Z.land x m = Z.land x (Z.ones (Z.of_nat k))
+    by rewrite Z.ones_equiv -E Z.pred_succ.
+  rewrite Z.land_ones; first exact: Nat2Z.is_nonneg.
+  by rewrite E.
+Qed.
+
+(** [Z.land] against a low mask, as [Z_rem_char] for [Z.rem]: a class and a
+    range. *)
+Lemma land_low_mask_char (x m c0 : Z) :
+  0 <= m -> low_mask (Z.succ m) = Z.succ m ->
+  (Z.land x m = c0 <-> (Z.succ m | x - c0) /\ 0 <= c0 <= m).
+Proof.
+  move=> Hm Hl. rewrite land_low_mask_mod //. split.
+  - move=> <-. have := Z_div_mod_eq_full x (Z.succ m). have := Z.mod_pos_bound x (Z.succ m).
+    split; [exists (x / Z.succ m) | ]; lia.
+  - move=> [[t Ht] Hc]. symmetry. apply: (Z.mod_unique_pos x (Z.succ m) t); lia.
+Qed.
+
 (** [trailing_zeros_positive] names that exponent, and this is the view its
     callers reason through: the [Z.log2] its body is written with never has to
     be unfolded again. *)

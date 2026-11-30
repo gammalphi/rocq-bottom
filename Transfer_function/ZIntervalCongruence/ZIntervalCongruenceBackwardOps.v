@@ -1,9 +1,9 @@
 (* ZIntervalCongruenceBackwardOps.v - Backward (refinement) transfer
-   functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.leb], [Z.ltb] and [Z.eqb] on the
+   functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.land], [Z.leb], [Z.ltb] and [Z.eqb] on the
    interval × congruence product: the executable core, on the raw pair.
    Packaging is [BackwardInterface.v], the glue
    [ZIntervalCongruenceTransferAPI.v]; the proofs are [AddBackwardTheory.v],
-   [MulBackwardTheory.v], [RemBackwardTheory.v], [LeBackwardTheory.v] and
+   [MulBackwardTheory.v], [RemBackwardTheory.v], [LandBackwardTheory.v], [LeBackwardTheory.v] and
    [EqbBackwardTheory.v].
 
    Each one refines an operand by a solve set. For [Z.leb] / [Z.ltb] it is the
@@ -15,18 +15,20 @@
 From Stdlib Require Import ZArith Bool Lia.
 From Stdlib Require Import ssreflect.
 Require Import
-  base AbstractionCombination
+  base AbstractionCombination Primitives
   ZInterval
   Quadrivalent
-  ZCongruence ZIntervalCongruence
+  ZCongruence ZIntervalCongruence KnownBits ZCongruenceKnownBits
   Transfer_function.Quadrivalent.QuadrivalentOps
+  Transfer_function.KnownBits.KnownBitsOps
   Transfer_function.ZInterval.ZIntervalBackwardOps
   Transfer_function.ZInterval.BackwardMulOps
   Transfer_function.ZInterval.BackwardRemOps
   Transfer_function.ZCongruence.ZCongruenceOps
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.BackwardInterface.
-Require ZIntervalCongruenceAPI.
+Require Backward ZIntervalCongruenceAPI.
+Require Transfer_function.ZIntervalCongruence.BitopSplitOps.
 Import ZIntervalCongruence.Fields.
 
 Open Scope Z_scope.
@@ -135,6 +137,78 @@ Definition impl_backward_zic_rem (a2 a1 a0 : non_empty) : zic_binary_result :=
       else WithBottom.Bot
   | None => impl_backward_zic_of_itv impl_backward_interval_rem a2 a1 a0
   end.
+
+(** * [Z.land].
+
+    The interval step, met with a class per operand. A class is per bit only
+    in its 2-power part, so the operands are solved as known bits, the class's
+    met with the interval's common prefix ([zic_kb]: [x & y ∈ [2, 3]] knows
+    bit 1), by [kb_backward_land_left] (exact there), and read back as the
+    class of the low known run ([cong_of_kb], best). The meet happens on known bits, before
+    the projection: [x & 6 = 2] leaves [x mod 8 ∈ {2, 3}], no class, but with
+    [x] odd it is [3]. A contradictory bit is the empty relation; one side is
+    tested, the two being empty together.
+
+    Against a point mask [m = 2^k − 1], [x & m] is [x mod 2^k], so
+    [x ∈ (γ a0 ∩ [0, m]) + 2^kℤ], as for [Z.rem]. This reads what known bits
+    cannot, [a0]'s interval and odd moduli ([a0 = 3 + 6ℤ], [m = 7]: [x ≡ 3]
+    mod [8], where known bits give [x] odd), and is met into the class. *)
+Definition low_mask_window (m : Z) : ZIntervalCongruence.t :=
+  ((WithTop.NotTop 0, WithTop.NotTop m), ZCongruence.top_cong).
+
+(** [m] is [2^k − 1]: [m + 1] is its own lowest set bit. *)
+Definition is_low_maskb (m : Z) : bool := (0 <=? m) && (low_mask (Z.succ m) =? Z.succ m).
+
+Definition land_low_mask_class (m : Z) (a0 : non_empty) (c : zcongruence)
+  : WithBottom.with_bottom zcongruence :=
+  if is_low_maskb m then
+    let w := ZIntervalCongruence.meet (`a0) (low_mask_window m) in
+    if ZIntervalCongruence.is_bottomb w then WithBottom.Bot
+    else cong_meet c (cong_add (snd w)
+           (ZCongruence.mk_cong 0 (low_mask (Z.succ m)) (low_mask_nonneg _)))
+  else WithBottom.NotBot c.
+
+(** The class of the operand [&]-ed with [a1]. *)
+Definition land_class (a1 a0 : non_empty) (c : zcongruence) : WithBottom.with_bottom zcongruence :=
+  match ZInterval.is_singleton (fst (`a1)) with
+  | Some m => land_low_mask_class m a0 c
+  | None => WithBottom.NotBot c
+  end.
+
+Definition land_classes (a2 a1 a0 : non_empty) : WithBottom.with_bottom (zcongruence * zcongruence) :=
+  let k2 := BitopSplitOps.zic_kb (`a2) in
+  let k1 := BitopSplitOps.zic_kb (`a1) in
+  let k0 := BitopSplitOps.zic_kb (`a0) in
+  let x2 := kb_backward_land_left k2 k1 k0 in
+  if kb_non_bottomb x2 then
+    match land_class a1 a0 (cong_of_kb x2),
+          land_class a2 a0 (cong_of_kb (kb_backward_land_left k1 k2 k0)) with
+    | WithBottom.NotBot c2, WithBottom.NotBot c1 => WithBottom.NotBot (c2, c1)
+    | _, _ => WithBottom.Bot
+    end
+  else WithBottom.Bot.
+
+(** The forward image the result is narrowed by. *)
+Definition land_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
+  BitopSplitOps.zic_land_split_raw (`a2) (`a1).
+
+(** One round: the result narrowed by the forward image, then the interval
+    step, then the class step on what it left. *)
+Definition land_round : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+  Backward.narrow_result (narrow_zic land_forward)
+    (Backward.seq (impl_backward_zic_of_itv impl_backward_interval_iand)
+       (impl_backward_zic_of_cong land_classes)).
+
+(** Rounds are rerun until one learns nothing, at most [land_rounds] more
+    times. They need not stop ([Backward.iterate]), and more often without the
+    narrowing: [x ∈ (-∞, 2] ∩ 2 + 4ℤ], [x & 6 ≤ 0] walks [x]'s bound down by 8
+    forever, where the forward image [x & 6 ∈ [2, 6]] answers [Bot] at once.
+    With it, the fixpoint takes at most 4 rounds over 33600 small bounded
+    operand triples, and 3 over 191880 half-bounded ones. *)
+Definition land_rounds : nat := 3.
+
+Definition impl_backward_zic_land : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+  Backward.iterate land_rounds land_round.
 
 (** * [Z.leb] / [Z.ltb]. *)
 Definition solve_zic_leb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)

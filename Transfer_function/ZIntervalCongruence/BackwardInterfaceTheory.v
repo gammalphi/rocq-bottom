@@ -226,6 +226,19 @@ Proof.
             (exactly_represents_gamma_equiv (A:=rawzic))).
 Qed.
 
+(** Against a point operand, a sound meet is exact on a non-empty set. *)
+Lemma zic_operand_result_point_exact (x : nbzic) (s : ZIntervalCongruence.t) (k : Z) (S : ℘ Z) :
+  γ[nbzic] x ⊆ {[ z | z = k ]} -> (exists z, z ∈ S) ->
+  S ⊆ γ[rawzic] (nb_car x) ∩ γ[rawzic] s ->
+  BackwardTheory.result_spec (ExactlyRepresents (A:=nbzic)) (zic_operand_result x s) x S.
+Proof.
+  move=> Hk [w Hw] HS. apply: zic_operand_result_exact.
+  rewrite /ExactlyRepresents /refine_zic meet_gamma. split=> // z [Hz _].
+  have Ez : z = k by apply: Hk; rewrite nb_gamma_car.
+  have Ew : w = k by apply: Hk; rewrite nb_gamma_car; exact: (proj1 (HS w Hw)).
+  by rewrite Ez -Ew.
+Qed.
+
 (** An exact answer that is not [Bot] answers for a non-empty set. *)
 Lemma exact_answer_witness (o : option nbzic) (a : nbzic) (S : ℘ Z) :
   BackwardTheory.operand_spec (ExactlyRepresents (A:=nbzic)) o a S -> exists z, z ∈ S.
