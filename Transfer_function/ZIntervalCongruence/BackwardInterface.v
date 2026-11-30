@@ -100,3 +100,21 @@ Definition impl_backward_zic_of_itv
   | WithBottom.NotBot (o2, o1) =>
       Backward.pair (lift_itv_operand a2 o2) (lift_itv_operand a1 o1)
   end.
+
+(** A class step as a backward step: each operand met with its class. [cls]
+    answers [Bot] when the relation is empty; it may read the whole operands,
+    as [Z.land]'s low mask reads intervals. *)
+Definition impl_backward_zic_of_cong
+  (cls : non_empty -> non_empty -> non_empty -> WithBottom.with_bottom (zcongruence * zcongruence))
+  (a2 a1 a0 : non_empty) : zic_binary_result :=
+  match cls a2 a1 a0 with
+  | WithBottom.Bot => WithBottom.Bot
+  | WithBottom.NotBot (c2, c1) =>
+      Backward.pair (zic_operand_result a2 (fst (`a2), c2)) (zic_operand_result a1 (fst (`a1), c1))
+  end.
+
+(** The result operand met with a forward image of the operands
+    ([Backward.narrow_result]); [None] when nothing is left. *)
+Definition narrow_zic (fwd : non_empty -> non_empty -> ZIntervalCongruence.t)
+  (a2 a1 a0 : non_empty) : option non_empty :=
+  ZIntervalCongruenceAPI.to_non_empty (refine_zic_pe a0 (fwd a2 a1)).

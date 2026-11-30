@@ -2108,6 +2108,16 @@ Proof.
   by exists lo, hi.
 Qed.
 
+(** So the interval component follows γ. *)
+Lemma nbzic_itv_mono (a a' : nbzic) :
+  γ[nbzic] a' ⊆ γ[nbzic] a -> γ[itv] (fst (nb_car a')) ⊆ γ[itv] (fst (nb_car a)).
+Proof.
+  move=> H y /nbzic_itv_hull [lo [hi [Hlo [Hhi Hy]]]].
+  have Hm (z : Z) : z ∈ γ[rawzic] (nb_car a') -> z ∈ γ[itv] (fst (nb_car a)).
+  { move=> Hz. apply: gamma_fst_itv. rewrite -nb_gamma_car. apply: H. by rewrite nb_gamma_car. }
+  exact: itv_convex (Hm _ Hlo) (Hm _ Hhi) Hy.
+Qed.
+
 (** The modulus of an [nbzic]'s class. *)
 Definition nb_modulus (a : nbzic) : Z := snd (` (snd (nb_car a))).
 

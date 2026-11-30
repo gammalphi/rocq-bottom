@@ -376,6 +376,15 @@ Proof.
   by rewrite /Overapproximates /refine_zic meet_gamma.
 Qed.
 
+(** The set the meet with an interval and a class answers for. *)
+Lemma operand_meet_parts (x : nbzic) (i : interval) (c : zcongruence) (S : ℘ Z) :
+  S ⊆ γ[nbzic] x -> S ⊆ γ[itv] i -> S ⊆ γ[cong] c ->
+  S ⊆ γ[rawzic] (nb_car x) ∩ γ[rawzic] (i, c).
+Proof.
+  move=> Hx Hi Hc z Hz. split; first by rewrite -nb_gamma_car; exact: Hx.
+  apply/rawzic_gammaE. split; [exact: Hi | exact: Hc].
+Qed.
+
 Section OfItv.
   Variable f : nb_interval -> nb_interval -> nb_interval -> itv_binary_result.
   Variables FL FR : setop3 Z Z Z Z.
@@ -454,6 +463,79 @@ Proof.
             (collecting_binary_backward_right_partial_sub is_nonzero op)).
 Qed.
 
+(** * A class step ([impl_backward_zic_of_cong]).
+
+    Sound once the class step is: each class holds its operand's backward
+    set, and [Bot] means the relation is empty. *)
+
+Section OfCong.
+  Variable cls : non_empty -> non_empty -> non_empty -> WithBottom.with_bottom (zcongruence * zcongruence).
+  Variables FL FR : setop3 Z Z Z Z.
+  Hypothesis Hempty : forall S2 S1 S0, FL S2 S1 S0 ⊆⊇ ∅ <-> FR S2 S1 S0 ⊆⊇ ∅.
+  Hypothesis HsubL : forall S2 S1 S0, FL S2 S1 S0 ⊆ S2.
+  Hypothesis HsubR : forall S2 S1 S0, FR S2 S1 S0 ⊆ S1.
+  Hypothesis Hcls : forall a2 a1 a0 : nbzic,
+    let S2 := FL (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) in
+    let S1 := FR (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) in
+    match cls a2 a1 a0 with
+    | WithBottom.Bot => S2 ⊆⊇ ∅
+    | WithBottom.NotBot (c2, c1) => S2 ⊆ γ[cong] c2 /\ S1 ⊆ γ[cong] c1
+    end.
+
+  Theorem impl_backward_zic_of_cong_overapproximation :
+    BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+      FL FR (impl_backward_zic_of_cong cls).
+  Proof using Hcls Hempty HsubL HsubR.
+    move=> a2 a1 a0. move: (Hcls a2 a1 a0). rewrite /impl_backward_zic_of_cong.
+    case: (cls _ _ _) => [|[c2 c1]]; first by move=> H; split=> //; exact/Hempty.
+    have Hitv (a : nbzic) (S : ℘ Z) : S ⊆ γ[nbzic] a -> S ⊆ γ[itv] (fst (nb_car a)).
+    { move=> HS z /HS. rewrite nb_gamma_car. exact: gamma_fst_itv. }
+    move=> [C2 C1]. apply: BackwardTheory.pair_spec_at; first exact: Hempty.
+    + apply/zic_operand_result_over/(operand_meet_parts _ _ _ _ (HsubL _ _ _) (Hitv _ _ (HsubL _ _ _)) C2).
+    + apply/zic_operand_result_over/(operand_meet_parts _ _ _ _ (HsubR _ _ _) (Hitv _ _ (HsubR _ _ _)) C1).
+  Qed.
+End OfCong.
+
+(** * Narrowing the result by a forward image ([narrow_zic]). *)
+Lemma narrow_zic_spec (op : Z -> Z -> Z) (fwd : non_empty -> non_empty -> ZIntervalCongruence.t) :
+  (forall (a2 a1 : nbzic) x y, x ∈ γ[nbzic] a2 -> y ∈ γ[nbzic] a1 -> op x y ∈ γ[rawzic] (fwd a2 a1)) ->
+  forall a2 a1 a0 : nbzic,
+    let L S0 := collecting_binary_backward_left op (γ[nbzic] a2) (γ[nbzic] a1) S0 in
+    let R S0 := collecting_binary_backward_right op (γ[nbzic] a2) (γ[nbzic] a1) S0 in
+    match narrow_zic fwd a2 a1 a0 with
+    | None => L (γ[nbzic] a0) ⊆⊇ ∅ /\ R (γ[nbzic] a0) ⊆⊇ ∅
+    | Some a0' => L (γ[nbzic] a0) ⊆ L (γ[nbzic] a0') /\ R (γ[nbzic] a0) ⊆ R (γ[nbzic] a0')
+    end.
+Proof.
+  move=> Hf a2 a1 a0 L R.
+  have [HL HR] := collecting_binary_backward_narrow_result op (γ[nbzic] a2) (γ[nbzic] a1)
+                    (γ[nbzic] a0) (γ[rawzic] (refine_zic a0 (fwd a2 a1))) (fun x y Hx Hy H0 =>
+      proj2 (proj1 (propset_equiv_iff _ _) (meet_gamma _ _) _)
+        (conj (eq_ind _ (fun T => op x y ∈ T) H0 _ (nb_gamma_car a0)) (Hf a2 a1 x y Hx Hy))).
+  rewrite /narrow_zic.
+  move: (ZIntervalCongruenceAPI.to_non_emptyP (refine_zic_pe a0 (fwd a2 a1))).
+  case: (ZIntervalCongruenceAPI.to_non_empty _) => [b|] Hb.
+  - have Eb : nb_car b = refine_zic a0 (fwd a2 a1) := Hb.
+    by rewrite /L /R (nb_gamma_car b) Eb.
+  - have H0 := is_bottomb_gamma_empty _ Hb.
+    have Hnil (S : ℘ Z) : S ⊆ collecting_binary_backward_left op (γ[nbzic] a2) (γ[nbzic] a1)
+                              (γ[rawzic] (refine_zic a0 (fwd a2 a1))) -> S ⊆⊇ ∅.
+    { move=> HS. apply/propset_equiv_iff => z. split=> // /HS [y [c0 [_ [_ [Hc0 _]]]]].
+      exact: (proj1 (propset_equiv_iff _ _) H0 c0).1 Hc0. }
+    split; first exact: Hnil HL.
+    apply/(collecting_binary_backward_empty_iff op). exact: Hnil HL.
+Qed.
+
+Lemma narrow_zic_sub fwd (a2 a1 a0 a0' : nbzic) :
+  narrow_zic fwd a2 a1 a0 = Some a0' -> γ[nbzic] a0' ⊆ γ[nbzic] a0.
+Proof.
+  rewrite /narrow_zic. move: (ZIntervalCongruenceAPI.to_non_emptyP (refine_zic_pe a0 (fwd a2 a1))).
+  case: (ZIntervalCongruenceAPI.to_non_empty _) => [b|] // Hb [<-] z.
+  have Eb : nb_car b = refine_zic a0 (fwd a2 a1) := Hb.
+  rewrite !nb_gamma_car Eb /refine_zic => /(proj1 (proj1 (propset_equiv_iff _ _) (meet_gamma _ _) z)) [].
+  by [].
+Qed.
+
 (** * Comparing answers ([BackwardTheory.unary_result_le]).
 
     [zic_operand_result] is exact for the meet it computes, so every
@@ -523,3 +605,80 @@ Proof.
   have [w Hw] := exact_answer_witness _ _ _ H. exfalso. apply: (Hs w).
   by move: Hw; rewrite /refine_zic => /(proj1 (proj1 (propset_equiv_iff _ _) (meet_gamma _ _) w)) [].
 Qed.
+
+(** * The lift is monotone in the result operand, for a most precise
+    interval step.
+
+    The narrower result operand has a narrower backward set, and a most
+    precise answer is below every sound one. *)
+
+(** No interval is most precise for the empty set. *)
+Lemma nbitv_most_precise_empty (i : nb_interval) (S : ℘ Z) :
+  S ⊆⊇ ∅ -> MostPrecise (A:=nbitv) i S -> False.
+Proof.
+  move=> /propset_equiv_iff E /most_precise_iff [_ U].
+  have [z Hz] := proj1 (ZIntervalTheory.non_bottom_non_empty (`i)) (proj2_sig i).
+  have Ho : Overapproximates (A:=nbitv) (exist _ (ZInterval.singleton (z + 1)) (Z.le_refl _)) S.
+  { move=> y Hy. by have := proj1 (E y) Hy. }
+  move: (U _ Ho z Hz). rewrite gamma_nbitv_gamma_itv /= /ZInterval.singleton. unfold_set. simpl. lia.
+Qed.
+
+Lemma lift_itv_operand_mono (x : nbzic) o o' :
+  γ[nbitv] (BackwardTheory.refined_operand (A:=nbitv) (ZIntervalCongruenceAPI.to_nb_interval x) o')
+    ⊆ γ[nbitv] (BackwardTheory.refined_operand (A:=nbitv) (ZIntervalCongruenceAPI.to_nb_interval x) o) ->
+  BackwardTheory.unary_result_le x (lift_itv_operand x o') (lift_itv_operand x o).
+Proof.
+  case: o => [i|].
+  - case: o' => [i'|] H /=.
+    + apply: zic_operand_result_mono => z /rawzic_gammaE [Hz Hc].
+      apply/rawzic_gammaE. split; [exact: H Hz | exact: Hc].
+    + move: (zic_operand_result_self x (`i, ZCongruence.top_cong)).
+      have Hin : γ[rawzic] (nb_car x) ⊆ γ[rawzic] (refine_zic x (`i, ZCongruence.top_cong)).
+      { move=> z Hz. rewrite /refine_zic. apply: (proj2 (proj1 (propset_equiv_iff _ _) (meet_gamma _ _) z)).
+        split=> //. apply/rawzic_gammaE. split; last exact: cong_gamma_top.
+        apply: H. exact: gamma_fst_itv Hz. }
+      case: (zic_operand_result x _) => [|o2] Hs.
+      * have [z Hz] := nb_nonempty x. exact: (proj1 (propset_equiv_iff _ _) Hs z).1 (Hin z Hz).
+      * have [Hx _] := Hs. move=> z Hz. apply: (proj1 (propset_equiv_iff _ _) Hx z).2.
+        apply: Hin. rewrite -nb_gamma_car. exact: Hz.
+  - move=> _. case: o' => [i'|]; first exact: zic_operand_result_le_none.
+    by move=> z Hz.
+Qed.
+
+Section LiftMono.
+  Variable f : nb_interval -> nb_interval -> nb_interval -> itv_binary_result.
+  Variables FL FR : setop3 Z Z Z Z.
+  Hypothesis HmonoL : Proper ((⊆) ==> (⊆) ==> (⊆) ==> (⊆)) FL.
+  Hypothesis HmonoR : Proper ((⊆) ==> (⊆) ==> (⊆) ==> (⊆)) FR.
+  Hypothesis Hf : backward_itv_most_precise FL FR f.
+
+  Theorem impl_backward_zic_of_itv_result_mono (a2 a1 a0 a0' : nbzic) :
+    γ[nbzic] a0' ⊆ γ[nbzic] a0 ->
+    BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_of_itv f a2 a1 a0')
+      (impl_backward_zic_of_itv f a2 a1 a0).
+  Proof using Hf HmonoL HmonoR.
+    move=> H0.
+    have Hi0 := nbzic_itv_mono a0 a0' H0.
+    have HL := HmonoL _ _ (fun z (H : z ∈ γ[nbitv] (ZIntervalCongruenceAPI.to_nb_interval a2)) => H)
+                      _ _ (fun z (H : z ∈ γ[nbitv] (ZIntervalCongruenceAPI.to_nb_interval a1)) => H)
+                      _ _ Hi0.
+    have HR := HmonoR _ _ (fun z (H : z ∈ γ[nbitv] (ZIntervalCongruenceAPI.to_nb_interval a2)) => H)
+                      _ _ (fun z (H : z ∈ γ[nbitv] (ZIntervalCongruenceAPI.to_nb_interval a1)) => H)
+                      _ _ Hi0.
+    move: (Hf (ZIntervalCongruenceAPI.to_nb_interval a2) (ZIntervalCongruenceAPI.to_nb_interval a1)
+              (ZIntervalCongruenceAPI.to_nb_interval a0'))
+          (Hf (ZIntervalCongruenceAPI.to_nb_interval a2) (ZIntervalCongruenceAPI.to_nb_interval a1)
+              (ZIntervalCongruenceAPI.to_nb_interval a0)).
+    rewrite /impl_backward_zic_of_itv.
+    case: (f _ _ (ZIntervalCongruenceAPI.to_nb_interval a0')) => [|[o2' o1']] //.
+    case: (f _ _ (ZIntervalCongruenceAPI.to_nb_interval a0)) => [|[o2 o1]].
+    - move=> [[M2 _] _] [E _]. exfalso. exact: nbitv_most_precise_empty (BackwardTheory.subset_empty _ _ HL E) M2.
+    - move=> [[M2 _] [M1 _]] [[O2 _] [O1 _]]. apply: BackwardTheory.pair_le.
+      + apply: lift_itv_operand_mono.
+        have [_ U] := proj1 (most_precise_iff _ _) M2. have [V _] := proj1 (most_precise_iff _ _) O2.
+        exact: U _ (fun z Hz => V z (HL z Hz)).
+      + apply: lift_itv_operand_mono.
+        have [_ U] := proj1 (most_precise_iff _ _) M1. have [V _] := proj1 (most_precise_iff _ _) O1.
+        exact: U _ (fun z Hz => V z (HR z Hz)).
+  Qed.
+End LiftMono.
