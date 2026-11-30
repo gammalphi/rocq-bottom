@@ -241,7 +241,7 @@ Qed.
 
 (** [nb_abs_negb] through γ, which is what a backward comparison hands to the
     [T0] of the two lemmas above. Derived from [abs_negb_exact] rather than
-    re-tabulated: [γ[nbqv]] is [Subset.gamma] over [γ[qv]], so the [sig]
+    re-tabulated: [γ[nbqv]] is [γ[qv]] read through the projection, so the [sig]
     disappears and the exactness of the abstract negation is the whole
     content. *)
 Lemma nb_abs_negb_mem (q : nb_quadrivalent) (b : bool) :

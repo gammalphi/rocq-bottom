@@ -600,111 +600,160 @@ Section BottomTest.
 End BottomTest.
 
 
-(** ** Subset types. *)
-Module Subset.
+(** ** The domain induced along a map.
+
+    A domain read through a map [r : K -> A]: γ and ⊑ of [k] are those of
+    [r k]. [Subset] is the case [r = proj1_sig]. [K] has fewer elements than
+    [A] and the same γ, so an α in [A] at [r k] is an α at [k]
+    ([Transport.is_alpha]); the converse holds only when the image of [r]
+    contains the competitors the [A]-side argument uses. *)
+Module Induced.
 
   Section Abs.
-    Context {C : Type} (A: abstraction C) (P: A -> Prop).
-    
-    Definition gamma (a: {a: A | P a}) := γ[A] (`a).
+    Context {C K : Type} (A : abstraction C) (r : K -> A).
 
-    Definition abs : abstraction C :=
-      BuildAbstraction gamma.
+    Definition gamma (k : K) := γ[A] (r k).
 
-    (* Definition subset_ad_to_whole (a:abs) := *)
-    (*   BuildAbstraction  (γ[A]). *)
+    Definition abs : abstraction C := BuildAbstraction gamma.
 
-    
-
-    (** [P] does not enter [γ]: the base test, no decision of [P] needed. *)
     Global Instance decide_membership `{!DecideMembership A} : DecideMembership abs.
     Proof.
-      refine (Build_DecideMembership _ abs (fun a c => gammab (`a) c) _).
-      by move=> [a Ha] c; exact: Abstraction.gammaP.
+      refine (Build_DecideMembership _ abs (fun k c => gammab (r k) c) _).
+      by move=> k c; exact: Abstraction.gammaP.
     Defined.
   End Abs.
   Global Hint Unfold gamma : unfold_gamma.
 
-  (* Coercion subset_abs_to_whole {C} {ad P} (Abs:(abs ad P)) : abstraction C := ad. *)
+  Section AD.
+    Context {C K : Type} (A : abstract_domain C) (r : K -> A).
+
+    Definition is_included (k1 k2 : K) : Prop := r k1 ⊑[A] r k2.
+
+    Definition laws : abstract_domain_laws (γ[abs A r] ) is_included.
+    Proof.
+      refine {| ad_sqsubseteq_preorder := _ |}.
+      (* Order-preservation. *)
+      { move=> k1 k2. exact: (sound_order (A:=A)). }
+      Unshelve.
+      (* PreOrder. *)
+      split.
+      + move=> k. rewrite /is_included. reflexivity.
+      + move=> x y z. rewrite /is_included => Hxy Hyz. by transitivity (r y).
+    Qed.
+
+    Definition ad : abstract_domain C :=
+      BuildAbstractDomain (γ[abs A r] ) is_included laws.
+
+    (** ExactOrder is inherited unchanged: order and γ are unchanged. *)
+    Instance Induced_ExactOrder `{!ExactOrder A} : ExactOrder ad.
+    Proof. move=> k1 k2. exact: (exact_order (A:=A) (r k1) (r k2)). Qed.
+  End AD.
+
+  (** *** Transporting a precision claim along the map.
+
+      [γ] and [⊑] agree on the nose: [le], [over] and [exact] hold by
+      conversion, and are stated so that a call site names the step. *)
+  Module Transport.
+    Section Transport.
+      Context {C K : Type} `{R : abstract_domain C} (r : K -> R).
+      Local Notation A := (ad R r).
+
+      Lemma le (b a : K) : r b ⊑[R] r a -> b ⊑[A] a.
+      Proof. done. Qed.
+
+      Lemma over (b : K) S :
+        Overapproximates (A:=R) (r b) S -> Overapproximates (A:=A) b S.
+      Proof. done. Qed.
+
+      Lemma exact (b : K) S :
+        ExactlyRepresents (A:=R) (r b) S -> ExactlyRepresents (A:=A) b S.
+      Proof. done. Qed.
+
+      (** The one that is not the same statement read twice: optimality gets
+          *easier* along the map, because [UpperBoundInPrecision] quantifies
+          over the competitors and there are fewer of them. Instantiate the
+          wide-domain bound at the image. *)
+      Lemma most_precise (b : K) S :
+        MostPrecise (A:=R) (r b) S -> MostPrecise (A:=A) b S.
+      Proof.
+        move=> [Hover Hub]; split; first exact: Hover.
+        by move=> a Hov; exact: (Hub (r a) Hov).
+      Qed.
+
+      (** [BestAbstraction] and [IsAlpha] transport for the same reason as
+          [most_precise]: fewer competitors. Only this direction is free —
+          an α-witness along [r] is not a wide-domain one, since the
+          competitors it was never tested against are exactly the ones outside
+          the image. *)
+      Lemma best (b : K) S :
+        BestAbstraction (A:=R) (r b) S -> BestAbstraction (A:=A) b S.
+      Proof.
+        move=> [Hover Hopt]; split; first exact: Hover.
+        by move=> a Hov; exact: (Hopt (r a) Hov).
+      Qed.
+
+      Lemma is_alpha (b : K) S :
+        IsAlpha (A:=R) (r b) S -> IsAlpha (A:=A) b S.
+      Proof. by move=> H a; exact: H (r a). Qed.
+    End Transport.
+  End Transport.
+End Induced.
+
+(** ** Subset types: the domain induced along [proj1_sig]. *)
+Module Subset.
+
+  Section Abs.
+    Context {C : Type} (A: abstraction C) (P: A -> Prop).
+
+    Definition abs : abstraction C := Induced.abs A (@proj1_sig A P).
+
+    (** [P] does not enter [γ]: the base test, no decision of [P] needed. *)
+    Global Instance decide_membership `{!DecideMembership A} : DecideMembership abs :=
+      Induced.decide_membership A _.
+  End Abs.
 
   Section AD.
     Context {C : Type} (A: abstract_domain C) (P: A -> Prop).
 
-    Definition is_included (a1 a2: {a: A | P a}) : Prop := `a1 ⊑[A] `a2.
-    
-    Definition laws : abstract_domain_laws (γ[abs A P] ) is_included.
-    Proof.
-      refine {| ad_sqsubseteq_preorder := _ |}.
-      (* Order-preservation. *)
-      { move=> a1 a2. exact: (sound_order (A:=A)). }
-      Unshelve.
-      (* PreOrder. *)
-      split.
-      + move=> a. rewrite /is_included. reflexivity.
-      + move=> x y z. rewrite /is_included => Hxy Hyz. by transitivity (`y).
-    Qed.
+    Definition ad : abstract_domain C := Induced.ad A (@proj1_sig A P).
 
-    Definition ad : abstract_domain C :=
-      BuildAbstractDomain (γ[abs A P] ) is_included laws.
-
-    (** ExactOrder is inherited unchanged: order and γ are unchanged. *)
-    Instance Subset_ExactOrder `{!ExactOrder A} : ExactOrder ad.
-    Proof.
-      move=> a1 a2. exact: (exact_order (A:=A) (`a1) (`a2)).
-    Qed.
+    Instance Subset_ExactOrder `{!ExactOrder A} : ExactOrder ad :=
+      Induced.Induced_ExactOrder A _.
 
     (** TODO: state the Galois connection for [Subset]. Some best abstractions of
         a set S may cease to exist, because they do not satisfy P; but those that
         do satisfy P remain best abstractions. *)
   End AD.
 
-  (** *** Transporting a precision claim onto the subset carrier.
-
-      The operands of a packaged backward function are a [Subset] carrier over
-      the wide domain the raw functions return, so [γ] and [⊑] agree on the
-      nose: [le], [over] and [exact] hold by conversion, and are stated so that
-      a call site names the step. *)
+  (** *** Transporting a precision claim onto the subset carrier: [Induced]'s,
+      with the predicate as the explicit argument callers name. *)
   Module Transport.
     Section Transport.
       Context {C : Type} `{R : abstract_domain C} (P : R -> Prop).
       Local Notation A := (ad R P).
 
       Lemma le (b a : A) : `b ⊑[R] `a -> b ⊑[A] a.
-      Proof. done. Qed.
+      Proof. exact: Induced.Transport.le. Qed.
 
       Lemma over (b : A) S :
         Overapproximates (A:=R) (`b) S -> Overapproximates (A:=A) b S.
-      Proof. done. Qed.
+      Proof. exact: Induced.Transport.over. Qed.
 
       Lemma exact (b : A) S :
         ExactlyRepresents (A:=R) (`b) S -> ExactlyRepresents (A:=A) b S.
-      Proof. done. Qed.
+      Proof. exact: Induced.Transport.exact. Qed.
 
-      (** The one that is not the same statement read twice: optimality gets
-          *easier* on the subset, because [UpperBoundInPrecision] quantifies over
-          the competitors and there are fewer of them. Instantiate the
-          wide-domain bound at the projection. *)
       Lemma most_precise (b : A) S :
         MostPrecise (A:=R) (`b) S -> MostPrecise (A:=A) b S.
-      Proof.
-        case: b => b Hb [Hover Hub]; split; first exact: Hover.
-        by move=> [a Ha] Hov; exact: (Hub a Hov).
-      Qed.
+      Proof. exact: Induced.Transport.most_precise. Qed.
 
-      (** [BestAbstraction] and [IsAlpha] transport for the same reason as
-          [most_precise]: fewer competitors. Only this direction is free —
-          a subset α-witness is not a wide-domain one, since the competitors
-          it was never tested against are exactly the ones [P] excludes. *)
       Lemma best (b : A) S :
         BestAbstraction (A:=R) (`b) S -> BestAbstraction (A:=A) b S.
-      Proof.
-        case: b => b Hb [Hover Hopt]; split; first exact: Hover.
-        by move=> [a Ha] Hov; exact: (Hopt a Hov).
-      Qed.
+      Proof. exact: Induced.Transport.best. Qed.
 
       Lemma is_alpha (b : A) S :
         IsAlpha (A:=R) (`b) S -> IsAlpha (A:=A) b S.
-      Proof. by case: b => b Hb H [a Ha]; exact: H a. Qed.
+      Proof. exact: Induced.Transport.is_alpha. Qed.
     End Transport.
   End Transport.
 
