@@ -1328,6 +1328,31 @@ Lemma collecting_binary_backward_right_sub
   collecting_binary_backward_right f S2 S1 S0 ⊆ S1.
 Proof. unfold_set => c [c2 [c0 [_ [H1 _]]]]. exact: H1. Qed.
 
+(** Cutting a backward projection by a subset of its operand is the
+    projection on that subset. *)
+Lemma collecting_binary_backward_left_restrict
+  {C2 C1 C0: Type} (f: C2 -> C1 -> C0) (S S2: ℘ C2) (S1: ℘ C1) (S0: ℘ C0) :
+  S ⊆ S2 ->
+  S ∩ collecting_binary_backward_left f S2 S1 S0
+  ⊆⊇ collecting_binary_backward_left f S S1 S0.
+Proof.
+  move=> HS. apply/propset_equiv_iff => c. unfold_set. split.
+  - move=> [Hc [c1 [c0 [_ H]]]]. by exists c1, c0.
+  - move=> [c1 [c0 [Hc H]]]. split=> //. exists c1, c0. split=> //. exact: HS.
+Qed.
+
+Lemma collecting_binary_backward_right_restrict
+  {C2 C1 C0: Type} (f: C2 -> C1 -> C0) (S2: ℘ C2) (S S1: ℘ C1) (S0: ℘ C0) :
+  S ⊆ S1 ->
+  S ∩ collecting_binary_backward_right f S2 S1 S0
+  ⊆⊇ collecting_binary_backward_right f S2 S S0.
+Proof.
+  move=> HS. apply/propset_equiv_iff => c. unfold_set. split.
+  - move=> [Hc [c2 [c0 [H2 [_ H]]]]]. by exists c2, c0.
+  - move=> [c2 [c0 [H2 [Hc H]]]]. split=> //. exists c2, c0. do 2 (split=> //).
+    exact: HS.
+Qed.
+
 (** ** Congruence of the collecting semantics under [⊆⊇].
 
 Declaring these as [Proper] instances lets [setoid_rewrite] lift a [⊆⊇] fact

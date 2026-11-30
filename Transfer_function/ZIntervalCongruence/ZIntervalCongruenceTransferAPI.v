@@ -27,8 +27,8 @@
    reduction is a fact about how the value was produced.
 
    STATUS. Implemented below: [const], [add], [sub], [mul], [times], [land],
-   [lor], [lxor], [shiftl], [shiftr], [quot], [rem], [eqb], [leb], [ltb]. The
-   backward direction is entirely absent. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
+   [lor], [lxor], [shiftl], [shiftr], [quot], [rem], [eqb], [leb], [ltb];
+   backward [leb], [ltb] (exact) and [eqb] (best), not yet extracted. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
    [APICheck.v] pin the domain to [NONEMPTY_ABSTRACT_LATTICE]. *)
 
 From Stdlib Require Import ZArith.
@@ -47,6 +47,13 @@ Require Import Transfer_function.ZIntervalCongruence.QuotTheory.
 Require Import Transfer_function.ZIntervalCongruence.RemTheory.
 Require Import Transfer_function.ZIntervalCongruence.BitopSplitOps.
 Require Import Transfer_function.ZIntervalCongruence.BitopSplitTheory.
+Require QuadrivalentTheory.
+Require Import Transfer_function.ZIntervalCongruence.BackwardInterface.
+Require Import Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory.
+Require Import Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.
+Require Import Transfer_function.ZIntervalCongruence.LeBackwardTheory.
+Require Import Transfer_function.ZIntervalCongruence.EqbBackwardTheory.
+Require BackwardTheory.
 
 Open Scope Z_scope.
 
@@ -298,3 +305,68 @@ Module Forward.
                (rawzic_maximally_reduced_nonempty _ (proj2_sig b))).
 
 End Forward.
+
+(** * Backward.
+
+    A refinement per operand, packaged as [Backward.binary_result]
+    ([BackwardInterface.v]). [eqb]'s three-point answer is built without a
+    meet; its maximal reduction is the fact this layer supplies
+    ([eqb_refine_left_reduced]). *)
+
+Definition backward_eqb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)
+  : zic_unary_result :=
+  zic_answer a2 (eqb_refine_left (`a2) (`a1) (`q0))
+    (eqb_refine_left_reduced (`a2) (`a1) (`q0)).
+
+Definition backward_eqb (a2 a1 : non_empty) (q0 : nb_quadrivalent)
+  : zic_binary_result :=
+  Backward.pair (backward_eqb_left a2 a1 q0) (backward_eqb_left a1 a2 q0).
+
+Module Backward.
+
+  (** O(1), exact ([backward_leb_exact]). *)
+  Definition leb : non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result :=
+    impl_backward_zic_solve solve_zic_leb_left solve_zic_leb_right.
+
+  (** O(1), exact ([backward_ltb_exact]). *)
+  Definition ltb : non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result :=
+    impl_backward_zic_solve solve_zic_ltb_left solve_zic_ltb_right.
+
+  (** O(1) but for a meet on [QTrue] and on a removed endpoint; best, and
+      provably not exact ([backward_eqb_most_precise],
+      [backward_zic_eqb_left_not_exact]). *)
+  Definition eqb : non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result :=
+    backward_eqb.
+
+End Backward.
+
+Theorem backward_leb_exact :
+  BackwardTheory.binary_exact (A2:=nbzic) (A1:=nbzic) (A0:=QuadrivalentTheory.nbqv)
+    (collecting_binary_backward_left Z.leb) (collecting_binary_backward_right Z.leb)
+    Backward.leb.
+Proof.
+  exact: (impl_backward_zic_solve_exact QuadrivalentTheory.nbqv _ _ _ _
+            (collecting_binary_backward_empty_iff Z.leb)
+            backward_zic_leb_left_exact backward_zic_leb_right_exact).
+Qed.
+
+Theorem backward_ltb_exact :
+  BackwardTheory.binary_exact (A2:=nbzic) (A1:=nbzic) (A0:=QuadrivalentTheory.nbqv)
+    (collecting_binary_backward_left Z.ltb) (collecting_binary_backward_right Z.ltb)
+    Backward.ltb.
+Proof.
+  exact: (impl_backward_zic_solve_exact QuadrivalentTheory.nbqv _ _ _ _
+            (collecting_binary_backward_empty_iff Z.ltb)
+            backward_zic_ltb_left_exact backward_zic_ltb_right_exact).
+Qed.
+
+Theorem backward_eqb_most_precise :
+  BackwardTheory.binary_most_precise (A2:=nbzic) (A1:=nbzic) (A0:=QuadrivalentTheory.nbqv)
+    (collecting_binary_backward_left Z.eqb) (collecting_binary_backward_right Z.eqb)
+    Backward.eqb.
+Proof.
+  rewrite /Backward.eqb /backward_eqb.
+  apply: (BackwardTheory.pair_spec _ _ (collecting_binary_backward_empty_iff Z.eqb)).
+  - move=> a2 a1 q0. exact: backward_zic_eqb_left_answer.
+  - move=> a2 a1 q0. exact: backward_zic_eqb_right_answer.
+Qed.

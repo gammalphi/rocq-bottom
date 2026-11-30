@@ -1976,3 +1976,329 @@ Proof.
   split; first by case.
   move=> Hz. split=> //. exact: cong_gamma_top.
 Qed.
+
+Import ZIntervalCongruence.Fields.
+
+(** * The vocabulary of an [nbzic].
+
+    Facts about one maximally reduced element, read on its two components. *)
+
+(** The interval component is non-bottom: its γ holds the operand's members,
+    and there is one ([nb_nonempty]). *)
+Lemma nb_itv_non_bottom (x : nbzic) : ZInterval.non_bottom (fst (nb_car x)).
+Proof.
+  case: (nb_nonempty x) => c Hc.
+  apply/non_bottom_non_empty. exists c. exact: (gamma_fst_itv (nb_car x) c Hc).
+Qed.
+
+(** ** Attained bounds.
+
+    A finite bound of an [nbzic] is *attained* in its γ: the reduced interval component
+    has its finite endpoint on the stored class ([reduced_shape]), and the
+    [maximally_reduced_{low,high}_member] continuations extract it. A [Top]
+    bound is unbounded on that side, which is *not* a [Stable] conclusion —
+    the witness has to be built from the congruence's positive modulus, which
+    is why [nbzic_unbounded_above] decides [m = 0] rather than settling for the
+    double negation [is_alpha_lubtop_top_nn] gives. *)
+
+Lemma nbzic_lub_alpha (a : nbzic) :
+  IsAlpha (A:=lubtop) (hi (nb_car a)) (γ[rawzic] (nb_car a)).
+Proof.
+  move: (nb_itv_is_alpha a). case: (fst (nb_car a)) => l h.
+  by move/Conjunction.is_alpha_pair_iff => [_ H].
+Qed.
+
+Lemma nbzic_glb_alpha (a : nbzic) :
+  IsAlpha (A:=glbtop) (lo (nb_car a)) (γ[rawzic] (nb_car a)).
+Proof.
+  move: (nb_itv_is_alpha a). case: (fst (nb_car a)) => l h.
+  by move/Conjunction.is_alpha_pair_iff => [H _].
+Qed.
+
+(** A [Top] upper bound is unbounded above. The modulus cannot be [0]: a
+    zero-modulus class would confine γ to one value, contradicting the
+    [IsAlpha lubtop Top] that maximal reduction gives. With a positive
+    modulus, [cong_unbounded_above] constructs the witness. *)
+Lemma nbzic_unbounded_above (a : nbzic) (M : Z) :
+  hi (nb_car a) = WithTop.Top ->
+  exists c, c ∈ γ[rawzic] (nb_car a) /\ M <= c.
+Proof.
+  move=> E.
+  case: a => [[[l h] [[r m] Hmge]] Hmr] /= in E *.
+  have Ha : IsAlpha (A:=lubtop) WithTop.Top (γ[rawzic] ((l, h), exist _ (r, m) Hmge)).
+  { move: (nbzic_lub_alpha (exist _ ((l, h), exist _ (r, m) Hmge) Hmr)).
+    by rewrite /= E. }
+  have Hm0 : m <> 0.
+  { move=> Hm0. exfalso.
+    have Hnn := is_alpha_lubtop_top_nn (γ[rawzic] ((l, h), exist _ (r, m) Hmge)) r Ha.
+    apply: Hnn => -[c [Hc Hlt]].
+    have Hcr : c = r.
+    { move: (gamma_snd_cong _ _ Hc) => /cong_gammaE. rewrite Hm0 => /Z.divide_0_l. lia. }
+    subst c. lia. }
+  case Hl: l => [|lz].
+  - destruct (cong_unbounded_above r m M Hmge Hm0) as [z [Hzc Hzb]].
+    exists z. subst l h. split; last exact: Hzb.
+    unfold_set. by split=> //.
+  - destruct (cong_unbounded_above r m (Z.max lz M) Hmge Hm0) as [z [Hzc Hzb]].
+    exists z. split; last by lia.
+    subst h. unfold_set. split; last exact: Hzc. split; last by lia.
+    subst l. simpl in *. lia.
+Qed.
+
+(** The mirror: a [Top] lower bound is unbounded below. *)
+Lemma nbzic_unbounded_below (a : nbzic) (M : Z) :
+  lo (nb_car a) = WithTop.Top ->
+  exists c, c ∈ γ[rawzic] (nb_car a) /\ c <= M.
+Proof.
+  move=> E.
+  case: a => [[[l h] [[r m] Hmge]] Hmr] /= in E *.
+  have Ha : IsAlpha (A:=glbtop) WithTop.Top (γ[rawzic] ((l, h), exist _ (r, m) Hmge)).
+  { move: (nbzic_glb_alpha (exist _ ((l, h), exist _ (r, m) Hmge) Hmr)).
+    by rewrite /= E. }
+  have Hm0 : m <> 0.
+  { move=> Hm0. exfalso.
+    have Hnn := is_alpha_glbtop_top_nn (γ[rawzic] ((l, h), exist _ (r, m) Hmge)) r Ha.
+    apply: Hnn => -[c [Hc Hlt]].
+    have Hcr : c = r.
+    { move: (gamma_snd_cong _ _ Hc) => /cong_gammaE. rewrite Hm0 => /Z.divide_0_l. lia. }
+    subst c. lia. }
+  case Hh: h => [|hz].
+  - destruct (cong_unbounded_below r m M Hmge Hm0) as [z [Hzc Hzb]].
+    exists z. subst l h. split; last exact: Hzb.
+    unfold_set. by split=> //.
+  - destruct (cong_unbounded_below r m (Z.min hz M) Hmge Hm0) as [z [Hzc Hzb]].
+    exists z. split; last by lia.
+    subst l. unfold_set. split; last exact: Hzc. split; last by lia.
+    subst h. simpl in *. lia.
+Qed.
+
+(** A finite upper bound is a member of the operand, constructively: the
+    conclusion is membership itself, which is decidable and hence [Stable]. *)
+Lemma nbzic_high_member (a : nbzic) (hz : Z) :
+  hi (nb_car a) = WithTop.NotTop hz -> hz ∈ γ[rawzic] (nb_car a).
+Proof.
+  move=> E. apply: (maximally_reduced_high_member (nb_car a) hz
+                   (nb_maximally_reduced a) E) => H. exact: H.
+Qed.
+
+Lemma nbzic_low_member (a : nbzic) (lz : Z) :
+  lo (nb_car a) = WithTop.NotTop lz -> lz ∈ γ[rawzic] (nb_car a).
+Proof.
+  move=> E. apply: (maximally_reduced_low_member (nb_car a) lz
+                   (nb_maximally_reduced a) E) => H. exact: H.
+Qed.
+
+(** Every point of the interval component lies between two members: a finite
+    bound is attained, a [Top] bound is unbounded. *)
+Lemma nbzic_itv_hull (a : nbzic) (y : Z) :
+  y ∈ γ[itv] (fst (nb_car a)) ->
+  exists lo hi, lo ∈ γ[rawzic] (nb_car a) /\ hi ∈ γ[rawzic] (nb_car a) /\
+                lo <= y <= hi.
+Proof.
+  move=> Hy.
+  have [lo [Hlo Hle]] : exists lo, lo ∈ γ[rawzic] (nb_car a) /\ lo <= y.
+  { case E: (lo (nb_car a)) => [|lz]; first exact: nbzic_unbounded_below.
+    exists lz. split; first exact: nbzic_low_member.
+    exact: itv_low_bound _ _ _ Hy E. }
+  have [hi [Hhi Hge]] : exists hi, hi ∈ γ[rawzic] (nb_car a) /\ y <= hi.
+  { case E: (hi (nb_car a)) => [|hz].
+    - have [c [Hc Hyc]] := nbzic_unbounded_above a y E. by exists c.
+    - exists hz. split; first exact: nbzic_high_member.
+      exact: itv_high_bound _ _ _ Hy E. }
+  by exists lo, hi.
+Qed.
+
+(** The modulus of an [nbzic]'s class. *)
+Definition nb_modulus (a : nbzic) : Z := snd (` (snd (nb_car a))).
+
+(** ** Class arithmetic. *)
+
+Lemma nb_modulus_nonneg (a : nbzic) : 0 <= nb_modulus a.
+Proof. rewrite /nb_modulus. exact: (proj2_sig (snd (nb_car a))). Qed.
+
+(** Two members differ by a multiple of the modulus: both are on the stored
+    class, and divisibility is closed under subtraction. *)
+Lemma nbzic_modulus_divides (a : nbzic) (u v : Z) :
+  u ∈ γ[rawzic] (nb_car a) -> v ∈ γ[rawzic] (nb_car a) ->
+  (nb_modulus a | v - u).
+Proof.
+  move=> /gamma_snd_cong Hu /gamma_snd_cong Hv. move: Hu Hv.
+  rewrite /nb_modulus. case: (snd (nb_car a)) => [[r m] Hm] Hu Hv.
+  have Hu' : (m | u - r) := Hu. have Hv' : (m | v - r) := Hv.
+  have H : (m | (v - r) - (u - r)) by apply: Z.divide_sub_r.
+  have E : (v - r) - (u - r) = v - u by lia.
+  by rewrite E in H.
+Qed.
+
+(** Distinct members force a positive modulus: their difference is a nonzero
+    multiple of it. *)
+Lemma nbzic_modulus_pos (a : nbzic) (u v : Z) :
+  u ∈ γ[rawzic] (nb_car a) -> v ∈ γ[rawzic] (nb_car a) -> u <> v ->
+  0 < nb_modulus a.
+Proof.
+  move=> Hu Hv Hne.
+  have Hd := nbzic_modulus_divides a u v Hu Hv.
+  have Hge := nb_modulus_nonneg a.
+  case: (Z.eq_dec (nb_modulus a) 0) => [H0|]; last lia.
+  move: Hd. rewrite H0 => /Z.divide_0_l. lia.
+Qed.
+
+(** Interval membership from the two bounds, each read only when finite: the
+    [Top] side imposes nothing, which is why the hypotheses are continuations
+    on the [NotTop] shape. *)
+Lemma nbzic_in_bounds (a : nbzic) (z : Z) :
+  (forall lz, lo (nb_car a) = WithTop.NotTop lz -> lz <= z) ->
+  (forall hz, hi (nb_car a) = WithTop.NotTop hz -> z <= hz) ->
+  z ∈ γ[itv] (fst (nb_car a)).
+Proof.
+  move=> Hlo Hhi.
+  rewrite (surjective_pairing (fst (nb_car a))).
+  case E1: (lo (nb_car a)) => [|lz]; case E2: (hi (nb_car a)) => [|hz];
+    unfold_set; simpl; split=> //.
+  - by apply: Hhi.
+  - by apply: Hlo.
+  - by apply: Hlo.
+  - by apply: Hhi.
+Qed.
+
+(** A member and a class offset make another member, once the bounds allow. *)
+Lemma nbzic_member_shift (a : nbzic) (u z : Z) :
+  u ∈ γ[rawzic] (nb_car a) -> (nb_modulus a | z - u) ->
+  z ∈ γ[itv] (fst (nb_car a)) ->
+  z ∈ γ[rawzic] (nb_car a).
+Proof.
+  move=> Hu Hd Hi. apply/rawzic_gammaE. split=> //.
+  move: Hu => /gamma_snd_cong. move: Hd. rewrite /nb_modulus.
+  case: (snd (nb_car a)) => [[r m] Hm] Hd Hu.
+  have Hu' : (m | u - r) := Hu.
+  have H : (m | (z - u) + (u - r)) by apply: Z.divide_add_r.
+  have E : (z - u) + (u - r) = z - r by lia.
+  rewrite E in H. exact: H.
+Qed.
+
+(** The class element one modulus below a member is again a member, provided
+    a finite lower bound leaves room for it: the bound is attained, so the gap
+    down to it is a positive multiple of the modulus, hence at least one. *)
+Lemma nbzic_member_pred (a : nbzic) (z : Z) :
+  z ∈ γ[rawzic] (nb_car a) ->
+  (forall lz, lo (nb_car a) = WithTop.NotTop lz -> lz < z) ->
+  z - nb_modulus a ∈ γ[rawzic] (nb_car a).
+Proof.
+  move=> Hz Hlo. have Hge := nb_modulus_nonneg a.
+  apply: (nbzic_member_shift a z) => //; first by exists (-1); lia.
+  apply: nbzic_in_bounds.
+  - move=> lz E.
+    have Hlt := Hlo lz E.
+    have Hd := nbzic_modulus_divides a lz z (nbzic_low_member a lz E) Hz.
+    have Hle : nb_modulus a <= z - lz by apply: Z.divide_pos_le; [lia|exact: Hd].
+    lia.
+  - move=> hz E. have := itv_high_bound _ _ _ (gamma_fst_itv _ _ Hz) E. lia.
+Qed.
+
+Lemma nbzic_member_succ (a : nbzic) (z : Z) :
+  z ∈ γ[rawzic] (nb_car a) ->
+  (forall hz, hi (nb_car a) = WithTop.NotTop hz -> z < hz) ->
+  z + nb_modulus a ∈ γ[rawzic] (nb_car a).
+Proof.
+  move=> Hz Hhi. have Hge := nb_modulus_nonneg a.
+  apply: (nbzic_member_shift a z) => //; first by exists 1; lia.
+  apply: nbzic_in_bounds.
+  - move=> lz E. have := itv_low_bound _ _ _ (gamma_fst_itv _ _ Hz) E. lia.
+  - move=> hz E.
+    have Hlt := Hhi hz E.
+    have Hd := nbzic_modulus_divides a z hz Hz (nbzic_high_member a hz E).
+    have Hle : nb_modulus a <= hz - z by apply: Z.divide_pos_le; [lia|exact: Hd].
+    lia.
+Qed.
+
+(** A member strictly below [z] exists whenever a finite lower bound is
+    strictly below it; on a [Top] bound the operand is unbounded there. The
+    mirror above is [nbzic_member_strictly_above]. *)
+Lemma nbzic_member_strictly_below (a : nbzic) (z : Z) :
+  (forall lz, lo (nb_car a) = WithTop.NotTop lz -> lz < z) ->
+  exists c, c ∈ γ[rawzic] (nb_car a) /\ c < z.
+Proof.
+  move=> Hlo. case E: (lo (nb_car a)) => [|lz].
+  - have [c [Hc Hlt]] := nbzic_unbounded_below a (z - 1) E. exists c. split=> //. lia.
+  - exists lz. split; [exact: nbzic_low_member a lz E | exact: Hlo lz E].
+Qed.
+
+Lemma nbzic_member_strictly_above (a : nbzic) (z : Z) :
+  (forall hz, hi (nb_car a) = WithTop.NotTop hz -> z < hz) ->
+  exists c, c ∈ γ[rawzic] (nb_car a) /\ z < c.
+Proof.
+  move=> Hhi. case E: (hi (nb_car a)) => [|hz].
+  - have [c [Hc Hlt]] := nbzic_unbounded_above a (z + 1) E. exists c. split=> //. lia.
+  - exists hz. split; [exact: nbzic_high_member a hz E | exact: Hhi hz E].
+Qed.
+
+(** ** Points. *)
+
+(** A non-point operand always has a member other than any given value: the
+    two attained bounds differ, or a [Top] bound is unbounded on its side. *)
+Lemma nbzic_member_ne (a : nbzic) (z : Z) :
+  ZInterval.is_singleton (fst (nb_car a)) = None ->
+  exists c, c ∈ γ[rawzic] (nb_car a) /\ c <> z.
+Proof.
+  move=> Hns.
+  case E1: (lo (nb_car a)) => [|l].
+  { have [c [Hc Hlt]] := nbzic_member_strictly_below a z
+      ltac:(by move=> lz; rewrite E1).
+    exists c. split=> //. lia. }
+  case E2: (hi (nb_car a)) => [|h].
+  { have [c [Hc Hlt]] := nbzic_member_strictly_above a z
+      ltac:(by move=> hz; rewrite E2).
+    exists c. split=> //. lia. }
+  have Hne : l <> h.
+  { move: Hns. rewrite (surjective_pairing (fst (nb_car a))) E1 E2.
+    rewrite /ZInterval.is_singleton. by case: (Z.eqb_spec l h). }
+  have Hl := nbzic_low_member a l E1.
+  have Hh := nbzic_high_member a h E2.
+  case: (Z.eq_dec l z) => [Elz|?]; last by exists l.
+  exists h. split=> //. lia.
+Qed.
+
+(** The point operand, on the product: its interval is a point and its γ is
+    non-empty, so its γ is that point. *)
+Lemma nbzic_is_point (a : nbzic) (x z : Z) :
+  ZInterval.is_singleton (fst (nb_car a)) = Some x ->
+  (z ∈ γ[rawzic] (nb_car a) <-> z = x).
+Proof.
+  move=> Hs.
+  have Hspec : forall w, w ∈ γ[itv] (fst (nb_car a)) <-> w = x.
+  { move: Hs. rewrite (surjective_pairing (fst (nb_car a))) => Hs.
+    exact: (proj1 (ZIntervalTheory.is_singleton_spec _ _ x) Hs). }
+  split; first by move=> /gamma_fst_itv /Hspec.
+  move=> ->. have [w Hw] := nb_nonempty a.
+  by have := proj1 (Hspec w) (gamma_fst_itv _ _ Hw) => <-.
+Qed.
+
+(** ** Best abstractions of explicit sets. *)
+
+(** Two members one step [m] apart, and nothing off the class: the class is
+    the α ([cong_le_via_two_pts] is the hard direction). *)
+Lemma cong_is_alpha_two_pts (r m : Z) (Hm : 0 <= m) (S : ℘ Z) (x : Z) :
+  0 < m -> S ⊆ γ[cong] (ZCongruence.mk_cong r m Hm) -> x ∈ S -> x + m ∈ S ->
+  IsAlpha (A:=cong) (ZCongruence.mk_cong r m Hm) S.
+Proof.
+  move=> Hm0 Hsub Hx Hxm b. split.
+  - move=> HSb. exact: (cong_le_via_two_pts r m Hm b x Hm0 (Hsub x Hx) (HSb _ Hx) (HSb _ Hxm)).
+  - move=> Hle z Hz. exact: (sound_order _ _ Hle z (Hsub z Hz)).
+Qed.
+
+(** An [nbzic] [[l, h] ∩ (r + mℤ)] is the α of a set inside it holding both
+    ends and two points one step apart. *)
+Lemma nbzic_is_alpha_of_points (a : nbzic) (l h r m x : Z) (Hm : 0 <= m) (S : ℘ Z) :
+  nb_car a = ((WithTop.NotTop l, WithTop.NotTop h), ZCongruence.mk_cong r m Hm) ->
+  0 < m -> l ∈ S -> h ∈ S -> x ∈ S -> x + m ∈ S -> S ⊆ γ[rawzic] (nb_car a) ->
+  IsAlpha (A:=nbzic) a S.
+Proof.
+  move=> E Hm0 Hl Hh Hx Hxm Hsub.
+  apply/is_alpha_nbzic_iff_is_alpha_rawzic.
+  change (IsAlpha (A:=rawzic) (nb_car a) S). rewrite E in Hsub *.
+  apply/rawzic_is_alpha_split. split.
+  - apply: is_alpha_itv_attained => // c /Hsub /rawzic_gammaE [Hc _].
+    exact: (conj (itv_low_bound _ _ _ Hc eq_refl) (itv_high_bound _ _ _ Hc eq_refl)).
+  - apply: (cong_is_alpha_two_pts r m Hm S x) => // c /Hsub /rawzic_gammaE [_ Hc].
+    exact: Hc.
+Qed.

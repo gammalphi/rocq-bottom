@@ -93,6 +93,11 @@ Definition join (a b : non_empty) : non_empty :=
   exist _ (ZIntervalCongruence.join (`a) (`b))
           (join_maximally_reduced _ _ (proj2_sig a) (proj2_sig b)).
 
+(** The interval component, non-bottom by maximal reduction
+    ([nb_itv_non_bottom]); the proof erases. *)
+Definition to_nb_interval (x : non_empty) : nb_interval :=
+  exist _ (fst (`x)) (nb_itv_non_bottom x).
+
 Definition meet (a b : non_empty) : possibly_empty :=
   let m := ZIntervalCongruence.meet (`a) (`b) in
   let H := meet_zic_pred (`a) (`b) in

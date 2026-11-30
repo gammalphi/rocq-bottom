@@ -319,3 +319,12 @@ Definition zic_snap_positive_or_zero (l h r m : Z) (Hm : 0 <= m)
 Definition zic_split (l h r m : Z) (Hm : 0 <= m) : sign_split (Z * Z) (Z * Z) :=
   split_at l h (zic_snap_strictly_negative l h r m Hm)
                (zic_snap_positive_or_zero l h r m Hm).
+
+(** Readable names for the fields of a pair, as abbreviations so that proofs
+    still see [fst] / [snd]. Imported where the bounds and the modulus are
+    read field by field. *)
+Module Fields.
+  Notation lo a := (fst (fst a)).
+  Notation hi a := (snd (fst a)).
+  Notation modulus a := (snd (proj1_sig (snd a))).
+End Fields.

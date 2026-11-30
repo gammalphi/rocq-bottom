@@ -1,0 +1,275 @@
+(* BackwardInterfaceTheory.v - What the refinement interface of
+   [BackwardInterface.v] promises, for the interval × congruence product: the
+   γ of a refinement, the precision each packaged answer carries, and the
+   per-operand lemmas the comparisons are assembled from. *)
+
+From Stdlib Require Import ZArith Lia.
+Require Import ssreflect ssrbool ssrfun.
+Require Import
+  base Abstraction AbstractLattice AbstractionCombination
+  Quadrivalent QuadrivalentTheory
+  ZInterval ZIntervalTheory
+  ZCongruence ZCongruenceTheory
+  ZIntervalCongruence ZIntervalCongruenceTheory
+  Transfer_function.Quadrivalent.QuadrivalentOps
+  Transfer_function.Quadrivalent.OpsTheory
+  Transfer_function.ZInterval.ZIntervalBackwardOps
+  Transfer_function.ZInterval.BackwardInterface
+  Transfer_function.ZIntervalCongruence.BackwardInterface.
+Require BackwardTheory ZIntervalCongruenceAPI.
+
+Open Scope Z_scope.
+
+(** * The meet with a solve set, read on γ.
+
+    [meet] is γ-exact ([meet_gamma]), so the product backward result's γ is
+    the operand's γ intersected with the solve set — the congruence
+    intersection included. With the solve set's second component [top_cong],
+    this is the operand's γ intersected with the interval solve set alone. *)
+Lemma backward_zic_gamma (x : nbzic) (solve : interval) :
+  γ[rawzic] (refine_zic x (solve, ZCongruence.top_cong))
+  ⊆⊇ γ[rawzic] (nb_car x) ∩ γ[itv] solve.
+Proof.
+  rewrite /refine_zic (meet_gamma (nb_car x) (solve, ZCongruence.top_cong)).
+  rewrite (top_cong_gamma solve).
+  reflexivity.
+Qed.
+
+Lemma backward_zic_gammaE (x : nbzic) (solve : interval) (z : Z) :
+  z ∈ γ[rawzic] (refine_zic x (solve, ZCongruence.top_cong))
+  <-> z ∈ γ[rawzic] (nb_car x) /\ z ∈ γ[itv] solve.
+Proof.
+  rewrite /refine_zic.
+  move: (meet_gamma (nb_car x) (solve, ZCongruence.top_cong)) => /propset_equiv_iff H.
+  rewrite H. unfold_set. split.
+  - move=> [Hx [Hs _]]. by split.
+  - move=> [Hx Hs]. split=> //. split=> //. exists z. lia.
+Qed.
+
+(** The two refinements of a solve-set pair, as functions of the three
+    operands: the forms the precision theorems are stated on. *)
+Definition refine_left {I0 : Type} (s : nbzic -> nbzic -> I0 -> ZIntervalCongruence.t)
+  (a2 a1 : nbzic) (i0 : I0) : ZIntervalCongruence.t := refine_zic a2 (s a2 a1 i0).
+Definition refine_right {I0 : Type} (s : nbzic -> nbzic -> I0 -> ZIntervalCongruence.t)
+  (a2 a1 : nbzic) (i0 : I0) : ZIntervalCongruence.t := refine_zic a1 (s a2 a1 i0).
+Lemma nbqv_gammaE (q : nb_quadrivalent) (b : bool) :
+  b ∈ γ[nbqv] q <-> b ∈ γ[qv] (`q).
+Proof. exact: iff_refl. Qed.
+
+Lemma nbzic_gamma_itv (a : nbzic) : γ[nbzic] a ⊆ γ[nbitv] (ZIntervalCongruenceAPI.to_nb_interval a).
+Proof. move=> z. exact: gamma_fst_itv. Qed.
+
+(** ** Learning nothing, exactly.
+
+    [QTop], and [QFalse] against an operand that is not a point, refine to the
+    operand itself: the solve set is the whole of [Z] on both components. *)
+Lemma refine_zic_top_gamma (a2 : nbzic) :
+  γ[rawzic] (refine_zic a2 zic_top) ⊆⊇ γ[rawzic] (nb_car a2).
+Proof.
+  rewrite /zic_top.
+  transitivity (γ[rawzic] (nb_car a2) ∩ γ[itv] ZInterval.itv_top);
+    first exact: (backward_zic_gamma a2 ZInterval.itv_top).
+  apply/propset_equiv_iff => z. unfold_set. split.
+  - by move=> [H _].
+  - move=> H. split=> //. (* the [Top] bounds close on their own *)
+Qed.
+
+Lemma refine_zic_top_most_precise (a2 : nbzic) (S : ℘ Z) :
+  γ[rawzic] (nb_car a2) ⊆⊇ S -> MostPrecise (A:=rawzic) (refine_zic a2 zic_top) S.
+Proof.
+  move=> H. apply: exact_is_most_precise.
+  by rewrite /ExactlyRepresents refine_zic_top_gamma.
+Qed.
+
+(** * Packaging.
+
+    One operand's answer carries whatever precision its meet has
+    ([zic_operand_result_spec]); [pair_spec] hoists [Bot] out of the pair. *)
+
+Lemma zic_is_includedP (a2 a1 : rawzic) :
+  reflect (a2 ⊑[rawzic] a1) (ZIntervalCongruence.is_included a2 a1).
+Proof.
+  case: a2 a1 => [i2 c2] [i1 c1].
+  rewrite /ZIntervalCongruence.is_included.
+  apply: (iffP andP) => -[H1 H2]; split;
+    by [apply/is_includedP | apply/cong_is_includedP].
+Qed.
+
+(** Mirrors [operand_result_spec] on intervals. [relR] is the claim on the
+    meet, [relA] its pullback to [nbzic]; "nothing learned" is decided by the
+    order, so the claim moves along a γ-equivalence ([Hequiv]). *)
+Lemma zic_operand_result_spec
+  (relR : rawzic -> ℘ Z -> Prop) (relA : nbzic -> ℘ Z -> Prop)
+  (Hup : forall (b : nbzic) T, relR (nb_car b) T -> relA b T)
+  (Hov : forall (y : rawzic) T, relR y T -> Overapproximates (A:=rawzic) y T)
+  (Hequiv : forall (y y' : rawzic) T, γ[rawzic] y ⊆⊇ γ[rawzic] y' -> relR y T -> relR y' T)
+  (x : nbzic) (s : ZIntervalCongruence.t) (S : ℘ Z) :
+  relR (refine_zic x s) S ->
+  BackwardTheory.result_spec relA (zic_operand_result x s) x S.
+Proof.
+  move=> Hrel.
+  have Hsub : γ[rawzic] (refine_zic x s) ⊆ γ[rawzic] (nb_car x).
+  { rewrite /refine_zic meet_gamma. by move=> z [Hz _]. }
+  rewrite /zic_operand_result.
+  case Hpre: (ZIntervalCongruence.is_included (nb_car x) s).
+  { (* [x ⊑ s]: the meet is [x] again. *)
+    split=> //. apply: Hup. apply: (Hequiv (refine_zic x s)) Hrel.
+    split; first exact: Hsub.
+    have Hxs : γ[rawzic] (nb_car x) ⊆ γ[rawzic] s
+      by apply: sound_order; apply/zic_is_includedP.
+    rewrite /refine_zic meet_gamma. move=> z Hz. split=> //. exact: Hxs. }
+  move: (ZIntervalCongruenceAPI.to_non_emptyP (refine_zic_pe x s)).
+  case: (ZIntervalCongruenceAPI.to_non_empty _) => [b|] Hb.
+  - have Eb : nb_car b = refine_zic x s := Hb.
+    case Hinc: (ZIntervalCongruence.is_included (nb_car x) (`b)).
+    + (* [x ⊑ b] and [b ⊑ x]: nothing was learned. *)
+      split=> //. apply: Hup. apply: (Hequiv (refine_zic x s)) Hrel.
+      split; first exact: Hsub.
+      rewrite -Eb. apply: sound_order. exact/zic_is_includedP.
+    + (* [x ⋢ b]: a strict refinement, and the failed test is its second half. *)
+      split; first by apply: Hup; rewrite Eb.
+      split.
+      * apply/(exact_order (A:=nbzic)) => z Hz. apply: Hsub. by rewrite -Eb.
+      * move=> Hle. by move: Hinc => /zic_is_includedP; apply.
+  - move/zic_gamma_emptyP: Hb. rewrite zic_gamma_car => H0.
+    exact: (empty_overapproximation_is_empty _ _ (Hov _ _ Hrel) H0).
+Qed.
+
+Section Solve.
+  Context {C0 : Type} (A0 : abstraction C0).
+  Variables (sleft sright : nbzic -> nbzic -> A0 -> ZIntervalCongruence.t).
+  Variables (FL FR : setop3 Z Z C0 Z).
+  Hypothesis Hempty : forall S2 S1 S0, FL S2 S1 S0 ⊆⊇ ∅ <-> FR S2 S1 S0 ⊆⊇ ∅.
+
+  Local Lemma impl_backward_zic_solve_spec
+    (relR : rawzic -> ℘ Z -> Prop) (relA : nbzic -> ℘ Z -> Prop)
+    (Hup : forall (b : nbzic) T, relR (nb_car b) T -> relA b T)
+    (Hov : forall (y : rawzic) T, relR y T -> Overapproximates (A:=rawzic) y T)
+    (Hequiv : forall (y y' : rawzic) T,
+        γ[rawzic] y ⊆⊇ γ[rawzic] y' -> relR y T -> relR y' T) :
+    ternary_spec nbzic nbzic A0 rawzic (refine_left sleft) FL relR ->
+    ternary_spec nbzic nbzic A0 rawzic (refine_right sright) FR relR ->
+    BackwardTheory.binary_spec relA relA FL FR (impl_backward_zic_solve sleft sright).
+  Proof using Hempty.
+    move=> HL HR. rewrite /impl_backward_zic_solve.
+    apply: (BackwardTheory.pair_spec FL FR Hempty).
+    - move=> a2 a1 a0.
+      exact: (zic_operand_result_spec relR relA Hup Hov Hequiv _ _ _ (HL a2 a1 a0)).
+    - move=> a2 a1 a0.
+      exact: (zic_operand_result_spec relR relA Hup Hov Hequiv _ _ _ (HR a2 a1 a0)).
+  Qed.
+
+  Lemma impl_backward_zic_solve_exact :
+    ternary_exact nbzic nbzic A0 rawzic (refine_left sleft) FL ->
+    ternary_exact nbzic nbzic A0 rawzic (refine_right sright) FR ->
+    BackwardTheory.binary_exact (A2:=nbzic) (A1:=nbzic) (A0:=A0)
+      FL FR (impl_backward_zic_solve sleft sright).
+  Proof using Hempty.
+    apply: (impl_backward_zic_solve_spec (ExactlyRepresents (A:=rawzic))
+              (ExactlyRepresents (A:=nbzic)) (fun _ _ H => H)
+              (fun y T H => Exactly_represents_overapproximates (A:=rawzic) y T)
+              (exactly_represents_gamma_equiv (A:=rawzic))).
+  Qed.
+
+  Lemma impl_backward_zic_solve_most_precise :
+    ternary_best nbzic nbzic A0 rawzic (refine_left sleft) FL ->
+    ternary_best nbzic nbzic A0 rawzic (refine_right sright) FR ->
+    BackwardTheory.binary_most_precise (A2:=nbzic) (A1:=nbzic) (A0:=A0)
+      FL FR (impl_backward_zic_solve sleft sright).
+  Proof using Hempty.
+    apply: (impl_backward_zic_solve_spec (MostPrecise (A:=rawzic))
+              (MostPrecise (A:=nbzic))
+              (fun b T H => Induced.Transport.most_precise _ b T H)
+              (fun y T H => most_precise_overapproximates)
+              (most_precise_gamma_equiv (A:=rawzic))).
+  Qed.
+End Solve.
+
+(** * Reading an answer off its meet.
+
+    Three ways: computed ([zic_operand_result]), "unchanged" when the operand
+    is inside the solve set, and an element built directly with the meet's γ. *)
+Lemma zic_operand_result_most_precise (x : nbzic) (s : ZIntervalCongruence.t) (S : ℘ Z) :
+  MostPrecise (A:=rawzic) (refine_zic x s) S ->
+  BackwardTheory.result_spec (MostPrecise (A:=nbzic)) (zic_operand_result x s) x S.
+Proof.
+  apply: (zic_operand_result_spec (MostPrecise (A:=rawzic)) (MostPrecise (A:=nbzic))
+            (fun b T H => Induced.Transport.most_precise _ b T H)
+            (fun y T H => most_precise_overapproximates)
+            (most_precise_gamma_equiv (A:=rawzic))).
+Qed.
+
+Lemma result_none_most_precise (x : nbzic) (s : ZIntervalCongruence.t) (S : ℘ Z) :
+  MostPrecise (A:=rawzic) (refine_zic x s) S ->
+  γ[rawzic] (nb_car x) ⊆ γ[rawzic] s ->
+  BackwardTheory.result_spec (MostPrecise (A:=nbzic)) (WithBottom.NotBot None) x S.
+Proof.
+  move=> H Hxs. split=> //. apply: Induced.Transport.most_precise.
+  apply: (most_precise_gamma_equiv (A:=rawzic) (refine_zic x s)) H.
+  rewrite /refine_zic meet_gamma.
+  split; first by move=> z [Hz _].
+  move=> z Hz. split=> //. exact: Hxs.
+Qed.
+
+Lemma result_some_most_precise (x b : nbzic) (s : ZIntervalCongruence.t) (S : ℘ Z) :
+  MostPrecise (A:=rawzic) (refine_zic x s) S ->
+  γ[rawzic] (nb_car b) ⊆⊇ γ[rawzic] (refine_zic x s) ->
+  ~ γ[rawzic] (nb_car x) ⊆ γ[rawzic] (nb_car b) ->
+  BackwardTheory.result_spec (MostPrecise (A:=nbzic)) (WithBottom.NotBot (Some b)) x S.
+Proof.
+  move=> H Hb Hn. split.
+  - apply: Induced.Transport.most_precise.
+    apply: (most_precise_gamma_equiv (A:=rawzic) (refine_zic x s)) H.
+    by symmetry.
+  - split.
+    + apply/(exact_order (A:=nbzic)) => z Hz.
+      have := proj1 (proj1 (propset_equiv_iff _ _) (meet_gamma (nb_car x) s) z)
+                (proj1 Hb z Hz).
+      by move=> [Hx _].
+    + move=> Hle. apply: Hn. exact: (sound_order (A:=nbzic) _ _ Hle).
+Qed.
+
+(** The solve set an un-packaged refinement stands for. *)
+Definition solve_of (r : zic_refinement) : ZIntervalCongruence.t :=
+  match r with
+  | Keep => zic_top
+  | Meet s => s
+  | Refined p => p
+  end.
+
+(** A refinement is as precise as the meet with the solve set it stands for,
+    once a [Refined] value is a strict refinement inside the operand. *)
+Lemma zic_answer_most_precise (x : nbzic) (r : zic_refinement)
+  (H : forall p, r = Refined p -> MaximallyReducedSubset.pred rawzic p) (S : ℘ Z) :
+  MostPrecise (A:=rawzic) (refine_zic x (solve_of r)) S ->
+  (forall p, r = Refined p ->
+     γ[rawzic] p ⊆ γ[rawzic] (nb_car x) /\ ~ γ[rawzic] (nb_car x) ⊆ γ[rawzic] p) ->
+  BackwardTheory.result_spec (MostPrecise (A:=nbzic)) (zic_answer x r H) x S.
+Proof.
+  case: r H => [|s|p] H HM Hp.
+  - apply: (result_none_most_precise _ zic_top _ HM).
+    move=> z _. apply/rawzic_gammaE. split; last exact: cong_gamma_top. done.
+  - exact: zic_operand_result_most_precise.
+  - have [Hsub Hn] := Hp p erefl.
+    apply: (result_some_most_precise x (exist _ p (H p erefl)) p _ HM) => //.
+    rewrite /refine_zic meet_gamma.
+    split; first by move=> z Hz; split=> //; exact: Hsub.
+    by move=> z [_ Hz].
+Qed.
+
+(** * Refuting α-completeness. *)
+
+(** A candidate that holds [S] but misses a point of [r] refutes [IsAlpha r S]. *)
+Lemma not_is_alpha_witness (r b : rawzic) (S : ℘ Z) (z : Z) :
+  S ⊆ γ[rawzic] b -> z ∈ γ[rawzic] r -> ~ z ∈ γ[rawzic] b -> ~ IsAlpha (A:=rawzic) r S.
+Proof.
+  move=> Hsub Hz Hnz H. apply: Hnz.
+  exact: (sound_order (A:=rawzic) _ b (proj1 (H b) Hsub) z Hz).
+Qed.
+
+Lemma nbqv_qtrue_is_alpha : IsAlpha (A:=nbqv) nb_qtrue {[ b | b = true ]}.
+Proof.
+  apply: (@exact_is_is_alpha _ nbqv _ _ (Induced.Induced_ExactOrder qv _)).
+  rewrite /ExactlyRepresents. apply/propset_equiv_iff => b.
+  rewrite nbqv_gammaE in_QTrue_iff. by unfold_set.
+Qed.

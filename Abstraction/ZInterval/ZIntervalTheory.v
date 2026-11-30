@@ -1245,6 +1245,28 @@ Proof.
       | (exists l; exists h; repeat split; lia) ].
 Qed.
 
+(** Reading [itv_remove_point] back: that the removed point survived the interval says it was interior: a
+    finite bound equal to [x] would have moved past it. *)
+Lemma itv_remove_point_low (i : interval) (x lz : Z) :
+  x ∈ γ[itv] (ZInterval.itv_remove_point i x) ->
+  fst i = WithTop.NotTop lz -> lz < x.
+Proof.
+  move: i => [[|l] [|h]] Hx //= [<-];
+    move: Hx; rewrite /ZInterval.itv_remove_point;
+    (case: (Z.eqb_spec l x) => ?);
+    (try case: (Z.eqb_spec h x) => ?); unfold_set; simpl; lia.
+Qed.
+
+Lemma itv_remove_point_high (i : interval) (x hz : Z) :
+  x ∈ γ[itv] (ZInterval.itv_remove_point i x) ->
+  snd i = WithTop.NotTop hz -> x < hz.
+Proof.
+  move: i => [[|l] [|h]] Hx //= [<-];
+    move: Hx; rewrite /ZInterval.itv_remove_point;
+    (try case: (Z.eqb_spec l x) => ?);
+    (case: (Z.eqb_spec h x) => ?); unfold_set; simpl; lia.
+Qed.
+
 (** When the upper bound of a non-bottom positive interval is [Top],
     any concrete set [S] best-abstracted by it must be unbounded above
     on [Z]: any candidate finite upper bound [M] would witness

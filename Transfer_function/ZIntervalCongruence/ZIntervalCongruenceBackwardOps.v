@@ -1,0 +1,115 @@
+(* ZIntervalCongruenceBackwardOps.v - Backward (refinement) transfer
+   functions for [Z.leb], [Z.ltb] and [Z.eqb] on the interval × congruence
+   product: the executable core, on the raw pair. Packaging is
+   [BackwardInterface.v], the glue [ZIntervalCongruenceTransferAPI.v]; the
+   proofs are [LeBackwardTheory.v] and [EqbBackwardTheory.v].
+
+   Each one refines an operand by a solve set. For [Z.leb] / [Z.ltb] it is the
+   interval step's answer paired with [top_cong]: the constraint bounds the
+   operand and says nothing about its class. [Z.eqb] at [QTrue] is the
+   exception: its solve set is the other operand's whole pair, so the meet
+   intersects the classes too. *)
+
+From Stdlib Require Import ZArith Bool Lia.
+From Stdlib Require Import ssreflect.
+Require Import
+  base AbstractionCombination
+  ZInterval
+  Quadrivalent
+  ZCongruence ZIntervalCongruence
+  Transfer_function.Quadrivalent.QuadrivalentOps
+  Transfer_function.ZInterval.ZIntervalBackwardOps
+  Transfer_function.ZIntervalCongruence.BackwardInterface.
+Require ZIntervalCongruenceAPI.
+Import ZIntervalCongruence.Fields.
+
+Open Scope Z_scope.
+
+(** * [Z.leb] / [Z.ltb]. *)
+Definition solve_zic_leb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)
+  : ZIntervalCongruence.t :=
+  (solve_leb_left (ZIntervalCongruenceAPI.to_nb_interval a2)
+                  (ZIntervalCongruenceAPI.to_nb_interval a1) q0, ZCongruence.top_cong).
+
+Definition solve_zic_leb_right (a2 a1 : non_empty) (q0 : nb_quadrivalent)
+  : ZIntervalCongruence.t :=
+  (solve_leb_right (ZIntervalCongruenceAPI.to_nb_interval a2)
+                   (ZIntervalCongruenceAPI.to_nb_interval a1) q0, ZCongruence.top_cong).
+
+(** [Z.ltb c2 c1 = negb (Z.leb c1 c2)], so [<] is [<=] on the swapped
+    operands under the abstract negation — mirroring [solve_ltb_*] on
+    intervals, with no bound arithmetic and no second congruence rule. *)
+Definition solve_zic_ltb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)
+  : ZIntervalCongruence.t :=
+  solve_zic_leb_right a1 a2 (nb_abs_negb q0).
+
+Definition solve_zic_ltb_right (a2 a1 : non_empty) (q0 : nb_quadrivalent)
+  : ZIntervalCongruence.t :=
+  solve_zic_leb_left a1 a2 (nb_abs_negb q0).
+
+(** * [Z.eqb].
+
+    [QTrue] asks [c2 = c1]: the operand is met with the other one's whole
+    pair, so the classes intersect too. [QTop] learns nothing. [QFalse] learns
+    nothing unless the other operand is a point [{x}] — on [nbzic], a point
+    interval, maximal reduction having snapped the bounds onto the class — and
+    then the backward set is [γ a2 \\ {x}].
+
+    Removing [x] from a progression [{l, l+m, …, h}] changes the best
+    abstraction in two ways only.
+    - [x] is an endpoint: the bound moves to the next class point. The interval
+      domain's [itv_remove_point] moves it by one, and the meet's [reduce]
+      snaps it onto the class.
+    - [x] is the middle of exactly three points, [{l, l+m, l+2m}]: what is
+      left, [{l, l+2m}], is again a class, of modulus [2m], and that is the
+      best abstraction. With four points or more an interior hole is lost:
+      two members one step apart remain, and any class holding them holds [x].
+    Any other [x] leaves the operand unchanged. *)
+
+(** The class [r + 2mℤ] of a congruence of modulus [m]. [cong_join] of the
+    two endpoint singletons is the same class, at the price of two [Z.gcd]s
+    recovering a modulus the caller already holds; [m + m] rather than
+    [2 * m] keeps the literal out of the extracted code. The carrier's
+    [0 <= m] discharges the new modulus' obligation, so nothing is tested. *)
+Lemma cong_double_nonneg (c : ZCongruence.zcongruence) :
+  0 <= snd (`c) + snd (`c).
+Proof. have H := proj2_sig c. cbn [snd proj1_sig] in H. lia. Qed.
+
+Definition cong_double (c : ZCongruence.zcongruence) (r : Z)
+  : ZCongruence.zcongruence :=
+  ZCongruence.mk_cong r (snd (`c) + snd (`c)) (cong_double_nonneg c).
+
+(** The three-point test. [l + m = x] and [x + m = h] say [x] is the middle
+    of [{l, l+m, l+2m}] without ever forming [2 * m]; [0 < m] rules out the
+    degenerate [l = x = h]. The modulus test comes first, being the one that
+    fails on a point operand. *)
+Definition three_pointb (m l x h : Z) : bool :=
+  (0 <? m) && (l + m =? x) && (x + m =? h).
+
+(** [QFalse] against the point [x]: the doubled class directly on the
+    three-point shape, otherwise the interval minus the point, whose moved
+    bound the meet snaps onto the class. *)
+Definition eqb_refine_qfalse (a2 : ZIntervalCongruence.t) (x : Z) : zic_refinement :=
+  let hull := Meet (ZInterval.itv_remove_point (fst a2) x, ZCongruence.top_cong) in
+  match lo a2, hi a2 with
+  | WithTop.NotTop l, WithTop.NotTop h =>
+      if three_pointb (modulus a2) l x h
+      then Refined ((WithTop.NotTop l, WithTop.NotTop h), cong_double (snd a2) l)
+      else hull
+  | _, _ => hull
+  end.
+
+(** The two [QBottom] branches are unreachable through [nb_quadrivalent]; they
+    meet with the canonical [bottom], so the function stays sound on a raw
+    [quadrivalent]. *)
+Definition eqb_refine_left (a2 a1 : ZIntervalCongruence.t) (q0 : quadrivalent)
+  : zic_refinement :=
+  match q0 with
+  | QTrue   => Meet a1
+  | QFalse  => match ZInterval.is_singleton (fst a1) with
+               | Some x => eqb_refine_qfalse a2 x
+               | None   => Keep
+               end
+  | QTop    => Keep
+  | QBottom => Meet ZIntervalCongruence.bottom
+  end.
