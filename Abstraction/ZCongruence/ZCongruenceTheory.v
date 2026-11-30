@@ -808,3 +808,7 @@ Proof.
       by split; [exact: (proj2 (cong_gammaE r2 m2 Hm2 z) H2)
                 | exact: (proj2 (cong_gammaE r1 m1 Hm1 z) H1)].
 Qed.
+
+(** Everything in γ, top included, in the divisibility vocabulary. *)
+Lemma cong_gamma_top (z : Z) : z ∈ γ[cong] top_cong.
+Proof. apply/cong_gammaE. exact: Z.divide_1_l. Qed.

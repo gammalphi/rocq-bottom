@@ -45,10 +45,6 @@ Open Scope Z_scope.
 
 Section Cong_shift.
 
-(** Everything in γ, top included, in the divisibility vocabulary. *)
-Lemma cong_gamma_top (z : Z) : z ∈ γ[cong] top_cong.
-Proof. apply/cong_gammaE. exact: Z.divide_1_l. Qed.
-
 Lemma cong_shiftl_at_E (c2 : zcongruence) (k m1 : Z)
       (Hk : 0 <= k <= shiftl_alloc_limit) (Hm1 : 0 <= m1 <= shiftl_alloc_limit) :
   ` (cong_shiftl_at c2 k m1 Hk Hm1)

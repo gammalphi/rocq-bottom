@@ -62,14 +62,12 @@ Proof.
   move=> a2 a1 c0 [c2 [c1 [Hc2_in_a2 [Hc1_in_a1 [Hc1_ne Hc0]]]]].
   move: a2 a1 Hc2_in_a2 Hc1_in_a1 => [[ra ma] Hma] [[rb mb] Hmb] Ha Hb.
   rewrite /cong_div. cbn [proj1_sig proj2_sig].
-  have Htop (z : Z) : z ∈ γ[cong] top_cong.
-  { unfold_set. apply Z.divide_1_l. }
   case Hmbz: (mb =? 0); last first.
   { (* mb ≠ 0: dividend_zero if dividend is {0}, else top. *)
     move: Hmbz => /Z.eqb_neq _.
     case Hr1m1 : ((ma =? 0) && (ra =? 0)); last first.
     - (* nonconstant_divisor (top): NotBot top_cong, γ = ℤ. *)
-      simpl. move: Hc0 => <-. exact: Htop.
+      simpl. move: Hc0 => <-. exact: cong_gamma_top.
     - (* dividend_zero: c2 = 0 forces Z.div 0 c1 = 0 ∈ γ(0,0). *)
       move/andP: Hr1m1 => [/Z.eqb_eq Hmaz /Z.eqb_eq Hraz].
       subst ra ma.
@@ -84,7 +82,7 @@ Proof.
     by rewrite Hb in Hc1_ne. }
   case Hma_mod : (divisible ma rb Hrb); last first.
   - (* const_pos/neg (top). *)
-    simpl. move: Hc0 => <-. exact: Htop.
+    simpl. move: Hc0 => <-. exact: cong_gamma_top.
   - (* const_divides. *)
     move: Hma_mod; rewrite /divisible => /Z.eqb_eq Hma_mod.
     subst mb. move/gamma_singleton in Hb.
@@ -220,7 +218,7 @@ Lemma cong_div_best_const_pos_total r1 m1 r2 (Hm1 : 0 <= m1) :
 Proof.
   move=> Hr2 Hnd.
   split.
-  - move=> c _. unfold_set. apply: Z.divide_1_l.
+  - move=> c _. exact: cong_gamma_top.
   - move=> [[r' m'] Hm'] HS.
     have V_in : forall k, 0 <= k <= r2 -> (m' | (r1 + k*m1) / r2 - r').
     { move=> k _.
@@ -344,7 +342,7 @@ Proof.
   move=> Hm2nz Hne.
   split.
   - (* γ(0,1) = ℤ, so S ⊆ γ(0,1) trivially. *)
-    move=> c _. unfold_set. exact: Z.divide_1_l.
+    move=> c _. exact: cong_gamma_top.
   - move=> [[r' m'] Hm'] HS.
     (* Step 1: pick c1 ∈ γ(r1,m1) with c1 ≠ 0. *)
     have [c1 [Hc1_in Hc1_ne]] : exists c1, c1 ∈ γ[cong] (mk_cong r1 m1 Hm1) /\ c1 <> 0.
