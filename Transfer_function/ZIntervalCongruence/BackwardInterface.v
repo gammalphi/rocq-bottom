@@ -34,22 +34,14 @@ Definition refine_zic_pe (x : non_empty) (s : ZIntervalCongruence.t)
   let H := meet_zic_pred (`x) s in
   exist _ (exist _ (refine_zic x s) (zic_pred_cbot _ H)) (zic_pred_maximally_reduced _ H).
 
-(** One operand's answer, as [refine_operand] on intervals. An operand already
-    inside the solve set learns nothing, and that is decided on the bounds,
-    without the meet. Otherwise γ-emptiness by [to_non_empty], and "nothing
-    learned" by the order: a meet can come back equivalent to the operand
-    even when the operand is not below the solve set, a solve-set bound
-    falling between two class points. *)
+(** One operand's answer, [Backward.operand_result] on the product. An operand
+    already inside the solve set learns nothing, and that is decided on the
+    bounds, without the meet; operands are maximally reduced, so otherwise the
+    meet is a strict refinement, γ-emptiness by [to_non_empty]. *)
 Definition zic_operand_result (x : non_empty) (s : ZIntervalCongruence.t)
   : zic_unary_result :=
-  if ZIntervalCongruence.is_included (`x) s then WithBottom.NotBot None
-  else
-    match ZIntervalCongruenceAPI.to_non_empty (refine_zic_pe x s) with
-    | Some b =>
-        WithBottom.NotBot
-          (if ZIntervalCongruence.is_included (`x) (`b) then None else Some b)
-    | None => WithBottom.Bot
-    end.
+  Backward.operand_result (fun x s => ZIntervalCongruence.is_included (`x) s)
+    (fun x s => ZIntervalCongruenceAPI.to_non_empty (refine_zic_pe x s)) x s.
 
 (** Both operands, each by its solve set. *)
 Definition impl_backward_zic_solve {I0 : Type}

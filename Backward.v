@@ -40,6 +40,22 @@ Definition pair {A2 A1 : Type} (r2 : unary_result A2) (r1 : unary_result A1)
   | _, _ => WithBottom.Bot
   end.
 
+(** * One operand's answer, from a meet with a solve set.
+
+    [incl x s]: [x] is inside [s], decided without the meet; [meet x s]: the
+    meet, [None] when it is γ-empty. The solve set has its own type: steps
+    produce it unreduced and possibly empty, and the meet reduces and tests
+    emptiness once. A meet is a strict refinement when [incl] is complete, as
+    it is on maximally reduced operands. *)
+Definition operand_result {A S : Type} (incl : A -> S -> bool) (meet : A -> S -> option A)
+  (x : A) (s : S) : unary_result A :=
+  if incl x s then WithBottom.NotBot None
+  else
+    match meet x s with
+    | Some b => WithBottom.NotBot (Some b)
+    | None => WithBottom.Bot
+    end.
+
 (** * Combining steps.
 
     Simple sound steps are combined by running each on the operands the

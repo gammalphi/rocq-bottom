@@ -7,12 +7,12 @@
    soundness and optimality are two instances of one statement rather than two
    interfaces.
 
-   Producing one operand's answer is the abstraction's business: it needs a
-   γ-emptiness test and a comparison of the operand with its refinement, neither
-   of which exists at this level. What *is* generic is the pairing — that a
-   binary answer is two unary ones with [Bot] hoisted out — and that is
-   [pair_spec], whose only hypothesis is that the two backward sets are empty
-   together. *)
+   Producing one operand's answer needs a γ-emptiness test and a comparison of
+   the operand with its refinement, neither of which exists at this level:
+   [operand_result] takes them from the abstraction. What is generic besides
+   is the pairing — that a binary answer is two unary ones with [Bot] hoisted
+   out — and that is [pair_spec], whose only hypothesis is that the two
+   backward sets are empty together. *)
 
 Require Import Abstraction AbstractLattice AbstractionCombination Backward.
 Require Import ssreflect ssrbool ssrfun.
@@ -69,6 +69,25 @@ Lemma result_spec_weaken `{A : abstract_domain C}
   (rel rel' : A -> ℘ C -> Prop) res input S :
   (forall x T, rel x T -> rel' x T) -> result_spec rel res input S -> result_spec rel' res input S.
 Proof. move=> Hw. case: res => [|result] //=. exact: operand_spec_weaken. Qed.
+
+(** [operand_result] carries whatever precision its meet has. The meet is
+    strict because [incl] is complete: an operand below its meet is inside
+    the solve set. *)
+Lemma operand_result_spec `{A : abstract_domain C} {S : Type}
+  (incl : A -> S -> bool) (meet : A -> S -> option A)
+  (rel : A -> ℘ C -> Prop) (x : A) (s : S) (T : ℘ C) :
+  (forall b, meet x s = Some b -> x ⊑[A] b -> incl x s) ->
+  (incl x s -> rel x T) ->
+  (forall b, meet x s = Some b -> rel b T /\ b ⊑[A] x) ->
+  (meet x s = None -> T ⊆⊇ ∅) ->
+  result_spec rel (operand_result incl meet x s) x T.
+Proof.
+  move=> Hcomplete Hincl Hsome Hnone. rewrite /operand_result.
+  case Hi: (incl x s); first by split=> //; exact: Hincl.
+  case Eb: (meet x s) => [b|]; last exact: Hnone.
+  have [Hb Hbx] := Hsome b Eb.
+  split=> //. split=> // Hxb. by move: (Hcomplete b Eb Hxb); rewrite Hi.
+Qed.
 
 (** * The unary specification.
 

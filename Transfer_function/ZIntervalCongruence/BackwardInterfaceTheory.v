@@ -98,9 +98,9 @@ Proof.
     by [apply/is_includedP | apply/cong_is_includedP].
 Qed.
 
-(** Mirrors [operand_result_spec] on intervals. [relR] is the claim on the
-    meet, [relA] its pullback to [nbzic]; "nothing learned" is decided by the
-    order, so the claim moves along a γ-equivalence ([Hequiv]). *)
+(** [BackwardTheory.operand_result_spec] on the product. [relR] is the claim
+    on the meet, [relA] its pullback to [nbzic]; an operand inside the solve
+    set is γ-equivalent to the meet, so the claim moves along [Hequiv]. *)
 Lemma zic_operand_result_spec
   (relR : rawzic -> ℘ Z -> Prop) (relA : nbzic -> ℘ Z -> Prop)
   (Hup : forall (b : nbzic) T, relR (nb_car b) T -> relA b T)
@@ -113,28 +113,31 @@ Proof.
   move=> Hrel.
   have Hsub : γ[rawzic] (refine_zic x s) ⊆ γ[rawzic] (nb_car x).
   { rewrite /refine_zic meet_gamma. by move=> z [Hz _]. }
-  rewrite /zic_operand_result.
-  case Hpre: (ZIntervalCongruence.is_included (nb_car x) s).
-  { (* [x ⊑ s]: the meet is [x] again. *)
-    split=> //. apply: Hup. apply: (Hequiv (refine_zic x s)) Hrel.
+  have Hs : γ[rawzic] (refine_zic x s) ⊆ γ[rawzic] s.
+  { rewrite /refine_zic meet_gamma. by move=> z [_ Hz]. }
+  apply: (BackwardTheory.result_spec_weaken (fun a T => relR (nb_car a) T)) => [b T|];
+    first exact: Hup.
+  apply: BackwardTheory.operand_result_spec.
+  - (* complete: [x] is maximally reduced. *)
+    move=> b. move: (ZIntervalCongruenceAPI.to_non_emptyP (refine_zic_pe x s)).
+    case: (ZIntervalCongruenceAPI.to_non_empty _) => [b'|] // Hb [<-] Hxb.
+    have Eb : nb_car b' = refine_zic x s := Hb.
+    apply/zic_is_includedP.
+    apply: (best_abstraction_is_optimal (BestAbstraction:=nb_maximally_reduced x)) => z Hz.
+    apply: Hs. rewrite -Eb -nb_gamma_car. exact: (sound_order _ _ Hxb).
+  - (* [x ⊑ s]: the meet is [x] again. *)
+    move=> /zic_is_includedP Hxs. apply: (Hequiv (refine_zic x s)) Hrel.
     split; first exact: Hsub.
-    have Hxs : γ[rawzic] (nb_car x) ⊆ γ[rawzic] s
-      by apply: sound_order; apply/zic_is_includedP.
-    rewrite /refine_zic meet_gamma. move=> z Hz. split=> //. exact: Hxs. }
-  move: (ZIntervalCongruenceAPI.to_non_emptyP (refine_zic_pe x s)).
-  case: (ZIntervalCongruenceAPI.to_non_empty _) => [b|] Hb.
-  - have Eb : nb_car b = refine_zic x s := Hb.
-    case Hinc: (ZIntervalCongruence.is_included (nb_car x) (`b)).
-    + (* [x ⊑ b] and [b ⊑ x]: nothing was learned. *)
-      split=> //. apply: Hup. apply: (Hequiv (refine_zic x s)) Hrel.
-      split; first exact: Hsub.
-      rewrite -Eb. apply: sound_order. exact/zic_is_includedP.
-    + (* [x ⋢ b]: a strict refinement, and the failed test is its second half. *)
-      split; first by apply: Hup; rewrite Eb.
-      split.
-      * apply/(exact_order (A:=nbzic)) => z Hz. apply: Hsub. by rewrite -Eb.
-      * move=> Hle. by move: Hinc => /zic_is_includedP; apply.
-  - move/zic_gamma_emptyP: Hb. rewrite zic_gamma_car => H0.
+    have {}Hxs : γ[rawzic] (nb_car x) ⊆ γ[rawzic] s by apply: sound_order.
+    rewrite /refine_zic meet_gamma. move=> z Hz. split=> //. exact: Hxs.
+  - move=> b. move: (ZIntervalCongruenceAPI.to_non_emptyP (refine_zic_pe x s)).
+    case: (ZIntervalCongruenceAPI.to_non_empty _) => [b'|] // Hb [<-].
+    have Eb : nb_car b' = refine_zic x s := Hb.
+    rewrite Eb. split=> //.
+    apply/(exact_order (A:=nbzic)) => z Hz. apply: Hsub. by rewrite -Eb.
+  - move: (ZIntervalCongruenceAPI.to_non_emptyP (refine_zic_pe x s)).
+    case: (ZIntervalCongruenceAPI.to_non_empty _) => [//|] Hb _.
+    move/zic_gamma_emptyP: Hb. rewrite zic_gamma_car => H0.
     exact: (empty_overapproximation_is_empty _ _ (Hov _ _ Hrel) H0).
 Qed.
 
