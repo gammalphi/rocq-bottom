@@ -1473,16 +1473,11 @@ Proof.
         (classify_pos_of_low 1 h (ltac:(lia)))
         (classify_neg_of_high l m Hm Hnbn)
         (classify_pos_of_low p h Hp) Hc0.
-      rewrite /ZInterval.join /ZInterval.join_lb /ZInterval.join_ub
-        /interval_add /bound_mul /WithTop.lift2.
-      move: Hnbn Hnbn' Hl Hnbp Hnbp' Hh E Hnb0 Hc0 Hs.
-      (* No sign split on [l0] up front: only the [±1 * l0] goals need one,
-         after [bcase]'s [simpl] has turned the product into a [match]. *)
-      case: l => [|a];
-        case: h => [|b];
-        case: h0 => [|d];
-        move=> *; bcase; congr pair; try congr WithTop.NotTop; bcase;
-        destruct l0; lia.
+      (* The negative half lies left of the positive one, whichever inner
+         bounds: the join keeps the outer ones, which ignore them. *)
+      rewrite !itv_join_outer //.
+      all: move: Hnbn Hnbn' Hl Hnbp Hnbp' Hh E Hnb0 Hc0 Hs;
+        case: l => [|a]; case: h => [|b]; case: h0 => [|d] => //=; move=> *; bcase; destruct l0; nia.
     + move: i0 Hnb0 E Hs => [l0 [|h0]] Hnb0 E Hs; first by case: Hs.
       simpl in Hs.
       have Hc0 := classify_neg_of_high l0 h0 Hs Hnb0.
@@ -1493,14 +1488,9 @@ Proof.
         (classify_pos_of_low 1 h (ltac:(lia)))
         (classify_neg_of_high l m Hm Hnbn)
         (classify_pos_of_low p h Hp) Hc0.
-      rewrite /ZInterval.join /ZInterval.join_lb /ZInterval.join_ub
-        /interval_add /bound_mul /WithTop.lift2.
-      move: Hnbn Hnbn' Hl Hnbp Hnbp' Hh E Hnb0 Hc0 Hs.
-      case: l => [|a];
-        case: h => [|b];
-        case: l0 => [|c];
-        move=> *; bcase; congr pair; try congr WithTop.NotTop; bcase;
-        destruct h0; lia.
+      rewrite !itv_join_outer_rev //.
+      all: move: Hnbn Hnbn' Hl Hnbp Hnbp' Hh E Hnb0 Hc0 Hs;
+        case: l => [|a]; case: h => [|b]; case: l0 => [|c] => //=; move=> *; bcase; destruct h0; nia.
 Qed.
 
 

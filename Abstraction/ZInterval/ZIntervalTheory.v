@@ -945,6 +945,24 @@ Proof.
   move=> Hc; by apply: (join_sound itv); unfold_set; right.
 Qed.
 
+(** The join of two intervals, one lying to the left of the other, is
+    their outer bounds. *)
+Lemma itv_join_outer (a b : interval) :
+  GLBUnbounded.leinf Z.le (fst a) (fst b) -> LUBUnbounded.leinf Z.le (snd a) (snd b) ->
+  ZInterval.join a b = (fst a, snd b).
+Proof.
+  move: a b => [[|la] [|ha]] [[|lb] [|hb]] //= Hl Hh;
+    congr pair; try congr WithTop.NotTop; lia.
+Qed.
+
+Lemma itv_join_outer_rev (a b : interval) :
+  GLBUnbounded.leinf Z.le (fst b) (fst a) -> LUBUnbounded.leinf Z.le (snd b) (snd a) ->
+  ZInterval.join a b = (fst b, snd a).
+Proof.
+  move: a b => [[|la] [|ha]] [[|lb] [|hb]] //= Hl Hh;
+    congr pair; try congr WithTop.NotTop; lia.
+Qed.
+
 Lemma join_possibly_bottom_sound_l (a b : interval) (c : Z) :
   c ∈ γ[itv] a -> c ∈ γ[itv] (join_possibly_bottom a b).
 
