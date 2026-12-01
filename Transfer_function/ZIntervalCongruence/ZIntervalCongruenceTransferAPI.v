@@ -52,7 +52,7 @@ Require Import Transfer_function.ZIntervalCongruence.RemTheory.
 Require Import Transfer_function.ZIntervalCongruence.BitopSplitOps.
 Require Import Transfer_function.ZIntervalCongruence.BitopSplitTheory.
 Require QuadrivalentTheory.
-Require Import Transfer_function.ZIntervalCongruence.BackwardInterface.
+Require Import Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface.
 Require Import Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory.
 Require Import Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.
 Require Import Transfer_function.ZIntervalCongruence.AddBackwardTheory.
@@ -320,7 +320,7 @@ End Forward.
 (** * Backward.
 
     A refinement per operand, packaged as [Backward.binary_result]
-    ([BackwardInterface.v]). [eqb]'s three-point answer is built without a
+    ([ZIntervalCongruenceBackwardInterface.v]). [eqb]'s three-point answer is built without a
     meet; its maximal reduction is the fact this layer supplies
     ([eqb_refine_left_reduced]). *)
 

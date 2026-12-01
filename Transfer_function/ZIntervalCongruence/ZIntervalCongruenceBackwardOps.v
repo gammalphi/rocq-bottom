@@ -2,7 +2,7 @@
    functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.land], [Z.lor], [Z.lxor], [Z.shiftl],
    [Z.shiftr], [Z.quot], [Z.leb], [Z.ltb] and [Z.eqb] on the
    interval × congruence product: the executable core, on the raw pair.
-   Packaging is [BackwardInterface.v], the glue
+   Packaging is [ZIntervalCongruenceBackwardInterface.v], the glue
    [ZIntervalCongruenceTransferAPI.v]; the proofs are [AddBackwardTheory.v],
    [MulBackwardTheory.v], [RemBackwardTheory.v], [BitopBackwardTheory.v], [LandBackwardTheory.v],
    [LeBackwardTheory.v] and
@@ -30,7 +30,7 @@ Require Import
   Transfer_function.ZInterval.BackwardShiftOps
   Transfer_function.ZCongruence.ZCongruenceOps
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
-  Transfer_function.ZIntervalCongruence.BackwardInterface.
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface.
 Require Backward ZIntervalCongruenceAPI.
 Require Transfer_function.ZIntervalCongruence.BitopSplitOps.
 Import ZIntervalCongruence.Fields.

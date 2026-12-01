@@ -32,7 +32,7 @@ Require Import
   Transfer_function.ZInterval.AddBackwardTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.ComponentwiseTheory
-  Transfer_function.ZIntervalCongruence.BackwardInterface
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface
   Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.
 Require BackwardTheory.

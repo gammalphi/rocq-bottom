@@ -21,7 +21,7 @@ Require Import
   Transfer_function.ZInterval.BitOpBackwardTheory
   Transfer_function.ZInterval.BackwardInterface
   Transfer_function.ZInterval.BackwardInterfaceTheory
-  Transfer_function.ZIntervalCongruence.BackwardInterface
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface
   Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps
   Transfer_function.ZIntervalCongruence.BitopSplitOps

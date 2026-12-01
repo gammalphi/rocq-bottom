@@ -22,7 +22,7 @@ Require Import
   Transfer_function.ZInterval.BitOpBackwardTheory
   Transfer_function.ZCongruence.ZCongruenceOps
   Transfer_function.ZCongruence.AddTheory
-  Transfer_function.ZIntervalCongruence.BackwardInterface
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface
   Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory
   Transfer_function.ZIntervalCongruence.AddBackwardTheory
   Transfer_function.ZIntervalCongruence.MulBackwardTheory

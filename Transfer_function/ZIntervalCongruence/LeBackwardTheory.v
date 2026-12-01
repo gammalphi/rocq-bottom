@@ -19,7 +19,7 @@ Require Import
   Transfer_function.Quadrivalent.OpsTheory
   Transfer_function.ZInterval.ZIntervalBackwardOps
   Transfer_function.ZInterval.BackwardInterface
-  Transfer_function.ZIntervalCongruence.BackwardInterface
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface
   Transfer_function.ZInterval.LeTheory
   Transfer_function.ZInterval.LeBackwardTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps

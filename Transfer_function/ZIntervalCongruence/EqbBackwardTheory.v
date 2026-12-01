@@ -25,7 +25,7 @@ Require Import
   Transfer_function.Quadrivalent.OpsTheory
   Transfer_function.ZInterval.ZIntervalBackwardOps
   Transfer_function.ZInterval.BackwardInterface
-  Transfer_function.ZIntervalCongruence.BackwardInterface
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps
   Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory.
 Require BackwardTheory ZIntervalCongruenceAPI.

@@ -19,7 +19,7 @@ Require Import
   Transfer_function.ZInterval.MulBackwardTheory
   Transfer_function.ZCongruence.ZCongruenceOps
   Transfer_function.ZCongruence.DivTheory
-  Transfer_function.ZIntervalCongruence.BackwardInterface
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface
   Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory
   Transfer_function.ZIntervalCongruence.AddBackwardTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.

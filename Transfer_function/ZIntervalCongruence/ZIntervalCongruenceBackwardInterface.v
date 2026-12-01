@@ -1,4 +1,4 @@
-(* BackwardInterface.v - The refinement interface shared by the backward
+(* ZIntervalCongruenceBackwardInterface.v - The refinement interface shared by the backward
    transfer functions of the interval × congruence product, on the
    extraction-friendly carrier [ZIntervalCongruenceAPI.non_empty]. The
    counterpart of [Transfer_function/ZInterval/BackwardInterface.v]; the

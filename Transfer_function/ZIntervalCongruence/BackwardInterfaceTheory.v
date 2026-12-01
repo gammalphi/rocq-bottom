@@ -1,5 +1,5 @@
 (* BackwardInterfaceTheory.v - What the refinement interface of
-   [BackwardInterface.v] promises, for the interval × congruence product: the
+   [ZIntervalCongruenceBackwardInterface.v] promises, for the interval × congruence product: the
    γ of a refinement, the precision each packaged answer carries, and the
    per-operand lemmas the comparisons are assembled from. *)
 
@@ -18,7 +18,7 @@ Require Import
   Transfer_function.ZInterval.ZIntervalBackwardOps
   Transfer_function.ZInterval.BackwardInterface
   Transfer_function.ZInterval.BackwardInterfaceTheory
-  Transfer_function.ZIntervalCongruence.BackwardInterface.
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface.
 Require BackwardTheory ZIntervalCongruenceAPI.
 
 Open Scope Z_scope.

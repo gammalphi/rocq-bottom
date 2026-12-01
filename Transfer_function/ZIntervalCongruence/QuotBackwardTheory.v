@@ -20,7 +20,7 @@ Require Import
   Transfer_function.ZInterval.QuotBackwardTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.QuotTheory
-  Transfer_function.ZIntervalCongruence.BackwardInterface
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface
   Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory
   Transfer_function.ZIntervalCongruence.MulBackwardTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.
