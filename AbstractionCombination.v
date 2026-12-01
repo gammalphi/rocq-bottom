@@ -224,6 +224,14 @@ Module WithBottom.
     | NotBot a, NotBot b => NotBot (f a b)
     end.
 
+  (** [Bot] absorbing (like intersection with the empty set); [f] may
+      answer [Bot] itself. On a plain function, as [join]. *)
+  Definition meet {A} (f : A -> A -> with_bottom A) (a b : with_bottom A) :=
+    match a, b with
+    | NotBot a, NotBot b => f a b
+    | _, _ => Bot
+    end.
+
   (** *** Abstraction. *)
   Section Abs.
     Context {C : Type} (A : abstraction C).
@@ -243,6 +251,14 @@ Module WithBottom.
                 (fun a c => if a is NotBot a then gammab a c else false) _).
       by move=> [|a] c; [constructor; case | exact: Abstraction.gammaP].
     Defined.
+
+    Lemma meet_gamma (f : A -> A -> with_bottom A) :
+      (forall a b, gamma (f a b) ⊆⊇ γ[A] a ∩ γ[A] b) ->
+      forall a b, gamma (meet f a b) ⊆⊇ gamma a ∩ gamma b.
+    Proof.
+      move=> Hf [|a] [|b] /=; last exact: Hf.
+      all: apply/propset_equiv_iff => c; unfold_set; tauto.
+    Qed.
   End Abs.
 
   (** *** Abstract domain. *)
