@@ -1,6 +1,6 @@
 (* ZIntervalCongruenceBackwardOps.v - Backward (refinement) transfer
    functions for [Z.add], [Z.sub], [Z.mul], [Z.rem], [Z.land], [Z.lor], [Z.lxor], [Z.shiftl],
-   [Z.shiftr],   [Z.leb], [Z.ltb] and [Z.eqb] on the
+   [Z.shiftr], [Z.quot], [Z.leb], [Z.ltb] and [Z.eqb] on the
    interval × congruence product: the executable core, on the raw pair.
    Packaging is [BackwardInterface.v], the glue
    [ZIntervalCongruenceTransferAPI.v]; the proofs are [AddBackwardTheory.v],
@@ -287,6 +287,38 @@ Definition shiftr_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
 
 Definition impl_backward_zic_shiftr : non_empty -> non_empty -> non_empty -> zic_binary_result :=
   Backward.seq (impl_backward_zic_of_itv impl_backward_interval_shiftr_capped) shiftr_class_step.
+
+(** * [Z.quot].
+
+    The interval step, then, against a nonzero singleton divisor [k], the
+    dividend's class. On [x >= 0] truncation is floor, on [x <= 0] it is
+    [cong_quot_preimage_nonpos]; a dividend of one sign keeps that half, one
+    across zero joins both. A negative [k] is [x ÷ k = −(x ÷ (−k))]. A divisor
+    of [{0}] leaves no pair. *)
+Definition quot_class_by (i2 : interval) (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k)
+  : WithBottom.with_bottom zcongruence :=
+  if itv_positive_or_zerob i2 then cong_div_preimage_in c2 c0 k Hk
+  else if itv_negative_or_zerob i2 then cong_quot_preimage_nonpos c2 c0 k Hk
+  else WithBottom.join cong_join (cong_div_preimage_in c2 c0 k Hk) (cong_quot_preimage_nonpos c2 c0 k Hk).
+
+Definition quot_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
+  match ZInterval.is_singleton (fst (`a1)) with
+  | Some k =>
+      match Z_lt_dec 0 k with
+      | left Hk => left_class_answer a2 (quot_class_by (fst (`a2)) (snd (`a2)) (snd (`a0)) k Hk)
+      | right _ =>
+          match Z_lt_dec k 0 with
+          | left Hk =>
+              left_class_answer a2 (quot_class_by (fst (`a2)) (snd (`a2)) (cong_opp (snd (`a0)))
+                                      (- k) (proj2 (Z.opp_pos_neg k) Hk))
+          | right _ => WithBottom.Bot
+          end
+      end
+  | None => WithBottom.NotBot (None, None)
+  end.
+
+Definition impl_backward_zic_quot : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+  Backward.seq (impl_backward_zic_of_itv impl_backward_interval_quot) quot_class_step.
 
 (** * [Z.leb] / [Z.ltb]. *)
 Definition solve_zic_leb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)

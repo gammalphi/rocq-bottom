@@ -31,7 +31,7 @@
    backward [add], [sub] (sound, exact against a point), [times] (exact),
    [mul] (sound, exact against a point operand), [rem] (sound, exact against
    a point divisor and result), [land] (sound, exact against a point low mask
-   and result), [lor], [lxor] (sound), [shiftl] (sound, exact against a singleton count), [shiftr] (sound), [leb], [ltb] (exact)
+   and result), [lor], [lxor] (sound), [shiftl] (sound, exact against a singleton count), [shiftr], [quot] (sound), [leb], [ltb] (exact)
    and [eqb] (best), not yet extracted. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
    [APICheck.v] pin the domain to [NONEMPTY_ABSTRACT_LATTICE]. *)
 
@@ -61,6 +61,7 @@ Require Import Transfer_function.ZIntervalCongruence.RemBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.BitopBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.LandBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.ShiftBackwardTheory.
+Require Import Transfer_function.ZIntervalCongruence.QuotBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.LeBackwardTheory.
 Require Import Transfer_function.ZIntervalCongruence.EqbBackwardTheory.
 Require BackwardTheory.
@@ -399,6 +400,13 @@ Module Backward.
   Definition shiftr : non_empty -> non_empty -> non_empty -> zic_binary_result :=
     impl_backward_zic_shiftr.
 
+  (** The interval step (cost [ZIntervalTransferAPI.Backward.quot]'s), then,
+      against a nonzero singleton divisor, the dividend's class by sign
+      half through [cong_div_preimage_in], O(1). Sound
+      ([backward_quot_overapproximation]). *)
+  Definition quot : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+    impl_backward_zic_quot.
+
   (** O(1), exact ([backward_leb_exact]). *)
   Definition leb : non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result :=
     impl_backward_zic_solve solve_zic_leb_left solve_zic_leb_right.
@@ -542,6 +550,11 @@ Theorem backward_shiftr_overapproximation :
     (collecting_binary_backward_left Z.shiftr) (collecting_binary_backward_right Z.shiftr)
     Backward.shiftr.
 Proof. exact: impl_backward_zic_shiftr_overapproximation. Qed.
+
+Theorem backward_quot_overapproximation :
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+    collecting_quot_backward_left collecting_quot_backward_right Backward.quot.
+Proof. exact: impl_backward_zic_quot_overapproximation. Qed.
 
 Theorem backward_leb_exact :
   BackwardTheory.binary_exact (A2:=nbzic) (A1:=nbzic) (A0:=QuadrivalentTheory.nbqv)

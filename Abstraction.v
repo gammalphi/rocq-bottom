@@ -1980,6 +1980,24 @@ Lemma collecting_binary_backward_right_partial_sub
   collecting_binary_backward_right_partial P f S2 S1 S0 ⊆ S1.
 Proof. unfold_set => c [c2 [c0 [_ [H1 _]]]]. exact: H1. Qed.
 
+(** [collecting_binary_backward_shrink], for a partial operation. *)
+Lemma collecting_binary_backward_partial_shrink
+  {C2 C1 C0: Type} (P: C2 -> C1 -> Prop) (f: C2 -> C1 -> C0)
+  (S2 T2: ℘ C2) (S1 T1: ℘ C1) (S0: ℘ C0) :
+  collecting_binary_backward_left_partial P f S2 S1 S0 ⊆ T2 ->
+  collecting_binary_backward_right_partial P f S2 S1 S0 ⊆ T1 ->
+  collecting_binary_backward_left_partial P f S2 S1 S0 ⊆ collecting_binary_backward_left_partial P f T2 T1 S0 /\
+  collecting_binary_backward_right_partial P f S2 S1 S0 ⊆ collecting_binary_backward_right_partial P f T2 T1 S0.
+Proof.
+  move=> HL HR. split=> c Hc.
+  - have [c1 [c0 [H2 [H1 [H0 [HP E]]]]]] := Hc. exists c1, c0.
+    split; first exact: HL. split; last by [].
+    apply: HR. by exists c, c0.
+  - have [c2 [c0 [H2 [H1 [H0 [HP E]]]]]] := Hc. exists c2, c0.
+    split; first by apply: HL; exists c, c0.
+    split; first exact: HR. by [].
+Qed.
+
 (** Restricting an operand to a subset the partiality already forces is a
     no-op: the collecting set never looked at the elements dropped. The
     counterpart of [collecting_binary_forward_partial_split_r] — that one
