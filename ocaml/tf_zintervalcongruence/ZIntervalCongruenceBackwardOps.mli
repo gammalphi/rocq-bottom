@@ -84,6 +84,28 @@ val impl_backward_zic_lxor :
 
 val shift_count_fuel : int
 
+val scan_fits : Z.t -> Z.t -> Z.t -> bool
+
+val shiftl_nonneg_class :
+  zcongruence -> zcongruence -> (Z.t * Z.t) -> Z.t -> zcongruence
+  WithBottom.with_bottom
+
+val shiftr_nonneg_class :
+  zcongruence -> zcongruence -> (Z.t * Z.t) -> Z.t -> zcongruence
+  WithBottom.with_bottom
+
+val top_count_below : Z.t -> Z.t -> Z.t -> Z.t
+
+val count_split : Z.t -> Z.t -> Z.t -> (Z.t * Z.t) option * (Z.t * Z.t) option
+
+val shiftl_class :
+  zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> zcongruence
+  WithBottom.with_bottom
+
+val shiftr_class :
+  zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> zcongruence
+  WithBottom.with_bottom
+
 val shiftl_class_step :
   non_empty -> non_empty -> non_empty -> zic_binary_result
 

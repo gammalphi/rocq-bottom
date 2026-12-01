@@ -239,6 +239,96 @@ let shift_count_fuel =
     (succ (succ (succ (succ
     0)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
+(** val scan_fits : Z.t -> Z.t -> Z.t -> bool **)
+
+let scan_fits e k m =
+  (&&) (Z.leq (Z.add e k) (Z.of_int 65536))
+    (Z.lt k (Z.mul m (Z.of_int (succ shift_count_fuel))))
+
+(** val shiftl_nonneg_class :
+    zcongruence -> zcongruence -> (Z.t * Z.t) -> Z.t -> zcongruence
+    WithBottom.with_bottom **)
+
+let shiftl_nonneg_class c2 c0 r m1 =
+  let (e, k) = r in
+  if (&&) (Z.leq Z.zero e) (Z.leq e (Z.of_int 65536))
+  then if scan_fits e k (Z.max Z.one m1)
+       then cong_times_progression_preimage shift_count_fuel c2 c0
+              ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one e)
+              ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1) k
+              (Z.max Z.one m1)
+       else WithBottom.NotBot c2
+  else WithBottom.NotBot c2
+
+(** val shiftr_nonneg_class :
+    zcongruence -> zcongruence -> (Z.t * Z.t) -> Z.t -> zcongruence
+    WithBottom.with_bottom **)
+
+let shiftr_nonneg_class c2 c0 r m1 =
+  let (e, k) = r in
+  if (&&) (Z.leq Z.zero e) (Z.leq e (Z.of_int 65536))
+  then if scan_fits e k (Z.max Z.one m1)
+       then cong_div_progression_preimage shift_count_fuel c2 c0
+              ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one e)
+              ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1) k
+              (Z.max Z.one m1)
+       else WithBottom.NotBot c2
+  else WithBottom.NotBot c2
+
+(** val top_count_below : Z.t -> Z.t -> Z.t -> Z.t **)
+
+let top_count_below l1 m1 c =
+  if Z.equal m1 Z.zero then l1 else Z.sub c (Z.erem (Z.sub c l1) m1)
+
+(** val count_split :
+    Z.t -> Z.t -> Z.t -> (Z.t * Z.t) option * (Z.t * Z.t) option **)
+
+let count_split l1 h1 m1 =
+  if Z.leq Z.zero l1
+  then (None, (Some (l1, (Z.sub h1 l1))))
+  else let hn = top_count_below l1 m1 (Z.min h1 (Z.neg Z.one)) in
+       let lp = Z.add hn m1 in
+       ((Some ((Z.neg hn), (Z.sub hn l1))),
+       (if (&&) (Z.leq Z.zero lp) (Z.leq lp h1)
+        then Some (lp, (Z.sub h1 lp))
+        else None))
+
+(** val shiftl_class :
+    zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> zcongruence
+    WithBottom.with_bottom **)
+
+let shiftl_class c2 c0 l1 h1 m1 =
+  let (o, o0) = count_split l1 h1 m1 in
+  (match o with
+   | Some rn ->
+     (match o0 with
+      | Some rp ->
+        WithBottom.join cong_join (shiftr_nonneg_class c2 c0 rn m1)
+          (shiftl_nonneg_class c2 c0 rp m1)
+      | None -> shiftr_nonneg_class c2 c0 rn m1)
+   | None ->
+     (match o0 with
+      | Some rp -> shiftl_nonneg_class c2 c0 rp m1
+      | None -> WithBottom.Bot))
+
+(** val shiftr_class :
+    zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> zcongruence
+    WithBottom.with_bottom **)
+
+let shiftr_class c2 c0 l1 h1 m1 =
+  let (o, o0) = count_split l1 h1 m1 in
+  (match o with
+   | Some rn ->
+     (match o0 with
+      | Some rp ->
+        WithBottom.join cong_join (shiftl_nonneg_class c2 c0 rn m1)
+          (shiftr_nonneg_class c2 c0 rp m1)
+      | None -> shiftl_nonneg_class c2 c0 rn m1)
+   | None ->
+     (match o0 with
+      | Some rp -> shiftr_nonneg_class c2 c0 rp m1
+      | None -> WithBottom.Bot))
+
 (** val shiftl_class_step :
     non_empty -> non_empty -> non_empty -> zic_binary_result **)
 
@@ -250,16 +340,10 @@ let shiftl_class_step a2 a1 a0 =
      (match w0 with
       | WithTop.Top -> WithBottom.NotBot (None, None)
       | WithTop.NotTop h1 ->
-        let m1 = snd (snd a1) in
-        if (&&) (Z.leq Z.zero l1) (Z.leq l1 (Z.of_int 65536))
-        then if (&&) (Z.leq Z.zero m1) (Z.leq m1 (Z.of_int 65536))
-             then left_class_answer a2
-                    (cong_times_progression_preimage shift_count_fuel
-                      (snd a2) (snd a0)
-                      ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one l1)
-                      ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1)
-                      (Z.sub h1 l1) (Z.max Z.one m1))
-             else WithBottom.NotBot (None, None)
+        if (&&) (Z.leq Z.zero (snd (snd a1)))
+             (Z.leq (snd (snd a1)) (Z.of_int 65536))
+        then left_class_answer a2
+               (shiftl_class (snd a2) (snd a0) l1 h1 (snd (snd a1)))
         else WithBottom.NotBot (None, None)))
 
 (** val shiftl_counts :
@@ -294,16 +378,10 @@ let shiftr_class_step a2 a1 a0 =
      (match w0 with
       | WithTop.Top -> WithBottom.NotBot (None, None)
       | WithTop.NotTop h1 ->
-        let m1 = snd (snd a1) in
-        if (&&) (Z.leq Z.zero l1) (Z.leq l1 (Z.of_int 65536))
-        then if (&&) (Z.leq Z.zero m1) (Z.leq m1 (Z.of_int 65536))
-             then left_class_answer a2
-                    (cong_div_progression_preimage shift_count_fuel (snd a2)
-                      (snd a0)
-                      ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one l1)
-                      ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1)
-                      (Z.sub h1 l1) (Z.max Z.one m1))
-             else WithBottom.NotBot (None, None)
+        if (&&) (Z.leq Z.zero (snd (snd a1)))
+             (Z.leq (snd (snd a1)) (Z.of_int 65536))
+        then left_class_answer a2
+               (shiftr_class (snd a2) (snd a0) l1 h1 (snd (snd a1)))
         else WithBottom.NotBot (None, None)))
 
 (** val impl_backward_zic_shiftr :

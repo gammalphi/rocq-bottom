@@ -241,16 +241,18 @@ Definition impl_backward_zic_lxor : non_empty -> non_empty -> non_empty -> zic_b
   Backward.iterate land_rounds
     (product_round lxor_forward impl_backward_interval_ixor (kb_classes kb_backward_lxor_left)).
 
-(** * [Z.shiftl].
+(** * [Z.shiftl] / [Z.shiftr].
 
     Against a singleton count [n] in [[0, shiftl_alloc_limit]],
     [x << n = x · 2^n]: [times], exact, as [mul] against a singleton.
-    Otherwise the interval step, then the class step over the counts
-    [l1 + m1·t <= h1]: [x << (l1 + m1·t) = x · 2^l1 · (2^m1)^t], so the class
-    is [cong_times_progression_preimage], best for up to
-    [shift_count_fuel + 1] counts; a singleton count ([m1 = 0]) is the one
-    piece, at step [1]. A count set below zero, unbounded, or with
-    [2^l1] or [2^m1] past the allocation cap keeps the interval step's
+    Otherwise, for both shifts, the interval step, then the class step over
+    the counts [l1 + m1·t <= h1]. At non-negative counts [e + m1·t] the class
+    is [cong_times_progression_preimage] (left) or
+    [cong_div_progression_preimage] (right) at [2^e], ratio [2^m1], best for
+    up to [shift_count_fuel + 1] counts; a negative count is the other shift
+    ([x << -n = x >> n]), so arbitrary counts split at zero and join. A singleton count ([m1 = 0]) is the one piece, at
+    step [1]. A count past the allocation cap, more counts a side than the
+    fuel covers, or an unbounded count set, keeps the interval step's
     answer. *)
 Definition shift_count_fuel : nat := 64.
 
@@ -258,21 +260,86 @@ Lemma pow2_count_pos (n : Z) (Hn : 0 <= n <= shiftl_alloc_limit) :
   0 < shiftl_positive_or_zero 1 n Hn.
 Proof. unfold shiftl_positive_or_zero. rewrite Z.shiftl_1_l. apply Z.pow_pos_nonneg; lia. Qed.
 
+(** The counts [e + m·t <= e + k] fit the fuel and stay under the
+    allocation cap: checked before the scan, which would otherwise build
+    [2^(e + k)] and drop its work when the fuel runs out. *)
+Definition scan_fits (e k m : Z) : bool :=
+  (e + k <=? shiftl_alloc_limit) && (k <? m * Z.of_nat (S shift_count_fuel)).
+
+(** The classes over non-negative counts [e + m1·t], [max 1 m1 · t <= k],
+    given as [r = (e, k)]. *)
+Definition shiftl_nonneg_class (c2 c0 : zcongruence) (r : Z * Z) (m1 : Z)
+    (Hm : 0 <= m1 <= shiftl_alloc_limit) : WithBottom.with_bottom zcongruence :=
+  let '(e, k) := r in
+  match Sumbool.sumbool_of_bool ((0 <=? e) && (e <=? shiftl_alloc_limit)) with
+  | left He =>
+      if scan_fits e k (Z.max 1 m1) then
+        cong_times_progression_preimage shift_count_fuel c2 c0
+          (shiftl_positive_or_zero 1 e (count_in_range e He)) (shiftl_positive_or_zero 1 m1 Hm)
+          (strictly_positive_non_zero _ (pow2_count_pos e (count_in_range e He)))
+          (strictly_positive_non_zero _ (pow2_count_pos m1 Hm)) k (Z.max 1 m1)
+      else WithBottom.NotBot c2
+  | right _ => WithBottom.NotBot c2
+  end.
+
+Definition shiftr_nonneg_class (c2 c0 : zcongruence) (r : Z * Z) (m1 : Z)
+    (Hm : 0 <= m1 <= shiftl_alloc_limit) : WithBottom.with_bottom zcongruence :=
+  let '(e, k) := r in
+  match Sumbool.sumbool_of_bool ((0 <=? e) && (e <=? shiftl_alloc_limit)) with
+  | left He =>
+      if scan_fits e k (Z.max 1 m1) then
+        cong_div_progression_preimage shift_count_fuel c2 c0
+          (shiftl_positive_or_zero 1 e (count_in_range e He)) (shiftl_positive_or_zero 1 m1 Hm)
+          (pow2_count_pos e (count_in_range e He)) (pow2_count_pos m1 Hm) k (Z.max 1 m1)
+      else WithBottom.NotBot c2
+  | right _ => WithBottom.NotBot c2
+  end.
+
+(** The greatest member [<= c] of [l1 + m1ℤ], for [l1 <= c]. *)
+Definition top_count_below (l1 m1 c : Z) (Hm : 0 <= m1) : Z :=
+  match Sumbool.sumbool_of_bool (Z.eqb m1 0) with
+  | left _ => l1
+  | right Hnz => c - mod_positive (c - l1) m1 (modulus_pos m1 Hm Hnz)
+  end.
+
+(** The counts [l1 + m1·t <= h1] cut at zero: the negative ones by their
+    magnitudes, from the greatest [hn], then the non-negative ones, each
+    side as [(e, k)]. *)
+Definition count_split (l1 h1 m1 : Z) (Hm : 0 <= m1) : option (Z * Z) * option (Z * Z) :=
+  if 0 <=? l1 then (None, Some (l1, h1 - l1))
+  else
+    let hn := top_count_below l1 m1 (Z.min h1 (-1)) Hm in
+    let lp := hn + m1 in
+    (Some (- hn, hn - l1), if (0 <=? lp) && (lp <=? h1) then Some (lp, h1 - lp) else None).
+
+(** Arbitrary counts: [x << -n = x >> n] and back, each side its own
+    non-negative class, joined. *)
+Definition shiftl_class (c2 c0 : zcongruence) (l1 h1 m1 : Z)
+    (Hm : 0 <= m1 <= shiftl_alloc_limit) : WithBottom.with_bottom zcongruence :=
+  match count_split l1 h1 m1 (proj1 Hm) with
+  | (None, None) => WithBottom.Bot
+  | (Some rn, None) => shiftr_nonneg_class c2 c0 rn m1 Hm
+  | (None, Some rp) => shiftl_nonneg_class c2 c0 rp m1 Hm
+  | (Some rn, Some rp) =>
+      WithBottom.join cong_join (shiftr_nonneg_class c2 c0 rn m1 Hm) (shiftl_nonneg_class c2 c0 rp m1 Hm)
+  end.
+
+Definition shiftr_class (c2 c0 : zcongruence) (l1 h1 m1 : Z)
+    (Hm : 0 <= m1 <= shiftl_alloc_limit) : WithBottom.with_bottom zcongruence :=
+  match count_split l1 h1 m1 (proj1 Hm) with
+  | (None, None) => WithBottom.Bot
+  | (Some rn, None) => shiftl_nonneg_class c2 c0 rn m1 Hm
+  | (None, Some rp) => shiftr_nonneg_class c2 c0 rp m1 Hm
+  | (Some rn, Some rp) =>
+      WithBottom.join cong_join (shiftl_nonneg_class c2 c0 rn m1 Hm) (shiftr_nonneg_class c2 c0 rp m1 Hm)
+  end.
+
 Definition shiftl_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
   match fst (`a1) with
   | (WithTop.NotTop l1, WithTop.NotTop h1) =>
-      let m1 := modulus (`a1) in
-      match Sumbool.sumbool_of_bool ((0 <=? l1) && (l1 <=? shiftl_alloc_limit)),
-            Sumbool.sumbool_of_bool ((0 <=? m1) && (m1 <=? shiftl_alloc_limit)) with
-      | left Hl, left Hm =>
-          left_class_answer a2
-            (cong_times_progression_preimage shift_count_fuel (snd (`a2)) (snd (`a0))
-               (shiftl_positive_or_zero 1 l1 (count_in_range l1 Hl))
-               (shiftl_positive_or_zero 1 m1 (count_in_range m1 Hm))
-               (strictly_positive_non_zero _ (pow2_count_pos l1 (count_in_range l1 Hl)))
-               (strictly_positive_non_zero _ (pow2_count_pos m1 (count_in_range m1 Hm)))
-               (h1 - l1) (Z.max 1 m1))
-      | _, _ => WithBottom.NotBot (None, None)
+      match Sumbool.sumbool_of_bool ((0 <=? modulus (`a1)) && (modulus (`a1) <=? shiftl_alloc_limit)) with
+      | left Hm => left_class_answer a2 (shiftl_class (snd (`a2)) (snd (`a0)) l1 h1 _ (count_in_range _ Hm))
+      | right _ => WithBottom.NotBot (None, None)
       end
   | _ => WithBottom.NotBot (None, None)
   end.
@@ -293,29 +360,15 @@ Definition impl_backward_zic_shiftl (a2 a1 a0 : non_empty) : zic_binary_result :
   | None => shiftl_counts a2 a1 a0
   end.
 
-(** * [Z.shiftr].
-
-    The interval step, then the class step over the counts [l1 + m1·t <= h1]
-    in [[0, shiftl_alloc_limit]]: [x >> n = ⌊x / 2^n⌋], so the operand's class
-    is [cong_div_progression_preimage] at [2^l1], ratio [2^m1], best for up to
-    [shift_count_fuel + 1] counts. The forward narrowing would add nothing:
-    the interval step already reads every image, and the class step the
-    operand's class itself. *)
+(** * [Z.shiftr]: the interval step, then the class step. The forward
+    narrowing would add nothing: the interval step already reads every
+    image, and the class step the operand's class itself. *)
 Definition shiftr_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
   match fst (`a1) with
   | (WithTop.NotTop l1, WithTop.NotTop h1) =>
-      let m1 := modulus (`a1) in
-      match Sumbool.sumbool_of_bool ((0 <=? l1) && (l1 <=? shiftl_alloc_limit)),
-            Sumbool.sumbool_of_bool ((0 <=? m1) && (m1 <=? shiftl_alloc_limit)) with
-      | left Hl, left Hm =>
-          left_class_answer a2
-            (cong_div_progression_preimage shift_count_fuel (snd (`a2)) (snd (`a0))
-               (shiftl_positive_or_zero 1 l1 (count_in_range l1 Hl))
-               (shiftl_positive_or_zero 1 m1 (count_in_range m1 Hm))
-               (pow2_count_pos l1 (count_in_range l1 Hl))
-               (pow2_count_pos m1 (count_in_range m1 Hm))
-               (h1 - l1) (Z.max 1 m1))
-      | _, _ => WithBottom.NotBot (None, None)
+      match Sumbool.sumbool_of_bool ((0 <=? modulus (`a1)) && (modulus (`a1) <=? shiftl_alloc_limit)) with
+      | left Hm => left_class_answer a2 (shiftr_class (snd (`a2)) (snd (`a0)) l1 h1 _ (count_in_range _ Hm))
+      | right _ => WithBottom.NotBot (None, None)
       end
   | _ => WithBottom.NotBot (None, None)
   end.

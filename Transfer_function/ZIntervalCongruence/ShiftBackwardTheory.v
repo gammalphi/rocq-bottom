@@ -42,24 +42,34 @@ Notation Rl := (collecting_binary_backward_right Z.shiftl).
 
 Notation cmod a := (snd (` (snd (@proj1_sig ZIntervalCongruence.t _ a)))).
 
-(** The counts are [l1 + m1·t] with [0 <= t] and [m1·t <= h1 − l1]: [l1] is
-    a member, the reducedness spent ([count_min_witness_cong]). A singleton
-    count set ([m1 = 0]) is [t = 0]. *)
-Lemma count_set_decomp (a1 : nbzic) (l1 h1 n : Z) :
-  fst (nb_car a1) = (WithTop.NotTop l1, WithTop.NotTop h1) -> n ∈ γ[nbzic] a1 -> 0 <= cmod a1 ->
-  exists t, 0 <= t /\ Z.max 1 (cmod a1) * t <= h1 - l1 /\ n = l1 + cmod a1 * t.
+(** The counts [e + m·t], [0 <= t], [max 1 m · t <= k], are
+    [[e, e + k] ∩ (e + mℤ)]. *)
+Notation in_counts e m k n := (e <= n <= e + k /\ (m | n - e)).
+
+Lemma countsE (e m k n : Z) : 0 <= m ->
+  (exists t, 0 <= t /\ Z.max 1 m * t <= k /\ n = e + m * t) <-> in_counts e m k n.
 Proof.
-  move=> Ei Hn HM.
+  move=> Hm. split=> [[t [Ht [Htk ->]]]|[Hn [t Et]]].
+  - split; last by exists t; lia. nia.
+  - case: (Z.eq_dec m 0) => [E0|Hnz].
+    + exists 0. rewrite E0 in Et. lia.
+    + exists t. have -> : Z.max 1 m = m by lia. nia.
+Qed.
+
+(** A count is in [[l1, h1] ∩ (l1 + m1ℤ)]: [l1] is a member, the
+    reducedness spent ([count_min_witness_cong]). *)
+Lemma count_set_decomp (a1 : nbzic) (l1 h1 n : Z) :
+  fst (nb_car a1) = (WithTop.NotTop l1, WithTop.NotTop h1) -> n ∈ γ[nbzic] a1 ->
+  in_counts l1 (cmod a1) (h1 - l1) n.
+Proof.
+  move=> Ei Hn.
   have Hw : count_min_witness (nb_car a1) = Some l1 by rewrite /count_min_witness Ei.
   have [t Et] := count_min_witness_cong (nb_car a1) l1 n (nb_maximally_reduced a1) Hw
                    ltac:(by rewrite -nb_gamma_car).
-  have Et' : n - l1 = t * cmod a1 := Et.
   move: Hn. rewrite nb_gamma_car => /rawzic_gammaE [Hi _]. rewrite Ei in Hi. move: Hi => [Hlo Hhi].
   have Hln : l1 <= n by exact: Hlo.
   have Hnh : n <= h1 by exact: Hhi.
-  case: (Z.eq_dec (cmod a1) 0) => H0.
-  - exists 0. rewrite H0 in Et'. lia.
-  - exists t. have -> : Z.max 1 (cmod a1) = cmod a1 by lia. nia.
+  split; first lia. by exists t.
 Qed.
 
 Lemma pow2_progression (l1 m1 t : Z) (Hl : 0 <= l1 <= shiftl_alloc_limit) (Hm : 0 <= m1 <= shiftl_alloc_limit) :
@@ -68,28 +78,234 @@ Proof.
   move=> Ht. rewrite /shiftl_positive_or_zero !Z.shiftl_1_l -Z.pow_mul_r -?Z.pow_add_r; nia.
 Qed.
 
+(** * The class steps. *)
+
+(** Non-negative counts [e + m1·t], [max 1 m1 · t <= k], shifting by [f]. *)
+Notation count_set f c2 c0 e m1 k :=
+  {[ x | x ∈ γ[cong] c2 /\ exists t, 0 <= t /\ Z.max 1 m1 * t <= k /\ f x (e + m1 * t) ∈ γ[cong] c0 ]}.
+
+Lemma shiftl_nonneg_class_sound (c2 c0 : zcongruence) (e k m1 : Z) Hm :
+  count_set Z.shiftl c2 c0 e m1 k ⊆ γ[WithBottom.ad cong] (shiftl_nonneg_class c2 c0 (e, k) m1 Hm).
+Proof.
+  move=> x [Hx [t [Ht [Htk H]]]]. rewrite /shiftl_nonneg_class.
+  case: (Sumbool.sumbool_of_bool _) => He //. case: (scan_fits _ _ _) => //.
+  have Hn : 0 <= e + m1 * t by move: (count_in_range e He) Hm => [? _] [? _]; nia.
+  apply: cong_times_progression_preimage_sound; first lia. split=> //. exists t. do 2 (split=> //).
+  by rewrite pow2_progression // -Z.shiftl_mul_pow2.
+Qed.
+
+Lemma shiftr_nonneg_class_sound (c2 c0 : zcongruence) (e k m1 : Z) Hm :
+  count_set Z.shiftr c2 c0 e m1 k ⊆ γ[WithBottom.ad cong] (shiftr_nonneg_class c2 c0 (e, k) m1 Hm).
+Proof.
+  move=> x [Hx [t [Ht [Htk H]]]]. rewrite /shiftr_nonneg_class.
+  case: (Sumbool.sumbool_of_bool _) => He //. case: (scan_fits _ _ _) => //.
+  have Hn : 0 <= e + m1 * t by move: (count_in_range e He) Hm => [? _] [? _]; nia.
+  apply: cong_div_progression_preimage_sound; first lia. split=> //. exists t. do 2 (split=> //).
+  by rewrite pow2_progression // -Z.shiftr_div_pow2.
+Qed.
+
+(** The operands shifted by [f] into [γ c0] by some count of [N]. *)
+Definition shift_set (f : Z -> Z -> Z) (c2 c0 : zcongruence) (N : Z -> Prop) : ℘ Z :=
+  {[ x | x ∈ γ[cong] c2 /\ exists n, N n /\ f x n ∈ γ[cong] c0 ]}.
+
+Lemma count_set_shift_set (f : Z -> Z -> Z) (c2 c0 : zcongruence) (e m k : Z) : 0 <= m ->
+  count_set f c2 c0 e m k ⊆⊇ shift_set f c2 c0 (fun n => in_counts e m k n).
+Proof.
+  move=> Hm. apply/propset_equiv_iff => x. split=> -[Hx H]; split=> //.
+  - move: H => [t [Ht [Htk H]]]. exists (e + m * t). split=> //. apply/countsE; first done. by exists t.
+  - move: H => [n [/(countsE _ _ _ _ Hm) [t [Ht [Htk ->]]] H]]. by exists t.
+Qed.
+
+(** Counts cut as [N n <-> Nn (-n) \/ Np n] cut the set, the [Nn] side
+    shifting by [g], [f x n = g x (-n)]. *)
+Lemma shift_set_split (f g : Z -> Z -> Z) (Hfg : forall x n, f x n = g x (- n))
+    (c2 c0 : zcongruence) (N Nn Np : Z -> Prop) :
+  (forall n, N n <-> Nn (- n) \/ Np n) ->
+  shift_set f c2 c0 N ⊆⊇ shift_set g c2 c0 Nn ∪ shift_set f c2 c0 Np.
+Proof.
+  move=> HN. apply/propset_equiv_iff => x. split.
+  - move=> [Hx [n [/HN [Hn|Hn] H]]]; [left|right]; split=> //; [exists (- n)|exists n].
+    + by rewrite -Hfg.
+    + done.
+  - move=> [[Hx [n [Hn H]]]|[Hx [n [Hn H]]]]; split=> //; [exists (- n)|exists n].
+    + rewrite Hfg Z.opp_involutive. split=> //. apply/HN. left. by rewrite Z.opp_involutive.
+    + split=> //. apply/HN. by right.
+Qed.
+
+Lemma top_count_below_spec (l1 m1 c : Z) (Hm : 0 <= m1) :
+  l1 <= c ->
+  let hn := top_count_below l1 m1 c Hm in
+  l1 <= hn <= c /\ (m1 | hn - l1) /\ (0 < m1 -> c < hn + m1).
+Proof.
+  move=> Hl. rewrite /top_count_below /mod_positive.
+  case: (Sumbool.sumbool_of_bool (m1 =? 0)) => [/Z.eqb_eq ->|/Z.eqb_neq Hnz].
+  - split; first lia. split; last lia. exists 0. lia.
+  - have Hb := Z.mod_pos_bound (c - l1) m1 ltac:(lia).
+    have Hd := Z.div_mod (c - l1) m1 ltac:(lia).
+    have Hq : 0 <= (c - l1) / m1 by apply: Z.div_pos; lia.
+    split; first lia. split; last lia. exists ((c - l1) / m1). lia.
+Qed.
+
+(** Two residues equal modulo [m] give the same class. *)
+#[local] Lemma divide_rebase (m a b n : Z) : (m | b - a) -> (m | n - a) <-> (m | n - b).
+Proof.
+  move=> H. have -> : n - a = (n - b) + (b - a) by lia.
+  split=> Hn; last exact: Z.divide_add_r.
+  have -> : n - b = (n - b + (b - a)) - (b - a) by lia. exact: Z.divide_sub_r.
+Qed.
+
+(** The counts of one side of [count_split]. *)
+Definition side_counts (m1 : Z) (r : option (Z * Z)) (n : Z) : Prop :=
+  match r with
+  | None => False
+  | Some (e, k) => in_counts e m1 k n
+  end.
+
+(** [count_split] partitions the counts exactly, the negative ones by their
+    magnitudes; each side's counts [[e, e + k]] lie in [[0, max(-l1, h1)]],
+    with span [k] at most [h1 - l1]. *)
+Lemma count_split_spec (l1 h1 m1 : Z) (Hm : 0 <= m1) :
+  l1 <= h1 ->
+  let '(neg, pos) := count_split l1 h1 m1 Hm in
+  (forall n, in_counts l1 m1 (h1 - l1) n <-> side_counts m1 neg (- n) \/ side_counts m1 pos n) /\
+  (forall e k, neg = Some (e, k) -> 0 <= e /\ 0 <= k <= h1 - l1 /\ e + k <= - l1) /\
+  (forall e k, pos = Some (e, k) -> 0 <= e /\ 0 <= k <= h1 - l1 /\ e + k <= h1).
+Proof.
+  move=> Hlh. rewrite /count_split.
+  case: (Z.leb_spec 0 l1) => Hl /=.
+  - split; last by split=> e k // [<- <-]; lia.
+    move=> n. split=> [H|[[]|H]] //. by right.
+  - have Hc : l1 <= Z.min h1 (-1) by lia.
+    have := top_count_below_spec l1 m1 _ Hm Hc.
+    set hn := top_count_below _ _ _ _ => -[Hhn [Dhn Hnext]].
+    have D n : (m1 | n - l1) <-> (m1 | n - hn) by apply: divide_rebase.
+    have Dp n : (m1 | n - (hn + m1)) <-> (m1 | n - hn).
+    { apply: divide_rebase. have -> : hn - (hn + m1) = - m1 by lia. exact/Z.divide_opp_r/Z.divide_refl. }
+    have Dn n : (m1 | - n - - hn) <-> (m1 | n - hn).
+    { have -> : - n - - hn = - (n - hn) by lia. exact: Z.divide_opp_r. }
+    (* A count past [hn] is at least a period past it. *)
+    have Far n : (m1 | n - hn) -> hn < n -> 0 < m1 /\ hn + m1 <= n.
+    { move=> Hd Hn. case: (Z.eq_dec m1 0) => [E0|Ne].
+      - rewrite E0 in Hd. move: Hd => /Z.divide_0_l. lia.
+      - have := Z.divide_pos_le m1 (n - hn) ltac:(lia) Hd. lia. }
+    split; [|split].
+    + move=> n. rewrite D /side_counts Dn.
+      case E: (_ && _).
+      * move/andP: E => [/Z.leb_le H0 /Z.leb_le H1]. rewrite Dp.
+        split=> [[Hr Hd]|[[Hr Hd]|[Hr Hd]]]; last 2 first.
+        -- split=> //. lia.
+        -- split=> //. lia.
+        -- have := Far n Hd. case: (Z.ltb_spec n 0) => Hn; [left|right]; split=> //; lia.
+      * have Hno : ~ (0 <= hn + m1 <= h1) by move=> [/Z.leb_le H0 /Z.leb_le H1]; rewrite H0 H1 in E.
+        split=> [[Hr Hd]|[[Hr Hd]|[]]].
+        -- left. have := Far n Hd. split=> //. lia.
+        -- split=> //. lia.
+    + move=> e k [<- <-]. lia.
+    + move=> e k. case: (_ && _) /andP => [[/Z.leb_le H0 /Z.leb_le H1]|_] // [<- <-]. lia.
+Qed.
+
+(** Joining the classes of [count_split]'s sides. *)
+Definition split_class (F G : Z * Z -> WithBottom.with_bottom zcongruence)
+    (s : option (Z * Z) * option (Z * Z)) : WithBottom.with_bottom zcongruence :=
+  match s with
+  | (None, None) => WithBottom.Bot
+  | (Some rn, None) => G rn
+  | (None, Some rp) => F rp
+  | (Some rn, Some rp) => WithBottom.join cong_join (G rn) (F rp)
+  end.
+
+Section SplitClass.
+  Variables (f g : Z -> Z -> Z) (Hfg : forall x n, f x n = g x (- n)).
+  Variables (c2 c0 : zcongruence) (m1 : Z) (Hm : 0 <= m1).
+  Variables (F G : Z * Z -> WithBottom.with_bottom zcongruence).
+
+  Notation side h r := (shift_set h c2 c0 (side_counts m1 r)).
+
+  Lemma side_None (h : Z -> Z -> Z) : side h None ⊆⊇ ∅.
+  Proof using. by split=> // x [_ [n [[] _]]]. Qed.
+
+  Lemma side_Some (h : Z -> Z -> Z) (e k : Z) : side h (Some (e, k)) ⊆⊇ count_set h c2 c0 e m1 k.
+  Proof using Hm. symmetry. exact: count_set_shift_set. Qed.
+
+  (** The count set is the union of [count_split]'s sides. *)
+  Lemma count_set_split (l1 h1 : Z) :
+    l1 <= h1 ->
+    let '(neg, pos) := count_split l1 h1 m1 Hm in
+    count_set f c2 c0 l1 m1 (h1 - l1) ⊆⊇ side g neg ∪ side f pos.
+  Proof using Hfg.
+    move=> Hlh. have := count_split_spec l1 h1 m1 Hm Hlh.
+    case: (count_split _ _ _ _) => neg pos [HN _].
+    rewrite count_set_shift_set //. exact: shift_set_split.
+  Qed.
+
+  Lemma split_class_sound (l1 h1 : Z) :
+    (forall e k, count_set f c2 c0 e m1 k ⊆ γ[WithBottom.ad cong] (F (e, k))) ->
+    (forall e k, count_set g c2 c0 e m1 k ⊆ γ[WithBottom.ad cong] (G (e, k))) ->
+    count_set f c2 c0 l1 m1 (h1 - l1) ⊆ γ[WithBottom.ad cong] (split_class F G (count_split l1 h1 m1 Hm)).
+  Proof using Hfg.
+    move=> HF HG x Hx.
+    have Hlh : l1 <= h1 by move: Hx => [_ [t [Ht [Htk _]]]]; nia.
+    have := count_set_split l1 h1 Hlh.
+    case: (count_split _ _ _ _) => [[[en kn]|] [[ep kp]|]];
+      rewrite ?side_None ?side_Some => /propset_equiv_iff E; move: Hx => /E [H|H] //=.
+    - exact/(WithBottom.join_sub_l cong)/HG.
+    - exact/(WithBottom.join_sub_r cong)/HF.
+    - exact: HG.
+    - exact: HF.
+  Qed.
+
+End SplitClass.
+
+Lemma shiftl_class_sound (c2 c0 : zcongruence) (l1 h1 m1 : Z) Hm :
+  count_set Z.shiftl c2 c0 l1 m1 (h1 - l1) ⊆ γ[WithBottom.ad cong] (shiftl_class c2 c0 l1 h1 m1 Hm).
+Proof.
+  apply: (split_class_sound Z.shiftl Z.shiftr (fun x n => esym (Z.shiftr_opp_r x n)))
+    => e k; [exact: shiftl_nonneg_class_sound | exact: shiftr_nonneg_class_sound].
+Qed.
+
+Lemma shiftr_class_sound (c2 c0 : zcongruence) (l1 h1 m1 : Z) Hm :
+  count_set Z.shiftr c2 c0 l1 m1 (h1 - l1) ⊆ γ[WithBottom.ad cong] (shiftr_class c2 c0 l1 h1 m1 Hm).
+Proof.
+  apply: (split_class_sound Z.shiftr Z.shiftl (fun x n => esym (Z.shiftl_opp_r x n)))
+    => e k; [exact: shiftr_nonneg_class_sound | exact: shiftl_nonneg_class_sound].
+Qed.
+
+(** The two class steps, from the count set's decomposition. *)
+Lemma class_step_overapproximation (f : Z -> Z -> Z)
+    (cls : zcongruence -> zcongruence -> forall l1 h1 m1 : Z, 0 <= m1 <= shiftl_alloc_limit ->
+           WithBottom.with_bottom zcongruence)
+    (step : non_empty -> non_empty -> non_empty -> zic_binary_result) :
+  (forall c2 c0 l1 h1 m1 Hm, count_set f c2 c0 l1 m1 (h1 - l1) ⊆ γ[WithBottom.ad cong] (cls c2 c0 l1 h1 m1 Hm)) ->
+  (forall a2 a1 a0, step a2 a1 a0 =
+     match fst (`a1) with
+     | (WithTop.NotTop l1, WithTop.NotTop h1) =>
+         match Sumbool.sumbool_of_bool ((0 <=? ZIntervalCongruence.Fields.modulus (`a1)) && (ZIntervalCongruence.Fields.modulus (`a1) <=? shiftl_alloc_limit)) with
+         | left Hm => left_class_answer a2 (cls (snd (`a2)) (snd (`a0)) l1 h1 _ (count_in_range _ Hm))
+         | right _ => WithBottom.NotBot (None, None)
+         end
+     | _ => WithBottom.NotBot (None, None)
+     end) ->
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)
+    (collecting_binary_backward_left f) (collecting_binary_backward_right f) step.
+Proof.
+  move=> Hcls Estep a2 a1 a0. rewrite Estep.
+  have Hsub2 := collecting_binary_backward_left_sub f (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
+  have Hsub1 := collecting_binary_backward_right_sub f (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
+  case Ei: (fst (nb_car a1)) => [[|l1] [|h1]] //.
+  case: (Sumbool.sumbool_of_bool _) => [Hm|//].
+  apply: (left_class_answer_overapproximation (collecting_binary_backward_empty_iff f)
+            (collecting_binary_backward_left_sub f) (collecting_binary_backward_right_sub f)).
+  move=> x [n [y [Hx [Hn [Hy E]]]]].
+  have HM : 0 <= cmod a1 := proj1 (count_in_range _ Hm).
+  move: (count_set_decomp a1 l1 h1 n Ei Hn) Hx Hy.
+  rewrite !nb_gamma_car => Hc /rawzic_gammaE [_ Hx] /rawzic_gammaE [_ Hy].
+  apply/Hcls/(proj2 (count_set_shift_set _ _ _ _ _ _ HM)). split=> //. exists n. by rewrite E.
+Qed.
+
 Lemma shiftl_class_step_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) Ll Rl
     shiftl_class_step.
-Proof.
-  move=> a2 a1 a0. rewrite /shiftl_class_step.
-  have Hsub2 := collecting_binary_backward_left_sub Z.shiftl (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
-  have Hsub1 := collecting_binary_backward_right_sub Z.shiftl (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
-  case Ei: (fst (nb_car a1)) => [[|l1] [|h1]] //.
-  case: (Sumbool.sumbool_of_bool _) => [Hl|//]; case: (Sumbool.sumbool_of_bool _) => [Hm|//].
-  apply: (left_class_answer_overapproximation (collecting_binary_backward_empty_iff Z.shiftl)
-            (collecting_binary_backward_left_sub Z.shiftl) (collecting_binary_backward_right_sub Z.shiftl)).
-  move=> x [n [y [Hx [Hn [Hy E]]]]].
-  have [Hl1 _] := count_in_range l1 Hl.
-  have [t [Ht [Htk En]]] := count_set_decomp a1 l1 h1 n Ei Hn (proj1 (count_in_range _ Hm)).
-  move: Hx Hy. rewrite !nb_gamma_car => /rawzic_gammaE [_ Hx] /rawzic_gammaE [_ Hy].
-  apply: cong_times_progression_preimage_sound; first lia.
-  split=> //. exists t. do 2 (split=> //).
-  have HM : 0 <= cmod a1 := proj1 (count_in_range _ Hm).
-  have Hn0 : 0 <= n by nia.
-  have E2 : x * 2 ^ n = y by rewrite -E Z.shiftl_mul_pow2; lia.
-  by rewrite pow2_progression // -En E2.
-Qed.
+Proof. exact: (class_step_overapproximation Z.shiftl shiftl_class _ shiftl_class_sound). Qed.
 
 Lemma shiftl_counts_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) Ll Rl shiftl_counts.
@@ -172,25 +388,7 @@ Notation R := (collecting_binary_backward_right Z.shiftr).
 Lemma shiftr_class_step_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
     shiftr_class_step.
-Proof.
-  move=> a2 a1 a0. rewrite /shiftr_class_step.
-  have Hsub2 := collecting_binary_backward_left_sub Z.shiftr (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
-  have Hsub1 := collecting_binary_backward_right_sub Z.shiftr (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
-  case Ei: (fst (nb_car a1)) => [[|l1] [|h1]] //.
-  case: (Sumbool.sumbool_of_bool _) => [Hl|//]; case: (Sumbool.sumbool_of_bool _) => [Hm|//].
-  apply: (left_class_answer_overapproximation (collecting_binary_backward_empty_iff Z.shiftr)
-            (collecting_binary_backward_left_sub Z.shiftr) (collecting_binary_backward_right_sub Z.shiftr)).
-  move=> x [n [y [Hx [Hn [Hy E]]]]].
-  have [Hl1 _] := count_in_range l1 Hl.
-  have [t [Ht [Htk En]]] := count_set_decomp a1 l1 h1 n Ei Hn (proj1 (count_in_range _ Hm)).
-  move: Hx Hy. rewrite !nb_gamma_car => /rawzic_gammaE [_ Hx] /rawzic_gammaE [_ Hy].
-  apply: cong_div_progression_preimage_sound; first lia.
-  split=> //. exists t. do 2 (split=> //).
-  have HM : 0 <= cmod a1 := proj1 (count_in_range _ Hm).
-  have Hn0 : 0 <= n by nia.
-  have E2 : x / 2 ^ n = y by rewrite -E Z.shiftr_div_pow2; lia.
-  by rewrite pow2_progression // -En E2.
-Qed.
+Proof. exact: (class_step_overapproximation Z.shiftr shiftr_class _ shiftr_class_sound). Qed.
 
 Lemma impl_backward_zic_shiftr_itv_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R

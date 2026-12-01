@@ -388,7 +388,8 @@ Module Backward.
   (** Against a singleton count [n ∈ [0, shiftl_alloc_limit]], [times 2^n],
       O(1) and exact ([backward_shiftl_exact_at_count]); otherwise the
       interval step (cost [ZIntervalTransferAPI.Backward.shiftl]'s), then the
-      operand's class joined over the counts, best in congruence for up to
+      operand's class joined over the counts (negative ones are right
+      shifts, [shiftl_class]), best in congruence for up to
       [shift_count_fuel + 1] counts ([cong_times_progression_preimage_best]),
       two meets and a join per count ([scan_step]: once [gcd(2^n, m0)] has
       settled, it stops at the second non-empty piece, when that gcd does not
@@ -397,10 +398,10 @@ Module Backward.
     impl_backward_zic_shiftl.
 
   (** The interval step (cost [ZIntervalTransferAPI.Backward.shiftr]'s),
-      then the operand's class joined over the counts in
-      [[0, shiftl_alloc_limit]], one [cong_div_preimage_in] per count, best
-      in congruence for up to [shift_count_fuel + 1] counts
-      ([cong_div_progression_preimage_best]). Sound
+      then the operand's class joined over the counts, one
+      [cong_div_preimage_in] per count, best in congruence for up to
+      [shift_count_fuel + 1] counts ([cong_div_progression_preimage_best]);
+      negative counts are left shifts ([shiftr_class]). Sound
       ([backward_shiftr_overapproximation]). *)
   Definition shiftr : non_empty -> non_empty -> non_empty -> zic_binary_result :=
     impl_backward_zic_shiftr.
