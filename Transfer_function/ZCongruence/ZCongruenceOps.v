@@ -330,33 +330,62 @@ Proof. intros; apply Z.neq_mul_0; auto. Qed.
 Definition notbotb {A : Type} (r : WithBottom.with_bottom A) : bool :=
   match r with WithBottom.Bot => false | WithBottom.NotBot _ => true end.
 
+(** Where the scan of [cong_times_progression_preimage] stands. [d = gcd(p, m0)]
+    settles once [gcd(p·q, m0) = d]; from there the pieces are classes
+    modulo [m0 / d] stepping by a unit ([TimesProgressionTheory.v]):
+    - [Unsettled d]: not yet;
+    - [Searching b]: settled, every piece so far empty, [b] more to try;
+    - [Found]: settled, one non-empty piece seen. *)
+Inductive scan_phase : Type :=
+| Unsettled (d : Z)
+| Searching (budget : Z)
+| Found.
+
+(** The next phase, or [None] to stop. A settled [d] not dividing [r0]
+    leaves every later piece empty; the non-empty pieces past settling recur
+    with a period at most [gcd(m2, m0)], so that many empty pieces in a row
+    end the search; the second non-empty one holds the rest. *)
+Definition scan_step (c2 c0 : zcongruence) (p q : Z)
+    (here : WithBottom.with_bottom zcongruence) (ph : scan_phase) : option scan_phase :=
+  match ph with
+  | Unsettled d =>
+      let d' := Z.gcd (p * q) (snd (`c0)) in
+      if d' =? d then
+        if Z.gcd d (fst (`c0)) =? d then
+          if notbotb here then Some Found
+          else let B := Z.gcd (snd (`c2)) (snd (`c0)) in
+               if B =? 1 then None else Some (Searching (B - 1))
+        else None
+      else Some (Unsettled d')
+  | Searching b =>
+      if notbotb here then Some Found
+      else if b =? 1 then None else Some (Searching (b - 1))
+  | Found => if notbotb here then None else Some Found
+  end.
+
 (** The best class of [{ x ∈ γ c2 | x·p·q^t ∈ γ c0 }] over the [t >= 0]
     with [m·t <= k] ([m > 0]): the join of the pieces, [acc] the join so
-    far and [g = gcd(p, m0)]. Once [g] stops changing ([gcd(p·q, m0) = g]),
-    the pieces are classes modulo [m0 / g] stepping by a unit: the [t] with
-    a non-empty piece form a progression, and the join of its first two
-    pieces holds the rest. So the scan stops at the second non-empty piece
-    past that point ([found]). Sound at any fuel — out of it, [γ c2] — and
-    best when [fuel] covers the [t]s. *)
+    far, until [scan_step] stops. Sound at any fuel — out of it, [γ c2] —
+    and best when [fuel] covers the [t]s. *)
 Fixpoint cong_times_progression_scan (fuel : nat) (c2 c0 : zcongruence)
-    (p q : Z) (Hp : p <> 0) (Hq : q <> 0) (k m g : Z) (found : bool)
+    (p q : Z) (Hp : p <> 0) (Hq : q <> 0) (k m : Z) (ph : scan_phase)
     (acc : WithBottom.with_bottom zcongruence) : WithBottom.with_bottom zcongruence :=
   let here := cong_times_piece c2 c0 p Hp in
   let acc' := WithBottom.join cong_join acc here in
   if k <? m then acc'
-  else
-    let g' := Z.gcd (p * q) (snd (`c0)) in
-    let hit := (g' =? g) && notbotb here in
-    if found && hit then acc'
-    else match fuel with
-         | O => WithBottom.NotBot c2
-         | S f => cong_times_progression_scan f c2 c0 (p * q) q (mul_non_zero p q Hp Hq) Hq
-                    (k - m) m g' (found || hit) acc'
-         end.
+  else match scan_step c2 c0 p q here ph with
+       | None => acc'
+       | Some ph' =>
+           match fuel with
+           | O => WithBottom.NotBot c2
+           | S f => cong_times_progression_scan f c2 c0 (p * q) q (mul_non_zero p q Hp Hq) Hq
+                      (k - m) m ph' acc'
+           end
+       end.
 
 Definition cong_times_progression_preimage (fuel : nat) (c2 c0 : zcongruence)
     (p q : Z) (Hp : p <> 0) (Hq : q <> 0) (k m : Z) : WithBottom.with_bottom zcongruence :=
-  cong_times_progression_scan fuel c2 c0 p q Hp Hq k m (Z.gcd p (snd (`c0))) false WithBottom.Bot.
+  cong_times_progression_scan fuel c2 c0 p q Hp Hq k m (Unsettled (Z.gcd p (snd (`c0)))) WithBottom.Bot.
 
 (** * Backward [Z.div] by a geometric progression. See
     [TimesProgressionTheory.v].

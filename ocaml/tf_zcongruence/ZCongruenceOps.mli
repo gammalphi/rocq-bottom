@@ -35,10 +35,18 @@ val cong_times_piece :
 
 val notbotb : 'a1 WithBottom.with_bottom -> bool
 
+type scan_phase =
+| Unsettled of Z.t
+| Searching of Z.t
+| Found
+
+val scan_step :
+  zcongruence -> zcongruence -> Z.t -> Z.t -> zcongruence
+  WithBottom.with_bottom -> scan_phase -> scan_phase option
+
 val cong_times_progression_scan :
-  int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t ->
-  bool -> zcongruence WithBottom.with_bottom -> zcongruence
-  WithBottom.with_bottom
+  int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t -> scan_phase
+  -> zcongruence WithBottom.with_bottom -> zcongruence WithBottom.with_bottom
 
 val cong_times_progression_preimage :
   int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t ->

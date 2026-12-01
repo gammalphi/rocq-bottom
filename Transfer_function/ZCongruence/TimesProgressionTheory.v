@@ -255,6 +255,101 @@ Section Cons.
   Qed.
 End Cons.
 
+(** ** The period bound and the cut-off.
+
+    Past settling, whether a piece is empty depends on [q^e] modulo
+    [G = gcd(m2, M)] only ([piece_shift]); [q] is a unit there, so its powers
+    recur within [G] steps ([pow_period], a pigeonhole), and [G] divides
+    [gcd(m2, m0)]. A piece needs [gcd(p, m0)] to divide [r0] at all. *)
+
+#[local] Lemma find_eq (f : nat -> nat) (v n : nat) :
+  (exists i, (i <= n)%nat /\ f i = v) \/ (forall i, (i <= n)%nat -> f i <> v).
+Proof.
+  elim: n => [|n [IH|IH]].
+  - case: (Nat.eq_dec (f 0%nat) v) => H.
+    + left. exists 0%nat. split=> //.
+    + right=> i Hi. have -> : i = 0%nat by lia. exact: H.
+  - left. move: IH => [i [Hi E]]. exists i. split=> //. lia.
+  - case: (Nat.eq_dec (f (S n)) v) => H.
+    + left. by exists (S n).
+    + right=> i Hi. case: (Nat.eq_dec i (S n)) => [->//|Hne]. apply: IH. lia.
+Qed.
+
+(** [n + 1] values below [n] repeat. *)
+#[local] Lemma php (n : nat) : forall f : nat -> nat, (forall i, (i <= n)%nat -> (f i < n)%nat) ->
+  exists i j, (i < j <= n)%nat /\ f i = f j.
+Proof.
+  elim: n => [|n IH] f Hf; first by have := Hf 0%nat (le_n 0); lia.
+  case: (find_eq f (f (S n)) n) => [[i [Hi E]]|Hne].
+  - exists i, (S n). split=> //. lia.
+  - pose g i := if (f i <? f (S n))%nat then f i else (f i - 1)%nat.
+    have Hg : forall i, (i <= n)%nat -> (g i < n)%nat.
+    { move=> i Hi. have := Hf i ltac:(lia). have := Hf (S n) (le_n _). have := Hne i Hi.
+      rewrite /g. case: (Nat.ltb_spec (f i) (f (S n))); lia. }
+    have [i [j [Hij E]]] := IH g Hg.
+    exists i, j. split; first lia.
+    move: E. rewrite /g. have := Hne i ltac:(lia). have := Hne j ltac:(lia).
+    case: (Nat.ltb_spec (f i) (f (S n))); case: (Nat.ltb_spec (f j) (f (S n))); lia.
+Qed.
+
+Lemma pow_period (q G : Z) : 0 < G -> Z.gcd q G = 1 -> exists P, 0 < P <= G /\ (G | q ^ P - 1).
+Proof.
+  move=> HG Hq.
+  pose f i := Z.to_nat ((q ^ Z.of_nat i) mod G).
+  have Hf : forall i, (i <= Z.to_nat G)%nat -> (f i < Z.to_nat G)%nat.
+  { move=> i _. rewrite /f. have := Z.mod_pos_bound (q ^ Z.of_nat i) G HG. lia. }
+  have [i [j [Hij E]]] := php (Z.to_nat G) f Hf.
+  exists (Z.of_nat j - Z.of_nat i). split; first lia.
+  have Emod : (q ^ Z.of_nat j) mod G = (q ^ Z.of_nat i) mod G.
+  { move: E. rewrite /f. have := Z.mod_pos_bound (q ^ Z.of_nat i) G HG.
+    have := Z.mod_pos_bound (q ^ Z.of_nat j) G HG. lia. }
+  have Hd : (G | q ^ Z.of_nat i * (q ^ (Z.of_nat j - Z.of_nat i) - 1)).
+  { have -> : q ^ Z.of_nat i * (q ^ (Z.of_nat j - Z.of_nat i) - 1) = q ^ Z.of_nat j - q ^ Z.of_nat i.
+    { rewrite Z.mul_sub_distr_l -Z.pow_add_r; [lia|lia|]. rewrite Z.mul_1_r. do 2 f_equal. lia. }
+    exists (q ^ Z.of_nat j / G - q ^ Z.of_nat i / G).
+    move: (Z.div_mod (q ^ Z.of_nat j) G ltac:(lia)) (Z.div_mod (q ^ Z.of_nat i) G ltac:(lia)).
+    rewrite Emod. lia. }
+  apply: Z.gauss Hd _. apply: Z.coprime_pow_r; first lia. by rewrite /Z.coprime Z.gcd_comm.
+Qed.
+
+(** Shifting a piece down by a period [P] of [q] modulo [gcd(m2, M)]. *)
+Lemma piece_shift (a A M d m0 r0 m2 r2 q P e z : Z) :
+  a = A * d -> m0 = M * d -> 0 <= P <= e -> (Z.gcd m2 M | q ^ P - 1) ->
+  (m2 | z - r2) -> (m0 | z * (a * q ^ e) - r0) ->
+  exists z', (m2 | z' - r2) /\ (m0 | z' * (a * q ^ (e - P)) - r0).
+Proof.
+  move=> EA EM HPe HP Hz Hze.
+  set G := Z.gcd m2 M.
+  have [u [v Euv]] := Z.gcd_bezout M m2 G ltac:(by rewrite Z.gcd_comm).
+  have [w Ew] : (G | r2 - z * q ^ P).
+  { have -> : r2 - z * q ^ P = - (z - r2) - z * (q ^ P - 1) by ring.
+    apply: Z.divide_sub_r; first by apply/Z.divide_opp_r; apply: Z.divide_trans Hz; exact: Z.gcd_divide_l.
+    exact: Z.divide_mul_r. }
+  have Eq : q ^ e = q ^ P * q ^ (e - P) by rewrite -Z.pow_add_r; [lia | lia | f_equal; lia].
+  exists (z * q ^ P + M * (u * w)). split.
+  - exists (- v * w). have : M * u = G - v * m2 by lia. nia.
+  - have -> : (z * q ^ P + M * (u * w)) * (a * q ^ (e - P)) - r0
+              = (z * (a * q ^ e) - r0) + m0 * (A * u * w * q ^ (e - P)) by rewrite Eq EA EM; ring.
+    apply: Z.divide_add_r => //. exact: Z.divide_factor_l.
+Qed.
+
+Lemma period_reduce (a A M d m0 r0 m2 r2 q P : Z) :
+  a = A * d -> m0 = M * d -> 0 < P -> (Z.gcd m2 M | q ^ P - 1) ->
+  forall e, 0 <= e -> (exists z, (m2 | z - r2) /\ (m0 | z * (a * q ^ e) - r0)) ->
+  exists e', 0 <= e' < P /\ exists z, (m2 | z - r2) /\ (m0 | z * (a * q ^ e') - r0).
+Proof.
+  move=> EA EM HP HPq.
+  suff H : forall n : nat, forall e, 0 <= e <= Z.of_nat n ->
+    (exists z, (m2 | z - r2) /\ (m0 | z * (a * q ^ e) - r0)) ->
+    exists e', 0 <= e' < P /\ exists z, (m2 | z - r2) /\ (m0 | z * (a * q ^ e') - r0).
+  { move=> e He. apply: (H (Z.to_nat e)). lia. }
+  elim=> [|n IH] e He [z [Hz Hze]].
+  - exists e. split; first lia. by exists z.
+  - case: (Z.lt_ge_cases e P) => HeP; first by exists e; split; [lia | exists z].
+    apply: (IH (e - P)); first lia.
+    exact: (piece_shift a A M d m0 r0 m2 r2 q P e z EA EM ltac:(lia) HPq Hz Hze).
+Qed.
+
 (** * The scan. *)
 
 #[local] Lemma best_widen (a : WithBottom.with_bottom zcongruence) (S' S : ℘ Z) :
@@ -319,29 +414,127 @@ Section Scan.
         have H0 := proj2 (Hrel 0 z). rewrite Z.pow_0_r !Z.mul_1_r in H0. exact: H0.
   Qed.
 
-  Lemma found_next (p : Z) (Hp : p <> 0) (A : ℘ Z) (found hit : bool) :
-    hit = (Z.gcd (p * q) m0 =? Z.gcd p m0) && notbotb (cong_times_piece c2 c0 p Hp) ->
-    (found = true -> found_inv p A) -> ~~ (found && hit) -> found || hit ->
-    found_inv (p * q) (A ∪ piece p).
+  Notation r0 := (fst (`c0)).
+  Notation m2 := (snd (`c2)).
+  Notation r2 := (fst (`c2)).
+
+  Definition phase_inv (ph : scan_phase) (p : Z) (A : ℘ Z) : Prop :=
+    match ph with
+    | Unsettled d => d = Z.gcd p m0
+    | Searching b => exists a e, a <> 0 /\ stable q m0 a /\ p = a * q ^ e /\ 1 <= e /\
+        b = Z.gcd m2 m0 - e /\ forall e' x, 0 <= e' < e -> ~ x ∈ piece (a * q ^ e')
+    | Found => found_inv p A
+    end.
+
+  (** [gcd(m2, m0)] empty pieces in a row past settling: none ever. *)
+  Lemma no_piece_after_period (a : Z) : a <> 0 -> stable q m0 a -> 0 < Z.gcd m2 m0 ->
+    (forall e x, 0 <= e < Z.gcd m2 m0 -> ~ x ∈ piece (a * q ^ e)) ->
+    forall e x, 0 <= e -> ~ x ∈ piece (a * q ^ e).
   Proof using Hq.
-    move=> Eh Hinv Hnot Hor. case: found Hinv Hnot Hor => Hinv Hnot Hor.
-    - have [a [x1 [e0 [Ha [Hst [Hx1 [HA [Ep [He0 Hmin]]]]]]]]] := Hinv erefl.
-      have Hstp : stable q m0 p by rewrite Ep; apply: stable_pow => //; lia.
-      have Hbot : cong_times_piece c2 c0 p Hp = WithBottom.Bot.
-      { move: Hnot. rewrite /stable in Hstp. rewrite Eh Hstp Z.eqb_refl /=. by case: (cong_times_piece c2 c0 p Hp). }
+    move=> Ha Hst HB Hnone e x He [Hx Hxe].
+    have [A [M [d [Hd [EA [EM [HAM HqM]]]]]]] := stable_setup q m0 a Ha Hst.
+    have HGM : (Z.gcd m2 M | M) := Z.gcd_divide_r _ _.
+    have HGB : (Z.gcd m2 M | Z.gcd m2 m0).
+    { apply: Z.gcd_greatest; first exact: Z.gcd_divide_l.
+      rewrite EM. exact: Z.divide_mul_l. }
+    have HG : 0 < Z.gcd m2 M.
+    { have := Z.gcd_nonneg m2 M. case: (Z.eq_dec (Z.gcd m2 M) 0) => H0; last lia.
+      move: HGB. rewrite H0 => /Z.divide_0_l. lia. }
+    have HqG : Z.gcd q (Z.gcd m2 M) = 1.
+    { apply: gcd_one_of_divide. rewrite -HqM. apply: Z.gcd_greatest; first exact: Z.gcd_divide_l.
+      apply: Z.divide_trans HGM. exact: Z.gcd_divide_r. }
+    have [P [HP HPq]] := pow_period q _ HG HqG.
+    have HPB : P <= Z.gcd m2 m0.
+    { apply: Z.le_trans (Z.divide_pos_le _ _ HB HGB). lia. }
+    have [e' [He' [z [Hz Hze]]]] := period_reduce a A M d m0 r0 m2 r2 q P EA EM ltac:(lia) HPq e He
+                                      (ex_intro _ x (conj (proj1 (cong_divE _ _) Hx) (proj1 (cong_divE _ _) Hxe))).
+    apply: (Hnone e' z ltac:(lia)). split; exact/cong_divE.
+  Qed.
+
+  Lemma progression_piece (p k y : Z) :
+    y ∈ progression_preimage c2 c0 p q k m -> exists t, 0 <= t /\ y ∈ piece (p * q ^ t).
+  Proof using. move=> [Hy [t [Ht [_ H]]]]. by exists t. Qed.
+
+  Lemma step_stop (p : Z) (Hp : p <> 0) (k : Z) (acc : WithBottom.with_bottom zcongruence)
+      (A : ℘ Z) (ph : scan_phase) :
+    phase_inv ph p A -> A ⊆ γ[WithBottom.ad cong] acc ->
+    scan_step c2 c0 p q (cong_times_piece c2 c0 p Hp) ph = None ->
+    progression_preimage c2 c0 p q k m ⊆ γ[WithBottom.ad cong] (WithBottom.join cong_join acc (cong_times_piece c2 c0 p Hp)).
+  Proof using Hm Hq.
+    (* Every later piece empty. *)
+    have Hnone (a e : Z) (X : ℘ Z) : 0 <= e -> p = a * q ^ e ->
+      (forall e' x, 0 <= e' -> ~ x ∈ piece (a * q ^ e')) -> progression_preimage c2 c0 p q k m ⊆ X.
+    { move=> He Ep Hall y /progression_piece [t [Ht Hy]]. exfalso. apply: (Hall (e + t) y); first lia.
+      by rewrite Z.pow_add_r // Z.mul_assoc -Ep. }
+    have Hemp (p' : Z) (Hp' : p' <> 0) x : cong_times_piece c2 c0 p' Hp' = WithBottom.Bot -> ~ x ∈ piece p'.
+    { by move=> E /(proj2 (piece_E p' Hp' x)); rewrite E. }
+    rewrite /scan_step. case: ph => [d|b|] Hinv HAacc.
+    - case: (Z.eqb_spec (Z.gcd (p * q) m0) d) => Hs //.
+      case: (Z.eqb_spec (Z.gcd d r0) d) => Hdiv.
+      + case Ep2: (cong_times_piece c2 c0 p Hp) => [|p2] //=.
+        case: (Z.eqb_spec (Z.gcd m2 m0) 1) => HB // _.
+        have Hst : stable q m0 p by rewrite /stable Hs Hinv.
+        apply: (Hnone p 0) => //; first by rewrite Z.pow_0_r Z.mul_1_r.
+        apply: no_piece_after_period => //; first lia.
+        move=> e x He. have -> : e = 0 by lia. rewrite Z.pow_0_r Z.mul_1_r. exact: Hemp.
+      + move=> _ y /progression_piece [t [Ht [_ Hyt]]]. exfalso. apply: Hdiv.
+        apply/Z.divide_gcd_iff; first by rewrite Hinv; exact: Z.gcd_nonneg.
+        have Hd0 : (d | m0) by rewrite Hinv; exact: Z.gcd_divide_r.
+        have Hdp : (d | y * (p * q ^ t)) by rewrite Hinv; apply/Z.divide_mul_r/Z.divide_mul_l/Z.gcd_divide_l.
+        have := Z.divide_trans _ _ _ Hd0 (proj1 (cong_divE _ _) Hyt).
+        move=> H. have -> : r0 = y * (p * q ^ t) - (y * (p * q ^ t) - r0) by ring.
+        exact: Z.divide_sub_r.
+    - move: Hinv => [a [e [Ha [Hst [Ep [He [Eb Hmin]]]]]]].
+      case Ep2: (cong_times_piece c2 c0 p Hp) => [|p2] //=.
+      case: (Z.eqb_spec b 1) => Hb // _.
+      apply: (Hnone a e) => //; first lia.
+      apply: no_piece_after_period => //; first lia.
+      move=> e' x He'. case: (Z.eq_dec e' e) => [->|Ne]; first by rewrite -Ep; exact: Hemp.
+      apply: Hmin. lia.
+    - case Ep2: (cong_times_piece c2 c0 p Hp) => [|p2] //= _ y Hy.
+      exact: (stop_cover p Hp k p2 acc A Hinv HAacc Ep2).
+  Qed.
+
+  Lemma step_next (p : Z) (Hp : p <> 0) (A : ℘ Z) (ph ph' : scan_phase) :
+    phase_inv ph p A -> scan_step c2 c0 p q (cong_times_piece c2 c0 p Hp) ph = Some ph' ->
+    phase_inv ph' (p * q) (A ∪ piece p).
+  Proof using Hq.
+    (* A first non-empty piece at a settled [p]. *)
+    have Hfirst p2 : stable q m0 p -> cong_times_piece c2 c0 p Hp = WithBottom.NotBot p2 ->
+      found_inv (p * q) (A ∪ piece p).
+    { move=> Hst Ep2. exists p, (fst (`p2)), 1. split=> //. split=> //.
+      split; first by rewrite -(piece_E p Hp) Ep2; exact: cong_rep_mem.
+      split; first by move=> x Hx; right.
+      split; first by rewrite Z.pow_1_r.
+      split; first lia. lia. }
+    have Hemp x : cong_times_piece c2 c0 p Hp = WithBottom.Bot -> ~ x ∈ piece p.
+    { by move=> E /(proj2 (piece_E p Hp x)); rewrite E. }
+    rewrite /scan_step. case: ph => [d|b|] Hinv.
+    - case: (Z.eqb_spec (Z.gcd (p * q) m0) d) => Hs; last by move=> [<-].
+      have Hst : stable q m0 p by rewrite /stable Hs Hinv.
+      case: (Z.eqb_spec (Z.gcd d r0) d) => Hdiv //.
+      case Ep2: (cong_times_piece c2 c0 p Hp) => [|p2] /=; last by move=> [<-]; exact: Hfirst Ep2.
+      case: (Z.eqb_spec (Z.gcd m2 m0) 1) => HB // [<-].
+      exists p, 1. split=> //. split=> //. split; first by rewrite Z.pow_1_r.
+      split; first lia. split; first lia.
+      move=> e' x He'. have -> : e' = 0 by lia. rewrite Z.pow_0_r Z.mul_1_r. exact: Hemp.
+    - move: Hinv => [a [e [Ha [Hst [Ep [He [Eb Hmin]]]]]]].
+      case Ep2: (cong_times_piece c2 c0 p Hp) => [|p2] /=.
+      + case: (Z.eqb_spec b 1) => Hb // [<-].
+        exists a, (e + 1). split=> //. split=> //.
+        split; first by rewrite Ep Z.pow_add_r ?Z.pow_1_r; [lia | lia | ring].
+        split; first lia. split; first lia.
+        move=> e' x He'. case: (Z.eq_dec e' e) => [->|Ne]; first by rewrite -Ep; exact: Hemp.
+        apply: Hmin. lia.
+      + move=> [<-]. apply: Hfirst Ep2. rewrite Ep. apply: stable_pow => //; lia.
+    - move: Hinv => [a [x1 [e0 [Ha [Hst [Hx1 [HA [Ep [He0 Hmin]]]]]]]]].
+      case Ep2: (cong_times_piece c2 c0 p Hp) => [|p2] //= [<-].
       exists a, x1, (e0 + 1). do 3 (split=> //). split; first by move=> x /HA; left.
       split; first by rewrite Ep Z.pow_add_r ?Z.pow_1_r; [lia | lia | ring].
       split; first lia.
       move=> e x He Hx. case: (Z.eq_dec e e0) => [Ee|Ne].
-      + move: Hx. rewrite Ee -Ep -(piece_E p Hp) Hbot. by [].
+      + move: Hx. rewrite Ee -Ep. exact: Hemp.
       + exact: (Hmin e x ltac:(lia) Hx).
-    - move: Hor. rewrite Eh => /andP [/Z.eqb_eq Hg Hnb].
-      move: Hnb. case Ep2: (cong_times_piece c2 c0 p Hp) => [//|p2] _.
-      exists p, (fst (`p2)), 1. split=> //. split=> //.
-      split; first by rewrite -(piece_E p Hp) Ep2; exact: cong_rep_mem.
-      split; first by move=> x Hx; right.
-      split; first by rewrite Z.pow_1_r.
-      split; first lia. lia.
   Qed.
 
   #[local] Lemma join_cover (acc : WithBottom.with_bottom zcongruence) (A : ℘ Z) (p : Z) (Hp : p <> 0) :
@@ -353,58 +546,41 @@ Section Scan.
     - exact: (WithBottom.join_sub_r cong).
   Qed.
 
-  Theorem cong_times_progression_scan_sound (fuel : nat) :
-    forall (p : Z) (Hp : p <> 0) (k g : Z) (found : bool)
-           (acc : WithBottom.with_bottom zcongruence) (A : ℘ Z),
-      g = Z.gcd p m0 -> A ⊆ γ[cong] c2 -> A ⊆ γ[WithBottom.ad cong] acc ->
-      (found = true -> found_inv p A) ->
-      A ∪ progression_preimage c2 c0 p q k m
-        ⊆ γ[WithBottom.ad cong] (cong_times_progression_scan fuel c2 c0 p q Hp Hq k m g found acc).
+  #[local] Lemma union_split (A : ℘ Z) (p k : Z) :
+    m <= k ->
+    A ∪ progression_preimage c2 c0 p q k m
+      ⊆⊇ (A ∪ piece p) ∪ progression_preimage c2 c0 (p * q) q (k - m) m.
   Proof using Hm.
-    have Hlast p (Hp : p <> 0) k acc (A : ℘ Z) : k < m -> A ⊆ γ[WithBottom.ad cong] acc ->
+    move=> Hk. rewrite (progression_preimage_split c2 c0 q m Hm p k Hk).
+    apply/propset_equiv_iff => x.
+    split=> [[H|[H|H]]|[[H|H]|H]]; by [left; left | left; right | right | left | right; left | right; right].
+  Qed.
+
+  Theorem cong_times_progression_scan_sound (fuel : nat) :
+    forall (p : Z) (Hp : p <> 0) (k : Z) (ph : scan_phase)
+           (acc : WithBottom.with_bottom zcongruence) (A : ℘ Z),
+      phase_inv ph p A -> A ⊆ γ[cong] c2 -> A ⊆ γ[WithBottom.ad cong] acc ->
       A ∪ progression_preimage c2 c0 p q k m
-        ⊆ γ[WithBottom.ad cong] (WithBottom.join cong_join acc (cong_times_piece c2 c0 p Hp)).
-    { move=> Hk HAacc x [Hx|Hx]; apply: (join_cover acc A p Hp HAacc).
-      - by left.
-      - right. exact: (progression_preimage_last_sub c2 c0 q m Hm p k Hk). }
-    have Hstop p (Hp : p <> 0) k acc (A : ℘ Z) :
-      found_inv p A -> A ⊆ γ[WithBottom.ad cong] acc ->
-      notbotb (cong_times_piece c2 c0 p Hp) ->
-      A ∪ progression_preimage c2 c0 p q k m
-        ⊆ γ[WithBottom.ad cong] (WithBottom.join cong_join acc (cong_times_piece c2 c0 p Hp)).
-    { move=> Hinv HAacc. case Ep2: (cong_times_piece c2 c0 p Hp) => [//|p2] _ x [H|H].
-      - exact/(WithBottom.join_sub_l cong)/HAacc.
-      - exact: (stop_cover p Hp k p2 acc A Hinv HAacc Ep2). }
-    elim: fuel => [|f IH] p Hp k g found acc A Eg HA2 HAacc Hinv;
-      cbn [cong_times_progression_scan];
-      case: (Z.ltb_spec k m) => Hk; try exact: Hlast.
-    - case Eh: ((Z.gcd (p * q) m0 =? g) && notbotb (cong_times_piece c2 c0 p Hp)).
-      + case: found Hinv => Hinv /=.
-        * apply: Hstop => //; first exact: Hinv. by move: Eh => /andP [].
-        * by move=> x [/HA2|[]].
-      + rewrite andbF. by move=> x [/HA2|[]].
-    - set hit := (Z.gcd (p * q) m0 =? g) && notbotb (cong_times_piece c2 c0 p Hp).
-      case Ef: (found && hit).
-      + move: Ef => /andP [Hf Hh]. apply: Hstop => //; first exact: Hinv.
-        by move: Hh => /andP [].
-      + rewrite (progression_preimage_split c2 c0 q m Hm p k) //.
-        move=> x Hx.
-        apply: (IH (p * q) (mul_non_zero p q Hp Hq) (k - m) _ (found || hit) _ (A ∪ piece p) erefl).
-        * by move=> z [/HA2|[]].
-        * exact: join_cover.
-        * move=> Hor. apply: (found_next p Hp A found hit) => //; first by rewrite /hit Eg.
-          by rewrite Ef.
-        * by case: Hx => [H|[H|H]]; [left; left | left; right | right].
+        ⊆ γ[WithBottom.ad cong] (cong_times_progression_scan fuel c2 c0 p q Hp Hq k m ph acc).
+  Proof using Hm.
+    elim: fuel => [|f IH] p Hp k ph acc A Hinv HA2 HAacc;
+      cbn [cong_times_progression_scan]; case: (Z.ltb_spec k m) => Hk.
+    1,3: move=> x [Hx|Hx]; apply: (join_cover acc A p Hp HAacc); [by left | right];
+         exact: (progression_preimage_last_sub c2 c0 q m Hm p k Hk).
+    all: case Es: (scan_step c2 c0 p q (cong_times_piece c2 c0 p Hp) ph) => [ph'|].
+    2,4: move=> x [H|H]; [exact/(WithBottom.join_sub_l cong)/HAacc | exact: (step_stop p Hp k acc A ph Hinv HAacc Es)].
+    - by move=> x [/HA2|[]].
+    - rewrite union_split //.
+      apply: IH; [exact: step_next Es | by move=> z [/HA2|[]] | exact: join_cover].
   Qed.
 
   Theorem cong_times_progression_scan_best (fuel : nat) :
-    forall (p : Z) (Hp : p <> 0) (k g : Z) (found : bool)
+    forall (p : Z) (Hp : p <> 0) (k : Z) (ph : scan_phase)
            (acc : WithBottom.with_bottom zcongruence) (A : ℘ Z),
-      g = Z.gcd p m0 -> 0 <= k < m * (Z.of_nat fuel + 1) ->
+      phase_inv ph p A -> 0 <= k < m * (Z.of_nat fuel + 1) ->
       BestAbstraction (A:=WithBottom.ad cong) acc A ->
-      (found = true -> found_inv p A) ->
       BestAbstraction (A:=WithBottom.ad cong)
-        (cong_times_progression_scan fuel c2 c0 p q Hp Hq k m g found acc)
+        (cong_times_progression_scan fuel c2 c0 p q Hp Hq k m ph acc)
         (A ∪ progression_preimage c2 c0 p q k m).
   Proof using Hm.
     have Hpiece (p : Z) (Hp : p <> 0) :
@@ -412,31 +588,17 @@ Section Scan.
     { apply: cong_bot_exact_best. apply/propset_equiv_iff => x. exact: piece_E. }
     have Hfirst p k : 0 <= k -> piece p ⊆ progression_preimage c2 c0 p q k m.
     { move=> Hk x [Hx H]. split=> //. exists 0. rewrite Z.pow_0_r Z.mul_1_r. split; [lia | split=> //; lia]. }
-    elim: fuel => [|f IH] p Hp k g found acc A Eg Hfuel Hacc Hinv;
-      cbn [cong_times_progression_scan];
-      case: (Z.ltb_spec k m) => Hk.
+    elim: fuel => [|f IH] p Hp k ph acc A Hinv Hfuel Hacc;
+      cbn [cong_times_progression_scan]; case: (Z.ltb_spec k m) => Hk.
     1,3: rewrite (progression_preimage_last c2 c0 q m Hm p k) //; first lia;
          exact: (WithBottom.join_best cong).
+    all: case Es: (scan_step c2 c0 p q (cong_times_piece c2 c0 p Hp) ph) => [ph'|].
+    2,4: apply: (best_widen _ (A ∪ piece p)); first exact: (WithBottom.join_best cong);
+         [ move=> x [H|H]; [by left | right; exact: (Hfirst p k ltac:(lia))]
+         | have [Hov _] := Hacc; move=> x [H|H];
+           [exact/(WithBottom.join_sub_l cong)/Hov | exact: (step_stop p Hp k acc A ph Hinv Hov Es)] ].
     - lia.
-    - set hit := (Z.gcd (p * q) m0 =? g) && notbotb (cong_times_piece c2 c0 p Hp).
-      case Ef: (found && hit).
-      + move: Ef => /andP [Hf /andP [_ Hnb]].
-        apply: (best_widen _ (A ∪ piece p)); first exact: (WithBottom.join_best cong).
-        * move=> x [H|H]; [by left | right; exact: (Hfirst p k ltac:(lia))].
-        * move: Hnb. case Ep2: (cong_times_piece c2 c0 p Hp) => [//|p2] _ x [H|H].
-          -- apply: (WithBottom.join_sub_l cong). exact: (best_abstraction_overapproximates (BestAbstraction:=Hacc)).
-          -- have [Hov _] := Hacc.
-             exact: (stop_cover p Hp k p2 acc A (Hinv Hf) Hov Ep2).
-      + have E := progression_preimage_split c2 c0 q m Hm p k ltac:(lia).
-        apply: (best_abstraction_equiv _ ((A ∪ piece p) ∪ progression_preimage c2 c0 (p * q) q (k - m) m)).
-        * apply: (IH (p * q) (mul_non_zero p q Hp Hq) (k - m) _ (found || hit) _ (A ∪ piece p) erefl).
-          -- lia.
-          -- exact: (WithBottom.join_best cong).
-          -- move=> Hor. have [Hov _] := Hacc.
-             apply: (found_next p Hp A found hit) => //; first by rewrite /hit Eg.
-             by rewrite Ef.
-        * rewrite E. apply/propset_equiv_iff => x.
-          split=> [[[H|H]|H]|[H|[H|H]]]; by [left | right; left | right; right | left; left | left; right | right].
+    - rewrite union_split //. apply: IH; [exact: step_next Es | lia | exact: (WithBottom.join_best cong)].
   Qed.
 End Scan.
 
@@ -445,7 +607,7 @@ Theorem cong_times_progression_preimage_sound (c2 c0 : zcongruence) (q m : Z) (H
   progression_preimage c2 c0 p q k m
     ⊆ γ[WithBottom.ad cong] (cong_times_progression_preimage fuel c2 c0 p q Hp Hq k m).
 Proof.
-  move=> x Hx. apply: (cong_times_progression_scan_sound c2 c0 q m Hm Hq fuel p Hp k _ false WithBottom.Bot ∅) => //.
+  move=> x Hx. apply: (cong_times_progression_scan_sound c2 c0 q m Hm Hq fuel p Hp k _ WithBottom.Bot ∅) => //.
   by right.
 Qed.
 
@@ -457,7 +619,7 @@ Theorem cong_times_progression_preimage_best (c2 c0 : zcongruence) (q m : Z) (Hm
     (progression_preimage c2 c0 p q k m).
 Proof.
   move=> Hk. apply: (best_abstraction_equiv _ (∅ ∪ progression_preimage c2 c0 p q k m)).
-  - apply: (cong_times_progression_scan_best c2 c0 q m Hm Hq fuel p Hp k _ false WithBottom.Bot ∅) => //.
+  - apply: (cong_times_progression_scan_best c2 c0 q m Hm Hq fuel p Hp k _ WithBottom.Bot ∅) => //.
     apply: WithBottom.BestAbstraction_Bot. by move=> c.
   - apply/propset_equiv_iff => x. split=> [[[]|]|H] //. by right.
 Qed.

@@ -127,34 +127,61 @@ let notbotb = function
 | WithBottom.Bot -> false
 | WithBottom.NotBot _ -> true
 
+type scan_phase =
+| Unsettled of Z.t
+| Searching of Z.t
+| Found
+
+(** val scan_step :
+    zcongruence -> zcongruence -> Z.t -> Z.t -> zcongruence
+    WithBottom.with_bottom -> scan_phase -> scan_phase option **)
+
+let scan_step c2 c0 p q here = function
+| Unsettled d ->
+  let d' = Z.gcd (Z.mul p q) (snd c0) in
+  if Z.equal d' d
+  then if Z.equal (Z.gcd d (fst c0)) d
+       then if notbotb here
+            then Some Found
+            else let b = Z.gcd (snd c2) (snd c0) in
+                 if Z.equal b Z.one
+                 then None
+                 else Some (Searching (Z.sub b Z.one))
+       else None
+  else Some (Unsettled d')
+| Searching b ->
+  if notbotb here
+  then Some Found
+  else if Z.equal b Z.one then None else Some (Searching (Z.sub b Z.one))
+| Found -> if notbotb here then None else Some Found
+
 (** val cong_times_progression_scan :
-    int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t ->
-    bool -> zcongruence WithBottom.with_bottom -> zcongruence
+    int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t ->
+    scan_phase -> zcongruence WithBottom.with_bottom -> zcongruence
     WithBottom.with_bottom **)
 
-let rec cong_times_progression_scan fuel c2 c0 p q k m g found acc =
+let rec cong_times_progression_scan fuel c2 c0 p q k m ph acc =
   let here = cong_times_piece c2 c0 p in
   let acc' = WithBottom.join cong_join acc here in
   if Z.lt k m
   then acc'
-  else let g' = Z.gcd (Z.mul p q) (snd c0) in
-       let hit = (&&) (Z.equal g' g) (notbotb here) in
-       if (&&) found hit
-       then acc'
-       else ((fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
-               (fun _ -> WithBottom.NotBot c2)
-               (fun f ->
-               cong_times_progression_scan f c2 c0 (Z.mul p q) q (Z.sub k m)
-                 m g' ((||) found hit) acc')
-               fuel)
+  else (match scan_step c2 c0 p q here ph with
+        | Some ph' ->
+          ((fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
+             (fun _ -> WithBottom.NotBot c2)
+             (fun f ->
+             cong_times_progression_scan f c2 c0 (Z.mul p q) q (Z.sub k m) m
+               ph' acc')
+             fuel)
+        | None -> acc')
 
 (** val cong_times_progression_preimage :
     int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t ->
     zcongruence WithBottom.with_bottom **)
 
 let cong_times_progression_preimage fuel c2 c0 p q k m =
-  cong_times_progression_scan fuel c2 c0 p q k m (Z.gcd p (snd c0)) false
-    WithBottom.Bot
+  cong_times_progression_scan fuel c2 c0 p q k m (Unsettled
+    (Z.gcd p (snd c0))) WithBottom.Bot
 
 (** val cong_div_progression_preimage :
     int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t ->

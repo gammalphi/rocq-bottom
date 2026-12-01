@@ -390,8 +390,9 @@ Module Backward.
       interval step (cost [ZIntervalTransferAPI.Backward.shiftl]'s), then the
       operand's class joined over the counts, best in congruence for up to
       [shift_count_fuel + 1] counts ([cong_times_progression_preimage_best]),
-      two meets and a join per count, stopping at the second non-empty piece
-      once [gcd(2^n, m0)] has settled. Sound ([backward_shiftl_overapproximation]). *)
+      two meets and a join per count ([scan_step]: once [gcd(2^n, m0)] has
+      settled, it stops at the second non-empty piece, when that gcd does not
+      divide the result's residue, or after [gcd(m2, m0)] empty pieces). Sound ([backward_shiftl_overapproximation]). *)
   Definition shiftl : non_empty -> non_empty -> non_empty -> zic_binary_result :=
     impl_backward_zic_shiftl.
 
