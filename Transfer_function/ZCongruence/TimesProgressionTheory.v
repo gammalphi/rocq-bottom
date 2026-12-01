@@ -461,3 +461,71 @@ Proof.
     apply: WithBottom.BestAbstraction_Bot. by move=> c.
   - apply/propset_equiv_iff => x. split=> [[[]|]|H] //. by right.
 Qed.
+
+(** * Division by a geometric progression: every piece joined. *)
+
+Notation div_progression c2 c0 p q k m :=
+  {[ x | x ∈ γ[cong] c2 /\ exists t, 0 <= t /\ m * t <= k /\ x / (p * q ^ t) ∈ γ[cong] c0 ]}.
+
+Section DivProgression.
+  Variables (c2 c0 : zcongruence) (q m : Z) (Hm : 0 < m).
+
+  Lemma div_progression_split (p k : Z) :
+    m <= k ->
+    div_progression c2 c0 p q k m ⊆⊇ div_preimage c2 c0 p ∪ div_progression c2 c0 (p * q) q (k - m) m.
+  Proof using Hm.
+    have Ep (t : Z) : 0 <= t -> p * q * q ^ t = p * q ^ (t + 1).
+    { move=> Ht. have E := Z.pow_add_r q t 1 Ht ltac:(lia). rewrite E Z.pow_1_r. ring. }
+    move=> Hk. apply/propset_equiv_iff => x. split.
+    - move=> [Hx [t [Ht [Htk H]]]].
+      case: (Z.eq_dec t 0) => [Et|Et].
+      + left. split=> //. by rewrite Et Z.pow_0_r Z.mul_1_r in H.
+      + right. split=> //. exists (t - 1). do 2 (split; first nia).
+        rewrite Ep; first lia. by rewrite Z.sub_add.
+    - move=> [[Hx H]|[Hx [t [Ht [Htk H]]]]].
+      + split=> //. exists 0. rewrite Z.pow_0_r Z.mul_1_r. by do 2 (split; first lia).
+      + split=> //. exists (t + 1). do 2 (split; first nia).
+        by rewrite -Ep; first lia.
+  Qed.
+
+  Lemma div_progression_last (p k : Z) :
+    0 <= k < m -> div_progression c2 c0 p q k m ⊆⊇ div_preimage c2 c0 p.
+  Proof using Hm.
+    move=> Hk. apply/propset_equiv_iff => x. split.
+    - move=> [Hx [t [Ht [Htk H]]]]. have Et : t = 0 by nia.
+      split=> //. by rewrite Et Z.pow_0_r Z.mul_1_r in H.
+    - move=> [Hx H]. split=> //. exists 0. rewrite Z.pow_0_r Z.mul_1_r.
+      split; first lia. split=> //. lia.
+  Qed.
+
+  Lemma div_progression_last_sub (p k : Z) :
+    k < m -> div_progression c2 c0 p q k m ⊆ div_preimage c2 c0 p.
+  Proof using Hm.
+    move=> Hk x [Hx [t [Ht [Htk H]]]]. have Et : t = 0 by nia.
+    split=> //. by rewrite Et Z.pow_0_r Z.mul_1_r in H.
+  Qed.
+
+  Theorem cong_div_progression_preimage_sound (Hq : 0 < q) (fuel : nat) (p : Z) (Hp : 0 < p) (k : Z) :
+    div_progression c2 c0 p q k m
+      ⊆ γ[WithBottom.ad cong] (cong_div_progression_preimage fuel c2 c0 p q Hp Hq k m).
+  Proof using Hm.
+    elim: fuel p Hp k => [|f IH] p Hp k /=; case: (Z.ltb_spec k m) => Hk.
+    1,3: move=> x /(div_progression_last_sub _ _ Hk); exact: cong_div_preimage_in_sound.
+    - by move=> x [].
+    - rewrite div_progression_split // => x [H|H].
+      + apply: (WithBottom.join_sub_l cong). exact: cong_div_preimage_in_sound.
+      + apply: (WithBottom.join_sub_r cong). exact: IH.
+  Qed.
+
+  Theorem cong_div_progression_preimage_best (Hq : 0 < q) (fuel : nat) (p : Z) (Hp : 0 < p) (k : Z) :
+    0 <= k < m * (Z.of_nat fuel + 1) ->
+    BestAbstraction (A:=WithBottom.ad cong)
+      (cong_div_progression_preimage fuel c2 c0 p q Hp Hq k m) (div_progression c2 c0 p q k m).
+  Proof using Hm.
+    elim: fuel p Hp k => [|f IH] p Hp k Hfuel /=; case: (Z.ltb_spec k m) => Hk.
+    1,3: rewrite div_progression_last; [lia | exact: cong_div_preimage_in_best].
+    - lia.
+    - rewrite div_progression_split //. apply: (WithBottom.join_best cong); first exact: cong_div_preimage_in_best.
+      apply: IH. lia.
+  Qed.
+End DivProgression.

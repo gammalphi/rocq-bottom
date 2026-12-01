@@ -156,6 +156,22 @@ let cong_times_progression_preimage fuel c2 c0 p q k m =
   cong_times_progression_scan fuel c2 c0 p q k m (Z.gcd p (snd c0)) false
     WithBottom.Bot
 
+(** val cong_div_progression_preimage :
+    int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t ->
+    zcongruence WithBottom.with_bottom **)
+
+let rec cong_div_progression_preimage fuel c2 c0 p q k m =
+  let here = cong_div_preimage_in c2 c0 p in
+  if Z.lt k m
+  then here
+  else ((fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
+          (fun _ -> WithBottom.NotBot c2)
+          (fun f ->
+          WithBottom.join cong_join here
+            (cong_div_progression_preimage f c2 c0 (Z.mul p q) q (Z.sub k m)
+              m))
+          fuel)
+
 (** val quot_gcd_progression : Z.t -> Z.t -> Z.t -> Z.t **)
 
 let quot_gcd_progression ar d step =

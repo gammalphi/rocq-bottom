@@ -358,6 +358,27 @@ Definition cong_times_progression_preimage (fuel : nat) (c2 c0 : zcongruence)
     (p q : Z) (Hp : p <> 0) (Hq : q <> 0) (k m : Z) : WithBottom.with_bottom zcongruence :=
   cong_times_progression_scan fuel c2 c0 p q Hp Hq k m (Z.gcd p (snd (`c0))) false WithBottom.Bot.
 
+(** * Backward [Z.div] by a geometric progression. See
+    [TimesProgressionTheory.v].
+
+    The best class of [{ x ∈ γ c2 | x / (p·q^t) ∈ γ c0 }] over the [t >= 0]
+    with [m·t <= k] ([m > 0], [p, q > 0]): the join of the
+    [cong_div_preimage_in] pieces. Unlike the product's, these do not settle
+    into a progression, so every [t] is visited. Sound at any fuel — out of
+    it, [γ c2] — and best when [fuel] covers the [t]s. *)
+Lemma mul_pos (p q : Z) : 0 < p -> 0 < q -> 0 < p * q.
+Proof. intros; apply Z.mul_pos_pos; auto. Qed.
+
+Fixpoint cong_div_progression_preimage (fuel : nat) (c2 c0 : zcongruence)
+    (p q : Z) (Hp : 0 < p) (Hq : 0 < q) (k m : Z) : WithBottom.with_bottom zcongruence :=
+  let here := cong_div_preimage_in c2 c0 p Hp in
+  if k <? m then here
+  else match fuel with
+       | O => WithBottom.NotBot c2
+       | S f => WithBottom.join cong_join here
+                  (cong_div_progression_preimage f c2 c0 (p * q) q (mul_pos p q Hp Hq) Hq (k - m) m)
+       end.
+
 (** * Z.quot (truncating division). See [QuotTheory.v]. *)
 
 (** Contribution of a single arithmetic progression [d, d+step, d+2*step, ...]

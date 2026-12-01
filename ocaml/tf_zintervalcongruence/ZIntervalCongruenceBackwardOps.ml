@@ -287,14 +287,24 @@ let impl_backward_zic_shiftl a2 a1 a0 =
     non_empty -> non_empty -> non_empty -> zic_binary_result **)
 
 let shiftr_class_step a2 a1 a0 =
-  match is_singleton (fst a1) with
-  | Some n ->
-    if (&&) (Z.leq Z.zero n) (Z.leq n (Z.of_int 65536))
-    then left_class_answer a2
-           (cong_div_preimage_in (snd a2) (snd a0)
-             ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one n))
-    else WithBottom.NotBot (None, None)
-  | None -> WithBottom.NotBot (None, None)
+  let (w, w0) = fst a1 in
+  (match w with
+   | WithTop.Top -> WithBottom.NotBot (None, None)
+   | WithTop.NotTop l1 ->
+     (match w0 with
+      | WithTop.Top -> WithBottom.NotBot (None, None)
+      | WithTop.NotTop h1 ->
+        let m1 = snd (snd a1) in
+        if (&&) (Z.leq Z.zero l1) (Z.leq l1 (Z.of_int 65536))
+        then if (&&) (Z.leq Z.zero m1) (Z.leq m1 (Z.of_int 65536))
+             then left_class_answer a2
+                    (cong_div_progression_preimage shift_count_fuel (snd a2)
+                      (snd a0)
+                      ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one l1)
+                      ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1)
+                      (Z.sub h1 l1) (Z.max Z.one m1))
+             else WithBottom.NotBot (None, None)
+        else WithBottom.NotBot (None, None)))
 
 (** val impl_backward_zic_shiftr :
     non_empty -> non_empty -> non_empty -> zic_binary_result **)

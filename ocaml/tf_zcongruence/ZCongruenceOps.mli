@@ -44,6 +44,10 @@ val cong_times_progression_preimage :
   int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t ->
   zcongruence WithBottom.with_bottom
 
+val cong_div_progression_preimage :
+  int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t ->
+  zcongruence WithBottom.with_bottom
+
 val quot_gcd_progression : Z.t -> Z.t -> Z.t -> Z.t
 
 val quot_gcd_compute : Z.t -> Z.t -> Z.t -> Z.t

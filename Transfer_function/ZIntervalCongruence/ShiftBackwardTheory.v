@@ -7,9 +7,10 @@
    - at least as precise as the interval step lifted
      ([impl_backward_zic_{shiftl,shiftr}_le_lift]);
    - [shiftl] exact against a singleton count in range
-     ([impl_backward_zic_shiftl_exact_at_count]); against a count set, the
-     class best in congruence for up to [shift_count_fuel + 1] counts
-     ([cong_times_progression_preimage_best]). *)
+     ([impl_backward_zic_shiftl_exact_at_count]);
+   - against a count set, the class best in congruence for up to
+     [shift_count_fuel + 1] counts ([cong_times_progression_preimage_best],
+     [cong_div_progression_preimage_best]). *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool ssrfun.
@@ -39,8 +40,34 @@ Open Scope Z_scope.
 Notation Ll := (collecting_binary_backward_left Z.shiftl).
 Notation Rl := (collecting_binary_backward_right Z.shiftl).
 
+Notation cmod a := (snd (` (snd (@proj1_sig ZIntervalCongruence.t _ a)))).
+
 (** The counts are [l1 + m1·t] with [0 <= t] and [m1·t <= h1 − l1]: [l1] is
-    a member, the reducedness spent ([count_min_witness_cong]). *)
+    a member, the reducedness spent ([count_min_witness_cong]). A singleton
+    count set ([m1 = 0]) is [t = 0]. *)
+Lemma count_set_decomp (a1 : nbzic) (l1 h1 n : Z) :
+  fst (nb_car a1) = (WithTop.NotTop l1, WithTop.NotTop h1) -> n ∈ γ[nbzic] a1 -> 0 <= cmod a1 ->
+  exists t, 0 <= t /\ Z.max 1 (cmod a1) * t <= h1 - l1 /\ n = l1 + cmod a1 * t.
+Proof.
+  move=> Ei Hn HM.
+  have Hw : count_min_witness (nb_car a1) = Some l1 by rewrite /count_min_witness Ei.
+  have [t Et] := count_min_witness_cong (nb_car a1) l1 n (nb_maximally_reduced a1) Hw
+                   ltac:(by rewrite -nb_gamma_car).
+  have Et' : n - l1 = t * cmod a1 := Et.
+  move: Hn. rewrite nb_gamma_car => /rawzic_gammaE [Hi _]. rewrite Ei in Hi. move: Hi => [Hlo Hhi].
+  have Hln : l1 <= n by exact: Hlo.
+  have Hnh : n <= h1 by exact: Hhi.
+  case: (Z.eq_dec (cmod a1) 0) => H0.
+  - exists 0. rewrite H0 in Et'. lia.
+  - exists t. have -> : Z.max 1 (cmod a1) = cmod a1 by lia. nia.
+Qed.
+
+Lemma pow2_progression (l1 m1 t : Z) (Hl : 0 <= l1 <= shiftl_alloc_limit) (Hm : 0 <= m1 <= shiftl_alloc_limit) :
+  0 <= t -> shiftl_positive_or_zero 1 l1 Hl * shiftl_positive_or_zero 1 m1 Hm ^ t = 2 ^ (l1 + m1 * t).
+Proof.
+  move=> Ht. rewrite /shiftl_positive_or_zero !Z.shiftl_1_l -Z.pow_mul_r -?Z.pow_add_r; nia.
+Qed.
+
 Lemma shiftl_class_step_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) Ll Rl
     shiftl_class_step.
@@ -48,37 +75,20 @@ Proof.
   move=> a2 a1 a0. rewrite /shiftl_class_step.
   have Hsub2 := collecting_binary_backward_left_sub Z.shiftl (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
   have Hsub1 := collecting_binary_backward_right_sub Z.shiftl (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
-  have Hw : forall l1, fst (fst (nb_car a1)) = WithTop.NotTop l1 -> count_min_witness (nb_car a1) = Some l1
-    by move=> l1; rewrite /count_min_witness => ->.
   case Ei: (fst (nb_car a1)) => [[|l1] [|h1]] //.
   case: (Sumbool.sumbool_of_bool _) => [Hl|//]; case: (Sumbool.sumbool_of_bool _) => [Hm|//].
   apply: (left_class_answer_overapproximation (collecting_binary_backward_empty_iff Z.shiftl)
             (collecting_binary_backward_left_sub Z.shiftl) (collecting_binary_backward_right_sub Z.shiftl)).
   move=> x [n [y [Hx [Hn [Hy E]]]]].
   have [Hl1 _] := count_in_range l1 Hl.
-  have Hdiv := count_min_witness_cong (nb_car a1) l1 n (nb_maximally_reduced a1)
-                 (Hw l1 ltac:(by rewrite Ei)) ltac:(by rewrite -nb_gamma_car).
-  move: Hx Hn Hy. rewrite !nb_gamma_car => /rawzic_gammaE [_ Hx] /rawzic_gammaE [Hi _] /rawzic_gammaE [_ Hy].
-  rewrite Ei in Hi. move: Hi => [Hlo Hhi].
-  have Hln : l1 <= n by exact: Hlo.
-  have Hnh : n <= h1 by exact: Hhi.
-  move: Hdiv => [t Et].
-  have [HM _] := count_in_range _ Hm.
-  set M := snd (` (snd (@proj1_sig ZIntervalCongruence.t _ a1))) in Hm HM *.
-  have Et' : n - l1 = t * M := Et.
+  have [t [Ht [Htk En]]] := count_set_decomp a1 l1 h1 n Ei Hn (proj1 (count_in_range _ Hm)).
+  move: Hx Hy. rewrite !nb_gamma_car => /rawzic_gammaE [_ Hx] /rawzic_gammaE [_ Hy].
   apply: cong_times_progression_preimage_sound; first lia.
-  split=> //.
-  (* A singleton count set ([M = 0]) is [t = 0]. *)
-  have [t' [Ht' [Htk' En]]] : exists t', 0 <= t' /\ Z.max 1 M * t' <= h1 - l1 /\ n = l1 + M * t'.
-  { case: (Z.eq_dec M 0) => H0.
-    - exists 0. rewrite H0 in Et'. lia.
-    - exists t. have -> : Z.max 1 M = M by lia. nia. }
-  exists t'. split=> //. split=> //.
-  have Ep : shiftl_positive_or_zero 1 l1 (count_in_range l1 Hl)
-            * shiftl_positive_or_zero 1 M (count_in_range _ Hm) ^ t' = 2 ^ n.
-  { rewrite /shiftl_positive_or_zero !Z.shiftl_1_l -Z.pow_mul_r -?Z.pow_add_r; try nia.
-    by rewrite En. }
-  rewrite Ep -Z.shiftl_mul_pow2 ?E //. lia.
+  split=> //. exists t. do 2 (split=> //).
+  have HM : 0 <= cmod a1 := proj1 (count_in_range _ Hm).
+  have Hn0 : 0 <= n by nia.
+  have E2 : x * 2 ^ n = y by rewrite -E Z.shiftl_mul_pow2; lia.
+  by rewrite pow2_progression // -En E2.
 Qed.
 
 Lemma shiftl_counts_overapproximation :
@@ -159,19 +169,6 @@ Proof. exact: impl_backward_zic_shiftl_overapproximation_at. Qed.
 Notation L := (collecting_binary_backward_left Z.shiftr).
 Notation R := (collecting_binary_backward_right Z.shiftr).
 
-(** Against the singleton count [n >= 0], the operand's backward set is in
-    [cong_div_preimage_in]'s set at [2^n]. *)
-Lemma shiftr_left_div_preimage {a2 a1 a0 : nbzic} {n : Z} (Hn : 0 <= n <= shiftl_alloc_limit) :
-  γ[nbzic] a1 ⊆⊇ {[ z | z = n ]} ->
-  L (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) ⊆
-    div_preimage (snd (nb_car a2)) (snd (nb_car a0)) (shiftl_positive_or_zero 1 n Hn).
-Proof.
-  move=> H1 x [y [c0 [Hx [Hy [Hc0 E]]]]].
-  have Ey : y = n := proj1 H1 y Hy. subst y.
-  move: Hx Hc0. rewrite !nb_gamma_car => /rawzic_gammaE [_ Hx] /rawzic_gammaE [_ Hc0].
-  split=> //. rewrite /shiftl_positive_or_zero Z.shiftl_1_l -Z.shiftr_div_pow2 ?E //. lia.
-Qed.
-
 Lemma shiftr_class_step_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
     shiftr_class_step.
@@ -179,12 +176,20 @@ Proof.
   move=> a2 a1 a0. rewrite /shiftr_class_step.
   have Hsub2 := collecting_binary_backward_left_sub Z.shiftr (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
   have Hsub1 := collecting_binary_backward_right_sub Z.shiftr (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
-  case E1: (ZInterval.is_singleton _) => [n|//].
-  case: (Sumbool.sumbool_of_bool _) => [Hn|//].
+  case Ei: (fst (nb_car a1)) => [[|l1] [|h1]] //.
+  case: (Sumbool.sumbool_of_bool _) => [Hl|//]; case: (Sumbool.sumbool_of_bool _) => [Hm|//].
   apply: (left_class_answer_overapproximation (collecting_binary_backward_empty_iff Z.shiftr)
             (collecting_binary_backward_left_sub Z.shiftr) (collecting_binary_backward_right_sub Z.shiftr)).
-  move=> x /(shiftr_left_div_preimage (count_in_range n Hn) (nbzic_singleton_gamma a1 n E1)).
-  exact: cong_div_preimage_in_sound.
+  move=> x [n [y [Hx [Hn [Hy E]]]]].
+  have [Hl1 _] := count_in_range l1 Hl.
+  have [t [Ht [Htk En]]] := count_set_decomp a1 l1 h1 n Ei Hn (proj1 (count_in_range _ Hm)).
+  move: Hx Hy. rewrite !nb_gamma_car => /rawzic_gammaE [_ Hx] /rawzic_gammaE [_ Hy].
+  apply: cong_div_progression_preimage_sound; first lia.
+  split=> //. exists t. do 2 (split=> //).
+  have HM : 0 <= cmod a1 := proj1 (count_in_range _ Hm).
+  have Hn0 : 0 <= n by nia.
+  have E2 : x / 2 ^ n = y by rewrite -E Z.shiftr_div_pow2; lia.
+  by rewrite pow2_progression // -En E2.
 Qed.
 
 Lemma impl_backward_zic_shiftr_itv_overapproximation :
