@@ -108,7 +108,7 @@ Theorem impl_backward_zic_lor_overapproximation :
     (collecting_binary_backward_left Z.lor) (collecting_binary_backward_right Z.lor)
     impl_backward_zic_lor.
 Proof.
-  exact: (product_iterate_overapproximation _ _ _ _ lor_forward_sound
+  exact: (product_iterate_overapproximation lor_forward_sound
             impl_backward_interval_ior_most_precise lor_classes_sound).
 Qed.
 
@@ -116,7 +116,7 @@ Theorem impl_backward_zic_lor_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_lor a2 a1 a0)
     (impl_backward_zic_of_itv impl_backward_interval_ior a2 a1 a0).
 Proof.
-  exact: (product_iterate_le_lift _ _ _ _ lor_forward_sound
+  exact: (product_iterate_le_lift lor_forward_sound
             impl_backward_interval_ior_most_precise lor_classes_sound).
 Qed.
 
@@ -125,7 +125,7 @@ Theorem impl_backward_zic_lxor_overapproximation :
     (collecting_binary_backward_left Z.lxor) (collecting_binary_backward_right Z.lxor)
     impl_backward_zic_lxor.
 Proof.
-  exact: (product_iterate_overapproximation _ _ _ _ lxor_forward_sound
+  exact: (product_iterate_overapproximation lxor_forward_sound
             impl_backward_interval_ixor_most_precise lxor_classes_sound).
 Qed.
 
@@ -133,6 +133,6 @@ Theorem impl_backward_zic_lxor_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_lxor a2 a1 a0)
     (impl_backward_zic_of_itv impl_backward_interval_ixor a2 a1 a0).
 Proof.
-  exact: (product_iterate_le_lift _ _ _ _ lxor_forward_sound
+  exact: (product_iterate_le_lift lxor_forward_sound
             impl_backward_interval_ixor_most_precise lxor_classes_sound).
 Qed.

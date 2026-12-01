@@ -552,6 +552,21 @@ Section OfCong.
   Hypothesis Hempty : forall S2 S1 S0, FL S2 S1 S0 ⊆⊇ ∅ <-> FR S2 S1 S0 ⊆⊇ ∅.
   Hypothesis HsubL : forall S2 S1 S0, FL S2 S1 S0 ⊆ S2.
   Hypothesis HsubR : forall S2 S1 S0, FR S2 S1 S0 ⊆ S1.
+  Lemma left_class_answer_overapproximation (a2 a1 a0 : nbzic) (r : WithBottom.with_bottom zcongruence) :
+    FL (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) ⊆ γ[WithBottom.ad cong] r ->
+    BackwardTheory.binary_spec_at (Overapproximates (A:=nbzic)) (Overapproximates (A:=nbzic))
+      (left_class_answer a2 r) a2 a1
+      (FL (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)) (FR (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
+  Proof using Hempty HsubL HsubR.
+    case: r => [|c] Hc.
+    - have H2 : FL (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) ⊆⊇ ∅ by split=> // x /Hc.
+      split=> //. exact/Hempty.
+    - apply: BackwardTheory.pair_spec_at; first exact: Hempty.
+      + apply/zic_operand_result_over/(operand_meet_parts _ _ _ _ (HsubL _ _ _) _ Hc).
+        move=> z /HsubL. rewrite nb_gamma_car. exact: gamma_fst_itv.
+      + split=> //. exact: HsubR.
+  Qed.
+
   Hypothesis Hcls : forall a2 a1 a0 : nbzic,
     let S2 := FL (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) in
     let S1 := FR (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) in
@@ -573,6 +588,8 @@ Section OfCong.
     + apply/zic_operand_result_over/(operand_meet_parts _ _ _ _ (HsubR _ _ _) (Hitv _ _ (HsubR _ _ _)) C1).
   Qed.
 End OfCong.
+Arguments left_class_answer_overapproximation {FL FR}.
+Arguments impl_backward_zic_of_cong_overapproximation {cls FL FR}.
 
 (** * Narrowing the result by a forward image ([narrow_zic]). *)
 Lemma narrow_zic_spec (op : Z -> Z -> Z) (fwd : non_empty -> non_empty -> ZIntervalCongruence.t) :
@@ -793,7 +810,7 @@ Section Round.
     BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
       (impl_backward_zic_of_cong cls).
   Proof using Hcls.
-    exact: (impl_backward_zic_of_cong_overapproximation _ _ _
+    exact: (impl_backward_zic_of_cong_overapproximation
               (collecting_binary_backward_empty_iff op)
               (collecting_binary_backward_left_sub op)
               (collecting_binary_backward_right_sub op) Hcls).
@@ -837,3 +854,8 @@ Section Round.
       exact: BackwardTheory.binary_result_le_trans H1 H2.
   Qed.
 End Round.
+Arguments product_itv_overapproximation {op itv}.
+Arguments product_cls_overapproximation {op cls}.
+Arguments product_round_overapproximation {op fwd itv cls}.
+Arguments product_iterate_overapproximation {op fwd itv cls}.
+Arguments product_iterate_le_lift {op fwd itv cls}.

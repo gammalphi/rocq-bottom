@@ -177,6 +177,16 @@ Definition impl_backward_zic_of_cong
       Backward.pair (zic_operand_result a2 (fst (`a2), c2)) (zic_operand_result a1 (fst (`a1), c1))
   end.
 
+(** A class for the left operand alone: [Bot] when the relation is empty,
+    the right operand untouched. *)
+Definition left_class_answer (a2 : non_empty) (r : WithBottom.with_bottom zcongruence)
+  : zic_binary_result :=
+  match r with
+  | WithBottom.Bot => WithBottom.Bot
+  | WithBottom.NotBot c =>
+      Backward.pair (zic_operand_result a2 (fst (`a2), c)) (WithBottom.NotBot None)
+  end.
+
 (** The result operand met with a forward image of the operands
     ([Backward.narrow_result]); [None] when nothing is left. *)
 Definition narrow_zic (fwd : non_empty -> non_empty -> ZIntervalCongruence.t)

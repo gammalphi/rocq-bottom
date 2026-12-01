@@ -135,12 +135,12 @@ Proof.
 Qed.
 
 Notation land_itv_overapproximation :=
-  (product_itv_overapproximation Z.land _ impl_backward_interval_iand_most_precise).
+  (product_itv_overapproximation impl_backward_interval_iand_most_precise).
 
 Lemma land_round_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R land_round.
 Proof.
-  exact: (product_round_overapproximation _ _ _ _ land_forward_sound
+  exact: (product_round_overapproximation land_forward_sound
             impl_backward_interval_iand_most_precise land_classes_sound).
 Qed.
 
@@ -148,7 +148,7 @@ Theorem impl_backward_zic_land_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
     impl_backward_zic_land.
 Proof.
-  exact: (product_iterate_overapproximation _ _ _ _ land_forward_sound
+  exact: (product_iterate_overapproximation land_forward_sound
             impl_backward_interval_iand_most_precise land_classes_sound).
 Qed.
 
@@ -156,7 +156,7 @@ Theorem impl_backward_zic_land_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_land a2 a1 a0)
     (impl_backward_zic_of_itv impl_backward_interval_iand a2 a1 a0).
 Proof.
-  exact: (product_iterate_le_lift _ _ _ _ land_forward_sound
+  exact: (product_iterate_le_lift land_forward_sound
             impl_backward_interval_iand_most_precise land_classes_sound).
 Qed.
 

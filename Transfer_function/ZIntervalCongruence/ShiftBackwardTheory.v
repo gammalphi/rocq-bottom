@@ -101,7 +101,7 @@ Notation R := (collecting_binary_backward_right Z.shiftr).
 
 (** Against the singleton count [n >= 0], the operand's backward set is in
     [cong_div_preimage_in]'s set at [2^n]. *)
-Lemma shiftr_left_div_preimage (a2 a1 a0 : nbzic) (n : Z) (Hn : 0 <= n <= shiftl_alloc_limit) :
+Lemma shiftr_left_div_preimage {a2 a1 a0 : nbzic} {n : Z} (Hn : 0 <= n <= shiftl_alloc_limit) :
   γ[nbzic] a1 ⊆⊇ {[ z | z = n ]} ->
   L (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) ⊆
     div_preimage (snd (nb_car a2)) (snd (nb_car a0)) (shiftl_positive_or_zero 1 n Hn).
@@ -119,22 +119,12 @@ Proof.
   move=> a2 a1 a0. rewrite /shiftr_class_step.
   have Hsub2 := collecting_binary_backward_left_sub Z.shiftr (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
   have Hsub1 := collecting_binary_backward_right_sub Z.shiftr (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
-  have Hnone : BackwardTheory.binary_spec_at Overapproximates Overapproximates
-                 (WithBottom.NotBot (None, None)) a2 a1
-                 (L (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0))
-                 (R (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)) by [].
   case E1: (ZInterval.is_singleton _) => [n|//].
   case: (Sumbool.sumbool_of_bool _) => [Hn|//].
-  have HD := shiftr_left_div_preimage a2 a1 a0 n (count_in_range n Hn) (nbzic_singleton_gamma a1 n E1).
-  move: (fun x Hx => cong_div_preimage_in_sound (snd (nb_car a2)) (snd (nb_car a0)) _
-                       (pow2_count_pos n (count_in_range n Hn)) x (HD x Hx)).
-  case: (cong_div_preimage_in _ _ _ _) => [|c] Hc.
-  - have H2 : L (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0) ⊆⊇ ∅ by split=> // x /Hc.
-    split=> //. exact/(collecting_binary_backward_empty_iff Z.shiftr).
-  - apply: (BackwardTheory.pair_spec_at (A2:=nbzic) (A1:=nbzic)); first exact: collecting_binary_backward_empty_iff.
-    + apply: zic_operand_result_over. apply: operand_meet_parts => //.
-      move=> z /Hsub2. rewrite nb_gamma_car. exact: gamma_fst_itv.
-    + by split=> //.
+  apply: (left_class_answer_overapproximation (collecting_binary_backward_empty_iff Z.shiftr)
+            (collecting_binary_backward_left_sub Z.shiftr) (collecting_binary_backward_right_sub Z.shiftr)).
+  move=> x /(shiftr_left_div_preimage (count_in_range n Hn) (nbzic_singleton_gamma a1 n E1)).
+  exact: cong_div_preimage_in_sound.
 Qed.
 
 Lemma impl_backward_zic_shiftr_itv_overapproximation :
