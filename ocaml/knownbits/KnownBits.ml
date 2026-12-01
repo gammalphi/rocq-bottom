@@ -6,6 +6,11 @@ type must0_must1 = { must0 : Z.t; must1 : Z.t }
 let kb_top =
   { must0 = (Z.neg Z.one); must1 = Z.zero }
 
+(** val kb_non_bottomb : must0_must1 -> bool **)
+
+let kb_non_bottomb kb =
+  Z.equal ((fun a b -> Z.logand a (Z.lognot b)) kb.must1 kb.must0) Z.zero
+
 (** val singleton : Z.t -> must0_must1 **)
 
 let singleton k =

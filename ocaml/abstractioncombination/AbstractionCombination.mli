@@ -14,4 +14,8 @@ module WithBottom :
   type 'a with_bottom =
   | Bot
   | NotBot of 'a
+
+  val join :
+    ('a1 -> 'a1 -> 'a1) -> 'a1 with_bottom -> 'a1 with_bottom -> 'a1
+    with_bottom
  end

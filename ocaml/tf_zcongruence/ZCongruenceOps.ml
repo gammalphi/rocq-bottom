@@ -71,6 +71,50 @@ let cong_div a1 a2 =
        then WithBottom.NotBot (singleton Z.zero)
        else WithBottom.NotBot top_cong
 
+(** val cong_times_preimage :
+    zcongruence -> Z.t -> zcongruence WithBottom.with_bottom **)
+
+let cong_times_preimage c0 k =
+  match cong_meet c0 (Z.zero, (Z.abs k)) with
+  | WithBottom.Bot -> WithBottom.Bot
+  | WithBottom.NotBot c ->
+    let (r, m) = c in WithBottom.NotBot ((Z.fdiv r k), (modulus_quot m k))
+
+(** val cong_div_preimage_in :
+    zcongruence -> zcongruence -> Z.t -> zcongruence WithBottom.with_bottom **)
+
+let cong_div_preimage_in c2 c0 k =
+  let (r2, m2) = c2 in
+  let (r0, m0) = c0 in
+  let km0 = Z.mul k m0 in
+  let g = Z.gcd km0 m2 in
+  if Z.equal g Z.zero
+  then if (&&) (Z.leq Z.zero (Z.sub r2 (Z.mul k r0)))
+            (Z.lt (Z.sub r2 (Z.mul k r0)) k)
+       then WithBottom.NotBot c2
+       else WithBottom.Bot
+  else let rho = Z.erem (Z.sub r2 (Z.mul k r0)) g in
+       if Z.lt rho k
+       then (match cong_meet c2 ((Z.add (Z.mul k r0) rho), km0) with
+             | WithBottom.Bot -> WithBottom.Bot
+             | WithBottom.NotBot p1 ->
+               if Z.lt (Z.add rho g) k
+               then (match cong_meet c2 ((Z.add (Z.mul k r0) (Z.add rho g)),
+                             km0) with
+                     | WithBottom.Bot -> WithBottom.NotBot p1
+                     | WithBottom.NotBot p2 ->
+                       WithBottom.NotBot (cong_join p1 p2))
+               else WithBottom.NotBot p1)
+       else WithBottom.Bot
+
+(** val cong_quot_preimage_nonpos :
+    zcongruence -> zcongruence -> Z.t -> zcongruence WithBottom.with_bottom **)
+
+let cong_quot_preimage_nonpos c2 c0 k =
+  match cong_div_preimage_in (cong_opp c2) (cong_opp c0) k with
+  | WithBottom.Bot -> WithBottom.Bot
+  | WithBottom.NotBot c -> WithBottom.NotBot (cong_opp c)
+
 (** val quot_gcd_progression : Z.t -> Z.t -> Z.t -> Z.t **)
 
 let quot_gcd_progression ar d step =

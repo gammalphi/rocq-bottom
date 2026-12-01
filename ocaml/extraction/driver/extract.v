@@ -236,6 +236,7 @@ Separate Extraction
   ZIntervalCongruenceOps.shiftl_raw ZIntervalCongruenceOps.shiftr_raw
   ZIntervalCongruence.meet ZIntervalCongruence.disjointb
   ZIntervalCongruenceTransferAPI.Forward
+  ZIntervalCongruenceTransferAPI.Backward
 
   (* ZIntervalCongruenceAPI: the reduced product as a
      NONEMPTY_ABSTRACT_LATTICE. Members one by one, as for the two component

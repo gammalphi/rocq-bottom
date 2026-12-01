@@ -1,3 +1,4 @@
+open ZInterval
 open ZIntervalCongruence
 
 type concr = Z.t
@@ -35,6 +36,11 @@ let equiv =
 
 let join =
   join
+
+(** val to_nb_interval : non_empty -> nb_interval **)
+
+let to_nb_interval =
+  fst
 
 (** val meet : non_empty -> non_empty -> possibly_empty **)
 

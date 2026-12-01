@@ -21,6 +21,15 @@ val modulus_quot : Z.t -> Z.t -> Z.t
 val cong_div :
   zcongruence -> zcongruence -> zcongruence WithBottom.with_bottom
 
+val cong_times_preimage :
+  zcongruence -> Z.t -> zcongruence WithBottom.with_bottom
+
+val cong_div_preimage_in :
+  zcongruence -> zcongruence -> Z.t -> zcongruence WithBottom.with_bottom
+
+val cong_quot_preimage_nonpos :
+  zcongruence -> zcongruence -> Z.t -> zcongruence WithBottom.with_bottom
+
 val quot_gcd_progression : Z.t -> Z.t -> Z.t -> Z.t
 
 val quot_gcd_compute : Z.t -> Z.t -> Z.t -> Z.t

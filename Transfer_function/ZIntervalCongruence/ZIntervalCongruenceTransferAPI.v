@@ -32,7 +32,7 @@
    [mul] (sound, exact against a point operand), [rem] (sound, exact against
    a point divisor and result), [land] (sound, exact against a point low mask
    and result), [lor], [lxor] (sound), [shiftl] (sound, exact against a singleton count), [shiftr], [quot] (sound), [leb], [ltb] (exact)
-   and [eqb] (best), not yet extracted. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
+   and [eqb] (best); all extracted. The abstraction level is complete: [ZIntervalCongruenceAPI.v] and its
    [APICheck.v] pin the domain to [NONEMPTY_ABSTRACT_LATTICE]. *)
 
 From Stdlib Require Import ZArith.

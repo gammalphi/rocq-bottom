@@ -1,7 +1,10 @@
+open Backward
 open BitopSplitOps
 open Quadrivalent
 open ZIntervalCongruence
 open ZIntervalCongruenceAPI
+open ZIntervalCongruenceBackwardInterface
+open ZIntervalCongruenceBackwardOps
 open ZIntervalCongruenceOps
 
 (** val reduce_pe : t -> possibly_empty **)
@@ -90,4 +93,97 @@ module Forward =
 
   let ltb =
     ltb_raw
+ end
+
+(** val backward_eqb_left :
+    non_empty -> non_empty -> nb_quadrivalent -> zic_unary_result **)
+
+let backward_eqb_left a2 a1 q0 =
+  zic_answer a2 (eqb_refine_left a2 a1 q0)
+
+(** val backward_eqb :
+    non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result **)
+
+let backward_eqb a2 a1 q0 =
+  pair (backward_eqb_left a2 a1 q0) (backward_eqb_left a1 a2 q0)
+
+module Backward =
+ struct
+  (** val add : non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+  let add =
+    impl_backward_zic_solve solve_zic_add_left solve_zic_add_right
+
+  (** val sub : non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+  let sub =
+    impl_backward_zic_solve solve_zic_sub_left solve_zic_sub_right
+
+  (** val times : Z.t -> non_empty -> non_empty -> zic_unary_result **)
+
+  let times =
+    impl_backward_zic_times
+
+  (** val mul : non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+  let mul =
+    impl_backward_zic_mul
+
+  (** val rem : non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+  let rem =
+    impl_backward_zic_rem
+
+  (** val coq_land :
+      non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+  let coq_land =
+    impl_backward_zic_land
+
+  (** val coq_lor :
+      non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+  let coq_lor =
+    impl_backward_zic_lor
+
+  (** val coq_lxor :
+      non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+  let coq_lxor =
+    impl_backward_zic_lxor
+
+  (** val shiftl :
+      non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+  let shiftl =
+    impl_backward_zic_shiftl
+
+  (** val shiftr :
+      non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+  let shiftr =
+    impl_backward_zic_shiftr
+
+  (** val quot : non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+  let quot =
+    impl_backward_zic_quot
+
+  (** val leb :
+      non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result **)
+
+  let leb =
+    impl_backward_zic_solve solve_zic_leb_left solve_zic_leb_right
+
+  (** val ltb :
+      non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result **)
+
+  let ltb =
+    impl_backward_zic_solve solve_zic_ltb_left solve_zic_ltb_right
+
+  (** val eqb :
+      non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result **)
+
+  let eqb =
+    backward_eqb
  end

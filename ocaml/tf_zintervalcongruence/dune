@@ -1,4 +1,4 @@
-; Transfer_function/ZIntervalCongruence — the forward transfer functions over
+; Transfer_function/ZIntervalCongruence — the forward and backward transfer functions over
 ; the interval×congruence reduced product.
 ;
 ; Kept apart from ../zintervalcongruence for the same reason ../tf_zcongruence
@@ -18,8 +18,8 @@
  ; the two component domains for the pair's own components; the component
  ; transfer functions for the raw operations; a congruence's known bits;
  ; the split for [BitopSplitOps]; known bits, the interval's and the
- ; operations', for the result's congruence.
- (libraries zarith rocqbottom_abstractioncombination
+ ; operations', for the result's congruence; the backward result type.
+ (libraries zarith rocqbottom_abstractioncombination rocqbottom_backward
             rocqbottom_quadrivalent rocqbottom_tf_quadrivalent
             rocqbottom_split
             rocqbottom_knownbits rocqbottom_tf_knownbits rocqbottom_zintervalknownbits
@@ -27,9 +27,11 @@
             rocqbottom_zinterval
             rocqbottom_zintervalcongruence
             rocqbottom_tf_zcongruence rocqbottom_tf_zinterval)
- (modules ZIntervalCongruenceOps BitopSplitOps ZIntervalCongruenceTransferAPI)
+ (modules ZIntervalCongruenceOps BitopSplitOps ZIntervalCongruenceTransferAPI
+          ZIntervalCongruenceBackwardInterface ZIntervalCongruenceBackwardOps)
  (flags (:standard -w -a
          -open Rocqbottom_abstractioncombination
+         -open Rocqbottom_backward
          -open Rocqbottom_quadrivalent
          -open Rocqbottom_tf_quadrivalent
          -open Rocqbottom_split
@@ -47,4 +49,4 @@
 ; tree on every build. (mode promote) means `dune build` overwrites them,
 ; so a hand-edit does not survive and a proof change shows up as a plain
 ; `git diff` — git is the record of what the OCaml is supposed to be.
-(copy_files (mode promote) (files ../extraction/driver/{ZIntervalCongruenceOps,BitopSplitOps,ZIntervalCongruenceTransferAPI}.ml*))
+(copy_files (mode promote) (files ../extraction/driver/{ZIntervalCongruenceOps,BitopSplitOps,ZIntervalCongruenceTransferAPI,ZIntervalCongruenceBackwardInterface,ZIntervalCongruenceBackwardOps}.ml*))

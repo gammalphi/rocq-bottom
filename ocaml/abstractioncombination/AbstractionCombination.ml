@@ -21,4 +21,15 @@ module WithBottom =
   type 'a with_bottom =
   | Bot
   | NotBot of 'a
+
+  (** val join :
+      ('a1 -> 'a1 -> 'a1) -> 'a1 with_bottom -> 'a1 with_bottom -> 'a1
+      with_bottom **)
+
+  let join f a b =
+    match a with
+    | Bot -> b
+    | NotBot a0 -> (match b with
+                    | Bot -> a
+                    | NotBot b0 -> NotBot (f a0 b0))
  end
