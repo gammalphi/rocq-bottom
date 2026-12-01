@@ -2125,6 +2125,21 @@ Proof.
     case E: (y <=? 0)%Z => // _; exists y; split=> //; by apply Z.leb_le.
 Qed.
 
+(** A sign-definite interval holding [0] has [0] as its inner bound. *)
+Lemma classify_pos_zero (l0 h0 : WithTop.with_top Z) :
+  classify (l0, h0) = Pos -> itv_gammab (l0, h0) 0 = true -> l0 = WithTop.NotTop 0.
+Proof.
+  move=> /classify_Pos_inv [c [-> Hc]].
+  by rewrite /itv_gammab /glb_gammab => /andP [/Z.leb_le Hc' _]; congr WithTop.NotTop; lia.
+Qed.
+
+Lemma classify_neg_zero (l0 h0 : WithTop.with_top Z) :
+  classify (l0, h0) = Neg -> itv_gammab (l0, h0) 0 = true -> h0 = WithTop.NotTop 0.
+Proof.
+  move=> /classify_Neg_inv [d [-> Hd]].
+  by rewrite /itv_gammab /lub_gammab => /andP [_ /Z.leb_le Hd']; congr WithTop.NotTop; lia.
+Qed.
+
 Local Lemma geb0_false x : (x >=? 0)%Z = false -> x < 0.
 Proof. rewrite Z.geb_leb. move/Z.leb_gt. lia. Qed.
 

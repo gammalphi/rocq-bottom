@@ -328,6 +328,11 @@ Local Ltac bcase :=
   (* [nia] closes no pair equality [lia] did not, and failing costs. *)
   try lazymatch goal with |- (_, _) = _ => fail | _ => nia end.
 
+(** Split the bounds the goal mentions, and only those. *)
+Local Ltac case_bounds x y z :=
+  let split b := lazymatch goal with |- context [b] => destruct b | _ => idtac end in
+  split x; split y; split z.
+
 Lemma classify_pos_of_low (l1 : Z) (h1 : WithTop.with_top Z) :
   0 < l1 -> classify (WithTop.NotTop l1, h1) = Pos.
 Proof.
@@ -1404,15 +1409,14 @@ Lemma interval_mul_neg_half_eq_zero (l : WithTop.with_top Z) (m : Z)
   interval_mul i0 (l, WithTop.NotTop m) = interval_mul i0 (l, WithTop.NotTop (-1)).
 
 Proof.
-  move=> Hm Hnb Hnb0 E.
+  move=> Hm Hnb _.
   have Hnb' := across_neg_half_non_bottom l (across_low_neg_of_half l m Hm Hnb).
+  move: i0 => [l0 h0] E.
   rewrite /interval_mul (classify_neg_of_high l m Hm Hnb)
     (classify_neg_of_high l (-1) (ltac:(lia)) Hnb').
-  move: i0 Hnb0 E => [l0 h0] Hnb0 E.
-  rewrite /itv_gammab /glb_gammab /lub_gammab /classify /bound_mul in E Hnb0 *.
-  case: l0 E Hnb0 => [|c] E Hnb0;
-    case: h0 E Hnb0 => [|d] E Hnb0;
-    case: l Hnb Hnb' => [|a] Hnb Hnb'; bcase.
+  case Ec: (classify (l0, h0)) => //.
+  - by rewrite (classify_pos_zero _ _ Ec E) !bound_mul_0_r.
+  - by rewrite (classify_neg_zero _ _ Ec E) !bound_mul_0_r.
 Qed.
 
 Lemma interval_mul_pos_half_eq_zero (p : Z) (h : WithTop.with_top Z)
@@ -1422,14 +1426,13 @@ Lemma interval_mul_pos_half_eq_zero (p : Z) (h : WithTop.with_top Z)
   interval_mul i0 (WithTop.NotTop p, h) = interval_mul i0 (WithTop.NotTop 1, h).
 
 Proof.
-  move=> Hp Hnb Hnb0 E.
+  move=> Hp _ _.
+  move: i0 => [l0 h0] E.
   rewrite /interval_mul (classify_pos_of_low p h Hp)
     (classify_pos_of_low 1 h (ltac:(lia))).
-  move: i0 Hnb0 E => [l0 h0] Hnb0 E.
-  rewrite /itv_gammab /glb_gammab /lub_gammab /classify /bound_mul in E Hnb0 *.
-  case: l0 E Hnb0 => [|c] E Hnb0;
-    case: h0 E Hnb0 => [|d] E Hnb0;
-    case: h Hnb => [|b] Hnb; bcase.
+  case Ec: (classify (l0, h0)) => //.
+  - by rewrite (classify_pos_zero _ _ Ec E) !bound_mul_0_r.
+  - by rewrite (classify_neg_zero _ _ Ec E) !bound_mul_0_r.
 Qed.
 
 (** The absorption itself.
@@ -1476,8 +1479,7 @@ Proof.
       (* The negative half lies left of the positive one, whichever inner
          bounds: the join keeps the outer ones, which ignore them. *)
       rewrite !itv_join_outer //.
-      all: move: Hnbn Hnbn' Hl Hnbp Hnbp' Hh E Hnb0 Hc0 Hs;
-        case: l => [|a]; case: h => [|b]; case: h0 => [|d] => //=; move=> *; bcase; destruct l0; nia.
+      all: rewrite ?(bound_mul_fin 1) ?(bound_mul_fin (-1)) ?(Z.mul_opp_l 1) ?Z.mul_1_l; case_bounds l h h0; rewrite /bound_mul /=; bcase; nia.
     + move: i0 Hnb0 E Hs => [l0 [|h0]] Hnb0 E Hs; first by case: Hs.
       simpl in Hs.
       have Hc0 := classify_neg_of_high l0 h0 Hs Hnb0.
@@ -1489,8 +1491,7 @@ Proof.
         (classify_neg_of_high l m Hm Hnbn)
         (classify_pos_of_low p h Hp) Hc0.
       rewrite !itv_join_outer_rev //.
-      all: move: Hnbn Hnbn' Hl Hnbp Hnbp' Hh E Hnb0 Hc0 Hs;
-        case: l => [|a]; case: h => [|b]; case: l0 => [|c] => //=; move=> *; bcase; destruct h0; nia.
+      all: rewrite ?(bound_mul_fin 1) ?(bound_mul_fin (-1)) ?(Z.mul_opp_l 1) ?Z.mul_1_l; case_bounds l h l0; rewrite /bound_mul /=; bcase; nia.
 Qed.
 
 

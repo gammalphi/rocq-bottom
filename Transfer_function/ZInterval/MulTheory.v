@@ -740,6 +740,13 @@ Section Interval_mul.
     bound_mul (bound_opp a) (bound_opp b) = bound_mul a b.
   Proof. by case: a => [|[|a|a]]; case: b => [|[|b|b]] //=; congr WithTop.NotTop; lia. Qed.
 
+  Lemma bound_mul_fin (x y : Z) :
+    bound_mul (WithTop.NotTop x) (WithTop.NotTop y) = WithTop.NotTop (x * y).
+  Proof. rewrite /bound_mul. by case: (Z.eqb_spec x 0) => [->|_]; case: (Z.eqb_spec y 0) => [->|_]; rewrite ?Z.mul_0_r. Qed.
+
+  Lemma bound_mul_0_r (a : WithTop.with_top Z) : bound_mul a (WithTop.NotTop 0) = WithTop.NotTop 0.
+  Proof. by case: a => [|[|a|a]]. Qed.
+
   (** α-completeness commutes through the (commutative) concrete product. *)
   Lemma alpha_mul_comm (a : itv) (S2 S1 : propset Z) :
     IsAlpha (A:=itv) a (collecting_binary_forward Z.mul S1 S2) ->
