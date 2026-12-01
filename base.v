@@ -226,6 +226,13 @@ Proof.
     rewrite !propset_elem_of_iff; move=> [H|H]; by [left; auto | right; auto].
 Qed.
 
+(** [∅] is the unit of [∪]. *)
+Lemma propset_union_empty_l {C:Type} (A : propset C) : ∅ ∪ A ⊆⊇ A.
+Proof. split=> c; rewrite !propset_elem_of_iff ?propset_elem_of_empty; [by case|by right]. Qed.
+
+Lemma propset_union_empty_r {C:Type} (A : propset C) : A ∪ ∅ ⊆⊇ A.
+Proof. split=> c; rewrite !propset_elem_of_iff ?propset_elem_of_empty; [by case|by left]. Qed.
+
 Global Instance propset_subseteq_proper {C:Type}:
   Proper ((⊆⊇) ==> (⊆⊇) ==> iff) (@propset_subseteq C).
 Proof.

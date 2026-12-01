@@ -8,9 +8,9 @@
      ([impl_backward_zic_{shiftl,shiftr}_le_lift]);
    - [shiftl] exact against a singleton count in range
      ([impl_backward_zic_shiftl_exact_at_count]);
-   - against a count set, the class best in congruence for up to
-     [shift_count_fuel + 1] counts ([cong_times_progression_preimage_best],
-     [cong_div_progression_preimage_best]). *)
+   - against a count set of either sign, the class best in congruence for
+     up to [shift_count_fuel + 1] counts a side ([shiftl_class_best],
+     [shiftr_class_best]). *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool ssrfun.
@@ -254,7 +254,60 @@ Section SplitClass.
     - exact: HF.
   Qed.
 
+  Lemma split_class_best (l1 h1 : Z) :
+    l1 <= h1 ->
+    (forall e k, 0 <= e -> 0 <= k <= h1 - l1 -> e + k <= Z.max (- l1) h1 ->
+       BestAbstraction (A:=WithBottom.ad cong) (F (e, k)) (count_set f c2 c0 e m1 k)) ->
+    (forall e k, 0 <= e -> 0 <= k <= h1 - l1 -> e + k <= Z.max (- l1) h1 ->
+       BestAbstraction (A:=WithBottom.ad cong) (G (e, k)) (count_set g c2 c0 e m1 k)) ->
+    BestAbstraction (A:=WithBottom.ad cong) (split_class F G (count_split l1 h1 m1 Hm))
+      (count_set f c2 c0 l1 m1 (h1 - l1)).
+  Proof using Hfg.
+    move=> Hlh HF HG.
+    have := count_set_split l1 h1 Hlh. have := count_split_spec l1 h1 m1 Hm Hlh.
+    case: (count_split _ _ _ _) => [[[en kn]|] [[ep kp]|]] [_ [Hn Hp]] E;
+      rewrite ?side_None ?side_Some in E; apply: (best_abstraction_equiv _ _ _ _ (symmetry E)).
+    - have [? [? ?]] := Hn _ _ erefl. have [? [? ?]] := Hp _ _ erefl.
+      apply: (WithBottom.join_best cong); [apply: HG|apply: HF]; lia.
+    - have [? [? ?]] := Hn _ _ erefl. rewrite propset_union_empty_r. apply: HG; lia.
+    - have [? [? ?]] := Hp _ _ erefl. rewrite propset_union_empty_l. apply: HF; lia.
+    - rewrite propset_union_empty_l. exact: WithBottom.BestAbstraction_Bot.
+  Qed.
 End SplitClass.
+
+Lemma shiftl_nonneg_class_best (c2 c0 : zcongruence) (e k m1 : Z) Hm :
+  0 <= e -> 0 <= k < Z.max 1 m1 * (Z.of_nat shift_count_fuel + 1) -> e + k <= shiftl_alloc_limit ->
+  BestAbstraction (A:=WithBottom.ad cong) (shiftl_nonneg_class c2 c0 (e, k) m1 Hm)
+    (count_set Z.shiftl c2 c0 e m1 k).
+Proof.
+  move=> He Hk Hc. rewrite /shiftl_nonneg_class.
+  case: (Sumbool.sumbool_of_bool _) => He'; last by move: He' => /andP []; split; apply/Z.leb_le; lia.
+  have -> : scan_fits e k (Z.max 1 m1) by apply/andP; split; [apply/Z.leb_le | apply/Z.ltb_lt]; lia.
+  apply: (best_abstraction_equiv _ (progression_preimage c2 c0 _ _ k (Z.max 1 m1))).
+  { apply: cong_times_progression_preimage_best; lia. }
+  have E x t : 0 <= t -> x * (shiftl_positive_or_zero 1 e (count_in_range e He')
+                              * shiftl_positive_or_zero 1 m1 Hm ^ t) = Z.shiftl x (e + m1 * t).
+  { move=> Ht. rewrite pow2_progression // Z.shiftl_mul_pow2 //. move: Hm => [? _]; nia. }
+  apply/propset_equiv_iff => x.
+  split=> -[Hx [t [Ht [Htk H]]]]; split=> //; exists t; do 2 (split=> //); by rewrite ?E // -?E.
+Qed.
+
+Lemma shiftr_nonneg_class_best (c2 c0 : zcongruence) (e k m1 : Z) Hm :
+  0 <= e -> 0 <= k < Z.max 1 m1 * (Z.of_nat shift_count_fuel + 1) -> e + k <= shiftl_alloc_limit ->
+  BestAbstraction (A:=WithBottom.ad cong) (shiftr_nonneg_class c2 c0 (e, k) m1 Hm)
+    (count_set Z.shiftr c2 c0 e m1 k).
+Proof.
+  move=> He Hk Hc. rewrite /shiftr_nonneg_class.
+  case: (Sumbool.sumbool_of_bool _) => He'; last by move: He' => /andP []; split; apply/Z.leb_le; lia.
+  have -> : scan_fits e k (Z.max 1 m1) by apply/andP; split; [apply/Z.leb_le | apply/Z.ltb_lt]; lia.
+  apply: (best_abstraction_equiv _ (div_progression c2 c0 _ _ k (Z.max 1 m1))).
+  { apply: cong_div_progression_preimage_best; lia. }
+  have E x t : 0 <= t -> x / (shiftl_positive_or_zero 1 e (count_in_range e He')
+                              * shiftl_positive_or_zero 1 m1 Hm ^ t) = Z.shiftr x (e + m1 * t).
+  { move=> Ht. rewrite pow2_progression // Z.shiftr_div_pow2 //. move: Hm => [? _]; nia. }
+  apply/propset_equiv_iff => x.
+  split=> -[Hx [t [Ht [Htk H]]]]; split=> //; exists t; do 2 (split=> //); by rewrite ?E // -?E.
+Qed.
 
 Lemma shiftl_class_sound (c2 c0 : zcongruence) (l1 h1 m1 : Z) Hm :
   count_set Z.shiftl c2 c0 l1 m1 (h1 - l1) ⊆ γ[WithBottom.ad cong] (shiftl_class c2 c0 l1 h1 m1 Hm).
@@ -268,6 +321,32 @@ Lemma shiftr_class_sound (c2 c0 : zcongruence) (l1 h1 m1 : Z) Hm :
 Proof.
   apply: (split_class_sound Z.shiftr Z.shiftl (fun x n => esym (Z.shiftl_opp_r x n)))
     => e k; [exact: shiftr_nonneg_class_sound | exact: shiftl_nonneg_class_sound].
+Qed.
+
+(** Best in congruence over counts of either sign, when the exponents stay
+    under the allocation cap and each side fits the fuel. *)
+Theorem shiftl_class_best (c2 c0 : zcongruence) (l1 h1 m1 : Z) Hm :
+  l1 <= h1 -> - shiftl_alloc_limit <= l1 -> h1 <= shiftl_alloc_limit ->
+  h1 - l1 < Z.max 1 m1 * (Z.of_nat shift_count_fuel + 1) ->
+  BestAbstraction (A:=WithBottom.ad cong) (shiftl_class c2 c0 l1 h1 m1 Hm)
+    (count_set Z.shiftl c2 c0 l1 m1 (h1 - l1)).
+Proof.
+  move=> Hlh Hl Hh Hk.
+  apply: (split_class_best Z.shiftl Z.shiftr (fun x n => esym (Z.shiftr_opp_r x n))) => // e k He Hk' Hc.
+  - apply: shiftl_nonneg_class_best; lia.
+  - apply: shiftr_nonneg_class_best; lia.
+Qed.
+
+Theorem shiftr_class_best (c2 c0 : zcongruence) (l1 h1 m1 : Z) Hm :
+  l1 <= h1 -> - shiftl_alloc_limit <= l1 -> h1 <= shiftl_alloc_limit ->
+  h1 - l1 < Z.max 1 m1 * (Z.of_nat shift_count_fuel + 1) ->
+  BestAbstraction (A:=WithBottom.ad cong) (shiftr_class c2 c0 l1 h1 m1 Hm)
+    (count_set Z.shiftr c2 c0 l1 m1 (h1 - l1)).
+Proof.
+  move=> Hlh Hl Hh Hk.
+  apply: (split_class_best Z.shiftr Z.shiftl (fun x n => esym (Z.shiftl_opp_r x n))) => // e k He Hk' Hc.
+  - apply: shiftr_nonneg_class_best; lia.
+  - apply: shiftl_nonneg_class_best; lia.
 Qed.
 
 (** The two class steps, from the count set's decomposition. *)
