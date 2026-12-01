@@ -18,4 +18,8 @@ module WithBottom :
   val join :
     ('a1 -> 'a1 -> 'a1) -> 'a1 with_bottom -> 'a1 with_bottom -> 'a1
     with_bottom
+
+  val meet :
+    ('a1 -> 'a1 -> 'a1 with_bottom) -> 'a1 with_bottom -> 'a1 with_bottom ->
+    'a1 with_bottom
  end

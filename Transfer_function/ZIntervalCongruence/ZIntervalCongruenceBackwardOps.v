@@ -245,7 +245,41 @@ Definition impl_backward_zic_lxor : non_empty -> non_empty -> non_empty -> zic_b
 
     Against a singleton count [n] in [[0, shiftl_alloc_limit]],
     [x << n = x · 2^n]: [times], exact, as [mul] against a singleton.
-    Otherwise the interval step. *)
+    Otherwise the interval step, then the class step over the counts
+    [l1 + m1·t <= h1]: [x << (l1 + m1·t) = x · 2^l1 · (2^m1)^t], so the class
+    is [cong_times_progression_preimage], best for up to
+    [shift_count_fuel + 1] counts; a singleton count ([m1 = 0]) is the one
+    piece, at step [1]. A count set below zero, unbounded, or with
+    [2^l1] or [2^m1] past the allocation cap keeps the interval step's
+    answer. *)
+Definition shift_count_fuel : nat := 64.
+
+Lemma pow2_count_pos (n : Z) (Hn : 0 <= n <= shiftl_alloc_limit) :
+  0 < shiftl_positive_or_zero 1 n Hn.
+Proof. unfold shiftl_positive_or_zero. rewrite Z.shiftl_1_l. apply Z.pow_pos_nonneg; lia. Qed.
+
+Definition shiftl_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
+  match fst (`a1) with
+  | (WithTop.NotTop l1, WithTop.NotTop h1) =>
+      let m1 := modulus (`a1) in
+      match Sumbool.sumbool_of_bool ((0 <=? l1) && (l1 <=? shiftl_alloc_limit)),
+            Sumbool.sumbool_of_bool ((0 <=? m1) && (m1 <=? shiftl_alloc_limit)) with
+      | left Hl, left Hm =>
+          left_class_answer a2
+            (cong_times_progression_preimage shift_count_fuel (snd (`a2)) (snd (`a0))
+               (shiftl_positive_or_zero 1 l1 (count_in_range l1 Hl))
+               (shiftl_positive_or_zero 1 m1 (count_in_range m1 Hm))
+               (strictly_positive_non_zero _ (pow2_count_pos l1 (count_in_range l1 Hl)))
+               (strictly_positive_non_zero _ (pow2_count_pos m1 (count_in_range m1 Hm)))
+               (h1 - l1) (Z.max 1 m1))
+      | _, _ => WithBottom.NotBot (None, None)
+      end
+  | _ => WithBottom.NotBot (None, None)
+  end.
+
+Definition shiftl_counts : non_empty -> non_empty -> non_empty -> zic_binary_result :=
+  Backward.seq (impl_backward_zic_of_itv impl_backward_interval_shiftl_capped) shiftl_class_step.
+
 Definition impl_backward_zic_shiftl (a2 a1 a0 : non_empty) : zic_binary_result :=
   match ZInterval.is_singleton (fst (`a1)) with
   | Some n =>
@@ -254,9 +288,9 @@ Definition impl_backward_zic_shiftl (a2 a1 a0 : non_empty) : zic_binary_result :
           Backward.pair
             (impl_backward_zic_times (shiftl_positive_or_zero 1 n (count_in_range n Hn)) a2 a0)
             (WithBottom.NotBot None)
-      | right _ => impl_backward_zic_of_itv impl_backward_interval_shiftl_capped a2 a1 a0
+      | right _ => shiftl_counts a2 a1 a0
       end
-  | None => impl_backward_zic_of_itv impl_backward_interval_shiftl_capped a2 a1 a0
+  | None => shiftl_counts a2 a1 a0
   end.
 
 (** * [Z.shiftr].
@@ -267,10 +301,6 @@ Definition impl_backward_zic_shiftl (a2 a1 a0 : non_empty) : zic_binary_result :
     left to learn but emptiness. The forward narrowing would add nothing:
     the interval step already reads every image, and the class step reads
     the operand's class itself. *)
-Lemma pow2_count_pos (n : Z) (Hn : 0 <= n <= shiftl_alloc_limit) :
-  0 < shiftl_positive_or_zero 1 n Hn.
-Proof. unfold shiftl_positive_or_zero. rewrite Z.shiftl_1_l. apply Z.pow_pos_nonneg; lia. Qed.
-
 Definition shiftr_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
   match ZInterval.is_singleton (fst (`a1)) with
   | Some n =>

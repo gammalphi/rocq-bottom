@@ -115,6 +115,28 @@ let cong_quot_preimage_nonpos c2 c0 k =
   | WithBottom.Bot -> WithBottom.Bot
   | WithBottom.NotBot c -> WithBottom.NotBot (cong_opp c)
 
+(** val cong_times_piece :
+    zcongruence -> zcongruence -> Z.t -> zcongruence WithBottom.with_bottom **)
+
+let cong_times_piece c2 c0 k =
+  WithBottom.meet cong_meet (WithBottom.NotBot c2) (cong_times_preimage c0 k)
+
+(** val cong_times_progression_preimage :
+    int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t ->
+    zcongruence WithBottom.with_bottom **)
+
+let rec cong_times_progression_preimage fuel c2 c0 p q k m =
+  let here = cong_times_piece c2 c0 p in
+  if Z.lt k m
+  then here
+  else ((fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
+          (fun _ -> WithBottom.NotBot c2)
+          (fun f ->
+          WithBottom.join cong_join here
+            (cong_times_progression_preimage f c2 c0 (Z.mul p q) q
+              (Z.sub k m) m))
+          fuel)
+
 (** val quot_gcd_progression : Z.t -> Z.t -> Z.t -> Z.t **)
 
 let quot_gcd_progression ar d step =

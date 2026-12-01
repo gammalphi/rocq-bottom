@@ -228,6 +228,47 @@ let impl_backward_zic_lxor =
     (product_round lxor_forward impl_backward_interval_ixor
       (kb_classes kb_backward_lxor_left))
 
+(** val shift_count_fuel : int **)
+
+let shift_count_fuel =
+  succ (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ
+    (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ
+    (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ
+    (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ
+    (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ (succ
+    (succ (succ (succ (succ
+    0)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+
+(** val shiftl_class_step :
+    non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+let shiftl_class_step a2 a1 a0 =
+  let (w, w0) = fst a1 in
+  (match w with
+   | WithTop.Top -> WithBottom.NotBot (None, None)
+   | WithTop.NotTop l1 ->
+     (match w0 with
+      | WithTop.Top -> WithBottom.NotBot (None, None)
+      | WithTop.NotTop h1 ->
+        let m1 = snd (snd a1) in
+        if (&&) (Z.leq Z.zero l1) (Z.leq l1 (Z.of_int 65536))
+        then if (&&) (Z.leq Z.zero m1) (Z.leq m1 (Z.of_int 65536))
+             then left_class_answer a2
+                    (cong_times_progression_preimage shift_count_fuel
+                      (snd a2) (snd a0)
+                      ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one l1)
+                      ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1)
+                      (Z.sub h1 l1) (Z.max Z.one m1))
+             else WithBottom.NotBot (None, None)
+        else WithBottom.NotBot (None, None)))
+
+(** val shiftl_counts :
+    non_empty -> non_empty -> non_empty -> zic_binary_result **)
+
+let shiftl_counts =
+  seq (impl_backward_zic_of_itv impl_backward_interval_shiftl_capped)
+    shiftl_class_step
+
 (** val impl_backward_zic_shiftl :
     non_empty -> non_empty -> non_empty -> zic_binary_result **)
 
@@ -239,10 +280,8 @@ let impl_backward_zic_shiftl a2 a1 a0 =
            (impl_backward_zic_times
              ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one n) a2 a0)
            (WithBottom.NotBot None)
-    else impl_backward_zic_of_itv impl_backward_interval_shiftl_capped a2 a1
-           a0
-  | None ->
-    impl_backward_zic_of_itv impl_backward_interval_shiftl_capped a2 a1 a0
+    else shiftl_counts a2 a1 a0
+  | None -> shiftl_counts a2 a1 a0
 
 (** val shiftr_class_step :
     non_empty -> non_empty -> non_empty -> zic_binary_result **)

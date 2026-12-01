@@ -82,6 +82,13 @@ val lxor_forward : non_empty -> non_empty -> t
 val impl_backward_zic_lxor :
   non_empty -> non_empty -> non_empty -> zic_binary_result
 
+val shift_count_fuel : int
+
+val shiftl_class_step :
+  non_empty -> non_empty -> non_empty -> zic_binary_result
+
+val shiftl_counts : non_empty -> non_empty -> non_empty -> zic_binary_result
+
 val impl_backward_zic_shiftl :
   non_empty -> non_empty -> non_empty -> zic_binary_result
 

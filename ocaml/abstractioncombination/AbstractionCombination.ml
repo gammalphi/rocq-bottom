@@ -32,4 +32,15 @@ module WithBottom =
     | NotBot a0 -> (match b with
                     | Bot -> a
                     | NotBot b0 -> NotBot (f a0 b0))
+
+  (** val meet :
+      ('a1 -> 'a1 -> 'a1 with_bottom) -> 'a1 with_bottom -> 'a1 with_bottom
+      -> 'a1 with_bottom **)
+
+  let meet f a b =
+    match a with
+    | Bot -> Bot
+    | NotBot a0 -> (match b with
+                    | Bot -> Bot
+                    | NotBot b0 -> f a0 b0)
  end

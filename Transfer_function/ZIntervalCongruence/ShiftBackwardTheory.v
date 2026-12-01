@@ -7,7 +7,9 @@
    - at least as precise as the interval step lifted
      ([impl_backward_zic_{shiftl,shiftr}_le_lift]);
    - [shiftl] exact against a singleton count in range
-     ([impl_backward_zic_shiftl_exact_at_count]). *)
+     ([impl_backward_zic_shiftl_exact_at_count]); against a count set, the
+     class best in congruence for up to [shift_count_fuel + 1] counts
+     ([cong_times_progression_preimage_best]). *)
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool ssrfun.
@@ -17,6 +19,7 @@ Require Import
   ZIntervalCongruence ZIntervalCongruenceTheory
   Transfer_function.ZCongruence.ZCongruenceOps
   Transfer_function.ZCongruence.DivTheory
+  Transfer_function.ZCongruence.TimesProgressionTheory
   Transfer_function.ZInterval.BackwardInterface
   Transfer_function.ZInterval.BackwardInterfaceTheory
   Transfer_function.ZInterval.BackwardShiftOps
@@ -25,12 +28,67 @@ Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardInterface
   Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory
   Transfer_function.ZIntervalCongruence.MulBackwardTheory
+  Transfer_function.ZIntervalCongruence.ShiftTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.
 Require BackwardTheory.
 
 Open Scope Z_scope.
 
 (** * [Z.shiftl]. *)
+
+Notation Ll := (collecting_binary_backward_left Z.shiftl).
+Notation Rl := (collecting_binary_backward_right Z.shiftl).
+
+(** The counts are [l1 + m1·t] with [0 <= t] and [m1·t <= h1 − l1]: [l1] is
+    a member, the reducedness spent ([count_min_witness_cong]). *)
+Lemma shiftl_class_step_overapproximation :
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) Ll Rl
+    shiftl_class_step.
+Proof.
+  move=> a2 a1 a0. rewrite /shiftl_class_step.
+  have Hsub2 := collecting_binary_backward_left_sub Z.shiftl (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
+  have Hsub1 := collecting_binary_backward_right_sub Z.shiftl (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0).
+  have Hw : forall l1, fst (fst (nb_car a1)) = WithTop.NotTop l1 -> count_min_witness (nb_car a1) = Some l1
+    by move=> l1; rewrite /count_min_witness => ->.
+  case Ei: (fst (nb_car a1)) => [[|l1] [|h1]] //.
+  case: (Sumbool.sumbool_of_bool _) => [Hl|//]; case: (Sumbool.sumbool_of_bool _) => [Hm|//].
+  apply: (left_class_answer_overapproximation (collecting_binary_backward_empty_iff Z.shiftl)
+            (collecting_binary_backward_left_sub Z.shiftl) (collecting_binary_backward_right_sub Z.shiftl)).
+  move=> x [n [y [Hx [Hn [Hy E]]]]].
+  have [Hl1 _] := count_in_range l1 Hl.
+  have Hdiv := count_min_witness_cong (nb_car a1) l1 n (nb_maximally_reduced a1)
+                 (Hw l1 ltac:(by rewrite Ei)) ltac:(by rewrite -nb_gamma_car).
+  move: Hx Hn Hy. rewrite !nb_gamma_car => /rawzic_gammaE [_ Hx] /rawzic_gammaE [Hi _] /rawzic_gammaE [_ Hy].
+  rewrite Ei in Hi. move: Hi => [Hlo Hhi].
+  have Hln : l1 <= n by exact: Hlo.
+  have Hnh : n <= h1 by exact: Hhi.
+  move: Hdiv => [t Et].
+  have [HM _] := count_in_range _ Hm.
+  set M := snd (` (snd (@proj1_sig ZIntervalCongruence.t _ a1))) in Hm HM *.
+  have Et' : n - l1 = t * M := Et.
+  apply: cong_times_progression_preimage_sound; first lia.
+  split=> //.
+  (* A singleton count set ([M = 0]) is [t = 0]. *)
+  have [t' [Ht' [Htk' En]]] : exists t', 0 <= t' /\ Z.max 1 M * t' <= h1 - l1 /\ n = l1 + M * t'.
+  { case: (Z.eq_dec M 0) => H0.
+    - exists 0. rewrite H0 in Et'. lia.
+    - exists t. have -> : Z.max 1 M = M by lia. nia. }
+  exists t'. split=> //. split=> //.
+  have Ep : shiftl_positive_or_zero 1 l1 (count_in_range l1 Hl)
+            * shiftl_positive_or_zero 1 M (count_in_range _ Hm) ^ t' = 2 ^ n.
+  { rewrite /shiftl_positive_or_zero !Z.shiftl_1_l -Z.pow_mul_r -?Z.pow_add_r; try nia.
+    by rewrite En. }
+  rewrite Ep -Z.shiftl_mul_pow2 ?E //. lia.
+Qed.
+
+Lemma shiftl_counts_overapproximation :
+  BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) Ll Rl shiftl_counts.
+Proof.
+  exact: (BackwardTheory.seq_overapproximation _ _ (collecting_binary_backward_shrink Z.shiftl)
+            _ _ (impl_backward_zic_of_itv_total_overapproximation Z.shiftl _
+                   impl_backward_interval_shiftl_capped_over)
+            shiftl_class_step_overapproximation).
+Qed.
 
 Section Shiftl.
   Variables (a2 a1 a0 : nbzic).
@@ -65,8 +123,7 @@ Section Shiftl.
     BackwardTheory.binary_spec_at (Overapproximates (A:=nbzic)) (Overapproximates (A:=nbzic))
       (impl_backward_zic_shiftl a2 a1 a0) a2 a1 S2 S1.
   Proof using.
-    have Hl := impl_backward_zic_of_itv_total_overapproximation Z.shiftl _
-                 impl_backward_interval_shiftl_capped_over a2 a1 a0.
+    have Hl := shiftl_counts_overapproximation a2 a1 a0.
     rewrite /impl_backward_zic_shiftl.
     case E1: (ZInterval.is_singleton _) => [n|//].
     case: (Sumbool.sumbool_of_bool _) => [Hn|//].
@@ -80,9 +137,12 @@ Section Shiftl.
   Proof using.
     have Hl := impl_backward_zic_of_itv_total_overapproximation Z.shiftl _
                  impl_backward_interval_shiftl_capped_over a2 a1 a0.
+    have Hc := BackwardTheory.seq_le (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) Ll Rl
+                 (impl_backward_zic_of_itv impl_backward_interval_shiftl_capped) _ a2 a1 a0
+                 shiftl_class_step_overapproximation.
     rewrite /impl_backward_zic_shiftl.
-    case E1: (ZInterval.is_singleton _) => [n|]; last exact: BackwardTheory.binary_result_le_refl.
-    case: (Sumbool.sumbool_of_bool _) => [Hn|_]; last exact: BackwardTheory.binary_result_le_refl.
+    case E1: (ZInterval.is_singleton _) => [n|]; last exact: Hc.
+    case: (Sumbool.sumbool_of_bool _) => [Hn|_]; last exact: Hc.
     exact: exact_le_overapproximation
              (impl_backward_zic_shiftl_exact_at_count _ (count_in_range n Hn) E1) Hl.
   Qed.

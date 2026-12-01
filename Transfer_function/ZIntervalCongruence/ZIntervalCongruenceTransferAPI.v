@@ -387,8 +387,10 @@ Module Backward.
 
   (** Against a singleton count [n ∈ [0, shiftl_alloc_limit]], [times 2^n],
       O(1) and exact ([backward_shiftl_exact_at_count]); otherwise the
-      interval step, whose cost is [ZIntervalTransferAPI.Backward.shiftl]'s.
-      Sound ([backward_shiftl_overapproximation]). *)
+      interval step (cost [ZIntervalTransferAPI.Backward.shiftl]'s), then the
+      operand's class joined over the counts, best in congruence for up to
+      [shift_count_fuel + 1] counts ([cong_times_progression_preimage_best]),
+      two meets and a join per count. Sound ([backward_shiftl_overapproximation]). *)
   Definition shiftl : non_empty -> non_empty -> non_empty -> zic_binary_result :=
     impl_backward_zic_shiftl.
 
