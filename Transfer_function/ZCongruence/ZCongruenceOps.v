@@ -296,6 +296,20 @@ Definition cong_div_preimage_in (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k)
       else WithBottom.Bot
   end.
 
+(** * Backward [Z.quot] by a positive constant, on a dividend [≤ 0]. See
+    [DivTheory.v].
+
+    A class of [{ x ∈ γ c2 | x <= 0, x ÷ k ∈ γ c0 }]: there
+    [x ÷ k = −((−x) / k)], so [cong_div_preimage_in] conjugated by
+    [cong_opp]. On [x >= 0] truncation is floor and [cong_div_preimage_in]
+    itself serves; a negative divisor is [x ÷ k = −(x ÷ (−k))]. *)
+Definition cong_quot_preimage_nonpos (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k)
+  : WithBottom.with_bottom zcongruence :=
+  match cong_div_preimage_in (cong_opp c2) (cong_opp c0) k Hk with
+  | WithBottom.Bot => WithBottom.Bot
+  | WithBottom.NotBot c => WithBottom.NotBot (cong_opp c)
+  end.
+
 (** * Z.quot (truncating division). See [QuotTheory.v]. *)
 
 (** Contribution of a single arithmetic progression [d, d+step, d+2*step, ...]

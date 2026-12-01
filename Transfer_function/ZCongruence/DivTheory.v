@@ -723,11 +723,11 @@ Proof.
   apply: Z.divide_add_r => //. apply: Z.divide_mul_r. exact: Z.divide_sub_r.
 Qed.
 
-#[local] Lemma cong_join_sub_l (p1 p2 : zcongruence) (x : Z) :
+Lemma cong_join_sub_l (p1 p2 : zcongruence) (x : Z) :
   x ∈ γ[cong] p1 -> x ∈ γ[cong] (cong_join p1 p2).
 Proof. exact: (sound_order (A:=cong) _ _ (cong_join_compat_l p1 p2) x). Qed.
 
-#[local] Lemma cong_join_sub_r (p1 p2 : zcongruence) (x : Z) :
+Lemma cong_join_sub_r (p1 p2 : zcongruence) (x : Z) :
   x ∈ γ[cong] p2 -> x ∈ γ[cong] (cong_join p1 p2).
 Proof. exact: (sound_order (A:=cong) _ _ (cong_join_compat_r p1 p2) x). Qed.
 
@@ -860,4 +860,37 @@ Proof.
       * move=> Hs. exact: (best_of_pieces _ _ p1 p1 P1 P1 (or_introl erefl) Hs).
       * move=> Hs. exact: (best_of_pieces _ _ p1 p2 P1 (Hpiece (rho1 + g) p2 ltac:(lia) E2) (or_intror erefl) Hs).
     + move=> Hs. exact: (best_of_pieces _ _ p1 p1 P1 P1 (or_introl erefl) Hs).
+Qed.
+
+(** * Backward [Z.quot] by a positive constant, by the dividend's sign. *)
+
+Lemma cong_opp_gammaE (c : zcongruence) (x : Z) :
+  x ∈ γ[cong] (cong_opp c) <-> - x ∈ γ[cong] c.
+Proof.
+  case: c => [[r m] Hm]. rewrite /cong_opp !cong_gammaE.
+  have -> : - x - r = - (x - - r) by lia.
+  by rewrite Z.divide_opp_r.
+Qed.
+
+Lemma cong_quot_preimage_nonneg_sound (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k) :
+  {[ x | x ∈ γ[cong] c2 /\ 0 <= x /\ Z.quot x k ∈ γ[cong] c0 ]}
+    ⊆ γ[WithBottom.ad cong] (cong_div_preimage_in c2 c0 k Hk).
+Proof.
+  move=> x [Hx [H0 Hq]]. apply: cong_div_preimage_in_sound.
+  have E : x / k = Z.quot x k by rewrite Z.quot_div_nonneg //; lia.
+  by split; [|rewrite E].
+Qed.
+
+Lemma cong_quot_preimage_nonpos_sound (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k) :
+  {[ x | x ∈ γ[cong] c2 /\ x <= 0 /\ Z.quot x k ∈ γ[cong] c0 ]}
+    ⊆ γ[WithBottom.ad cong] (cong_quot_preimage_nonpos c2 c0 k Hk).
+Proof.
+  move=> x [Hx [H0 Hq]].
+  have H : - x ∈ γ[WithBottom.ad cong] (cong_div_preimage_in (cong_opp c2) (cong_opp c0) k Hk).
+  { apply: cong_quot_preimage_nonneg_sound. split; first by rewrite cong_opp_gammaE Z.opp_involutive.
+    split; first lia. have E : Z.quot (- x) k = - Z.quot x k by apply: Z.quot_opp_l; lia.
+    by rewrite cong_opp_gammaE E Z.opp_involutive. }
+  rewrite /cong_quot_preimage_nonpos. move: H.
+  case: (cong_div_preimage_in _ _ _ _) => [//|c] H.
+  by rewrite /= cong_opp_gammaE.
 Qed.
