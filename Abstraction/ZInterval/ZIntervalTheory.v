@@ -963,6 +963,16 @@ Proof.
     congr pair; try congr WithTop.NotTop; lia.
 Qed.
 
+(** Joins regroup freely: the bounds are a [min] and a [max]. *)
+Lemma itv_join_interchange (a b c d : interval) :
+  ZInterval.join (ZInterval.join a b) (ZInterval.join c d)
+  = ZInterval.join (ZInterval.join a c) (ZInterval.join b d).
+Proof.
+  move: a b c d => [la ha] [lb hb] [lc hc] [ld hd] /=. congr pair.
+  - case: la lb lc ld => [|?] [|?] [|?] [|?] //=; congr WithTop.NotTop; lia.
+  - case: ha hb hc hd => [|?] [|?] [|?] [|?] //=; congr WithTop.NotTop; lia.
+Qed.
+
 Lemma join_possibly_bottom_sound_l (a b : interval) (c : Z) :
   c ∈ γ[itv] a -> c ∈ γ[itv] (join_possibly_bottom a b).
 

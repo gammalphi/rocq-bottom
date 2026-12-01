@@ -912,18 +912,13 @@ Lemma interval_quot_across_across_opt_eq
   interval_quot_across_across_opt (l2, h2) i1
   = interval_quot_across_across (l2, h2) (across_neg_itv i1) (across_pos_itv i1).
 Proof.
-  move: i1 => [[l1 h1] [Hl1 Hh1]]; simpl in Hl1, Hh1.
-  move: Hl1 Hh1; case: l1 => [|l1]; case: h1 => [|h1];
-    case: l2 => [|l2]; case: h2 => [|h2] Hl1 Hh1 Hl2 Hh2;
-    rewrite /interval_quot_across_across_opt /interval_quot_across_across
-            /interval_quot_neg_across_opt /interval_quot_pos_across_opt
-            /interval_quot_across_neg /interval_quot_across_pos
-            /across_neg_itv /across_pos_itv /neg_itv /pos_itv
-            /interval_quot_neg_neg /interval_quot_pos_neg
-            /interval_quot_neg_pos /interval_quot_pos /=;
-    quot_join_compute.
-  all: unfold_set in *; simpl in *;
-       by repeat (f_equal; try (quot_signs; lia)).
+  move=> Hl2 Hh2.
+  have Hn : non_bottom (l2, WithTop.NotTop 0) by move: Hl2; case: l2 => [|l2] //=; unfold_set.
+  have Hp : non_bottom (WithTop.NotTop 0, h2) by move: Hh2; case: h2 => [|h2] //=; unfold_set.
+  rewrite /interval_quot_across_across_opt (interval_quot_neg_across_opt_eq l2 0 i1 ltac:(lia) Hn)
+    (interval_quot_pos_across_opt_eq 0 h2 i1 ltac:(lia) Hp).
+  by rewrite /interval_quot_across_across /interval_quot_across_neg /interval_quot_across_pos
+    itv_join_interchange.
 Qed.
 
 
