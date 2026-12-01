@@ -3404,7 +3404,7 @@ Local Definition mul_nbf_i0 : nb_interval :=
 Local Fact mul_nbf_budgeted :
   backward_interval_mul_right mul_nbf_i2 mul_nbf_i1 mul_nbf_i0
   = (WithTop.NotTop 1, WithTop.NotTop 3259).
-Proof. vm_compute. reflexivity. Qed.
+Proof. vm_cast_no_check (erefl (WithTop.NotTop 1, WithTop.NotTop 3259) : _ = _). Qed.
 
 (** ** Why the exhaustive value is not computed here.
 
