@@ -804,7 +804,7 @@ Proof.
     by have -> : x - t * d + t * (x - (t - 1) * d - (x - t * d)) = x by nia.
 Qed.
 
-#[local] Lemma cong_rep_mem (p : zcongruence) : fst (`p) ∈ γ[cong] p.
+Lemma cong_rep_mem (p : zcongruence) : fst (`p) ∈ γ[cong] p.
 Proof. move: p => [[r m] Hm]. rewrite cong_gammaE Z.sub_diag. exact: Z.divide_0_r. Qed.
 
 (** A class built from pieces of [S] and holding [S] is best. *)

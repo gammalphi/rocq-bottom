@@ -310,6 +310,37 @@ Definition cong_quot_preimage_nonpos (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k)
   | WithBottom.NotBot c => WithBottom.NotBot (cong_opp c)
   end.
 
+(** * Backward multiplication by a geometric progression. See
+    [TimesProgressionTheory.v].
+
+    The pieces are visited one [t] at a time; no closed form replaces the
+    scan. For [q] a unit modulo [m0], piece [t] is non-empty iff
+    [r2·p·q^t ≡ r0] modulo [gcd(m2, m0)]: which [t]s contribute is a
+    discrete logarithm.
+
+    [cong_times_piece c2 c0 k] is
+    [{ x ∈ γ c2 | x·k ∈ γ c0 }], exactly. *)
+Definition cong_times_piece (c2 c0 : zcongruence) (k : Z) (Hk : k <> 0)
+  : WithBottom.with_bottom zcongruence :=
+  WithBottom.meet cong_meet (WithBottom.NotBot c2) (cong_times_preimage c0 k Hk).
+
+Lemma mul_non_zero (p q : Z) : p <> 0 -> q <> 0 -> p * q <> 0.
+Proof. intros; apply Z.neq_mul_0; auto. Qed.
+
+(** The best class of [{ x ∈ γ c2 | x·p·q^t ∈ γ c0 }] over the [t >= 0]
+    with [m·t <= k] ([m > 0]): the join of the pieces. Sound at any fuel —
+    out of it, [γ c2] — and best when [fuel] covers the [t]s. *)
+Fixpoint cong_times_progression_preimage (fuel : nat) (c2 c0 : zcongruence)
+    (p q : Z) (Hp : p <> 0) (Hq : q <> 0) (k m : Z) : WithBottom.with_bottom zcongruence :=
+  let here := cong_times_piece c2 c0 p Hp in
+  if k <? m then here
+  else match fuel with
+       | O => WithBottom.NotBot c2
+       | S f => WithBottom.join cong_join here
+                  (cong_times_progression_preimage f c2 c0 (p * q) q (mul_non_zero p q Hp Hq) Hq
+                     (k - m) m)
+       end.
+
 (** * Z.quot (truncating division). See [QuotTheory.v]. *)
 
 (** Contribution of a single arithmetic progression [d, d+step, d+2*step, ...]
