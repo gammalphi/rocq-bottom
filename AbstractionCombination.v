@@ -216,6 +216,14 @@ Module WithBottom.
     | NotBot a, NotBot b => NotBot (f a b)
     end.
 
+  (** [Bot] as the unit of [f] (like union with the empty set). On a plain
+      function, so that extracted code calls it on the carrier. *)
+  Definition join {A} (f : A -> A -> A) (a b : with_bottom A) :=
+    match a, b with
+    | Bot, r | r, Bot => r
+    | NotBot a, NotBot b => NotBot (f a b)
+    end.
+
   (** *** Abstraction. *)
   Section Abs.
     Context {C : Type} (A : abstraction C).
@@ -290,6 +298,54 @@ Module WithBottom.
       - by move=> [|a'].
     Qed.
   End AD.
+
+  (** *** Abstract join semilattice. *)
+  Section AJSL.
+    Context {C : Type} (AJSL : abstract_join_semilattice C).
+
+    Let inner_ad : abstract_domain C := abstract_join_semilattice_to_abstract_domain AJSL.
+
+    Definition equiv (a b : with_bottom AJSL) : Prop :=
+      match a, b with
+      | Bot, Bot => True
+      | NotBot a, NotBot b => ajsl_equiv AJSL a b
+      | _, _ => False
+      end.
+
+    Instance ajsl_laws :
+      @abstract_join_semilattice_laws C (ad inner_ad) (join (ajsl_join AJSL)) equiv.
+    Proof.
+      refine {| ajsl_ad_laws := _ |}.
+      - move=> [|a1] [|a2] //= H. exact (ajsl_equiv_compat _ _ H).
+      - move=> [|a1] [|a2] //=; [reflexivity | exact (ajsl_join_compat_l a1 a2)].
+      - move=> [|a1] [|a2] //=; [reflexivity | exact (ajsl_join_compat_r a1 a2)].
+    Qed.
+
+    Definition ajsl : abstract_join_semilattice C :=
+      BuildAbstractJoinSemilattice (ad inner_ad) (join (ajsl_join AJSL)) equiv ajsl_laws.
+
+    Instance WithBottom_JoinIsLUB `{HLUB : !JoinIsLUB AJSL} : JoinIsLUB ajsl.
+    Proof.
+      move=> [|a1] [|a2] [|c] //= H1 H2. exact (join_lub a1 a2 c H1 H2).
+    Qed.
+
+    Lemma join_sub_l (a b : with_bottom AJSL) :
+      γ[ad inner_ad] a ⊆ γ[ad inner_ad] (join (ajsl_join AJSL) a b).
+    Proof. exact: (sound_order (A:=ajsl) _ _ (ajsl_join_compat_l (A:=ajsl) a b)). Qed.
+
+    Lemma join_sub_r (a b : with_bottom AJSL) :
+      γ[ad inner_ad] b ⊆ γ[ad inner_ad] (join (ajsl_join AJSL) a b).
+    Proof. exact: (sound_order (A:=ajsl) _ _ (ajsl_join_compat_r (A:=ajsl) a b)). Qed.
+
+    (** The join of the best abstractions of two sets is the best of their
+        union. *)
+    Lemma join_best `{!JoinIsLUB AJSL} (a b : with_bottom AJSL) (Sa Sb : propset C) :
+      BestAbstraction (A:=ad inner_ad) a Sa -> BestAbstraction (A:=ad inner_ad) b Sb ->
+      BestAbstraction (A:=ad inner_ad) (join (ajsl_join AJSL) a b) (Sa ∪ Sb).
+    Proof.
+      rewrite -!is_alpha_iff_best_abstraction. exact: (is_alpha_join ajsl).
+    Qed.
+  End AJSL.
 
 End WithBottom.
 Global Hint Unfold WithBottom.gamma : unfold_gamma.
