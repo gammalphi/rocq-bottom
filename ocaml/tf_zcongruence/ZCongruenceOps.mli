@@ -33,6 +33,13 @@ val cong_quot_preimage_nonpos :
 val cong_times_piece :
   zcongruence -> zcongruence -> Z.t -> zcongruence WithBottom.with_bottom
 
+val notbotb : 'a1 WithBottom.with_bottom -> bool
+
+val cong_times_progression_scan :
+  int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t ->
+  bool -> zcongruence WithBottom.with_bottom -> zcongruence
+  WithBottom.with_bottom
+
 val cong_times_progression_preimage :
   int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t ->
   zcongruence WithBottom.with_bottom

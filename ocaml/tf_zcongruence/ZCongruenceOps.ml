@@ -121,21 +121,40 @@ let cong_quot_preimage_nonpos c2 c0 k =
 let cong_times_piece c2 c0 k =
   WithBottom.meet cong_meet (WithBottom.NotBot c2) (cong_times_preimage c0 k)
 
+(** val notbotb : 'a1 WithBottom.with_bottom -> bool **)
+
+let notbotb = function
+| WithBottom.Bot -> false
+| WithBottom.NotBot _ -> true
+
+(** val cong_times_progression_scan :
+    int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t ->
+    bool -> zcongruence WithBottom.with_bottom -> zcongruence
+    WithBottom.with_bottom **)
+
+let rec cong_times_progression_scan fuel c2 c0 p q k m g found acc =
+  let here = cong_times_piece c2 c0 p in
+  let acc' = WithBottom.join cong_join acc here in
+  if Z.lt k m
+  then acc'
+  else let g' = Z.gcd (Z.mul p q) (snd c0) in
+       let hit = (&&) (Z.equal g' g) (notbotb here) in
+       if (&&) found hit
+       then acc'
+       else ((fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
+               (fun _ -> WithBottom.NotBot c2)
+               (fun f ->
+               cong_times_progression_scan f c2 c0 (Z.mul p q) q (Z.sub k m)
+                 m g' ((||) found hit) acc')
+               fuel)
+
 (** val cong_times_progression_preimage :
     int -> zcongruence -> zcongruence -> Z.t -> Z.t -> Z.t -> Z.t ->
     zcongruence WithBottom.with_bottom **)
 
-let rec cong_times_progression_preimage fuel c2 c0 p q k m =
-  let here = cong_times_piece c2 c0 p in
-  if Z.lt k m
-  then here
-  else ((fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
-          (fun _ -> WithBottom.NotBot c2)
-          (fun f ->
-          WithBottom.join cong_join here
-            (cong_times_progression_preimage f c2 c0 (Z.mul p q) q
-              (Z.sub k m) m))
-          fuel)
+let cong_times_progression_preimage fuel c2 c0 p q k m =
+  cong_times_progression_scan fuel c2 c0 p q k m (Z.gcd p (snd c0)) false
+    WithBottom.Bot
 
 (** val quot_gcd_progression : Z.t -> Z.t -> Z.t -> Z.t **)
 
