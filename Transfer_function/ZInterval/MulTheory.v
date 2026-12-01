@@ -338,7 +338,6 @@ Section Interval_mul.
       exists b, a; repeat split; try assumption; lia.
   Qed.
 
-
   (** * α-completeness, abstract operands: positive (left) × across (right).
 
       With both operand sets abstract, split the across (right) operand's
@@ -385,22 +384,6 @@ Section Interval_mul.
               Ha1).
   Qed.
 
-  (** Reduction of the bound joins to [Z.min] / [Z.max]. *)
-  Lemma join_lb_NotTop (c y : Z) :
-    ZInterval.join_lb (WithTop.NotTop c) (WithTop.NotTop y) = WithTop.NotTop (Z.min c y).
-  Proof. reflexivity. Qed.
-  Lemma join_ub_NotTop (c y : Z) :
-    ZInterval.join_ub (WithTop.NotTop c) (WithTop.NotTop y) = WithTop.NotTop (Z.max c y).
-  Proof. reflexivity. Qed.
-  Lemma join_lb_TopL (y : WithTop.with_top Z) : ZInterval.join_lb WithTop.Top y = WithTop.Top.
-  Proof. reflexivity. Qed.
-  Lemma join_lb_TopR (x : WithTop.with_top Z) : ZInterval.join_lb x WithTop.Top = WithTop.Top.
-  Proof. by case: x. Qed.
-  Lemma join_ub_TopL (y : WithTop.with_top Z) : ZInterval.join_ub WithTop.Top y = WithTop.Top.
-  Proof. reflexivity. Qed.
-  Lemma join_ub_TopR (x : WithTop.with_top Z) : ZInterval.join_ub x WithTop.Top = WithTop.Top.
-  Proof. by case: x. Qed.
-
   (** [to_high ∘ mul_inf ∘ high_inf = bound_mul] on non-negative arguments
       (where no [NInf] dummy arises). *)
   Lemma to_high_mul_inf_nonneg (a b : WithTop.with_top Z) :
@@ -411,11 +394,6 @@ Section Interval_mul.
     case: a => [|[|a|a]]; case: b => [|[|b|b]]; unfold_set => /=;
       first [ done | move=> *; exfalso; lia ].
   Qed.
-
-  (** [ZInterval.join] is componentwise [ZInterval.join_lb] / [ZInterval.join_ub]. *)
-  Lemma itv_join_pair (a b c d : WithTop.with_top Z) :
-    ZInterval.join (a, b) (c, d) = (ZInterval.join_lb a c, ZInterval.join_ub b d).
-  Proof. reflexivity. Qed.
 
   (** Sign facts and negation identities for [bound_mul] / [bound_opp]. *)
   Lemma bound_mul_neg_l (a b : WithTop.with_top Z) :
@@ -440,20 +418,59 @@ Section Interval_mul.
       first [ done | move=> *; nia ].
   Qed.
 
-  (** Absorption: a non-positive lower candidate is dominated by a
-      non-negative bound in the [ZInterval.join_lb]; dually for [ZInterval.join_ub]. *)
-  Lemma join_lb_absorb_r (X : WithTop.with_top Z) (c : Z) :
-    0 <= c -> 0 ∈ γ[glbtop] X -> ZInterval.join_lb X (WithTop.NotTop c) = X.
+  (** [bound_mul] is commutative. *)
+  Lemma bound_mul_comm a b : bound_mul a b = bound_mul b a.
+  Proof. by case: a => [|[|a|a]]; case: b => [|[|b|b]] //=; congr WithTop.NotTop; lia. Qed.
+
+  (** Negating both operands of [bound_mul] cancels. *)
+  Lemma bound_mul_neg_neg a b :
+    bound_mul (bound_opp a) (bound_opp b) = bound_mul a b.
+  Proof. by case: a => [|[|a|a]]; case: b => [|[|b|b]] //=; congr WithTop.NotTop; lia. Qed.
+
+  Lemma bound_mul_fin (x y : Z) :
+    bound_mul (WithTop.NotTop x) (WithTop.NotTop y) = WithTop.NotTop (x * y).
+  Proof. rewrite /bound_mul. by case: (Z.eqb_spec x 0) => [->|_]; case: (Z.eqb_spec y 0) => [->|_]; rewrite ?Z.mul_0_r. Qed.
+
+  Lemma bound_mul_0_r (a : WithTop.with_top Z) : bound_mul a (WithTop.NotTop 0) = WithTop.NotTop 0.
+  Proof. by case: a => [|[|a|a]]. Qed.
+
+  (** The high bound of a non-negative interval, and the negated low bound of
+      a non-positive one, are non-negative. *)
+  Lemma nb_pos_high (l : Z) (h : WithTop.with_top Z) :
+    0 <= l -> non_bottom (WithTop.NotTop l, h) -> 0 ∈ γ[lubtop] h.
+  Proof. move=> Hl; case: h => [|x] //=; unfold_set => /=; lia. Qed.
+
+  Lemma nb_neg_low (l : WithTop.with_top Z) (h : Z) :
+    h <= 0 -> non_bottom (l, WithTop.NotTop h) -> 0 ∈ γ[lubtop] (bound_opp l).
+  Proof. move=> Hh; case: l => [|x] //=; unfold_set => /=; lia. Qed.
+
+  (** The quadrant transfers, in [bound_mul] vocabulary. *)
+  Lemma interval_mul_pos_E (l2 l1 : Z) (h2 h1 : WithTop.with_top Z) :
+    0 ∈ γ[lubtop] h1 -> 0 ∈ γ[lubtop] h2 ->
+    interval_mul_pos (WithTop.NotTop l2, h2) (WithTop.NotTop l1, h1)
+    = (bound_mul (WithTop.NotTop l1) (WithTop.NotTop l2), bound_mul h1 h2).
+  Proof. move=> H1 H2. by rewrite /interval_mul_pos to_high_mul_inf_nonneg // bound_mul_fin. Qed.
+
+  Lemma interval_mul_neg_pos_E (l2 h1 : Z) (h2 l1 : WithTop.with_top Z) :
+    0 ∈ γ[lubtop] h2 -> 0 ∈ γ[lubtop] (bound_opp l1) ->
+    interval_opp (interval_mul_pos (WithTop.NotTop l2, h2) (interval_opp (l1, WithTop.NotTop h1)))
+    = (bound_mul l1 h2, bound_mul (WithTop.NotTop h1) (WithTop.NotTop l2)).
   Proof.
-    move=> Hc; case: X => [|x]; first by rewrite join_lb_TopL.
-    unfold_set => /= Hx; rewrite ?join_lb_NotTop; f_equal; lia.
+    move=> H2 H1.
+    change (interval_opp (l1, WithTop.NotTop h1)) with (WithTop.NotTop (- h1), bound_opp l1).
+    rewrite interval_mul_pos_E // /interval_opp bound_mul_neg_l bound_opp_involutive !bound_mul_fin /=.
+    by rewrite Z.mul_opp_l Z.opp_involutive.
   Qed.
 
-  Lemma join_ub_absorb_l (c : Z) (Y : WithTop.with_top Z) :
-    c <= 0 -> 0 ∈ γ[lubtop] Y -> ZInterval.join_ub (WithTop.NotTop c) Y = Y.
+  Lemma interval_mul_neg_neg_E (h2 h1 : Z) (l2 l1 : WithTop.with_top Z) :
+    0 ∈ γ[lubtop] (bound_opp l1) -> 0 ∈ γ[lubtop] (bound_opp l2) ->
+    interval_mul_pos (interval_opp (l2, WithTop.NotTop h2)) (interval_opp (l1, WithTop.NotTop h1))
+    = (bound_mul (WithTop.NotTop h1) (WithTop.NotTop h2), bound_mul l1 l2).
   Proof.
-    move=> Hc; case: Y => [|y]; first by rewrite join_ub_TopR.
-    unfold_set => /= Hy; rewrite ?join_ub_NotTop; f_equal; lia.
+    move=> H1 H2.
+    change (interval_opp (l2, WithTop.NotTop h2)) with (WithTop.NotTop (- h2), bound_opp l2).
+    change (interval_opp (l1, WithTop.NotTop h1)) with (WithTop.NotTop (- h1), bound_opp l1).
+    by rewrite interval_mul_pos_E // bound_mul_neg_neg !bound_mul_fin Z.mul_opp_opp.
   Qed.
 
   (** Absorption equality: the join of the two quadrant transfers (with
@@ -473,14 +490,13 @@ Section Interval_mul.
     = (bound_mul l2 h1, bound_mul h2 h1).
   Proof.
     move=> Hl1 Hm Hp Hl2 Hh2 Hh1.
-    case: l2 Hl2 => [|[|l2|l2]] Hl2; case: h2 Hh2 => [|[|h2|h2]] Hh2;
-      case: h1 Hh1 => [|[|h1|h1]] Hh1;
-      rewrite /interval_mul_pos /interval_opp /bound_opp /bound_mul /high_inf
-              /to_high /mul_inf /ZInterval.join /Conjunction.join /ZInterval.join_lb /ZInterval.join_ub
-              /WithTop.lift2 /=;
-      move: Hl1 Hm Hp Hl2 Hh2 Hh1; unfold_set => /= *;
-      try (exfalso; lia); try done;
-      congr pair; try done; try (congr (WithTop.NotTop); nia).
+    rewrite (interval_mul_neg_pos_E l1 m h1 l2 Hh1 (bound_opp_glbtop_lubtop _ Hl2))
+      (interval_mul_pos_E l1 p h1 h2 Hh2 Hh1).
+    have Hlo := bound_mul_glbtop l2 h1 Hl2 Hh1.
+    have Hhi := bound_mul_lubtop h2 h1 Hh2 Hh1.
+    rewrite !bound_mul_fin itv_join_outer //=.
+    - move: Hlo; case: (bound_mul l2 h1) => [|x] //; unfold_set => /=; nia.
+    - move: Hhi; case: (bound_mul h2 h1) => [|x] //; unfold_set => /=; nia.
   Qed.
 
   (** Fully-abstract α-completeness, positive (left) × across (right):
@@ -526,11 +542,6 @@ Section Interval_mul.
       unfold_set; case: (Z.le_ge_cases c2 0) => Hsgn; [left|right]; split=> //.
   Qed.
 
-  (** A non-bottom positive-low interval has a non-negative high bound. *)
-  Lemma itv_gamma_lubtop_nonneg (l1 c : Z) (h1 : WithTop.with_top Z) :
-    0 <= l1 -> c ∈ γ[itv] (WithTop.NotTop l1, h1) -> 0 ∈ γ[lubtop] h1.
-  Proof. move=> Hl1; case: h1 => [|x]; unfold_set => /= *; lia. Qed.
-
   (** Closed-form α-completeness, positive (left) × across (right), both
       operand sets abstract: the best abstraction of [collecting Z.mul S1 S2]
       is exactly [(bound_mul l2 h1, bound_mul h2 h1)] — the bound-only
@@ -548,9 +559,7 @@ Section Interval_mul.
       (collecting_binary_forward Z.mul S1 S2).
   Proof.
     move=> Hl1 Hnb1 Hl2 Hh2 Hex1 Hex2 Ha1 Ha2.
-    have Hh1 : 0 ∈ γ[lubtop] h1.
-    { have [c Hc] := proj1 (non_bottom_non_empty _) Hnb1.
-      exact: (itv_gamma_lubtop_nonneg l1 c h1 Hl1 Hc). }
+    have Hh1 := nb_pos_high l1 h1 Hl1 Hnb1.
     apply: (interval_mul_pos_across_abstract l1 h1 l2 h2 S1 S2
               Hl1 Hnb1 Hl2 Hh2 Hex1 Hex2 Ha1 Ha2) => m p Hm Hp Hjoin.
     rewrite -(interval_mul_pos_across_join_eq l1 m p h1 l2 h2
@@ -624,128 +633,12 @@ Section Interval_mul.
     exact: (is_alpha_join_split _ _ _ _ _ _ (symmetry HEQ) Hn Hpr).
   Qed.
 
-  (** * Corrected interval multiplication with best abstraction.
+  (** * [interval_mul], α-complete.
 
-      [interval_mul] is the *extracted closed form*: a direct
-      case split on the sign classification of both operands. Its
-      best-abstraction proof is obtained via [interval_mul_math] below
-      — a *proof-only* mirror whose branches are written in the same
-      vocabulary as the per-quadrant [_best] lemmas — bridged by
-      [interval_mul_math_eq]. Only [interval_mul] is meant to be run
-      / extracted; [interval_mul_math] never leaves the proofs. *)
-
-  (** Extract Z value from a with_top bound, defaulting to 0 for Top. *)
-  Definition extract_z (b : WithTop.with_top Z) : Z :=
-    match b with WithTop.NotTop z => z | WithTop.Top => 0 end.
-
-  (** Interval multiplication expressed in the "mathematical" vocabulary
-      (to_high, mul_inf, high_inf, bound_opp, interval_opp, ZInterval.join).
-      Each branch directly matches the corresponding _best lemma statement. *)
-  Definition interval_mul_math (i2 i1 : interval) : interval :=
-    let (l1,h1) := i1 in
-    let (l2,h2) := i2 in
-    match classify i1, classify i2 with
-    | Pos, Pos =>
-        (WithTop.NotTop (extract_z l1 * extract_z l2),
-         to_high (mul_inf (high_inf h1) (high_inf h2)))
-    | Neg, Neg =>
-        (WithTop.NotTop (extract_z h1 * extract_z h2),
-         to_high (mul_inf (high_inf (bound_opp l1)) (high_inf (bound_opp l2))))
-    | Neg, Pos =>
-        interval_opp
-          (WithTop.NotTop ((-extract_z h1) * extract_z l2),
-           to_high (mul_inf (high_inf (bound_opp l1)) (high_inf h2)))
-    | Pos, Neg =>
-        interval_opp
-          (WithTop.NotTop ((-extract_z h2) * extract_z l1),
-           to_high (mul_inf (high_inf (bound_opp l2)) (high_inf h1)))
-    | Pos, Across =>
-        let l := extract_z l1 in
-        ZInterval.join
-          (interval_opp
-             (WithTop.NotTop (0 * l),
-              to_high (mul_inf (high_inf (bound_opp l2)) (high_inf h1))))
-          (WithTop.NotTop (l * 0),
-           to_high (mul_inf (high_inf h1) (high_inf h2)))
-    | Neg, Across =>
-        let h := extract_z h1 in
-        ZInterval.join
-          (WithTop.NotTop (h * 0),
-           to_high (mul_inf (high_inf (bound_opp l1)) (high_inf (bound_opp l2))))
-          (interval_opp
-             (WithTop.NotTop ((-h) * 0),
-              to_high (mul_inf (high_inf (bound_opp l1)) (high_inf h2))))
-    | Across, Pos =>
-        let l := extract_z l2 in
-        ZInterval.join
-          (interval_opp
-             (WithTop.NotTop (0 * l),
-              to_high (mul_inf (high_inf (bound_opp l1)) (high_inf h2))))
-          (WithTop.NotTop (l * 0),
-           to_high (mul_inf (high_inf h2) (high_inf h1)))
-    | Across, Neg =>
-        let h := extract_z h2 in
-        ZInterval.join
-          (WithTop.NotTop (h * 0),
-           to_high (mul_inf (high_inf (bound_opp l2)) (high_inf (bound_opp l1))))
-          (interval_opp
-             (WithTop.NotTop ((-h) * 0),
-              to_high (mul_inf (high_inf (bound_opp l2)) (high_inf h1))))
-    | Across, Across =>
-        ZInterval.join
-          (ZInterval.join
-             (WithTop.NotTop 0,
-              to_high (mul_inf (high_inf (bound_opp l2)) (high_inf (bound_opp l1))))
-             (interval_opp
-                (WithTop.NotTop 0,
-                 to_high (mul_inf (high_inf (bound_opp l2)) (high_inf h1)))))
-          (ZInterval.join
-             (interval_opp
-                (WithTop.NotTop 0,
-                 to_high (mul_inf (high_inf (bound_opp l1)) (high_inf h2))))
-             (WithTop.NotTop 0,
-              to_high (mul_inf (high_inf h2) (high_inf h1))))
-    end.
-
-  (** * Equivalence between interval_mul_math and interval_mul. *)
-
-  Theorem interval_mul_math_eq : forall i2 i1,
-    non_bottom i1 -> non_bottom i2 ->
-    interval_mul_math i2 i1 = interval_mul i2 i1.
-  Proof.
-    move=> [l2 h2] [l1 h1].
-    case: l1 => [|[|l1|l1]]; case: h1 => [|[|h1|h1]];
-       case: l2 => [|[|l2|l2]]; case: h2 => [|[|h2|h2]];
-       rewrite /interval_mul_math /interval_mul /ZInterval.join
-              /Conjunction.join /ZInterval.join_lb /ZInterval.join_ub
-              /WithTop.lift2 /= => Hnb1 Hnb2 //;
-       congr pair; congr (WithTop.NotTop); nia.
-  Qed.
-
-  (** * α-completeness for the full interval multiplication.
-
-      Stronger than [interval_mul_*_best]: holds for arbitrary concrete
-      sets [S2], [S1] (with [IsAlpha]), not just for [S = γ] of an
-      interval. This is the form needed to compose multiplication with
-      other domains (e.g. the reduced product). Analog of
-      [interval_add_alpha_complete]; [interval_mul_alpha_complete]
-      follows as a corollary via [interval_mul_math_eq]. *)
-
-  (** [bound_mul] is commutative. *)
-  Lemma bound_mul_comm a b : bound_mul a b = bound_mul b a.
-  Proof. by case: a => [|[|a|a]]; case: b => [|[|b|b]] //=; congr WithTop.NotTop; lia. Qed.
-
-  (** Negating both operands of [bound_mul] cancels. *)
-  Lemma bound_mul_neg_neg a b :
-    bound_mul (bound_opp a) (bound_opp b) = bound_mul a b.
-  Proof. by case: a => [|[|a|a]]; case: b => [|[|b|b]] //=; congr WithTop.NotTop; lia. Qed.
-
-  Lemma bound_mul_fin (x y : Z) :
-    bound_mul (WithTop.NotTop x) (WithTop.NotTop y) = WithTop.NotTop (x * y).
-  Proof. rewrite /bound_mul. by case: (Z.eqb_spec x 0) => [->|_]; case: (Z.eqb_spec y 0) => [->|_]; rewrite ?Z.mul_0_r. Qed.
-
-  Lemma bound_mul_0_r (a : WithTop.with_top Z) : bound_mul a (WithTop.NotTop 0) = WithTop.NotTop 0.
-  Proof. by case: a => [|[|a|a]]. Qed.
+      [interval_mul] is the extracted closed form, a case split on the sign
+      classes of both operands. Each sign-definite branch is the matching
+      quadrant transfer in [bound_mul] vocabulary (the three [_E] lemmas
+      below); each branch crossing zero is a [_closed] form above. *)
 
   (** α-completeness commutes through the (commutative) concrete product. *)
   Lemma alpha_mul_comm (a : itv) (S2 S1 : propset Z) :
@@ -753,103 +646,9 @@ Section Interval_mul.
     IsAlpha (A:=itv) a (collecting_binary_forward Z.mul S2 S1).
   Proof. move=> H; apply: (IsAlpha_set_equiv _ _ _ _ H) => z; exact: collecting_mul_comm. Qed.
 
-  (** Dispatches on the 3×3 sign classification. Sign cases apply the
-      matching quadrant α-completeness directly (the [interval_mul_math] branch is the
-      lemma's native form); across cases bridge to [interval_mul]
-      via [interval_mul_math_eq] and apply the closed-form across
-      α-completeness, with [alpha_mul_comm] / [bound_mul] algebra fixing
-      operand order. *)
-  Lemma interval_mul_math_alpha_complete (i2 i1 : interval) (S2 S1 : propset Z) :
-    non_bottom i1 -> non_bottom i2 ->
-    (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
-    binary_alpha_complete itv itv itv interval_mul_math
-      (collecting_binary_forward Z.mul) i2 i1 S2 S1.
-  Proof.
-    move: i2 i1 => [l2 h2] [l1 h1] Hnb1 Hnb2 Hex2 Hex1.
-    rewrite /binary_alpha_complete => Ha2 Ha1.
-    case Hcl1: (classify (l1,h1)); case Hcl2: (classify (l2,h2)).
-    (* Pos,Pos *)
-    - move: (classify_Pos_inv _ _ Hcl1) => [l1' [Hl1e Hl1]].
-      move: (classify_Pos_inv _ _ Hcl2) => [l2' [Hl2e Hl2]].
-      subst l1 l2.
-      rewrite /interval_mul_math Hcl1 Hcl2.
-      apply: (interval_mul_pos_alpha_complete l1' l2' h1 h2 S2 S1); assumption.
-    (* Pos,Neg *)
-    - move: (classify_Pos_inv _ _ Hcl1) => [l1' [Hl1e Hl1]].
-      move: (classify_Neg_inv _ _ Hcl2) => [h2' [Hh2e Hh2]].
-      subst l1 h2.
-      rewrite /interval_mul_math Hcl1 Hcl2.
-      apply: alpha_mul_comm.
-      apply: (interval_mul_neg_pos_alpha_complete l1' h1 l2 h2' S1 S2); assumption.
-    (* Pos,Across *)
-    - move: (classify_Pos_inv _ _ Hcl1) => [l1' [Hl1e Hl1]].
-      subst l1.
-      have [Hl2z Hh2z] := classify_Across_inv _ _ Hnb2 Hcl2.
-      rewrite (interval_mul_math_eq (l2,h2) (WithTop.NotTop l1',h1) Hnb1 Hnb2)
-              /interval_mul Hcl1 Hcl2.
-      rewrite (bound_mul_comm h1 l2) (bound_mul_comm h1 h2).
-      apply: alpha_mul_comm.
-      apply: (interval_mul_pos_across_closed l1' h1 l2 h2 S1 S2); assumption.
-    (* Neg,Pos *)
-    - move: (classify_Neg_inv _ _ Hcl1) => [h1' [Hh1e Hh1]].
-      move: (classify_Pos_inv _ _ Hcl2) => [l2' [Hl2e Hl2]].
-      subst h1 l2.
-      rewrite /interval_mul_math Hcl1 Hcl2.
-      apply: (interval_mul_neg_pos_alpha_complete l2' h2 l1 h1' S2 S1); assumption.
-    (* Neg,Neg *)
-    - move: (classify_Neg_inv _ _ Hcl1) => [h1' [Hh1e Hh1]].
-      move: (classify_Neg_inv _ _ Hcl2) => [h2' [Hh2e Hh2]].
-      subst h1 h2.
-      rewrite /interval_mul_math Hcl1 Hcl2 /=.
-      replace (h1' * h2') with (- h1' * - h2') by ring.
-      apply: (interval_mul_neg_neg_alpha_complete l2 l1 h2' h1' S2 S1); assumption.
-    (* Neg,Across *)
-    - move: (classify_Neg_inv _ _ Hcl1) => [h1' [Hh1e Hh1]].
-      subst h1.
-      have [Hl2z Hh2z] := classify_Across_inv _ _ Hnb2 Hcl2.
-      rewrite (interval_mul_math_eq (l2,h2) (l1,WithTop.NotTop h1') Hnb1 Hnb2)
-              /interval_mul Hcl1 Hcl2.
-      apply: alpha_mul_comm.
-      have ->: (bound_mul l1 h2, bound_mul l1 l2)
-             = interval_opp (bound_mul l2 (bound_opp l1), bound_mul h2 (bound_opp l1)).
-      { rewrite /interval_opp !bound_mul_neg_l !bound_mul_neg_neg
-                (bound_mul_comm h2 l1) (bound_mul_comm l2 l1). by []. }
-      apply: (interval_mul_neg_across_closed l1 h1' l2 h2 S1 S2); assumption.
-    (* Across,Pos *)
-    - move: (classify_Pos_inv _ _ Hcl2) => [l2' [Hl2e Hl2]].
-      subst l2.
-      have [Hl1z Hh1z] := classify_Across_inv _ _ Hnb1 Hcl1.
-      rewrite (interval_mul_math_eq (WithTop.NotTop l2',h2) (l1,h1) Hnb1 Hnb2)
-              /interval_mul Hcl1 Hcl2.
-      apply: (interval_mul_pos_across_closed l2' h2 l1 h1 S2 S1); assumption.
-    (* Across,Neg *)
-    - move: (classify_Neg_inv _ _ Hcl2) => [h2' [Hh2e Hh2]].
-      subst h2.
-      have [Hl1z Hh1z] := classify_Across_inv _ _ Hnb1 Hcl1.
-      rewrite (interval_mul_math_eq (l2,WithTop.NotTop h2') (l1,h1) Hnb1 Hnb2)
-              /interval_mul Hcl1 Hcl2.
-      have ->: (bound_mul h1 l2, bound_mul l1 l2)
-             = interval_opp (bound_mul l1 (bound_opp l2), bound_mul h1 (bound_opp l2)).
-      { rewrite /interval_opp !bound_mul_neg_l !bound_mul_neg_neg. by []. }
-      apply: (interval_mul_neg_across_closed l2 h2' l1 h1 S2 S1); assumption.
-    (* Across,Across *)
-    - have [Hl1z Hh1z] := classify_Across_inv _ _ Hnb1 Hcl1.
-      have [Hl2z Hh2z] := classify_Across_inv _ _ Hnb2 Hcl2.
-      rewrite (interval_mul_math_eq (l2,h2) (l1,h1) Hnb1 Hnb2)
-              /interval_mul Hcl1 Hcl2.
-      apply: alpha_mul_comm.
-      have ->: ZInterval.join (bound_mul l1 h2, bound_mul l1 l2)
-                        (bound_mul h1 l2, bound_mul h1 h2)
-             = ZInterval.join (interval_opp (bound_mul l2 (bound_opp l1), bound_mul h2 (bound_opp l1)))
-                        (bound_mul l2 h1, bound_mul h2 h1).
-      { rewrite /ZInterval.join /Conjunction.join /interval_opp
-                !bound_mul_neg_l !bound_mul_neg_neg
-                (bound_mul_comm h2 l1) (bound_mul_comm l2 h1)
-                (bound_mul_comm l2 l1) (bound_mul_comm h2 h1). by []. }
-      apply: (interval_mul_across_across_closed l1 h1 l2 h2 S1 S2); assumption.
-  Qed.
-
-  (** Closed-form variant: α-completeness for [interval_mul]. *)
+  (** Dispatches on the 3×3 sign classification: a sign-definite pair is a
+      quadrant lemma rewritten by its [_E], a pair crossing zero a [_closed]
+      form; [alpha_mul_comm] and [bound_mul] algebra fix the operand order. *)
   Lemma interval_mul_alpha_complete (i2 i1 : interval) (S2 S1 : propset Z) :
     binary_alpha_complete itv itv itv interval_mul
       (collecting_binary_forward Z.mul) i2 i1 S2 S1.
@@ -857,12 +656,62 @@ Section Interval_mul.
     move=> Ha2 Ha1.
     apply: (itv_is_alpha_nonempty_witness i2 S2 Ha2) => Hex2.
     apply: (itv_is_alpha_nonempty_witness i1 S1 Ha1) => Hex1.
-    have Hnb2 : non_bottom i2
-      by move: Hex2 => [c Hc]; exact: non_bottom_of_is_alpha Ha2 Hc.
-    have Hnb1 : non_bottom i1
-      by move: Hex1 => [c Hc]; exact: non_bottom_of_is_alpha Ha1 Hc.
-    rewrite -(interval_mul_math_eq i2 i1 Hnb1 Hnb2).
-    apply: (interval_mul_math_alpha_complete i2 i1 S2 S1); assumption.
+    have Hnb2 : non_bottom i2 by move: Hex2 => [c Hc]; exact: non_bottom_of_is_alpha Ha2 Hc.
+    have Hnb1 : non_bottom i1 by move: Hex1 => [c Hc]; exact: non_bottom_of_is_alpha Ha1 Hc.
+    move: i2 i1 Hnb2 Hnb1 Ha2 Ha1 => [l2 h2] [l1 h1] Hnb2 Hnb1 Ha2 Ha1.
+    rewrite /interval_mul.
+    case Hcl1: (classify (l1,h1)); case Hcl2: (classify (l2,h2)).
+    - (* Pos, Pos *)
+      move: (classify_Pos_inv _ _ Hcl1) (classify_Pos_inv _ _ Hcl2) => [l1' [? Hl1]] [l2' [? Hl2]]; subst.
+      rewrite -(interval_mul_pos_E _ _ _ _ (nb_pos_high _ _ Hl1 Hnb1) (nb_pos_high _ _ Hl2 Hnb2)).
+      exact: interval_mul_pos_alpha_complete.
+    - (* Pos, Neg *)
+      move: (classify_Pos_inv _ _ Hcl1) (classify_Neg_inv _ _ Hcl2) => [l1' [? Hl1]] [h2' [? Hh2]]; subst.
+      rewrite (bound_mul_comm h1) (bound_mul_comm (WithTop.NotTop l1'))
+        -(interval_mul_neg_pos_E _ _ _ _ (nb_pos_high _ _ Hl1 Hnb1) (nb_neg_low _ _ Hh2 Hnb2)).
+      apply: alpha_mul_comm. exact: interval_mul_neg_pos_alpha_complete.
+    - (* Pos, Across *)
+      move: (classify_Pos_inv _ _ Hcl1) => [l1' [? Hl1]]; subst.
+      have [Hl2z Hh2z] := classify_Across_inv _ _ Hnb2 Hcl2.
+      rewrite (bound_mul_comm h1 l2) (bound_mul_comm h1 h2).
+      apply: alpha_mul_comm. exact: interval_mul_pos_across_closed.
+    - (* Neg, Pos *)
+      move: (classify_Neg_inv _ _ Hcl1) (classify_Pos_inv _ _ Hcl2) => [h1' [? Hh1]] [l2' [? Hl2]]; subst.
+      rewrite -(interval_mul_neg_pos_E _ _ _ _ (nb_pos_high _ _ Hl2 Hnb2) (nb_neg_low _ _ Hh1 Hnb1)).
+      exact: interval_mul_neg_pos_alpha_complete.
+    - (* Neg, Neg *)
+      move: (classify_Neg_inv _ _ Hcl1) (classify_Neg_inv _ _ Hcl2) => [h1' [? Hh1]] [h2' [? Hh2]]; subst.
+      rewrite -(interval_mul_neg_neg_E _ _ _ _ (nb_neg_low _ _ Hh1 Hnb1) (nb_neg_low _ _ Hh2 Hnb2)).
+      exact: interval_mul_neg_neg_alpha_complete.
+    - (* Neg, Across *)
+      move: (classify_Neg_inv _ _ Hcl1) => [h1' [? Hh1]]; subst.
+      have [Hl2z Hh2z] := classify_Across_inv _ _ Hnb2 Hcl2.
+      apply: alpha_mul_comm.
+      have ->: (bound_mul l1 h2, bound_mul l1 l2)
+             = interval_opp (bound_mul l2 (bound_opp l1), bound_mul h2 (bound_opp l1)).
+      { by rewrite /interval_opp !bound_mul_neg_l !bound_mul_neg_neg (bound_mul_comm h2 l1) (bound_mul_comm l2 l1). }
+      exact: interval_mul_neg_across_closed.
+    - (* Across, Pos *)
+      move: (classify_Pos_inv _ _ Hcl2) => [l2' [? Hl2]]; subst.
+      have [Hl1z Hh1z] := classify_Across_inv _ _ Hnb1 Hcl1.
+      exact: interval_mul_pos_across_closed.
+    - (* Across, Neg *)
+      move: (classify_Neg_inv _ _ Hcl2) => [h2' [? Hh2]]; subst.
+      have [Hl1z Hh1z] := classify_Across_inv _ _ Hnb1 Hcl1.
+      have ->: (bound_mul h1 l2, bound_mul l1 l2)
+             = interval_opp (bound_mul l1 (bound_opp l2), bound_mul h1 (bound_opp l2)).
+      { by rewrite /interval_opp !bound_mul_neg_l !bound_mul_neg_neg. }
+      exact: interval_mul_neg_across_closed.
+    - (* Across, Across *)
+      have [Hl1z Hh1z] := classify_Across_inv _ _ Hnb1 Hcl1.
+      have [Hl2z Hh2z] := classify_Across_inv _ _ Hnb2 Hcl2.
+      apply: alpha_mul_comm.
+      have ->: ZInterval.join (bound_mul l1 h2, bound_mul l1 l2) (bound_mul h1 l2, bound_mul h1 h2)
+             = ZInterval.join (interval_opp (bound_mul l2 (bound_opp l1), bound_mul h2 (bound_opp l1)))
+                              (bound_mul l2 h1, bound_mul h2 h1).
+      { by rewrite /interval_opp !bound_mul_neg_l !bound_mul_neg_neg
+                   (bound_mul_comm h2 l1) (bound_mul_comm l2 h1) (bound_mul_comm l2 l1) (bound_mul_comm h2 h1). }
+      exact: interval_mul_across_across_closed.
   Qed.
 
   (** [interval_mul] is the best abstraction, derived directly
