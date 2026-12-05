@@ -982,7 +982,7 @@ End Bit_order.
 
 Section Lower_at.
 
-  (** The scans thread the place value [2^p] rather than the index [p], so
+  (** The scans pass the place value [2^p] rather than the index [p], so
       [lower_at] takes the mask. Everything below is stated at [2^p], and this
       is the one lemma that unfolds it: [Z.pred (2^p)] is [Z.ones p]
       ([Z.ones_equiv]), so the theory reads exactly as it did when [lower_at]
@@ -1177,11 +1177,10 @@ Section Max_lor.
   Qed.
 
   (** ** What the search returns. Everything below uses only these three
-      facts, never the [Fixpoint] itself.
+      facts, never the search itself.
 
-      [max_lor_aux_S] is the one place the threaded place value is visible: it
-      presents a step at the index's own [2 ^ Z.of_nat k], which is what [/=]
-      did before the threading. *)
+      [max_lor_aux_S] is the one place [find_down] is visible: it presents a
+      step at the index's own [2 ^ Z.of_nat k]. *)
 
   (** The scans index bits by the [nat] they count down, so that
       [Primitives.testbit_nat] extracts to a bare [Z.testbit]; the theory
@@ -1198,7 +1197,7 @@ Section Max_lor.
     max_lor_aux (S k) a b c d
     = if shared_feasible a b c d (Z.land b d) k (2 ^ Z.of_nat k) then k
       else max_lor_aux k a b c d.
-  Proof. by rewrite /max_lor_aux /pow2_nat -[2 ^ Z.of_nat k]pow2_of_nat_div2. Qed.
+  Proof. by rewrite /max_lor_aux find_down_S /lor_step /pow2_nat; case: ifP. Qed.
 
   Lemma max_lor_aux_sound (fuel : nat) (a b c d : Z) :
     max_lor_aux fuel a b c d = 0%nat \/
@@ -1532,7 +1531,7 @@ Section Max_land.
       else if lower_d_feasible b c d k (2 ^ Z.of_nat k)
            then Z.land b (lower_at d (2 ^ Z.of_nat k))
            else max_land_aux k a b c d.
-  Proof. by rewrite /max_land_aux /pow2_nat -[2 ^ Z.of_nat k]pow2_of_nat_div2. Qed.
+  Proof. by rewrite /max_land_aux find_down_S /land_step /pow2_nat; do !case: ifP. Qed.
 
   (** ** The shape of the result.
 

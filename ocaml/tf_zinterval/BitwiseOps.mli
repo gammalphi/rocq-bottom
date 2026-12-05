@@ -9,7 +9,7 @@ val lower_at : Z.t -> Z.t -> Z.t
 
 val shared_feasible : Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> int -> Z.t -> bool
 
-val lor_scan : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> int
+val lor_step : Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> int -> int option
 
 val max_lor_aux : int -> Z.t -> Z.t -> Z.t -> Z.t -> int
 
@@ -25,7 +25,7 @@ val lower_b_feasible : Z.t -> Z.t -> Z.t -> int -> Z.t -> bool
 
 val lower_d_feasible : Z.t -> Z.t -> Z.t -> int -> Z.t -> bool
 
-val land_scan : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t
+val land_step : Z.t -> Z.t -> Z.t -> Z.t -> int -> Z.t option
 
 val max_land_aux : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t
 

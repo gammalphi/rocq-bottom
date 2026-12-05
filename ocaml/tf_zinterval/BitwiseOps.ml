@@ -24,20 +24,18 @@ let shared_feasible a b c d bd k pv =
   (&&) (Z.testbit bd k)
     ((||) (Z.leq a (lower_at b pv)) (Z.leq c (lower_at d pv)))
 
-(** val lor_scan : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> int **)
+(** val lor_step : Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> int -> int option **)
 
-let rec lor_scan fuel pv a b c d bd =
-  (fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
-    (fun _ -> 0)
-    (fun k ->
-    let pv0 = (fun x -> Z.shift_right x 1) pv in
-    if shared_feasible a b c d bd k pv0 then k else lor_scan k pv0 a b c d bd)
-    fuel
+let lor_step a b c d bd k =
+  if shared_feasible a b c d bd k ((fun k -> Z.shift_left Z.one k) k)
+  then Some k
+  else None
 
 (** val max_lor_aux : int -> Z.t -> Z.t -> Z.t -> Z.t -> int **)
 
 let max_lor_aux fuel a b c d =
-  lor_scan fuel ((fun k -> Z.shift_left Z.one k) fuel) a b c d (Z.logand b d)
+  (fun n f dflt -> let i = ref (n - 1) and r = ref dflt in while !i >= 0 do (match f !i with Some b -> r := b; i := -1 | None -> i := !i - 1) done; !r)
+    fuel (lor_step a b c d (Z.logand b d)) 0
 
 (** val scan_fuel_of : Z.t -> int **)
 
@@ -79,24 +77,21 @@ let lower_b_feasible a b d k pv =
 let lower_d_feasible b c d k pv =
   (&&) ((&&) (not (Z.testbit b k)) (Z.testbit d k)) (Z.leq c (lower_at d pv))
 
-(** val land_scan : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t **)
+(** val land_step : Z.t -> Z.t -> Z.t -> Z.t -> int -> Z.t option **)
 
-let rec land_scan fuel pv a b c d =
-  (fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
-    (fun _ -> Z.logand b d)
-    (fun k ->
-    let pv0 = (fun x -> Z.shift_right x 1) pv in
-    if lower_b_feasible a b d k pv0
-    then Z.logand (lower_at b pv0) d
-    else if lower_d_feasible b c d k pv0
-         then Z.logand b (lower_at d pv0)
-         else land_scan k pv0 a b c d)
-    fuel
+let land_step a b c d k =
+  let pv = (fun k -> Z.shift_left Z.one k) k in
+  if lower_b_feasible a b d k pv
+  then Some (Z.logand (lower_at b pv) d)
+  else if lower_d_feasible b c d k pv
+       then Some (Z.logand b (lower_at d pv))
+       else None
 
 (** val max_land_aux : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t **)
 
 let max_land_aux fuel a b c d =
-  land_scan fuel ((fun k -> Z.shift_left Z.one k) fuel) a b c d
+  (fun n f dflt -> let i = ref (n - 1) and r = ref dflt in while !i >= 0 do (match f !i with Some b -> r := b; i := -1 | None -> i := !i - 1) done; !r)
+    fuel (land_step a b c d) (Z.logand b d)
 
 (** val max_land_free : Z.t -> Z.t -> Z.t **)
 

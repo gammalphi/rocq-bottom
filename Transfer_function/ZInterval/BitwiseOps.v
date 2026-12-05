@@ -39,8 +39,8 @@
 
     Conventions. Operand bounds are [(a, b)] (left) and [(c, d)] (right), lower
     then upper; [p] and [W] are bit indices / window exponents, [k] the same
-    index as the [nat] a scan counts down, [pv] is the place value [2^p]
-    threaded down a scan, [fuel] bounds a scan. A
+    index as the [nat] a scan counts down, [pv] is the place value [2^p],
+    [fuel] bounds a scan. A
     "[*_feasible]" predicate tests one scan move: [shared_feasible a b c d bd k pv]
     asks whether bit [p] - set in both upper bounds [b] and [d], i.e. in
     [bd = b land d] - can be cleared in at least one without leaving its
@@ -76,13 +76,11 @@ Definition interval_lnot (i : interval) : interval :=
 
     The three scans of this file, and [BitOpBackwardOps.v]'s [dp_fold], walk
     the bit positions of a window downwards and need the place value [2^p] as a
-    mask. [pow2_nat] is one shift, the price of the [Z.div2] that halves a
-    carried place value, so [lxor_step] recomputes it, and only at a shared
-    bit. [lor_scan] and [land_scan] carry it down their recursion, started at
-    [2^fuel] by the [max_*_aux] wrappers. The bit index [p] is passed too, for the
-    [Z.testbit]s, as [Primitives.testbit_nat] — the index is the fuel itself,
-    a [nat], which extracts to an [int], so that call carries no conversion and
-    no sign guard. Testing the mask instead ([Z.land x pv <> 0]) is faster
+    mask. [pow2_nat] is one shift, the price of the [Z.div2] that would halve
+    a carried place value, so each step recomputes it from the bit index [p].
+    That index also serves the [Z.testbit]s, as [Primitives.testbit_nat] — it
+    is the loop counter, a [nat], which extracts to an [int], so that call
+    carries no conversion and no sign guard. Testing the mask instead ([Z.land x pv <> 0]) is faster
     while the operand fits in a native int but 6x slower once zarith boxes it
     at [2^62], which is exactly where these scans do their work. (A shared
     higher-order fold over the four recursions was tried and reverted, before
@@ -93,7 +91,7 @@ Definition interval_lnot (i : interval) : interval :=
     [maxOR] makes at a shared bit.
 
     Parameterised by the mask rather than the index: [Z.pred pv] is the
-    [Z.ones p] of the older form ([Z.ones_equiv]), so threading [pv] removes
+    [Z.ones p] of the older form ([Z.ones_equiv]), so passing [pv] removes
     both bignum computations at once. *)
 Definition lower_at (v pv : Z) : Z := Z.lor (Z.ldiff v pv) (Z.pred pv).
 
@@ -104,10 +102,13 @@ Definition lower_at (v pv : Z) : Z := Z.lor (Z.ldiff v pv) (Z.pred pv).
 
     [bd] is [Z.land b d], passed in rather than recomputed: it is invariant
     down the scan, so computing it here would cost one bignum [Z.land] per
-    bit. [max_lor_aux] supplies it, exactly as it supplies the initial [pv]. *)
+    bit. [max_lor_aux] supplies it. *)
 Definition shared_feasible (a b c d bd : Z) (k : nat) (pv : Z) : bool :=
   (bd.[k]
    && ((a <=? lower_at b pv) || (c <=? lower_at d pv)))%bool.
+
+Definition lor_step (a b c d bd : Z) (k : nat) : option nat :=
+  if shared_feasible a b c d bd k (pow2_nat k) then Some k else None.
 
 (** Highest feasible shared bit below [fuel], scanning down; [0] when none.
     [0] is a safe default: [Z.ones 0 = 0] collapses the formula to [b|d], i.e.
@@ -116,21 +117,14 @@ Definition shared_feasible (a b c d bd : Z) (k : nat) (pv : Z) : bool :=
     The scan stops at the first feasible bit — that is the highest one, and no
     lower bit can improve on it. This is not an infeasibility exit (a total
     sound forward transfer function has none); it is "the answer is already
-    known". *)
-Fixpoint lor_scan (fuel : nat) (pv a b c d bd : Z) : nat :=
-  match fuel with
-  | O => 0
-  | S k => let pv := Z.div2 pv in
-           if shared_feasible a b c d bd k pv then k
-           else lor_scan k pv a b c d bd
-  end.
+    known".
 
-(** The three scans share fuel and shape but differ in return: [max_lor_aux]
+    The three scans share fuel and shape but differ in return: [max_lor_aux]
     returns the highest feasible bit index, [max_land_aux] the value itself,
     [max_lxor_aux] a (b, d) pair of adjusted bounds. [Z.ones (N + 1) > b, d] for
     [N = log2 (b|d)], so this fuel covers every bit either bound carries. *)
 Definition max_lor_aux (fuel : nat) (a b c d : Z) : nat :=
-  lor_scan fuel (pow2_nat fuel) a b c d (Z.land b d).
+  find_down fuel (lor_step a b c d (Z.land b d)) 0%nat.
 
 (** The test is [Z_lt_le_dec] and not a clamp: [Z.lor b d] can legitimately be
     [0] (both bounds zero), and [Z.log2] must not be called there, so *some*
@@ -189,18 +183,14 @@ Definition lower_b_feasible (a b d : Z) (k : nat) (pv : Z) : bool :=
 Definition lower_d_feasible (b c d : Z) (k : nat) (pv : Z) : bool :=
   (negb b.[k] && d.[k] && (c <=? lower_at d pv))%bool.
 
-Fixpoint land_scan (fuel : nat) (pv a b c d : Z) : Z :=
-  match fuel with
-  | O => Z.land b d
-  | S k =>
-      let pv := Z.div2 pv in
-      if lower_b_feasible a b d k pv then Z.land (lower_at b pv) d
-      else if lower_d_feasible b c d k pv then Z.land b (lower_at d pv)
-      else land_scan k pv a b c d
-  end.
+Definition land_step (a b c d : Z) (k : nat) : option Z :=
+  let pv := pow2_nat k in
+  if lower_b_feasible a b d k pv then Some (Z.land (lower_at b pv) d)
+  else if lower_d_feasible b c d k pv then Some (Z.land b (lower_at d pv))
+  else None.
 
 Definition max_land_aux (fuel : nat) (a b c d : Z) : Z :=
-  land_scan fuel (pow2_nat fuel) a b c d.
+  find_down fuel (land_step a b c d) (Z.land b d).
 
 (** The both-free closed form, the [max_land] counterpart of [max_lor_free].
     With both operand lower bounds at 0 the two feasibility guards
