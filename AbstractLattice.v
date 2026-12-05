@@ -46,9 +46,10 @@ Arguments ajsl_mixin {_} _ /.
 Existing Instance ajsl_mixin.
 
 (** Notations for join semilattice operations *)
-Global Notation "(⊔[ A ])" := (@ajsl_join _ A).
+(* "] )", not "])": a "])" token would swallow the end of "(x.[k])". *)
+Global Notation "(⊔[ A ] )" := (@ajsl_join _ A) (format "(⊔[ A ] ')'").
 Global Notation "a1 ⊔[ A ] a2" := (@ajsl_join _ A a1 a2) (at level 50, left associativity).
-Global Notation "(≡[ A ])" := (@ajsl_equiv _ A).
+Global Notation "(≡[ A ] )" := (@ajsl_equiv _ A) (format "(≡[ A ] ')'").
 Global Notation "a1 ≡[ A ] a2" := (@ajsl_equiv _ A a1 a2) (at level 70).
 
 (** Coercion from abstract_join_semilattice to abstract_domain. *)
@@ -82,7 +83,7 @@ Definition BuildAbstractLattice {C} (ad: abstract_domain C)
   MkAbstractLattice (BuildAbstractJoinSemilattice ad join equiv laws) meet.
 
 (** Notation for meet (stays on abstract_lattice) *)
-Global Notation "(⊓[ A ])" := (@al_meet _ A).
+Global Notation "(⊓[ A ] )" := (@al_meet _ A) (format "(⊓[ A ] ')'").
 Global Notation "a1 ⊓[ A ] a2" := (@al_meet _ A a1 a2) (at level 50, left associativity).
 
 (** Coercion from abstract_lattice to abstract_domain (direct path

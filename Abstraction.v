@@ -219,7 +219,8 @@ Definition sqsubseteq_gamma `{Gamma C A} : relation A :=
 
 (* Global Notation "(⊑γ)" := sqsubseteq_gamma. *)
 Global Infix "⊑γ" := sqsubseteq_gamma (at level 70).
-Global Notation "(⊑γ[ A ])" := (@sqsubseteq_gamma _ _ (γ[A])).
+(* "] )", not "])": a "])" token would swallow the end of "(x.[k])". *)
+Global Notation "(⊑γ[ A ] )" := (@sqsubseteq_gamma _ _ (γ[A])) (format "(⊑γ[ A ] ')'").
 Global Notation "a1 ⊑γ[ A ] a2" := (@sqsubseteq_gamma _ _ (γ[A] ) a1 a2) (at level 70).
 
 Lemma sqsubseteq_gammaE `(A:abstraction C) (a1 a2 : A) : (a1 ⊑γ[A] a2) = (γ[A] a1 ⊆ γ[A] a2).  
@@ -307,7 +308,7 @@ Arguments ad_gamma {_} _.
 Arguments ad_sqsubseteq {_} _.
 Arguments ad_mixin {_} _ /.
 Global Hint Unfold ad_gamma : unfold_gamma.
-Global Notation "(⊑[ A ])" := (@ad_sqsubseteq _ A).
+Global Notation "(⊑[ A ] )" := (@ad_sqsubseteq _ A) (format "(⊑[ A ] ')'").
 Global Notation "a1 ⊑[ A ] a2" := (@ad_sqsubseteq _ A a1 a2) (at level 70).
 Existing Instance ad_mixin.
 
@@ -357,7 +358,7 @@ Qed.
 Definition ad_equiv_sqsubseteq {C} (A:abstract_domain C) : relation A :=
   fun a1 a2 => a1 ⊑[A] a2 /\ a2 ⊑[A] a1.
 
-Global Notation "(⊑⊒[ A ])" := (@ad_equiv_sqsubseteq _ A).
+Global Notation "(⊑⊒[ A ] )" := (@ad_equiv_sqsubseteq _ A) (format "(⊑⊒[ A ] ')'").
 Global Notation "a1 ⊑⊒[ A ] a2" := (@ad_equiv_sqsubseteq _ A a1 a2) (at level 70).
 
 (** (⊑⊒[ A ]) is an equivalence relation. *)
@@ -392,7 +393,7 @@ Qed.
 Definition ad_strict_sqsubseteq {C} (A:abstract_domain C) : relation A :=
   fun a1 a2 => a1 ⊑[A] a2 /\ ¬ (a2 ⊑[A] a1).
 
-Global Notation "(⊏[ A ])" := (@ad_strict_sqsubseteq _ A).
+Global Notation "(⊏[ A ] )" := (@ad_strict_sqsubseteq _ A) (format "(⊏[ A ] ')'").
 Global Notation "a1 ⊏[ A ] a2" := (@ad_strict_sqsubseteq _ A a1 a2) (at level 70).
 
 (** [⊏] is [⊑] minus [⊑⊒], which is the form a client that thinks in terms
@@ -555,7 +556,7 @@ End IsGammaInjective_does_not_imply_ExactOrder.
   Notation "(≡α)" := weak_α_relation (at level 70).
   Infix "≡α" := weak_α_relation (at level 70).
   (* Global Hint Mode StrongAlphaRelation - ! : typeclass_instances. *)
-  Notation "(≡α[ A ])" := (weak_α_relation A) (at level 10).
+  Notation "(≡α[ A ] )" := (weak_α_relation A) (at level 10, format "(≡α[ A ] ')'").
   Notation "a ≡α[ A ] S" := (weak_α_relation A a S) (at level 70, no associativity).
   
 
