@@ -199,7 +199,7 @@ Qed.
     the known-bits component nothing. *)
 
 Lemma testbit_nat_add_pow2 (W : nat) (c : Z) (k : nat) : (k < W)%nat ->
-  testbit_nat (c + pow2_nat W) k = testbit_nat c k.
+  (c + pow2_nat W).[k] = c.[k].
 Proof.
   move=> Hk.
   have HA : Z.testbit ((c + pow2_nat W) mod 2 ^ Z.of_nat W) (Z.of_nat k)

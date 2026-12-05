@@ -18,6 +18,9 @@ Open Scope Z_scope.
 (** [Z.testbit] at a bit index counted in [nat]. *)
 Definition testbit_nat (x : Z) (k : nat) : bool := Z.testbit x (Z.of_nat k).
 
+(** Bit [k] of [x], as Stdlib writes [a.[n]] for [testbit]. *)
+Notation "x .[ k ]" := (testbit_nat x k) (at level 1, format "x .[ k ]").
+
 (** [2^k] at an exponent counted in [nat]. *)
 Definition pow2_nat (k : nat) : Z := Z.pow 2 (Z.of_nat k).
 

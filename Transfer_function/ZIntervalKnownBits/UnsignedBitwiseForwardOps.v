@@ -164,10 +164,10 @@ Record FDigits := {
 }.
 
 Definition fwdigits (w : FWin) (k : nat) : FDigits :=
-  {| fd_lo2 := testbit_nat (fw_lo2 w) k; fd_hi2 := testbit_nat (fw_hi2 w) k;
-     fd_may2 := testbit_nat (fw_may2 w) k; fd_mst2 := testbit_nat (fw_mst2 w) k;
-     fd_lo1 := testbit_nat (fw_lo1 w) k; fd_hi1 := testbit_nat (fw_hi1 w) k;
-     fd_may1 := testbit_nat (fw_may1 w) k; fd_mst1 := testbit_nat (fw_mst1 w) k |}.
+  {| fd_lo2 := (fw_lo2 w).[k]; fd_hi2 := (fw_hi2 w).[k];
+     fd_may2 := (fw_may2 w).[k]; fd_mst2 := (fw_mst2 w).[k];
+     fd_lo1 := (fw_lo1 w).[k]; fd_hi1 := (fw_hi1 w).[k];
+     fd_may1 := (fw_may1 w).[k]; fd_mst1 := (fw_mst1 w).[k] |}.
 
 (** ** State: one tight-prefix pair per operand.
 

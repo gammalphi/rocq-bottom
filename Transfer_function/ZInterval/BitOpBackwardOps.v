@@ -118,12 +118,12 @@ Record BitDigits := {
 }.
 
 Definition wdigits (w : BitWin) (k : nat) : BitDigits :=
-  {| d_lo2 := testbit_nat (w_lo2 w) k; d_hi2 := testbit_nat (w_hi2 w) k;
-     d_may2 := testbit_nat (w_may2 w) k; d_mst2 := testbit_nat (w_mst2 w) k;
-     d_lo1 := testbit_nat (w_lo1 w) k; d_hi1 := testbit_nat (w_hi1 w) k;
-     d_may1 := testbit_nat (w_may1 w) k; d_mst1 := testbit_nat (w_mst1 w) k;
-     d_lo0 := testbit_nat (w_lo0 w) k; d_hi0 := testbit_nat (w_hi0 w) k;
-     d_may0 := testbit_nat (w_may0 w) k; d_mst0 := testbit_nat (w_mst0 w) k |}.
+  {| d_lo2 := (w_lo2 w).[k]; d_hi2 := (w_hi2 w).[k];
+     d_may2 := (w_may2 w).[k]; d_mst2 := (w_mst2 w).[k];
+     d_lo1 := (w_lo1 w).[k]; d_hi1 := (w_hi1 w).[k];
+     d_may1 := (w_may1 w).[k]; d_mst1 := (w_mst1 w).[k];
+     d_lo0 := (w_lo0 w).[k]; d_hi0 := (w_hi0 w).[k];
+     d_may0 := (w_may0 w).[k]; d_mst0 := (w_mst0 w).[k] |}.
 
 (** Tight-prefix flags, one pair per operand, numbered like everything else in
    the window: [2] is the left operand, [1] the right, [0] the result.

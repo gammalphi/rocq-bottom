@@ -166,7 +166,7 @@ Proof. rewrite /qproj /rproj /Result_of. by case: side. Qed.
 (** [sel] and [selZ] pick the same operand, at the digit level and at the
    value level. These three are all the bridge below needs of the choice. *)
 Lemma sel_bit (x y : Z) (k : nat) :
-  sel (testbit_nat x k) (testbit_nat y k) = testbit_nat (selZ x y) k.
+  sel x.[k] y.[k] = (selZ x y).[k].
 Proof. rewrite /sel /selZ /selP. by case: side. Qed.
 
 (** Appending a digit to both prefixes appends this side's digit to this
@@ -1249,13 +1249,13 @@ Definition in_win (w : BitWin) (x2 x1 x0 : Z) : Prop :=
 
 (** Three digits at one position, against the three mask pairs. *)
 Definition kb_digit (w : BitWin) (k : nat) (b2 b1 b0 : bool) : bool :=
-  digit_ok (testbit_nat (w_may2 w) k) (testbit_nat (w_mst2 w) k) b2
-  && digit_ok (testbit_nat (w_may1 w) k) (testbit_nat (w_mst1 w) k) b1
-  && digit_ok (testbit_nat (w_may0 w) k) (testbit_nat (w_mst0 w) k) b0.
+  digit_ok (w_may2 w).[k] (w_mst2 w).[k] b2
+  && digit_ok (w_may1 w).[k] (w_mst1 w).[k] b1
+  && digit_ok (w_may0 w).[k] (w_mst0 w).[k] b0.
 
 (** A triple of numbers, read at position [k]. *)
 Definition kb_at (w : BitWin) (k : nat) (x2 x1 x0 : Z) : bool :=
-  kb_digit w k (testbit_nat x2 k) (testbit_nat x1 k) (testbit_nat x0 k).
+  kb_digit w k x2.[k] x1.[k] x0.[k].
 
 (** ... at every position of the window. *)
 Definition win_kb (W : nat) (w : BitWin) (x2 x1 x0 : Z) : Prop :=
@@ -1276,8 +1276,8 @@ Lemma three_step_in (op : nat -> bool -> bool -> bool) (w : BitWin) (k : nat)
   (x2 x1 x0 : Z) :
   in_win w x2 x1 x0 ->
   kb_at w k x2 x1 x0 = true ->
-  testbit_nat x0 k = op k (testbit_nat x2 k) (testbit_nat x1 k) ->
-  three_step (op k) (flags_at w (S k) x2 x1 x0) (wdigits w k) (testbit_nat x2 k) (testbit_nat x1 k)
+  x0.[k] = op k x2.[k] x1.[k] ->
+  three_step (op k) (flags_at w (S k) x2 x1 x0) (wdigits w k) x2.[k] x1.[k]
   = Some (flags_at w k x2 x1 x0).
 Proof.
   move=> [[L2 H2] [[L1 H1] [L0 H0]]] Hkb Hbit.
@@ -1307,7 +1307,7 @@ Theorem Reaches_of_window (op : nat -> bool -> bool -> bool) (w : BitWin) (W : n
   0 <= c2 < 2 ^ Z.of_nat W ->
   0 <= c1 < 2 ^ Z.of_nat W ->
   0 <= c0 < 2 ^ Z.of_nat W ->
-  (forall k, (k < W)%nat -> testbit_nat c0 k = op k (testbit_nat c2 k) (testbit_nat c1 k)) ->
+  (forall k, (k < W)%nat -> c0.[k] = op k c2.[k] c1.[k]) ->
   forall n, (n <= W)%nat ->
     Reaches op w W n (flags_at w (W - n) c2 c1 c0)
       (prefix (W - n) (selZ c2 c1) * 2 ^ Z.of_nat (W - n)).
@@ -1329,12 +1329,12 @@ Proof.
     have IHn := IH (ltac:(lia) : (n <= W)%nat).
     rewrite Hk1 in IHn.
     apply: (ReachesS op w W n (flags_at w (S k) c2 c1 c0) (flags_at w k c2 c1 c0)
-              _ _ (testbit_nat c2 k) (testbit_nat c1 k) IHn).
+              _ _ c2.[k] c1.[k] IHn).
     + rewrite Hk2. apply: three_step_in; first exact Hin.
       * apply: Hkb. rewrite /k; lia.
       * apply: Hbits. rewrite /k; lia.
     + rewrite Hk2 (prefix_S k (selZ c2 c1)) pow2_S -sel_bit.
-      case: (sel (testbit_nat c2 k) (testbit_nat c1 k)); lia.
+      case: (sel c2.[k] c1.[k]); lia.
 Qed.
 
 (** * Completeness of the DP: every reachable value is a genuine solution.
@@ -1358,15 +1358,15 @@ Proof.
   move=> [L2 H2] [L1 H1] [L0 H0].
   rewrite /three_step /prefix_flags /wdigits /=.
   (* The known-bits guard must have passed, which is the first conclusion. *)
-  case Hg: (digit_ok (testbit_nat (w_may2 w) k) (testbit_nat (w_mst2 w) k) b2
-            && digit_ok (testbit_nat (w_may1 w) k) (testbit_nat (w_mst1 w) k) b1
-            && digit_ok (testbit_nat (w_may0 w) k) (testbit_nat (w_mst0 w) k) (op k b2 b1)) => //=.
+  case Hg: (digit_ok (w_may2 w).[k] (w_mst2 w).[k] b2
+            && digit_ok (w_may1 w).[k] (w_mst1 w).[k] b1
+            && digit_ok (w_may0 w).[k] (w_mst0 w).[k] (op k b2 b1)) => //=.
   case E2: (one_step (p2 =? prefix (S k) (w_lo2 w)) (p2 =? prefix (S k) (w_hi2 w))
-              (testbit_nat (w_lo2 w) k) (testbit_nat (w_hi2 w) k) b2) => [[e2 h2] |] //.
+              ((w_lo2 w).[k]) (w_hi2 w).[k] b2) => [[e2 h2] |] //.
   case E1: (one_step (p1 =? prefix (S k) (w_lo1 w)) (p1 =? prefix (S k) (w_hi1 w))
-              (testbit_nat (w_lo1 w) k) (testbit_nat (w_hi1 w) k) b1) => [[e1 h1] |] //.
+              ((w_lo1 w).[k]) (w_hi1 w).[k] b1) => [[e1 h1] |] //.
   case E0: (one_step (p0 =? prefix (S k) (w_lo0 w)) (p0 =? prefix (S k) (w_hi0 w))
-              (testbit_nat (w_lo0 w) k) (testbit_nat (w_hi0 w) k) (op k b2 b1)) => [[e0 h0] |] //.
+              ((w_lo0 w).[k]) (w_hi0 w).[k] (op k b2 b1)) => [[e0 h0] |] //.
   move=> [] Hs.
   have [A2 [B2 [C2 D2]]] := one_step_inv _ _ _ _ _ _ _ _ L2 H2 E2.
   have [A1 [B1 [C1 D1]]] := one_step_inv _ _ _ _ _ _ _ _ L1 H1 E1.
@@ -1396,9 +1396,9 @@ Theorem Reaches_witness (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat
     /\ prefix (W - n) (w_lo1 w) <= p1 <= prefix (W - n) (w_hi1 w)
     /\ prefix (W - n) (w_lo0 w) <= p0 <= prefix (W - n) (w_hi0 w)
     /\ (forall j, (j < n)%nat ->
-          testbit_nat p0 j = op (W - n + j)%nat (testbit_nat p2 j) (testbit_nat p1 j))
+          p0.[j] = op (W - n + j)%nat p2.[j] p1.[j])
     /\ (forall j, (j < n)%nat ->
-          kb_digit w (W - n + j) (testbit_nat p2 j) (testbit_nat p1 j) (testbit_nat p0 j) = true).
+          kb_digit w (W - n + j) p2.[j] p1.[j] p0.[j] = true).
 Proof.
   move=> Hfit. move: (Hfit) => [F1 [F2 [F3 [F4 [F5 F6]]]]].
   elim=> [| n IH] s v Hle HR.
@@ -1456,7 +1456,7 @@ Theorem Reaches_full_iff (op : nat -> bool -> bool -> bool) (w : BitWin) (W : na
   ((exists s, Reaches op w W W s v)
    <-> (exists c2 c1 c0, in_win w c2 c1 c0 /\ win_kb W w c2 c1 c0
           /\ (forall j, (j < W)%nat ->
-                testbit_nat c0 j = op j (testbit_nat c2 j) (testbit_nat c1 j))
+                c0.[j] = op j c2.[j] c1.[j])
           /\ v = selZ c2 c1)).
 Proof.
   move=> Hfit. move: (Hfit) => [F1 [F2 [F3 [F4 [F5 F6]]]]].
@@ -1668,7 +1668,7 @@ Proof. exact: (bitop_backward_full_spec _ _ _ _ _ xorb_agree xorb_ff). Qed.
    position. *)
 
 (** A bit is the parity of the prefix it heads. *)
-Lemma bitw_odd_pre (v : Z) (k : nat) : testbit_nat v k = Z.odd (prefix k v).
+Lemma bitw_odd_pre (v : Z) (k : nat) : v.[k] = Z.odd (prefix k v).
 Proof.
   rewrite /testbit_nat /prefix.
   have Hk : 0 <= Z.of_nat k by lia.
@@ -1679,7 +1679,7 @@ Qed.
 (** Above the range every bit is the sign bit: an in-range value is its own
    sign-extension. *)
 Lemma bitw_high_sign (m k : nat) (v : Z) :
-  - 2 ^ Z.of_nat m <= v < 2 ^ Z.of_nat m -> (m <= k)%nat -> testbit_nat v k = (v <? 0).
+  - 2 ^ Z.of_nat m <= v < 2 ^ Z.of_nat m -> (m <= k)%nat -> v.[k] = (v <? 0).
 Proof.
   move=> [HL HH] Hmk. rewrite bitw_odd_pre /prefix.
   have Hp : 0 < 2 ^ Z.of_nat m := pow2_pos m.
@@ -1700,7 +1700,7 @@ Qed.
 
 (** Biasing leaves the bits below the sign bit alone... *)
 Lemma bias_bit_low (m k : nat) (x : Z) : (k < m)%nat ->
-  testbit_nat (x + 2 ^ Z.of_nat m) k = testbit_nat x k.
+  (x + 2 ^ Z.of_nat m).[k] = x.[k].
 Proof.
   move=> Hk. rewrite /testbit_nat.
   have Hm : 0 < 2 ^ Z.of_nat m := pow2_pos m.
@@ -1717,7 +1717,7 @@ Qed.
 (** ... and complements the sign bit. *)
 Lemma bias_bit_sign (m : nat) (x : Z) :
   - 2 ^ Z.of_nat m <= x < 2 ^ Z.of_nat m ->
-  testbit_nat (x + 2 ^ Z.of_nat m) m = negb (testbit_nat x m).
+  (x + 2 ^ Z.of_nat m).[m] = negb x.[m].
 Proof.
   move=> [HL HH]. rewrite !bitw_odd_pre /prefix.
   have Hm : 0 < 2 ^ Z.of_nat m := pow2_pos m.
@@ -1751,11 +1751,11 @@ Lemma signed_digits (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (m : nat)
   - 2 ^ Z.of_nat m <= z < 2 ^ Z.of_nat m ->
   z = opZ x y ->
   forall k, (k < S m)%nat ->
-    testbit_nat (bias m z) k
-    = signed_table op (S m) k (testbit_nat (bias m x) k) (testbit_nat (bias m y) k).
+    (bias m z).[k]
+    = signed_table op (S m) k (bias m x).[k] (bias m y).[k].
 Proof.
   move=> Hag Hx Hy Hz Heq k Hk.
-  have Hbits : forall j, testbit_nat z j = op (testbit_nat x j) (testbit_nat y j)
+  have Hbits : forall j, z.[j] = op x.[j] y.[j]
     by move=> j; rewrite /testbit_nat Heq Hag.
   rewrite /signed_table /bias.
   case E: (Nat.eqb (S k) (S m)).
@@ -1777,13 +1777,13 @@ Lemma bits_determine_signed (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   - 2 ^ Z.of_nat m <= y < 2 ^ Z.of_nat m ->
   - 2 ^ Z.of_nat m <= z < 2 ^ Z.of_nat m ->
   (forall k, (k < S m)%nat ->
-     testbit_nat (bias m z) k
-     = signed_table op (S m) k (testbit_nat (bias m x) k) (testbit_nat (bias m y) k)) ->
+     (bias m z).[k]
+     = signed_table op (S m) k (bias m x).[k] (bias m y).[k]) ->
   z = opZ x y.
 Proof.
   move=> Hag Hx Hy Hz Hd.
   (* First, the unbiased digits agree at every position of the window. *)
-  have Hlow : forall k, (k < S m)%nat -> testbit_nat z k = op (testbit_nat x k) (testbit_nat y k).
+  have Hlow : forall k, (k < S m)%nat -> z.[k] = op x.[k] y.[k].
   { move=> k Hk. move: (Hd k Hk). rewrite /signed_table /bias.
     case E: (Nat.eqb (S k) (S m)).
     - have Hkm : k = m by move: E => /Nat.eqb_eq [].
@@ -1794,7 +1794,7 @@ Proof.
     - have Hkm : (k < m)%nat by move: E => /Nat.eqb_neq E; lia.
       by rewrite !bias_bit_low. }
   (* Above the window they are all sign-extensions, so agreement persists. *)
-  have Hall : forall k : nat, testbit_nat z k = op (testbit_nat x k) (testbit_nat y k).
+  have Hall : forall k : nat, z.[k] = op x.[k] y.[k].
   { move=> k. case: (Nat.lt_ge_cases k (S m)) => Hk; first exact: Hlow.
     rewrite (bitw_high_sign m k x Hx (ltac:(lia) : (m <= k)%nat))
             (bitw_high_sign m k y Hy (ltac:(lia) : (m <= k)%nat))
@@ -1975,7 +1975,7 @@ Qed.
 (** ** Every integer is its own sign extension, eventually. *)
 
 Lemma bitw_sign_high (x : Z) :
-  exists M : nat, forall j, (M <= j)%nat -> testbit_nat x j = (x <? 0).
+  exists M : nat, forall j, (M <= j)%nat -> x.[j] = (x <? 0).
 Proof.
   exists (Z.to_nat (Z.abs x)) => j Hj.
   have Hlin : Z.abs x < 2 ^ Z.abs x by apply: Z.pow_gt_lin_r; lia.
@@ -2004,7 +2004,7 @@ Qed.
    dropped according to [f]. Every such map commutes with every bitwise
    operation, and the proof does not look at [f] at all. *)
 Definition bit_reindex (f : nat -> nat) (x y : Z) : Prop :=
-  forall j, testbit_nat y j = testbit_nat x (f j).
+  forall j, y.[j] = x.[f j].
 
 Lemma bit_reindex_op (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   (f : nat -> nat) (x2 x1 x0 y2 y1 y0 : Z) :
@@ -2014,7 +2014,7 @@ Lemma bit_reindex_op (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
 Proof.
   move=> Hag Heq H2 H1 H0. apply: Z.bits_inj' => n Hn.
   have Hj : n = Z.of_nat (Z.to_nat n) by rewrite Z2Nat.id.
-  rewrite Hj Hag -/(testbit_nat y2 _) -/(testbit_nat y1 _) -/(testbit_nat y0 _).
+  rewrite Hj Hag -/(y2.[_]) -/(y1.[_]) -/(y0.[_]).
   rewrite H2 H1 H0 /testbit_nat -Hag Heq. done.
 Qed.
 
@@ -2040,7 +2040,7 @@ Proof.
 Qed.
 
 Lemma bitw_splice (k : nat) (x H : Z) (j : nat) :
-  testbit_nat (splice k x H) j = if (j <? k)%nat then testbit_nat x j else testbit_nat H (j - k)%nat.
+  (splice k x H).[j] = if (j <? k)%nat then x.[j] else H.[(j - k)%nat].
 Proof.
   case Hj: (j <? k)%nat.
   - have Hlt : Z.of_nat j < Z.of_nat k by move: Hj => /Nat.ltb_lt; lia.
@@ -2067,7 +2067,7 @@ Proof. move=> Hv. rewrite /sgnv. case: s; lia. Qed.
 
 Lemma bitw_sgnv (d : nat) (s : bool) (v : Z) (j : nat) :
   0 <= v < 2 ^ Z.of_nat d ->
-  testbit_nat (sgnv d s v) j = if (j <? d)%nat then testbit_nat v j else s.
+  (sgnv d s v).[j] = if (j <? d)%nat then v.[j] else s.
 Proof.
   move=> Hv.
   have Hpd : 0 < 2 ^ Z.of_nat d := pow2_pos d.
@@ -2115,7 +2115,7 @@ Lemma triple_val_lt (b2 b1 b0 : bool) :
 Proof. rewrite /triple_val. by case: b2; case: b1; case: b0 => //=; lia. Qed.
 
 Lemma bitw_triple_val (b2 b1 b0 : bool) (j : nat) : (j < 3)%nat ->
-  testbit_nat (triple_val b2 b1 b0) j
+  (triple_val b2 b1 b0).[j]
   = if (j =? 0)%nat then b0 else if (j =? 1)%nat then b1 else b2.
 Proof.
   move=> Hj.
@@ -2126,7 +2126,7 @@ Qed.
 
 (** A bit of the high part is a bit of the number. *)
 Lemma bitw_hi (k q : nat) (x : Z) :
-  testbit_nat x (k + q)%nat = Z.testbit (x / 2 ^ Z.of_nat k) (Z.of_nat q).
+  x.[(k + q)%nat] = Z.testbit (x / 2 ^ Z.of_nat k) (Z.of_nat q).
 Proof.
   have Hk : 0 <= Z.of_nat k by lia.
   have Hq : 0 <= Z.of_nat q by lia.
@@ -2135,7 +2135,7 @@ Proof.
 Qed.
 
 Lemma bitw_hi' (k q : nat) (x : Z) :
-  testbit_nat (x / 2 ^ Z.of_nat k) q = testbit_nat x (k + q)%nat.
+  (x / 2 ^ Z.of_nat k).[q] = x.[(k + q)%nat].
 Proof. by rewrite bitw_hi. Qed.
 
 (** The high part's four regions, read off the number. *)
@@ -2178,7 +2178,7 @@ Definition witpos (k : nat) (x : Z) : nat :=
 
 Lemma witpos_spec (k : nat) (x : Z) :
   2 ^ Z.of_nat k <= x \/ x < - 2 ^ Z.of_nat k ->
-  testbit_nat x (k + witpos k x)%nat = negb (x <? 0).
+  x.[(k + witpos k x)%nat] = negb (x <? 0).
 Proof.
   have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
   move=> Hcase. rewrite bitw_hi /witpos.
@@ -2208,8 +2208,8 @@ Qed.
 
 Definition contract (k q2 q1 q0 : nat) (x : Z) : Z :=
   splice k x (sgnv 3 (x <? 0)
-                (triple_val (testbit_nat x (k + q2)) (testbit_nat x (k + q1))
-                            (testbit_nat x (k + q0)))).
+                (triple_val x.[k + q2] x.[k + q1]
+                            (x.[k + q0]))).
 
 Definition cidx (k q2 q1 q0 M : nat) (j : nat) : nat :=
   if (j <? k)%nat then j
@@ -2219,7 +2219,7 @@ Definition cidx (k q2 q1 q0 M : nat) (j : nat) : nat :=
   else M.
 
 Lemma bit_reindex_contract (k q2 q1 q0 M : nat) (x : Z) :
-  testbit_nat x M = (x <? 0) ->
+  x.[M] = (x <? 0) ->
   bit_reindex (cidx k q2 q1 q0 M) x (contract k q2 q1 q0 x).
 Proof.
   move=> HM j. rewrite /contract bitw_splice /cidx.
@@ -2273,7 +2273,7 @@ Lemma contract_eq (k q2 q1 q0 : nat) (x : Z) :
   contract k q2 q1 q0 x
   = x mod 2 ^ Z.of_nat k
     + 2 ^ Z.of_nat k * sgnv 3 (x <? 0)
-        (triple_val (testbit_nat x (k + q2)) (testbit_nat x (k + q1)) (testbit_nat x (k + q0))).
+        (triple_val x.[k + q2] x.[k + q1] x.[k + q0]).
 Proof. by []. Qed.
 
 Lemma contract_bounds (k q2 q1 q0 : nat) (x : Z) :
@@ -2282,7 +2282,7 @@ Proof.
   have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
   have Hm := Z.mod_pos_bound x (2 ^ Z.of_nat k) Hp.
   have Hs := sgnv_range 3 (x <? 0)
-               (triple_val (testbit_nat x (k + q2)) (testbit_nat x (k + q1)) (testbit_nat x (k + q0)))
+               (triple_val x.[k + q2] x.[k + q1] x.[k + q0])
                (triple_val_range _ _ _).
   have Hknn : 0 <= Z.of_nat k by lia.
   have H3nn : 0 <= Z.of_nat 3 by lia.
@@ -2296,7 +2296,7 @@ Lemma contract_inner (k q2 q1 q0 : nat) (x : Z) :
   - 2 ^ Z.of_nat k <= x < 2 ^ Z.of_nat k -> contract k q2 q1 q0 x = x.
 Proof.
   move=> Hx. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hbit : forall q : nat, testbit_nat x (k + q)%nat = (x <? 0)
+  have Hbit : forall q : nat, x.[(k + q)%nat] = (x <? 0)
     by move=> q; apply: (bitw_high_sign k _ x Hx); lia.
   have Hdiv := hpart_inner k x Hx.
   have Hmod : x mod 2 ^ Z.of_nat k = x - 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k)
@@ -2307,13 +2307,13 @@ Qed.
 
 Lemma contract_up (k q2 q1 q0 q : nat) (x : Z) :
   2 ^ Z.of_nat k <= x -> (q = q2 \/ q = q1 \/ q = q0)%nat ->
-  testbit_nat x (k + q)%nat = true ->
+  x.[(k + q)%nat] = true ->
   2 ^ Z.of_nat k <= contract k q2 q1 q0 x.
 Proof.
   move=> Hx Hq Hb. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
   have Hm := Z.mod_pos_bound x (2 ^ Z.of_nat k) Hp.
   have Hneg : (x <? 0) = false by apply/Z.ltb_ge; lia.
-  have Hor : (testbit_nat x (k + q2) || testbit_nat x (k + q1) || testbit_nat x (k + q0))%bool = true
+  have Hor : (x.[k + q2] || x.[k + q1] || x.[k + q0])%bool = true
     by case: Hq => [Hq|[Hq|Hq]]; subst q; rewrite Hb; rewrite ?orbT.
   have H1 := triple_val_pos _ _ _ Hor.
   rewrite contract_eq Hneg /sgnv Z.add_0_l.
@@ -2322,20 +2322,20 @@ Qed.
 
 Lemma contract_down (k q2 q1 q0 q : nat) (x : Z) :
   x < - 2 ^ Z.of_nat k -> (q = q2 \/ q = q1 \/ q = q0)%nat ->
-  testbit_nat x (k + q)%nat = false ->
+  x.[(k + q)%nat] = false ->
   contract k q2 q1 q0 x < - 2 ^ Z.of_nat k.
 Proof.
   move=> Hx Hq Hb. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
   have Hm := Z.mod_pos_bound x (2 ^ Z.of_nat k) Hp.
   have Hneg : (x <? 0) = true by apply/Z.ltb_lt; lia.
-  have Hand : (testbit_nat x (k + q2) && testbit_nat x (k + q1) && testbit_nat x (k + q0))%bool = false
+  have Hand : (x.[k + q2] && x.[k + q1] && x.[k + q0])%bool = false
     by case: Hq => [Hq|[Hq|Hq]]; subst q; rewrite Hb; rewrite ?andbF.
   have H6 := triple_val_lt _ _ _ Hand.
-  have H0 : 0 <= triple_val (testbit_nat x (k + q2)) (testbit_nat x (k + q1)) (testbit_nat x (k + q0))
-    by have := triple_val_range (testbit_nat x (k + q2)) (testbit_nat x (k + q1)) (testbit_nat x (k + q0)); lia.
+  have H0 : 0 <= triple_val x.[k + q2] x.[k + q1] x.[k + q0]
+    by have := triple_val_range x.[k + q2] x.[k + q1] x.[k + q0]; lia.
   have E8 : 2 ^ Z.of_nat 3 = 8 by [].
   have HV : sgnv 3 (x <? 0)
-              (triple_val (testbit_nat x (k + q2)) (testbit_nat x (k + q1)) (testbit_nat x (k + q0))) <= -2
+              (triple_val x.[k + q2] x.[k + q1] x.[k + q0]) <= -2
     by rewrite /sgnv Hneg E8; lia.
   rewrite contract_eq.
   exact: (splice_down _ _ _ Hp Hm HV).
@@ -2347,7 +2347,7 @@ Qed.
    pushes [h >= 1] up and [h <= -2] down, by at least [2^k] on the value. *)
 
 Definition grow (k : nat) (x : Z) : Z :=
-  splice k x (2 * (x / 2 ^ Z.of_nat k) + (if testbit_nat x k then 1 else 0)).
+  splice k x (2 * (x / 2 ^ Z.of_nat k) + (if x.[k] then 1 else 0)).
 
 Definition gidx (k : nat) (j : nat) : nat :=
   if (j <=? k)%nat then j else (j - 1)%nat.
@@ -2370,7 +2370,7 @@ Proof.
 Qed.
 
 Lemma grow_eq (k : nat) (x : Z) :
-  grow k x = x + 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k + (if testbit_nat x k then 1 else 0)).
+  grow k x = x + 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k + (if x.[k] then 1 else 0)).
 Proof.
   have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
   have Hmod : x mod 2 ^ Z.of_nat k = x - 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k)
@@ -2382,7 +2382,7 @@ Lemma grow_inner (k : nat) (x : Z) :
   - 2 ^ Z.of_nat k <= x < 2 ^ Z.of_nat k -> grow k x = x.
 Proof.
   move=> Hx. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hbk : testbit_nat x k = (x <? 0) by apply: (bitw_high_sign k k x Hx); lia.
+  have Hbk : x.[k] = (x <? 0) by apply: (bitw_high_sign k k x Hx); lia.
   rewrite grow_eq (hpart_inner k x Hx) Hbk.
   by case: (Z.ltb_spec x 0) => _; lia.
 Qed.
@@ -2392,7 +2392,7 @@ Lemma grow_up (k : nat) (x : Z) :
 Proof.
   move=> Hx. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
   have Hh := hpart_up k x Hx.
-  rewrite grow_eq. apply: (splice_shift_up _ _ _ Hp). case: (testbit_nat x k); lia.
+  rewrite grow_eq. apply: (splice_shift_up _ _ _ Hp). case: (x.[k]); lia.
 Qed.
 
 Lemma grow_down (k : nat) (x : Z) :
@@ -2400,7 +2400,7 @@ Lemma grow_down (k : nat) (x : Z) :
 Proof.
   move=> Hx. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
   have Hh := hpart_down k x Hx.
-  rewrite grow_eq. apply: (splice_shift_down _ _ _ Hp). case: (testbit_nat x k); lia.
+  rewrite grow_eq. apply: (splice_shift_down _ _ _ Hp). case: (x.[k]); lia.
 Qed.
 
 (** ** From the region maps to the interval abstraction.
@@ -2484,9 +2484,9 @@ Proof.
   have [M0 HM0] := bitw_sign_high c0.
   set M := (M2 + M1 + M0)%nat.
   set q2 := witpos k c2. set q1 := witpos k c1. set q0 := witpos k c0.
-  have Hb2 : testbit_nat c2 M = (c2 <? 0) by apply: HM2; rewrite /M; lia.
-  have Hb1 : testbit_nat c1 M = (c1 <? 0) by apply: HM1; rewrite /M; lia.
-  have Hb0 : testbit_nat c0 M = (c0 <? 0) by apply: HM0; rewrite /M; lia.
+  have Hb2 : c2.[M] = (c2 <? 0) by apply: HM2; rewrite /M; lia.
+  have Hb1 : c1.[M] = (c1 <? 0) by apply: HM1; rewrite /M; lia.
+  have Hb0 : c0.[M] = (c0 <? 0) by apply: HM0; rewrite /M; lia.
   (* Membership is the same three-region argument for each operand; the only
      thing that differs is which of the three positions is its witness. *)
   have Hmem : forall (i : interval) (c : Z) (q : nat),

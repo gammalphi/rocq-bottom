@@ -25,7 +25,7 @@ Definition setbit_to (v : Z) (i : nat) (b : bool) : Z :=
 Definition qv_of_bits (m0 m1 : bool) : quadrivalent := to_quadrivalent m0 (negb m1).
 
 Definition kb_testbit (kb : must0_must1) (i : nat) : quadrivalent :=
-  qv_of_bits (testbit_nat kb.(must0) i) (testbit_nat kb.(must1) i).
+  qv_of_bits kb.(must0).[i] kb.(must1).[i].
 
 Definition kb_top : must0_must1 := {| must0 := -1; must1 := 0 |}.
 Definition kb_bottom : must0_must1 := {| must0 := 0; must1 := -1 |}.

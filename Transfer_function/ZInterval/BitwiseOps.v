@@ -105,7 +105,7 @@ Definition lower_at (v pv : Z) : Z := Z.lor (Z.ldiff v pv) (Z.pred pv).
     down the scan, so computing it here would cost one bignum [Z.land] per
     bit. [max_lor_aux] supplies it, exactly as it supplies the initial [pv]. *)
 Definition shared_feasible (a b c d bd : Z) (k : nat) (pv : Z) : bool :=
-  (testbit_nat bd k
+  (bd.[k]
    && ((a <=? lower_at b pv) || (c <=? lower_at d pv)))%bool.
 
 (** Highest feasible shared bit below [fuel], scanning down; [0] when none.
@@ -183,10 +183,10 @@ Definition max_lor (a b c d : Z) : Z :=
     different answers. So this recursion returns the value directly instead of
     just the bit position. *)
 Definition lower_b_feasible (a b d : Z) (k : nat) (pv : Z) : bool :=
-  (testbit_nat b k && negb (testbit_nat d k) && (a <=? lower_at b pv))%bool.
+  (b.[k] && negb d.[k] && (a <=? lower_at b pv))%bool.
 
 Definition lower_d_feasible (b c d : Z) (k : nat) (pv : Z) : bool :=
-  (negb (testbit_nat b k) && testbit_nat d k && (c <=? lower_at d pv))%bool.
+  (negb b.[k] && d.[k] && (c <=? lower_at d pv))%bool.
 
 Fixpoint land_scan (fuel : nat) (pv a b c d : Z) : Z :=
   match fuel with
@@ -267,7 +267,7 @@ Fixpoint lxor_scan (fuel : nat) (pv a b c d : Z) : Z * Z :=
   | O => (b, d)
   | S k =>
       let pv := Z.div2 pv in
-      if (testbit_nat b k && testbit_nat d k)%bool then
+      if (b.[k] && d.[k])%bool then
         if a <=? lower_at b pv then lxor_scan k pv a (lower_at b pv) c d
         else if c <=? lower_at d pv then lxor_scan k pv a b c (lower_at d pv)
         else lxor_scan k pv a b c d

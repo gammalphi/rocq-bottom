@@ -29,7 +29,7 @@ Lemma collecting_bitwise_backward_left_bits zop bop `{!Bitwise zop bop}
 Proof.
   split => x.
   - unfold_set => -[y [c0 [Hx [Hy [Hc E]]]]] i. subst c0.
-    exists (testbit_nat y i), (testbit_nat (zop x y) i). rewrite testbit_bitwise.
+    exists (y.[i]), (zop x y).[i]. rewrite testbit_bitwise.
     by repeat split; [apply: Hx | apply: Hy | move: (Hc i); rewrite testbit_bitwise].
   - move=> Hx.
     have [i|y [Hy Hy0]] := kb_choice kb1 (cons kb0.(must0) (cons kb0.(must1) (cons x nil)))

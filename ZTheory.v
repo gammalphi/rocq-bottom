@@ -224,7 +224,7 @@ Qed.
     Stated as an equality of remainders because that is what the [cong]
     membership proof consumes. *)
 Lemma mod_pow2_eq_of_bits (n : nat) (x y : Z) :
-  (forall p : nat, (p < n)%nat -> testbit_nat x p = testbit_nat y p) ->
+  (forall p : nat, (p < n)%nat -> x.[p] = y.[p]) ->
   x mod pow2_nat n = y mod pow2_nat n.
 Proof.
   move=> H. apply: Z.bits_inj' => i Hi.
@@ -570,7 +570,7 @@ Proof.
 Qed.
 
 Lemma testbit_add_pow2_odd (r q : Z) (i : nat) : Z.odd q = true ->
-  testbit_nat (r + pow2_nat i * q) i = negb (testbit_nat r i).
+  (r + pow2_nat i * q).[i] = negb r.[i].
 Proof.
   move=> Hq.
   have Hnn : 0 <= Z.of_nat i by lia.
@@ -588,7 +588,7 @@ Qed.
     bit [p] of its members. Uniform in [m >= 0]: at [m = 0] the mask is [-1]
     and every bit is pinned, which is right — the class is a singleton. *)
 Lemma testbit_pred_low_mask (m : Z) (p : nat) : 0 <= m ->
-  testbit_nat (Z.pred (low_mask m)) p = true <-> (pow2_nat (S p) | m).
+  (Z.pred (low_mask m)).[p] = true <-> (pow2_nat (S p) | m).
 Proof.
   move=> Hm. case: (Z.eq_dec m 0) => [->|Hne].
   - rewrite /low_mask /= /testbit_nat.
@@ -980,10 +980,10 @@ Qed.
 
 (** * Bits as integers *)
 
-Definition bit (x : Z) (i : nat) : Z := Z.b2z (testbit_nat x i).
+Definition bit (x : Z) (i : nat) : Z := Z.b2z x.[i].
 
 Lemma bit_bounds (x : Z) (i : nat) : 0 <= bit x i <= 1.
-Proof. rewrite /bit. by case: (testbit_nat x i) => /=; lia. Qed.
+Proof. rewrite /bit. by case: (x.[i]) => /=; lia. Qed.
 
 (** Peeling the top bit off a residue. *)
 Lemma mod_pow2_S (x : Z) (n : nat) :
@@ -1014,7 +1014,7 @@ Proof. apply: Z.mod_pos_bound. apply: Z.pow_pos_nonneg; lia. Qed.
 
 (** Bit [k] of [v] is the parity of its block [v / 2^k]. *)
 Lemma testbit_block (k : nat) (v : Z) :
-  testbit_nat v k = Z.odd (v / 2 ^ Z.of_nat k).
+  v.[k] = Z.odd (v / 2 ^ Z.of_nat k).
 Proof.
   have H0 : 0 <= Z.of_nat k by lia.
   rewrite /testbit_nat -Z.bit0_odd -(Z.shiftr_div_pow2 _ _ H0).
@@ -1022,12 +1022,12 @@ Proof.
 Qed.
 
 Lemma testbit_land_ones (x : Z) (n i : nat) :
-  testbit_nat (Z.land x (ones_nat n)) i = (i <? n)%nat && testbit_nat x i.
+  (Z.land x (ones_nat n)).[i] = (i <? n)%nat && x.[i].
 Proof.
   rewrite land_ones_nat /testbit_nat Z.testbit_mod_pow2; first lia.
   by case: (Nat.ltb_spec i n); case: (Z.ltb_spec (Z.of_nat i) (Z.of_nat n)) => //; lia.
 Qed.
 
 Lemma testbit_shiftr_nat (x : Z) (s i : nat) :
-  testbit_nat (shiftr_nat x s) i = testbit_nat x (i + s).
+  (shiftr_nat x s).[i] = x.[i + s].
 Proof. rewrite /testbit_nat /shiftr_nat Z.shiftr_spec; first lia. by rewrite Nat2Z.inj_add. Qed.

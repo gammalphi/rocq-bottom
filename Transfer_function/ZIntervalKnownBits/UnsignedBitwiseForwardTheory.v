@@ -599,12 +599,12 @@ Definition in_fwin (w : FWin) (x2 x1 : Z) : Prop :=
 
 (** Two digits at one position, against the two mask pairs. *)
 Definition fkb_digit (w : FWin) (k : nat) (b2 b1 : bool) : bool :=
-  digit_ok (testbit_nat (fw_may2 w) k) (testbit_nat (fw_mst2 w) k) b2
-  && digit_ok (testbit_nat (fw_may1 w) k) (testbit_nat (fw_mst1 w) k) b1.
+  digit_ok (fw_may2 w).[k] (fw_mst2 w).[k] b2
+  && digit_ok (fw_may1 w).[k] (fw_mst1 w).[k] b1.
 
 Definition fwin_kb (W : nat) (w : FWin) (x2 x1 : Z) : Prop :=
   forall k, (k < W)%nat ->
-    fkb_digit w k (testbit_nat x2 k) (testbit_nat x1 k) = true.
+    fkb_digit w k x2.[k] x1.[k] = true.
 
 (** Every bound of the window is a [W]-bit non-negative number: what the sign /
    [Top] layer has to establish by truncation. The DP never looks outside. *)
@@ -625,9 +625,9 @@ Qed.
    always succeeds, and lands on the pair's own flag state one level down. *)
 Lemma two_step_in (w : FWin) (k : nat) (x2 x1 : Z) :
   in_fwin w x2 x1 ->
-  fkb_digit w k (testbit_nat x2 k) (testbit_nat x1 k) = true ->
+  fkb_digit w k x2.[k] x1.[k] = true ->
   two_step (fflags_at w (S k) x2 x1) (fwdigits w k)
-           (testbit_nat x2 k) (testbit_nat x1 k)
+           (x2.[k]) x1.[k]
   = Some (fflags_at w k x2 x1).
 Proof.
   move=> [[L2 H2] [L1 H1]] Hkb.
@@ -653,12 +653,12 @@ Proof.
   move=> [L2 H2] [L1 H1].
   rewrite /two_step /fprefix_flags /fwdigits /=.
   (* The known-bits guard must have passed, which is the first conclusion. *)
-  case Hg: (digit_ok (testbit_nat (fw_may2 w) k) (testbit_nat (fw_mst2 w) k) b2
-            && digit_ok (testbit_nat (fw_may1 w) k) (testbit_nat (fw_mst1 w) k) b1) => //=.
+  case Hg: (digit_ok (fw_may2 w).[k] (fw_mst2 w).[k] b2
+            && digit_ok (fw_may1 w).[k] (fw_mst1 w).[k] b1) => //=.
   case E2: (one_step (p2 =? prefix (S k) (fw_lo2 w)) (p2 =? prefix (S k) (fw_hi2 w))
-              (testbit_nat (fw_lo2 w) k) (testbit_nat (fw_hi2 w) k) b2) => [[e2 h2] |] //.
+              ((fw_lo2 w).[k]) (fw_hi2 w).[k] b2) => [[e2 h2] |] //.
   case E1: (one_step (p1 =? prefix (S k) (fw_lo1 w)) (p1 =? prefix (S k) (fw_hi1 w))
-              (testbit_nat (fw_lo1 w) k) (testbit_nat (fw_hi1 w) k) b1) => [[e1 h1] |] //.
+              ((fw_lo1 w).[k]) (fw_hi1 w).[k] b1) => [[e1 h1] |] //.
   move=> [] Hs.
   have [A2 [B2 [C2 D2]]] := one_step_inv _ _ _ _ _ _ _ _ L2 H2 E2.
   have [A1 [B1 [C1 D1]]] := one_step_inv _ _ _ _ _ _ _ _ L1 H1 E1.
@@ -685,7 +685,7 @@ Theorem FReaches_of_window (op : bool -> bool -> bool) (w : FWin) (W : nat)
   0 <= c1 < 2 ^ Z.of_nat W ->
   0 <= c0 < 2 ^ Z.of_nat W ->
   (forall k, (k < W)%nat ->
-     testbit_nat c0 k = op (testbit_nat c2 k) (testbit_nat c1 k)) ->
+     c0.[k] = op c2.[k] c1.[k]) ->
   forall n, (n <= W)%nat ->
     FReaches op w W n (fflags_at w (W - n) c2 c1)
       (prefix (W - n) c0 * 2 ^ Z.of_nat (W - n)).
@@ -703,11 +703,11 @@ Proof.
     have IHn := IH (ltac:(lia) : (n <= W)%nat).
     rewrite Hk1 in IHn.
     apply: (FReachesS op w W n (fflags_at w (S k) c2 c1) (fflags_at w k c2 c1)
-              _ _ (testbit_nat c2 k) (testbit_nat c1 k) IHn).
+              _ _ c2.[k] c1.[k] IHn).
     + rewrite Hk2. apply: two_step_in; first exact Hin.
       apply: Hkb. rewrite /k; lia.
     + rewrite Hk2 (prefix_S k c0) pow2_S -(Hbits k (ltac:(rewrite /k; lia) : (k < W)%nat)).
-      case: (testbit_nat c0 k); lia.
+      case: (c0.[k]); lia.
 Qed.
 
 (** * Completeness of the DP: every reachable value is a genuine result.
@@ -727,9 +727,9 @@ Theorem FReaches_witness (op : bool -> bool -> bool) (w : FWin) (W : nat) :
     /\ prefix (W - n) (fw_lo1 w) <= p1 <= prefix (W - n) (fw_hi1 w)
     /\ 0 <= p0 < 2 ^ Z.of_nat n
     /\ (forall j, (j < n)%nat ->
-          testbit_nat p0 j = op (testbit_nat p2 j) (testbit_nat p1 j))
+          p0.[j] = op p2.[j] p1.[j])
     /\ (forall j, (j < n)%nat ->
-          fkb_digit w (W - n + j) (testbit_nat p2 j) (testbit_nat p1 j) = true).
+          fkb_digit w (W - n + j) p2.[j] p1.[j] = true).
 Proof.
   move=> Hfit. move: (Hfit) => [F1 [F2 [F3 F4]]].
   elim=> [| n IH] s v Hle HR.
@@ -781,7 +781,7 @@ Theorem FReaches_full_iff (op : bool -> bool -> bool) (w : FWin) (W : nat) (v : 
    <-> (exists c2 c1, in_fwin w c2 c1 /\ fwin_kb W w c2 c1
           /\ 0 <= v < 2 ^ Z.of_nat W
           /\ (forall j, (j < W)%nat ->
-                testbit_nat v j = op (testbit_nat c2 j) (testbit_nat c1 j)))).
+                v.[j] = op c2.[j] c1.[j]))).
 Proof.
   move=> Hfit. move: (Hfit) => [F1 [F2 [F3 F4]]].
   have E0 : 2 ^ Z.of_nat 0 = 1 by [].
@@ -1083,11 +1083,11 @@ Definition fhigh_forced (nbits k : nat) (w : FWin) : Prop :=
   prefix k (fw_lo2 w) = prefix k (fw_hi2 w)
   /\ prefix k (fw_lo1 w) = prefix k (fw_hi1 w)
   /\ (forall j, (k <= j < nbits)%nat ->
-        digit_ok (testbit_nat (fw_may2 w) j) (testbit_nat (fw_mst2 w) j)
-                 (testbit_nat (fw_lo2 w) j) = true)
+        digit_ok (fw_may2 w).[j] (fw_mst2 w).[j]
+                 ((fw_lo2 w).[j]) = true)
   /\ (forall j, (k <= j < nbits)%nat ->
-        digit_ok (testbit_nat (fw_may1 w) j) (testbit_nat (fw_mst1 w) j)
-                 (testbit_nat (fw_lo1 w) j) = true).
+        digit_ok (fw_may1 w).[j] (fw_mst1 w).[j]
+                 ((fw_lo1 w).[j]) = true).
 
 (** ** The DP reads only the bits it scans.
 
@@ -1140,12 +1140,12 @@ Qed.
 
 (** Equal prefixes at level [k] is agreement on every bit from [k] up. *)
 Lemma prefix_eq_bits (k : nat) (x y : Z) (j : nat) :
-  prefix k x = prefix k y -> (k <= j)%nat -> testbit_nat x j = testbit_nat y j.
+  prefix k x = prefix k y -> (k <= j)%nat -> x.[j] = y.[j].
 Proof.
   move=> Hpre Hj.
   have Hk : 0 <= Z.of_nat k by lia.
   have Hd : 0 <= Z.of_nat j - Z.of_nat k by lia.
-  have E : forall z, testbit_nat z j
+  have E : forall z, z.[j]
              = Z.testbit (prefix k z) (Z.of_nat j - Z.of_nat k).
   { move=> z. rewrite /prefix /testbit_nat (Z.div_pow2_bits z _ _ Hk Hd).
     congr Z.testbit. lia. }
@@ -1197,7 +1197,7 @@ Lemma operand_low_iff (W k : nat) (lo hi may mst : Z) :
   (k <= W)%nat ->
   prefix k lo = prefix k hi ->
   (forall j, (k <= j < W)%nat ->
-     digit_ok (testbit_nat may j) (testbit_nat mst j) (testbit_nat lo j) = true) ->
+     digit_ok may.[j] mst.[j] lo.[j] = true) ->
   forall c, (lo <= c <= hi /\ kb_val W may mst c)
     <-> exists d, (lo mod 2 ^ Z.of_nat k <= d <= hi mod 2 ^ Z.of_nat k
                    /\ kb_val k may mst d)
@@ -1214,7 +1214,7 @@ Proof.
     exists (c mod 2 ^ Z.of_nat k). split; last lia.
     split; first lia.
     move=> j Hj.
-    have E : testbit_nat (c mod 2 ^ Z.of_nat k) j = testbit_nat c j
+    have E : (c mod 2 ^ Z.of_nat k).[j] = c.[j]
       by rewrite /testbit_nat; apply: Z.mod_pow2_bits_low; lia.
     rewrite E. apply: Hkb. lia.
   - move=> [d [[Hd Hkbd] Hc]].
@@ -1224,10 +1224,10 @@ Proof.
     split; first lia.
     move=> j Hj.
     case: (Nat.lt_ge_cases j k) => Hjk.
-    + have E : testbit_nat c j = testbit_nat d j.
+    + have E : c.[j] = d.[j].
       { rewrite /testbit_nat -Hmc. symmetry. apply: Z.mod_pow2_bits_low. lia. }
       rewrite E. by apply: Hkbd.
-    + have E : testbit_nat c j = testbit_nat lo j.
+    + have E : c.[j] = lo.[j].
       { apply: (prefix_eq_bits k c lo j); [exact: Hpc | lia]. }
       rewrite E. apply: Hdig. lia.
 Qed.
@@ -1345,7 +1345,7 @@ Qed.
    [prefix]-equality. *)
 
 Lemma prefix_of_bits_eq (k : nat) (x y : Z) :
-  (forall j, (k <= j)%nat -> testbit_nat x j = testbit_nat y j) ->
+  (forall j, (k <= j)%nat -> x.[j] = y.[j]) ->
   prefix k x = prefix k y.
 Proof.
   move=> H. apply: Z.bits_inj' => n Hn.
@@ -1466,11 +1466,11 @@ Theorem bitop_forward_early_E
   bitop_agree opZ op -> op false false = false ->
   fwin_fits w nbits ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
-     digit_ok (testbit_nat (fw_may2 w) j) (testbit_nat (fw_mst2 w) j)
-              (testbit_nat (fw_lo2 w) j) = true) ->
+     digit_ok (fw_may2 w).[j] (fw_mst2 w).[j]
+              ((fw_lo2 w).[j]) = true) ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
-     digit_ok (testbit_nat (fw_may1 w) j) (testbit_nat (fw_mst1 w) j)
-              (testbit_nat (fw_lo1 w) j) = true) ->
+     digit_ok (fw_may1 w).[j] (fw_mst1 w).[j]
+              ((fw_lo1 w).[j]) = true) ->
   bitop_forward_early opZ op nbits w = bitop_forward op nbits w.
 Proof.
   move=> Hag Hff Hfit Hm2 Hm1.
@@ -1487,33 +1487,33 @@ Qed.
 Corollary lor_forward_early_E (nbits : nat) (w : FWin) :
   fwin_fits w nbits ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
-     digit_ok (testbit_nat (fw_may2 w) j) (testbit_nat (fw_mst2 w) j)
-              (testbit_nat (fw_lo2 w) j) = true) ->
+     digit_ok (fw_may2 w).[j] (fw_mst2 w).[j]
+              ((fw_lo2 w).[j]) = true) ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
-     digit_ok (testbit_nat (fw_may1 w) j) (testbit_nat (fw_mst1 w) j)
-              (testbit_nat (fw_lo1 w) j) = true) ->
+     digit_ok (fw_may1 w).[j] (fw_mst1 w).[j]
+              ((fw_lo1 w).[j]) = true) ->
   lor_forward_early nbits w = lor_forward nbits w.
 Proof. exact: (bitop_forward_early_E _ _ _ _ orb_agree orb_ff). Qed.
 
 Corollary land_forward_early_E (nbits : nat) (w : FWin) :
   fwin_fits w nbits ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
-     digit_ok (testbit_nat (fw_may2 w) j) (testbit_nat (fw_mst2 w) j)
-              (testbit_nat (fw_lo2 w) j) = true) ->
+     digit_ok (fw_may2 w).[j] (fw_mst2 w).[j]
+              ((fw_lo2 w).[j]) = true) ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
-     digit_ok (testbit_nat (fw_may1 w) j) (testbit_nat (fw_mst1 w) j)
-              (testbit_nat (fw_lo1 w) j) = true) ->
+     digit_ok (fw_may1 w).[j] (fw_mst1 w).[j]
+              ((fw_lo1 w).[j]) = true) ->
   land_forward_early nbits w = land_forward nbits w.
 Proof. exact: (bitop_forward_early_E _ _ _ _ andb_agree andb_ff). Qed.
 
 Corollary lxor_forward_early_E (nbits : nat) (w : FWin) :
   fwin_fits w nbits ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
-     digit_ok (testbit_nat (fw_may2 w) j) (testbit_nat (fw_mst2 w) j)
-              (testbit_nat (fw_lo2 w) j) = true) ->
+     digit_ok (fw_may2 w).[j] (fw_mst2 w).[j]
+              ((fw_lo2 w).[j]) = true) ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
-     digit_ok (testbit_nat (fw_may1 w) j) (testbit_nat (fw_mst1 w) j)
-              (testbit_nat (fw_lo1 w) j) = true) ->
+     digit_ok (fw_may1 w).[j] (fw_mst1 w).[j]
+              ((fw_lo1 w).[j]) = true) ->
   lxor_forward_early nbits w = lxor_forward nbits w.
 Proof. exact: (bitop_forward_early_E _ _ _ _ xorb_agree xorb_ff). Qed.
 
