@@ -123,8 +123,12 @@ We define it as a pair =(must0, must1)=, where at each bit index w =must0[w] = 0
 |-----------------+---------------------------------------------------|
 | =lor=, =land=, =lxor= | O(1), exact; α-complete on non-bottom operands    |
 | =add=, =sub=        | O(1), best; provably neither exact nor α-complete |
+| [[file:Transfer_function/KnownBits/MulOps.v][=mul=]] | O(w log w), best; provably neither exact nor α-complete |
 
-=add= and =sub= are Vishwanathan et al.'s (CGO 2022) closed forms. 
+=add= and =sub= are Vishwanathan et al.'s (CGO 2022) closed forms. =mul= is
+Onderka and Ratschan's algorithm (VMCAI 2022) with the popcount reconstruction
+of cfbolz's [[https://gist.github.com/cfbolz/763ffaf6e40f54d7cc7a346b6a082f51][gist]],
+extended from bit-vectors to arbitrary integers.
 
 *** Interval × known bits
 
@@ -157,6 +161,7 @@ We sometimes prove that the theorem we have cannot be strengthened, i.e. that th
 | interval =lor= / =lxor= cannot be α-complete          | =interval_lor_no_alpha_complete_transfer=, =interval_lxor_no_alpha_complete_transfer= |
 | interval =lor= / =lxor= cannot be exact               | =lor_image_not_representable=, =lxor_image_not_representable=                         |
 | known-bits =add= is neither exact nor α-complete    | =kb_add_not_exact=, =kb_add_not_alpha_complete=                                       |
+| known-bits =mul= is neither exact nor α-complete    | =kb_mul_not_exact=, =kb_mul_not_alpha_complete=                                       |
 | no backward refinement on intervals is α-complete | =backward_add_not_alpha_complete=, =backward_quot_divisor_not_alpha_complete=         |
 | interval×congruence =add= cannot be exact           | =add_reduced_not_gamma_exact=                                                       |
 | interval×congruence =eqb= cannot be α-complete       | =eqb_raw_no_alpha_complete=                                                          |
