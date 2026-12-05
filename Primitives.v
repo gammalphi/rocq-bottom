@@ -21,6 +21,35 @@ Definition testbit_nat (x : Z) (k : nat) : bool := Z.testbit x (Z.of_nat k).
 (** Bit [k] of [x], as Stdlib writes [a.[n]] for [testbit]. *)
 Notation "x .[ k ]" := (testbit_nat x k) (at level 1, format "x .[ k ]").
 
+(** * Loops
+
+    A structural recursion on [nat] extracts to a match function applied to
+    two branch closures, which allocate at every step. These iterations are
+    realized as native [for] loops instead ([PrimitiveExtraction.v]); proofs
+    see the plain recursion. *)
+
+(** [f 0] first, [f (n-1)] last. *)
+Fixpoint for_up {A} (n : nat) (f : nat -> A -> A) (a : A) : A :=
+  match n with O => a | S n' => f n' (for_up n' f a) end.
+
+(** [f (n-1)] first, [f 0] last. *)
+Fixpoint for_down {A} (n : nat) (f : nat -> A -> A) (a : A) : A :=
+  match n with O => a | S n' => for_down n' f (f n' a) end.
+
+(** [f i (n - 1 - i)] for [i] from [0] up to [n - 1]: an index counted up
+    and its mirror counted down, with no subtraction in the extracted loop
+    body beyond the one [i < n] makes exact. *)
+Definition for_up_down {A} (n : nat) (f : nat -> nat -> A -> A) (a : A) : A :=
+  for_up n (fun i => f i (n - 1 - i)%nat) a.
+
+Lemma for_up_S {A} (n : nat) (f : nat -> A -> A) (a : A) :
+  for_up (S n) f a = f n (for_up n f a).
+Proof. reflexivity. Qed.
+
+Lemma for_down_S {A} (n : nat) (f : nat -> A -> A) (a : A) :
+  for_down (S n) f a = for_down n f (f n a).
+Proof. reflexivity. Qed.
+
 (** [2^k] at an exponent counted in [nat]. *)
 Definition pow2_nat (k : nat) : Z := Z.pow 2 (Z.of_nat k).
 

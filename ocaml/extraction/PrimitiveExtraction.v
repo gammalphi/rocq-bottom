@@ -222,6 +222,14 @@ Extract Inlined Constant trailing_zeros_nonzero => "Z.trailing_zeros".
 Extract Inlined Constant sub_le => "(fun (x:int) (y:int) -> x - y)".
 (** [popcount_nonneg] carries zarith's own precondition [0 <= x]. *)
 Extract Inlined Constant popcount_nonneg => "Z.popcount".
+(** The loops, as native [for] loops. The [ref] does not escape, so
+    [ocamlopt] keeps it in a register: no heap cell, no write barrier. *)
+Extract Inlined Constant for_up =>
+  "(fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i !r done; !r)".
+Extract Inlined Constant for_down =>
+  "(fun n f a -> let r = ref a in for i = n - 1 downto 0 do r := f i !r done; !r)".
+Extract Inlined Constant for_up_down =>
+  "(fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i (n - 1 - i) !r done; !r)".
 
 Remark pow2_nat_shiftl (k : nat) : pow2_nat k = Z.shiftl 1 (Z.of_nat k).
 Proof.
