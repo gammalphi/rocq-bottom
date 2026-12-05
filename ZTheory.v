@@ -136,6 +136,18 @@ Qed.
 Lemma land_ones_nat (x : Z) (k : nat) : Z.land x (ones_nat k) = x mod pow2_nat k.
 Proof. rewrite ones_nat_ones Z.land_ones; first lia. reflexivity. Qed.
 
+(** [x] masked to the low [n] bits is a non-negative number below [2^n],
+    whether or not [x] is non-negative. *)
+Lemma land_ones_nat_bounds (n : nat) {x : Z} :
+  0 <= Z.land x (ones_nat n) < pow2_nat n.
+Proof.
+  rewrite ones_nat_ones Z.land_ones.
+  - exact: Nat2Z.is_nonneg n.
+  - change (0 <= x mod pow2_nat n < pow2_nat n).
+    have Hpos : 0 < pow2_nat n by rewrite /pow2_nat; apply: Z.pow_pos_nonneg; lia.
+    exact: Z.mod_pos_bound x (pow2_nat n) Hpos.
+Qed.
+
 (** * Bit-twiddling: identities on the individual bits.
 
     [Z]'s logical and shift operations redistribute over each other,

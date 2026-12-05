@@ -218,6 +218,11 @@ Extract Inlined Constant log2_nat_positive => "Z.log2".
     [0 < m]; the count is an [int] on both sides. *)
 Extract Inlined Constant trailing_zeros_positive => "Z.trailing_zeros".
 Extract Inlined Constant trailing_zeros_nonzero => "Z.trailing_zeros".
+(** [sub_le x y] carries [y <= x], where native [-] agrees with [Nat.sub]. *)
+Extract Inlined Constant sub_le => "(fun (x:int) (y:int) -> x - y)".
+(** [popcount_nonneg] carries zarith's own precondition [0 <= x]. *)
+Extract Inlined Constant popcount_nonneg => "Z.popcount".
+
 Remark pow2_nat_shiftl (k : nat) : pow2_nat k = Z.shiftl 1 (Z.of_nat k).
 Proof.
   unfold pow2_nat.

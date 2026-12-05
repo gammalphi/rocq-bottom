@@ -74,6 +74,27 @@ Definition log2_nat_positive (x : Z) (Hx : 0 < x) : nat := Z.to_nat (Z.log2 x).
 Arguments log2_positive : simpl never.
 Arguments log2_nat_positive : simpl never.
 
+(** Truncating [nat] subtraction where it does not truncate: realized by
+    native [-], on the [Z.log2] rule. *)
+Definition sub_le (x y : nat) (H : (y <= x)%nat) : nat := Nat.sub x y.
+
+(** * Popcount
+
+    [popcount_nonneg x] is the number of set bits of [x], realized by zarith's
+    [Z.popcount] in [PrimitiveExtraction.v] under the same precondition: a
+    negative number has infinitely many. *)
+Fixpoint pos_popcount (p : positive) : nat :=
+  match p with
+  | xH => 1
+  | xO q => pos_popcount q
+  | xI q => S (pos_popcount q)
+  end.
+
+Definition popcount_nonneg (x : Z) (_ : 0 <= x) : nat :=
+  match x with Zpos p => pos_popcount p | _ => 0%nat end.
+
+Arguments popcount_nonneg : simpl never.
+
 (** The two ways a sign becomes the [<> 0] the divisions below ask for.
     [Z.lt_neq] covers the negative case on the nose but yields [0 <> c] in the
     positive one, which is the wrong orientation, so both are named here.
