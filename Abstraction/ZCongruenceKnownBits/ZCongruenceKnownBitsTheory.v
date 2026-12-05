@@ -23,15 +23,6 @@ Require Import
 
 Open Scope Z_scope.
 
-(** [KnownBits.testbit] and [Primitives.testbit_nat] are the same function
-    under two names; this is the bridge, and it is a conversion. *)
-Lemma testbitE (v : Z) (i : nat) : testbit v i = testbit_nat v i.
-Proof. by []. Qed.
-
-Lemma testbit_nat_lnot (x : Z) (p : nat) :
-  testbit_nat (Z.lnot x) p = negb (testbit_nat x p).
-Proof. by rewrite -!testbitE testbit_lnot. Qed.
-
 (** * How much of a class is bit information. *)
 
 (** A set bit of [cong_must1] is a bit the operand both knows and has
@@ -121,7 +112,7 @@ Proof.
     exists (- z). rewrite !zlnot_alt. lia. }
   have Hdn : Z.lnot d ∈ γ[cong] (mk_cong (Z.lnot r) m Hm) := Hz.
   have := cong_must1_bit_cong (Z.lnot r) m (Z.lnot d) p Hm Hdn E.
-  rewrite testbit_nat_lnot. by case: (testbit_nat d p).
+  rewrite testbit_lnot. by case: (testbit_nat d p).
 Qed.
 
 (** * The correspondence. *)
@@ -130,8 +121,8 @@ Qed.
 Theorem cong_kb_sound (r m : Z) (Hm : 0 <= m) :
   γ[cong] (mk_cong r m Hm) ⊆ γ[knownbits] (kb_from_cong (mk_cong r m Hm)).
 Proof.
-  move=> d Hd. apply/kb_gamma_impl => i. rewrite /kb_from_cong /= !testbitE. split.
-  - rewrite /cong_must0 testbit_nat_lnot.
+  move=> d Hd. apply/kb_gamma_impl => i. rewrite /kb_from_cong /=. split.
+  - rewrite /cong_must0 testbit_lnot.
     case E: (testbit_nat (cong_must0_position_mask r m) i) => // _.
     exact: (cong_must0_position_mask_bit_cong r m d i Hm Hd E).
   - exact: (cong_must1_bit_cong r m d i Hm Hd).
@@ -154,7 +145,7 @@ Proof.
   split.
   - move=> Hd. apply testbit_ext => i.
     have [H0 H1] := proj1 (kb_gamma_impl {| must0 := s; must1 := s |} d) Hd i.
-    by case Es: (testbit s i); [rewrite (H1 Es) | rewrite (H0 Es)].
+    by case Es: (testbit_nat s i); [rewrite (H1 Es) | rewrite (H0 Es)].
   - by move=> ->; apply/kb_gamma_impl => i; split.
 Qed.
 
@@ -180,14 +171,14 @@ Proof.
          and the same one serves both polarities: [Z.lnot] leaves [m] alone *)
       have Hdvd : (pow2_nat (S k) | pow2_nat n)
         by apply/pow2_nat_dvd_iff_le; lia.
-      rewrite -!testbitE. case Er: (testbit r k).
+      case Er: (testbit_nat r k).
       - apply: (kb_gamma_must1 _ _ k Hd).
-        rewrite /kb_from_cong /= testbitE.
+        rewrite /kb_from_cong /=.
         exact: (proj2 (cong_must1_bit r (pow2_nat n) k Hm) (conj Hdvd Er)).
       - apply: (kb_gamma_must0 _ _ k Hd).
-        rewrite /kb_from_cong /= testbitE /cong_must0 /cong_must0_position_mask
-                testbit_nat_lnot.
-        have Hnr : testbit_nat (Z.lnot r) k = true by rewrite testbit_nat_lnot -testbitE Er.
+        rewrite /kb_from_cong /= /cong_must0 /cong_must0_position_mask
+                testbit_lnot.
+        have Hnr : testbit_nat (Z.lnot r) k = true by rewrite testbit_lnot Er.
         by rewrite (proj2 (cong_must1_bit (Z.lnot r) (pow2_nat n) k Hm)
                       (conj Hdvd Hnr)). }
     exact: (cong_divides_of_bits_below n r (pow2_nat n) d eq_refl Hbits).
@@ -236,13 +227,13 @@ Lemma cong_kb_non_bottom (r m : Z) (Hm : 0 <= m) :
 Proof.
   move=> i.
   rewrite /kb_testbit /kb_from_cong /= /cong_must0 /cong_must0_position_mask
-          !testbitE testbit_nat_lnot.
+          testbit_lnot.
   case E0: (testbit_nat (cong_must1 (Z.lnot r) m) i) => /=;
     last by case: (testbit_nat (cong_must1 r m) i).
   case E1: (testbit_nat (cong_must1 r m) i) => //.
   have [_ Hnr] := proj1 (cong_must1_bit (Z.lnot r) m i Hm) E0.
   have [_ Hr] := proj1 (cong_must1_bit r m i Hm) E1.
-  by move: Hnr; rewrite testbit_nat_lnot Hr.
+  by move: Hnr; rewrite testbit_lnot Hr.
 Qed.
 
 (** An unpinned bit takes both values: the mask leaves [i] free only where
@@ -253,19 +244,19 @@ Lemma cong_kb_free_bit_takes_both (r m : Z) (Hm : 0 <= m) (i : nat) :
   bit_takes_both (γ[cong] (mk_cong r m Hm)) i.
 Proof.
   rewrite /kb_testbit /kb_from_cong /= /cong_must0 /cong_must0_position_mask
-          !testbitE testbit_nat_lnot.
+          testbit_lnot.
   case E0: (testbit_nat (cong_must1 (Z.lnot r) m) i);
     case E1: (testbit_nat (cong_must1 r m) i) => //= _.
   have Hnd : ~ (pow2_nat (S i) | m).
   { move=> Hdvd. case Er: (testbit_nat r i).
     - by rewrite (proj2 (cong_must1_bit r m i Hm) (conj Hdvd Er)) in E1.
-    - have Hnr : testbit_nat (Z.lnot r) i = true by rewrite testbit_nat_lnot Er.
+    - have Hnr : testbit_nat (Z.lnot r) i = true by rewrite testbit_lnot Er.
       by rewrite (proj2 (cong_must1_bit (Z.lnot r) m i Hm)
                     (conj Hdvd Hnr)) in E0. }
   have [d [Hd Hdi]] := cong_bit_free r m i Hm Hnd.
   apply: (bit_takes_both_differ _ _ r d _ Hd).
   - by apply/cong_gammaE; rewrite Z.sub_diag; exact: Z.divide_0_r.
-  - rewrite !testbitE Hdi. by case: (testbit_nat r i).
+  - rewrite Hdi. by case: (testbit_nat r i).
 Qed.
 
 (** [kb_from_cong] is the best known-bits abstraction of a congruence class —
@@ -291,7 +282,7 @@ Proof.
   move=> H.
   have Hkt : kb_from_cong (mk_cong 0 3 Hm) = kb_top by vm_compute.
   have Hk : (1:Z) ∈ γ[knownbits] kb_top.
-  { apply/kb_gamma_impl => i. rewrite /kb_top /testbit /=.
+  { apply/kb_gamma_impl => i. rewrite /kb_top /testbit_nat /=.
     have Hi : 0 <= Z.of_nat i by lia.
     by rewrite (Z.bits_m1 _ Hi) Z.bits_0. }
   rewrite Hkt in H. by have [z Hz] := H 1 Hk; lia.
@@ -303,11 +294,11 @@ Qed.
     the two fields agree there and one of them pins it. No non-bottom
     hypothesis — a bottom bit has no member to speak of. *)
 #[local] Lemma kb_member_known_bit (kb : must0_must1) (v : Z) (i : nat) :
-  v ∈ γ[knownbits] kb -> testbit (unknown_bits kb) i = false ->
-  testbit v i = testbit kb.(must1) i.
+  v ∈ γ[knownbits] kb -> testbit_nat (unknown_bits kb) i = false ->
+  testbit_nat v i = testbit_nat kb.(must1) i.
 Proof.
   move=> Hv. rewrite /unknown_bits testbit_lxor.
-  case E1: (testbit kb.(must1) i); case E0: (testbit kb.(must0) i) => //= _.
+  case E1: (testbit_nat kb.(must1) i); case E0: (testbit_nat kb.(must0) i) => //= _.
   - exact: (kb_gamma_must1 _ _ i Hv E1).
   - exact: (kb_gamma_must0 _ _ i Hv E0).
 Qed.
@@ -320,7 +311,7 @@ Proof.
   move=> Hv. case: (Z.eq_dec (unknown_bits kb) 0) => [Hu|Hu].
   - have -> : v = kb.(must1).
     { apply: Z_testbit_ext => i. apply: kb_member_known_bit Hv _.
-      by rewrite Hu /testbit Z.bits_0. }
+      by rewrite Hu /testbit_nat Z.bits_0. }
     rewrite Hu /low_mask /= Z.land_m1_r Z.sub_diag. exact: Z.divide_0_r.
   - rewrite -(trailing_zeros_nonzero_E _ Hu).
     apply: (cong_divides_of_bits_below (trailing_zeros_nonzero _ Hu)) => // k Hk.
@@ -347,10 +338,10 @@ Proof.
   set T := trailing_zeros_nonzero _ Hu.
   have HT : kb_testbit kb T = QTop
     by apply/(kb_unknown kb T Hnb); exact: trailing_zeros_nonzero_bit.
-  have H1 : testbit kb.(must1) T = false
-    by move: HT; rewrite /kb_testbit; case: (testbit kb.(must1) T);
-       case: (testbit kb.(must0) T).
-  have := kb_gamma_set_free_bit kb kb.(must1) T (~~ testbit kb.(must1) T) Hm1 HT.
+  have H1 : testbit_nat kb.(must1) T = false
+    by move: HT; rewrite /kb_testbit; case: (testbit_nat kb.(must1) T);
+       case: (testbit_nat kb.(must0) T).
+  have := kb_gamma_set_free_bit kb kb.(must1) T (~~ testbit_nat kb.(must1) T) Hm1 HT.
   rewrite setbit_to_flip lxor_pow2_value H1 -(trailing_zeros_nonzero_E _ Hu).
   by [].
 Qed.

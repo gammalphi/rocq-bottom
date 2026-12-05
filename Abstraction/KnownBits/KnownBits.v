@@ -1,10 +1,10 @@
 (* KnownBits.v - Computational core of the known-bits abstraction: the
-   [must0_must1] carrier, its non-bottom subset type, the [testbit] /
+   [must0_must1] carrier, its non-bottom subset type, the [testbit_nat] /
    [setbit_to] toolkit and the computational lattice operations. This is the
    executable core, destined to be extracted 1:1 to OCaml. Its proofs are in
    [KnownBitsTheory.v]. *)
 
-Require Import Quadrivalent.
+Require Import Quadrivalent Primitives.
 Require Import Stdlib.ZArith.ZArith.
 Open Scope Z_scope.
 
@@ -13,8 +13,6 @@ Record must0_must1 := {
   must0 : Z;
   must1 : Z
 }.
-
-Definition testbit v (i : nat) : bool := Z.testbit v (Z.of_nat i).
 
 (* Not [Local]: [Transfer_function/KnownBits/AddSubTheory.v] builds its
    bit-realization witnesses with it. *)
@@ -27,7 +25,7 @@ Definition setbit_to (v : Z) (i : nat) (b : bool) : Z :=
 Definition qv_of_bits (m0 m1 : bool) : quadrivalent := to_quadrivalent m0 (negb m1).
 
 Definition kb_testbit (kb : must0_must1) (i : nat) : quadrivalent :=
-  qv_of_bits (testbit kb.(must0) i) (testbit kb.(must1) i).
+  qv_of_bits (testbit_nat kb.(must0) i) (testbit_nat kb.(must1) i).
 
 Definition kb_top : must0_must1 := {| must0 := -1; must1 := 0 |}.
 Definition kb_bottom : must0_must1 := {| must0 := 0; must1 := -1 |}.

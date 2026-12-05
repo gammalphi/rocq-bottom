@@ -56,9 +56,9 @@ Open Scope Z_scope.
 Lemma digit_ok_gammaE (kb : must0_must1) (c : Z) (k : nat) :
   digit_ok (testbit_nat kb.(must0) k) (testbit_nat kb.(must1) k)
            (testbit_nat c k) = true
-  <-> testbit c k ∈ γ[qv] (kb_testbit kb k).
+  <-> testbit_nat c k ∈ γ[qv] (kb_testbit kb k).
 Proof.
-  rewrite /digit_ok /kb_testbit /testbit_nat /testbit.
+  rewrite /digit_ok /kb_testbit /testbit_nat /testbit_nat.
   by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _);
      case: (Z.testbit c _); unfold_set.
 Qed.
@@ -115,11 +115,11 @@ Proof.
       have Eh := sign_bits_high (Z.of_nat (W - 1)) hi (Z.of_nat i) Hhfit Hk0 Hn.
       case: (Z.ltb_spec c 0) => Hs.
       * have := proj1 (kb_gammaE kb lo) Hlm i.
-        rewrite /testbit El Ec.
+        rewrite /testbit_nat El Ec.
         have -> : (lo <? 0) = true by apply/Z.ltb_lt; lia.
         by have -> : (c <? 0) = true by apply/Z.ltb_lt; lia.
       * have := proj1 (kb_gammaE kb hi) Hhm i.
-        rewrite /testbit Eh Ec.
+        rewrite /testbit_nat Eh Ec.
         have -> : (hi <? 0) = false by apply/Z.ltb_ge; lia.
         by have -> : (c <? 0) = false by apply/Z.ltb_ge; lia.
 Qed.

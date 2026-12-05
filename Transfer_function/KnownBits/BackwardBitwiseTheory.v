@@ -8,7 +8,7 @@
 From Stdlib Require Import ssreflect ssrbool.
 Require Import Stdlib.ZArith.ZArith.
 Require Import base autoreflect Abstraction AbstractLattice AbstractionCombination
-  Quadrivalent KnownBits KnownBitsTheory.
+  Primitives Quadrivalent KnownBits KnownBitsTheory.
 Require Import Transfer_function.Quadrivalent.QuadrivalentOps
   Transfer_function.Quadrivalent.OpsTheory
   Transfer_function.KnownBits.KnownBitsOps
@@ -29,7 +29,7 @@ Lemma collecting_bitwise_backward_left_bits zop bop `{!Bitwise zop bop}
 Proof.
   split => x.
   - unfold_set => -[y [c0 [Hx [Hy [Hc E]]]]] i. subst c0.
-    exists (testbit y i), (testbit (zop x y) i). rewrite testbit_bitwise.
+    exists (testbit_nat y i), (testbit_nat (zop x y) i). rewrite testbit_bitwise.
     by repeat split; [apply: Hx | apply: Hy | move: (Hc i); rewrite testbit_bitwise].
   - move=> Hx.
     have [i|y [Hy Hy0]] := kb_choice kb1 (cons kb0.(must0) (cons kb0.(must1) (cons x nil)))

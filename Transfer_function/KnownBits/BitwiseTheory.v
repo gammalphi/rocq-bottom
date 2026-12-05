@@ -13,7 +13,7 @@ Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import base autoreflect Abstraction AbstractLattice AbstractionCombination
   Quadrivalent KnownBits KnownBitsTheory.
-Require Import Transfer_function.KnownBits.KnownBitsOps.
+Require Import Primitives Transfer_function.KnownBits.KnownBitsOps.
 Open Scope Z_scope.
 
 (** ** Bitwise transfer functions *)
@@ -27,7 +27,7 @@ Require Import Transfer_function.Quadrivalent.QuadrivalentOps Transfer_function.
     non-bottom operands ([KbPointwise]). *)
 Class Bitwise (zop : Z -> Z -> Z) (bop : bool -> bool -> bool) : Prop :=
   testbit_bitwise : forall x y i,
-    testbit (zop x y) i = bop (testbit x i) (testbit y i).
+    testbit_nat (zop x y) i = bop (testbit_nat x i) (testbit_nat y i).
 
 Class KbPointwise (kbop : must0_must1 -> must0_must1 -> must0_must1)
     (qvop : quadrivalent -> quadrivalent -> quadrivalent) : Prop :=
@@ -49,10 +49,10 @@ Proof. move=> ? ? ->. reflexivity. Qed.
 (** Bit-by-bit choices of operand bits assemble into operand integers: two
     uses of [kb_choice], one per operand. *)
 Lemma kb_bits_choice bop (kb2 kb1 : must0_must1) v :
-  (forall i, testbit v i ∈ collecting_binary_forward bop
+  (forall i, testbit_nat v i ∈ collecting_binary_forward bop
                (γ[qv] (kb_testbit kb2 i)) (γ[qv] (kb_testbit kb1 i))) ->
   exists v2 v1, v2 ∈ γ[knownbits] kb2 /\ v1 ∈ γ[knownbits] kb1 /\
-                forall i, testbit v i = bop (testbit v2 i) (testbit v1 i).
+                forall i, testbit_nat v i = bop (testbit_nat v2 i) (testbit_nat v1 i).
 Proof.
   move=> Hv.
   (* A right operand bit the masks admit, with image the bit of [v]. *)
@@ -60,8 +60,8 @@ Proof.
     qv_gammab (qv_of_bits (List.nth 0 l false) (List.nth 1 l false)) b1 &&
     bool_eq (bop b2 b1) (List.nth 2 l false).
   have OK i b2 b1 :
-    reflect (b1 ∈ γ[qv] (kb_testbit kb1 i) /\ bop b2 b1 = testbit v i)
-            (ok (List.map (fun m => testbit m i) (cons kb1.(must0) (cons kb1.(must1) (cons v nil)))) b2 b1)
+    reflect (b1 ∈ γ[qv] (kb_testbit kb1 i) /\ bop b2 b1 = testbit_nat v i)
+            (ok (List.map (fun m => testbit_nat m i) (cons kb1.(must0) (cons kb1.(must1) (cons v nil)))) b2 b1)
     by exact: (andPP (qv_gammaP _ _) (bool_eqP _ _)).
   have [i|v2 [Hv2 H2]] := kb_choice kb2 (cons kb1.(must0) (cons kb1.(must1) (cons v nil)))
                             (fun l b2 => bool_exists (ok l b2)).
@@ -84,7 +84,7 @@ Lemma collecting_bitwise_bits zop bop `{!Bitwise zop bop}
 Proof.
   split => v.
   - unfold_set => [[v2 [v1 [Hv2 [Hv1 <-]]]]] i.
-    by exists (testbit v2 i), (testbit v1 i); rewrite testbit_bitwise.
+    by exists (testbit_nat v2 i), (testbit_nat v1 i); rewrite testbit_bitwise.
   - move=> Hv. have [v2 [v1 [Hv2 [Hv1 E]]]] := kb_bits_choice _ _ _ _ Hv.
     unfold_set. exists v2, v1; do 2 split => //.
     by apply: Z_testbit_ext => i; rewrite testbit_bitwise E.
@@ -125,13 +125,13 @@ Qed.
     α-complete ([qv_binary_exact_alpha_complete]). *)
 Lemma collecting_bitwise_testbit zop bop `{!Bitwise zop bop}
   (S2 S1 : ℘ Z) (i : nat) :
-  collecting_forward (fun v => testbit v i) (collecting_binary_forward zop S2 S1) ⊆⊇
-  collecting_binary_forward bop (collecting_forward (fun v => testbit v i) S2)
-                                (collecting_forward (fun v => testbit v i) S1).
+  collecting_forward (fun v => testbit_nat v i) (collecting_binary_forward zop S2 S1) ⊆⊇
+  collecting_binary_forward bop (collecting_forward (fun v => testbit_nat v i) S2)
+                                (collecting_forward (fun v => testbit_nat v i) S1).
 Proof.
   split => b; unfold_set.
   - move=> [_ [[v2 [v1 [Hv2 [Hv1 <-]]]] <-]].
-    exists (testbit v2 i), (testbit v1 i). rewrite testbit_bitwise.
+    exists (testbit_nat v2 i), (testbit_nat v1 i). rewrite testbit_bitwise.
     by repeat split; [exists v2 | exists v1].
   - move=> [_ [_ [[v2 [Hv2 <-]] [[v1 [Hv1 <-]] <-]]]].
     exists (zop v2 v1). rewrite testbit_bitwise. by split => //; exists v2, v1.
