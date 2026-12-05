@@ -877,6 +877,7 @@ Qed.
 
 (** * Finite sums *)
 
+(** [zsum n f] is [f 0 + … + f (n-1)]: [n] counts the terms. *)
 Fixpoint zsum (n : nat) (f : nat -> Z) : Z :=
   match n with
   | O => 0
@@ -903,7 +904,7 @@ Module ZSum.
     zsum n (fun i => f i - g i) = zsum n f - zsum n g.
   Proof. elim: n => [| n IH] //=. rewrite IH. lia. Qed.
 
-  Lemma mul_l (n : nat) (c : Z) (f : nat -> Z) :
+  Lemma scale (n : nat) (c : Z) (f : nat -> Z) :
     zsum n (fun i => c * f i) = c * zsum n f.
   Proof. elim: n => [| n IH] /=; first lia. rewrite IH. lia. Qed.
 
