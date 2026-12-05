@@ -862,3 +862,153 @@ Proof.
   - move=> [ [c2 [c1 [Hc2 [Hc1 Heq]]]] | [c2 [c1 [Hc2 [Hc1 Heq]]]] ];
       exists c2, c1; (repeat split=> //); by move: Hc2 => [Hc2 _].
 Qed.
+
+(** * Finite sums *)
+
+Fixpoint zsum (n : nat) (f : nat -> Z) : Z :=
+  match n with
+  | O => 0
+  | S n' => zsum n' f + f n'
+  end.
+
+(** Lemmas are used qualified ([ZSum.le]); importing [ZSum] would hide
+    [Peano.le], [List.rev] and friends. *)
+Module ZSum.
+
+  Lemma ext (n : nat) (f g : nat -> Z) :
+    (forall i, (i < n)%nat -> f i = g i) -> zsum n f = zsum n g.
+  Proof.
+    elim: n => [| n IH] H //=.
+    rewrite IH; first by move=> i Hi; apply: H; lia.
+    rewrite H //.
+  Qed.
+
+  Lemma add (n : nat) (f g : nat -> Z) :
+    zsum n (fun i => f i + g i) = zsum n f + zsum n g.
+  Proof. elim: n => [| n IH] //=. rewrite IH. lia. Qed.
+
+  Lemma sub (n : nat) (f g : nat -> Z) :
+    zsum n (fun i => f i - g i) = zsum n f - zsum n g.
+  Proof. elim: n => [| n IH] //=. rewrite IH. lia. Qed.
+
+  Lemma mul_l (n : nat) (c : Z) (f : nat -> Z) :
+    zsum n (fun i => c * f i) = c * zsum n f.
+  Proof. elim: n => [| n IH] /=; first lia. rewrite IH. lia. Qed.
+
+  Lemma split (n m : nat) (f : nat -> Z) :
+    zsum (n + m) f = zsum n f + zsum m (fun i => f (n + i)%nat).
+  Proof.
+    elim: m => [| m IH] /=; first by rewrite Nat.add_0_r; lia.
+    rewrite Nat.add_succ_r /= IH. lia.
+  Qed.
+
+  Lemma zero (n : nat) (f : nat -> Z) :
+    (forall i, (i < n)%nat -> f i = 0) -> zsum n f = 0.
+  Proof.
+    elim: n => [| n IH] H //=.
+    have -> : zsum n f = 0 by apply: IH => i Hi; apply: H; lia.
+    rewrite H; lia.
+  Qed.
+
+  (** A sum with one possibly non-zero term. *)
+  Lemma single (n t : nat) (f : nat -> Z) :
+    (t < n)%nat -> (forall i, (i < n)%nat -> i <> t -> f i = 0) -> zsum n f = f t.
+  Proof.
+    move=> Ht H.
+    have -> : n = (S t + (n - S t))%nat by lia.
+    rewrite split /=.
+    have -> : zsum t f = 0 by apply: zero => i Hi; apply: H; lia.
+    have -> : zsum (n - S t) (fun i => f (S (t + i))) = 0
+      by apply: zero => i Hi; apply: H; lia.
+    lia.
+  Qed.
+
+  Lemma le (n : nat) (f g : nat -> Z) :
+    (forall i, (i < n)%nat -> f i <= g i) -> zsum n f <= zsum n g.
+  Proof.
+    elim: n => [| n IH] H /=; first lia.
+    have := IH (fun i Hi => H i ltac:(lia)). have := H n ltac:(lia). lia.
+  Qed.
+
+  Lemma divide (M : Z) (n : nat) (f : nat -> Z) :
+    (forall i, (i < n)%nat -> (M | f i)) -> (M | zsum n f).
+  Proof.
+    elim: n => [| n IH] H /=; first exact: Z.divide_0_r.
+    apply: Z.divide_add_r; [apply: IH => i Hi |]; apply: H; lia.
+  Qed.
+
+  Lemma succ (n : nat) (f : nat -> Z) : zsum (S n) f = zsum n f + f n.
+  Proof. by []. Qed.
+
+  Lemma shift (n : nat) (f : nat -> Z) :
+    zsum (S n) f = f O + zsum n (fun i => f (S i)).
+  Proof. by rewrite -(Nat.add_1_l n) split /=. Qed.
+
+  Lemma rev (n : nat) (f : nat -> Z) :
+    zsum n f = zsum n (fun i => f (n - 1 - i)%nat).
+  Proof.
+    elim: n f => [| n IH] f //.
+    rewrite shift (IH (fun i => f (S i))) /=.
+    have -> : (S n - 1 - n = 0)%nat by lia.
+    rewrite (ext n (fun i => f (S (n - 1 - i))) (fun i => f (S n - 1 - i)%nat));
+      first by move=> i Hi; congr f; lia.
+    rewrite (ext n (fun i => f (n - 0 - i)%nat) (fun i => f (S n - 1 - i)%nat));
+      first by move=> i Hi; congr f; lia.
+    lia.
+  Qed.
+
+End ZSum.
+
+(** * Bits as integers *)
+
+Definition bit (x : Z) (i : nat) : Z := Z.b2z (testbit_nat x i).
+
+Lemma bit_bounds (x : Z) (i : nat) : 0 <= bit x i <= 1.
+Proof. rewrite /bit. by case: (testbit_nat x i) => /=; lia. Qed.
+
+(** Peeling the top bit off a residue. *)
+Lemma mod_pow2_S (x : Z) (n : nat) :
+  x mod 2 ^ Z.of_nat (S n) = x mod 2 ^ Z.of_nat n + 2 ^ Z.of_nat n * bit x n.
+Proof.
+  have HT : 0 < 2 ^ Z.of_nat n by apply: Z.pow_pos_nonneg; lia.
+  set T := 2 ^ Z.of_nat n in HT *.
+  have Hb : bit x n = (x / T) mod 2
+    by rewrite /bit /testbit_nat Z.testbit_spec'; [lia | reflexivity].
+  rewrite pow2_S -/T Hb.
+  symmetry. apply: (Z.mod_unique_pos _ _ (x / T / 2)).
+  - have := Z.mod_pos_bound x T HT.
+    have := Z.mod_pos_bound (x / T) 2 ltac:(lia). nia.
+  - have Ex := Z.div_mod x T ltac:(lia).
+    have Eq := Z.div_mod (x / T) 2 ltac:(lia).
+    rewrite {1}Ex {1}Eq. ring.
+Qed.
+
+Lemma zsum_bits (n : nat) (x : Z) :
+  zsum n (fun i => bit x i * 2 ^ Z.of_nat i) = x mod 2 ^ Z.of_nat n.
+Proof.
+  elim: n => [| n IH] /=; first by rewrite Z.mod_1_r.
+  rewrite IH mod_pow2_S. lia.
+Qed.
+
+Lemma mod_pow2_bounds (x : Z) (n : nat) : 0 <= x mod 2 ^ Z.of_nat n < 2 ^ Z.of_nat n.
+Proof. apply: Z.mod_pos_bound. apply: Z.pow_pos_nonneg; lia. Qed.
+
+(** Bit [k] of [v] is the parity of its block [v / 2^k]. *)
+Lemma testbit_block (k : nat) (v : Z) :
+  testbit_nat v k = Z.odd (v / 2 ^ Z.of_nat k).
+Proof.
+  have H0 : 0 <= Z.of_nat k by lia.
+  rewrite /testbit_nat -Z.bit0_odd -(Z.shiftr_div_pow2 _ _ H0).
+  by rewrite (Z.shiftr_spec _ _ _ (Z.le_refl 0)) Z.add_0_l.
+Qed.
+
+Lemma testbit_land_ones (x : Z) (n i : nat) :
+  testbit_nat (Z.land x (ones_nat n)) i = (i <? n)%nat && testbit_nat x i.
+Proof.
+  rewrite land_ones_nat /testbit_nat Z.testbit_mod_pow2; first lia.
+  by case: (Nat.ltb_spec i n); case: (Z.ltb_spec (Z.of_nat i) (Z.of_nat n)) => //; lia.
+Qed.
+
+Lemma testbit_shiftr_nat (x : Z) (s i : nat) :
+  testbit_nat (shiftr_nat x s) i = testbit_nat x (i + s).
+Proof. rewrite /testbit_nat /shiftr_nat Z.shiftr_spec; first lia. by rewrite Nat2Z.inj_add. Qed.

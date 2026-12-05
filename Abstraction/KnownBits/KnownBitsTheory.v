@@ -644,6 +644,21 @@ Lemma kb_gamma_set_free_bit kb v i b :
   setbit_to v i b ∈ γ[knownbits] kb.
 Proof. move=> Hv Hfree. apply: kb_gamma_setbit Hv _. by rewrite Hfree; unfold_set. Qed.
 
+Lemma setbit_to_testbit (z : Z) (i : nat) : setbit_to z i (testbit_nat z i) = z.
+Proof.
+  apply: Z_testbit_ext => j. case: (Nat.eq_dec i j) => [<- | H].
+  - exact: testbit_over_setbit_same.
+  - exact: testbit_over_setbit_different.
+Qed.
+
+Lemma setbit_to_setbit_to (z : Z) (i : nat) (b b' : bool) :
+  setbit_to (setbit_to z i b) i b' = setbit_to z i b'.
+Proof.
+  apply: Z_testbit_ext => j. case: (Nat.eq_dec i j) => [<- | H].
+  - by rewrite !testbit_over_setbit_same.
+  - by rewrite !testbit_over_setbit_different.
+Qed.
+
 (** Setting a bit to its complement is [Z.lxor] with its power of two. *)
 Lemma setbit_to_flip (x : Z) (j : nat) :
   setbit_to x j (~~ testbit_nat x j) = Z.lxor x (2 ^ Z.of_nat j).
