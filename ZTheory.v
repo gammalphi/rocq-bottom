@@ -21,6 +21,103 @@ Global Instance z_le_stable (a b : Z) : Stable (a <= b) :=
 Global Instance z_lt_stable (a b : Z) : Stable (a < b) :=
   dec_stable (Z_lt_dec a b).
 
+(** * Finite sums *)
+
+(** [zsum n f] is [f 0 + … + f (n-1)]: [n] counts the terms. *)
+Fixpoint zsum (n : nat) (f : nat -> Z) : Z :=
+  match n with
+  | O => 0
+  | S n' => zsum n' f + f n'
+  end.
+
+(** Lemmas are used qualified ([ZSum.le]); importing [ZSum] would hide
+    [Peano.le], [List.rev] and friends. *)
+Module ZSum.
+
+  Lemma ext (n : nat) (f g : nat -> Z) :
+    (forall i, (i < n)%nat -> f i = g i) -> zsum n f = zsum n g.
+  Proof.
+    elim: n => [| n IH] H //=.
+    rewrite IH; first by move=> i Hi; apply: H; lia.
+    rewrite H //.
+  Qed.
+
+  Lemma add (n : nat) (f g : nat -> Z) :
+    zsum n (fun i => f i + g i) = zsum n f + zsum n g.
+  Proof. elim: n => [| n IH] //=. rewrite IH. lia. Qed.
+
+  Lemma sub (n : nat) (f g : nat -> Z) :
+    zsum n (fun i => f i - g i) = zsum n f - zsum n g.
+  Proof. elim: n => [| n IH] //=. rewrite IH. lia. Qed.
+
+  Lemma scale (n : nat) (c : Z) (f : nat -> Z) :
+    zsum n (fun i => c * f i) = c * zsum n f.
+  Proof. elim: n => [| n IH] /=; first lia. rewrite IH. lia. Qed.
+
+  Lemma split (n m : nat) (f : nat -> Z) :
+    zsum (n + m) f = zsum n f + zsum m (fun i => f (n + i)%nat).
+  Proof.
+    elim: m => [| m IH] /=; first by rewrite Nat.add_0_r; lia.
+    rewrite Nat.add_succ_r /= IH. lia.
+  Qed.
+
+  Lemma zero (n : nat) (f : nat -> Z) :
+    (forall i, (i < n)%nat -> f i = 0) -> zsum n f = 0.
+  Proof.
+    elim: n => [| n IH] H //=.
+    have -> : zsum n f = 0 by apply: IH => i Hi; apply: H; lia.
+    rewrite H; lia.
+  Qed.
+
+  (** A sum with one possibly non-zero term. *)
+  Lemma single (n t : nat) (f : nat -> Z) :
+    (t < n)%nat -> (forall i, (i < n)%nat -> i <> t -> f i = 0) -> zsum n f = f t.
+  Proof.
+    move=> Ht H.
+    have -> : n = (S t + (n - S t))%nat by lia.
+    rewrite split /=.
+    have -> : zsum t f = 0 by apply: zero => i Hi; apply: H; lia.
+    have -> : zsum (n - S t) (fun i => f (S (t + i))) = 0
+      by apply: zero => i Hi; apply: H; lia.
+    lia.
+  Qed.
+
+  Lemma le (n : nat) (f g : nat -> Z) :
+    (forall i, (i < n)%nat -> f i <= g i) -> zsum n f <= zsum n g.
+  Proof.
+    elim: n => [| n IH] H /=; first lia.
+    have := IH (fun i Hi => H i ltac:(lia)). have := H n ltac:(lia). lia.
+  Qed.
+
+  Lemma divide (M : Z) (n : nat) (f : nat -> Z) :
+    (forall i, (i < n)%nat -> (M | f i)) -> (M | zsum n f).
+  Proof.
+    elim: n => [| n IH] H /=; first exact: Z.divide_0_r.
+    apply: Z.divide_add_r; [apply: IH => i Hi |]; apply: H; lia.
+  Qed.
+
+  Lemma succ (n : nat) (f : nat -> Z) : zsum (S n) f = zsum n f + f n.
+  Proof. by []. Qed.
+
+  Lemma shift (n : nat) (f : nat -> Z) :
+    zsum (S n) f = f O + zsum n (fun i => f (S i)).
+  Proof. by rewrite -(Nat.add_1_l n) split /=. Qed.
+
+  Lemma rev (n : nat) (f : nat -> Z) :
+    zsum n f = zsum n (fun i => f (n - 1 - i)%nat).
+  Proof.
+    elim: n f => [| n IH] f //.
+    rewrite shift (IH (fun i => f (S i))) /=.
+    have -> : (S n - 1 - n = 0)%nat by lia.
+    rewrite (ext n (fun i => f (S (n - 1 - i))) (fun i => f (S n - 1 - i)%nat));
+      first by move=> i Hi; congr f; lia.
+    rewrite (ext n (fun i => f (n - 0 - i)%nat) (fun i => f (S n - 1 - i)%nat));
+      first by move=> i Hi; congr f; lia.
+    lia.
+  Qed.
+
+End ZSum.
+
 (** * Powers of two, and the bit window they bound.
 
     Three facts the bit-level transfer functions all need, each of which had
@@ -874,103 +971,6 @@ Proof.
   - move=> [ [c2 [c1 [Hc2 [Hc1 Heq]]]] | [c2 [c1 [Hc2 [Hc1 Heq]]]] ];
       exists c2, c1; (repeat split=> //); by move: Hc2 => [Hc2 _].
 Qed.
-
-(** * Finite sums *)
-
-(** [zsum n f] is [f 0 + … + f (n-1)]: [n] counts the terms. *)
-Fixpoint zsum (n : nat) (f : nat -> Z) : Z :=
-  match n with
-  | O => 0
-  | S n' => zsum n' f + f n'
-  end.
-
-(** Lemmas are used qualified ([ZSum.le]); importing [ZSum] would hide
-    [Peano.le], [List.rev] and friends. *)
-Module ZSum.
-
-  Lemma ext (n : nat) (f g : nat -> Z) :
-    (forall i, (i < n)%nat -> f i = g i) -> zsum n f = zsum n g.
-  Proof.
-    elim: n => [| n IH] H //=.
-    rewrite IH; first by move=> i Hi; apply: H; lia.
-    rewrite H //.
-  Qed.
-
-  Lemma add (n : nat) (f g : nat -> Z) :
-    zsum n (fun i => f i + g i) = zsum n f + zsum n g.
-  Proof. elim: n => [| n IH] //=. rewrite IH. lia. Qed.
-
-  Lemma sub (n : nat) (f g : nat -> Z) :
-    zsum n (fun i => f i - g i) = zsum n f - zsum n g.
-  Proof. elim: n => [| n IH] //=. rewrite IH. lia. Qed.
-
-  Lemma scale (n : nat) (c : Z) (f : nat -> Z) :
-    zsum n (fun i => c * f i) = c * zsum n f.
-  Proof. elim: n => [| n IH] /=; first lia. rewrite IH. lia. Qed.
-
-  Lemma split (n m : nat) (f : nat -> Z) :
-    zsum (n + m) f = zsum n f + zsum m (fun i => f (n + i)%nat).
-  Proof.
-    elim: m => [| m IH] /=; first by rewrite Nat.add_0_r; lia.
-    rewrite Nat.add_succ_r /= IH. lia.
-  Qed.
-
-  Lemma zero (n : nat) (f : nat -> Z) :
-    (forall i, (i < n)%nat -> f i = 0) -> zsum n f = 0.
-  Proof.
-    elim: n => [| n IH] H //=.
-    have -> : zsum n f = 0 by apply: IH => i Hi; apply: H; lia.
-    rewrite H; lia.
-  Qed.
-
-  (** A sum with one possibly non-zero term. *)
-  Lemma single (n t : nat) (f : nat -> Z) :
-    (t < n)%nat -> (forall i, (i < n)%nat -> i <> t -> f i = 0) -> zsum n f = f t.
-  Proof.
-    move=> Ht H.
-    have -> : n = (S t + (n - S t))%nat by lia.
-    rewrite split /=.
-    have -> : zsum t f = 0 by apply: zero => i Hi; apply: H; lia.
-    have -> : zsum (n - S t) (fun i => f (S (t + i))) = 0
-      by apply: zero => i Hi; apply: H; lia.
-    lia.
-  Qed.
-
-  Lemma le (n : nat) (f g : nat -> Z) :
-    (forall i, (i < n)%nat -> f i <= g i) -> zsum n f <= zsum n g.
-  Proof.
-    elim: n => [| n IH] H /=; first lia.
-    have := IH (fun i Hi => H i ltac:(lia)). have := H n ltac:(lia). lia.
-  Qed.
-
-  Lemma divide (M : Z) (n : nat) (f : nat -> Z) :
-    (forall i, (i < n)%nat -> (M | f i)) -> (M | zsum n f).
-  Proof.
-    elim: n => [| n IH] H /=; first exact: Z.divide_0_r.
-    apply: Z.divide_add_r; [apply: IH => i Hi |]; apply: H; lia.
-  Qed.
-
-  Lemma succ (n : nat) (f : nat -> Z) : zsum (S n) f = zsum n f + f n.
-  Proof. by []. Qed.
-
-  Lemma shift (n : nat) (f : nat -> Z) :
-    zsum (S n) f = f O + zsum n (fun i => f (S i)).
-  Proof. by rewrite -(Nat.add_1_l n) split /=. Qed.
-
-  Lemma rev (n : nat) (f : nat -> Z) :
-    zsum n f = zsum n (fun i => f (n - 1 - i)%nat).
-  Proof.
-    elim: n f => [| n IH] f //.
-    rewrite shift (IH (fun i => f (S i))) /=.
-    have -> : (S n - 1 - n = 0)%nat by lia.
-    rewrite (ext n (fun i => f (S (n - 1 - i))) (fun i => f (S n - 1 - i)%nat));
-      first by move=> i Hi; congr f; lia.
-    rewrite (ext n (fun i => f (n - 0 - i)%nat) (fun i => f (S n - 1 - i)%nat));
-      first by move=> i Hi; congr f; lia.
-    lia.
-  Qed.
-
-End ZSum.
 
 (** * Bits as integers *)
 
