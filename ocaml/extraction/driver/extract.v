@@ -47,6 +47,7 @@ From RocqBottom Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceTransferAPI.
 From RocqBottom Require Import Split KnownBits ZIntervalKnownBits ZCongruenceKnownBits.
 From RocqBottom Require Import Transfer_function.KnownBits.KnownBitsOps.
+From RocqBottom Require Import Transfer_function.KnownBits.MulOps.
 From RocqBottom Require Import
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps
   Transfer_function.ZIntervalKnownBits.BitwiseForwardProductOps.
@@ -184,6 +185,9 @@ Separate Extraction
   Quadrivalent.to_quadrivalent
   (* QuadrivalentOps: boolean transfer functions. *)  
   QuadrivalentOps.Boolean_Forward QuadrivalentOps.Boolean_Backward
+
+  (* MulOps: multiplication on the integer known-bits domain. *)
+  MulOps.kb_mul
 
   (* ZInterval: carrier and lattice operations. Pulled by ZIntervalAPI. *)
 

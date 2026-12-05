@@ -28,7 +28,7 @@
                     ZIntervalCongruenceBackwardInterface
                     ZIntervalCongruenceBackwardOps
                     BitopSplitOps
-                    Split KnownBits KnownBitsOps
+                    Split KnownBits KnownBitsOps MulOps
                     ZIntervalKnownBits
                     UnsignedBitwiseForwardOps BitwiseForwardProductOps
  ))
