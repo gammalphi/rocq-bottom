@@ -642,12 +642,12 @@ Proof.
   exists m, (m - 1). split; first by apply: Hmem; lia.
   split; first by rewrite /testbit_nat /m Z.mul_pow2_bits_low //; lia.
   split; first by apply: Hmem; lia.
-  rewrite /testbit_nat -(Z.mod_pow2_bits_low _ (Z.of_nat p)); first lia.
-  have <- : Z.ones (Z.of_nat p) = (m - 1) mod 2 ^ Z.of_nat p.
-  { rewrite Z.ones_equiv. apply: (Z.mod_unique _ _ (h / 2 ^ Z.of_nat p - 1)).
+  rewrite -(ZBitSeq.low_bits_lt p (m - 1) j Hjp).
+  have <- : Z.ones (Z.of_nat p) = low_bits p (m - 1).
+  { rewrite ZBitSeq.low_bits_mod Z.ones_equiv. apply: (Z.mod_unique _ _ (h / 2 ^ Z.of_nat p - 1)).
     - left. lia.
     - rewrite /m. lia. }
-  apply: Z.ones_spec_low. lia.
+  rewrite /testbit_nat. apply: Z.ones_spec_low. lia.
 Qed.
 
 (** * Snapping a bound to the mask. *)
@@ -778,7 +778,7 @@ Proof.
   { rewrite /A ones_nat_ones Z.ldiff_ones_r; first lia.
     by rewrite Z.shiftl_mul_pow2 ?Z.shiftr_div_pow2 -?HpZ; lia. }
   have EM : M = kb.(must1) mod P.
-  { by rewrite /M ones_nat_ones Z.land_ones -?HpZ; first lia. }
+  { exact: ZBitSeq.low_bits_mod. }
   have HAbit : forall i, Z.testbit A (Z.of_nat i) = Nat.leb p i && l.[i].
   { move=> i. rewrite /A Z.ldiff_spec ones_nat_ones Z.testbit_ones; first lia.
     have -> : (0 <=? Z.of_nat i) = true by apply/Z.leb_le; lia.
@@ -790,12 +790,7 @@ Proof.
   { move=> i. rewrite HpZ Z.pow2_bits_eqb; first lia.
     case: (Nat.eqb_spec i p) => Hi; [apply/Z.eqb_eq | apply/Z.eqb_neq]; lia. }
   have HMbit : forall i, Z.testbit M (Z.of_nat i) = Nat.ltb i p && kb.(must1).[i].
-  { move=> i. rewrite /M Z.land_spec ones_nat_ones Z.testbit_ones; first lia.
-    have -> : (0 <=? Z.of_nat i) = true by apply/Z.leb_le; lia.
-    rewrite /testbit_nat andTb.
-    case: (Z.ltb_spec (Z.of_nat i) (Z.of_nat p)) => Hi /=.
-    - have -> : Nat.ltb i p = true by apply/Nat.ltb_lt; lia. by rewrite andbT.
-    - have -> : Nat.ltb i p = false by apply/Nat.ltb_ge; lia. by rewrite andbF. }
+  { move=> i. exact: ZBitSeq.low_bits_spec. }
   have bits_disjoint : forall x y,
       (forall i, Z.testbit x (Z.of_nat i) && Z.testbit y (Z.of_nat i) = false) ->
       Z.lor x y = x + y.

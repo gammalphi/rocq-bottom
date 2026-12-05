@@ -65,11 +65,11 @@ Proof.
   move=> Hl Hn. have Hp := pow2_nat_pos K.
   have Ediv : (pow2_nat K * h + l) / pow2_nat K = h.
   { rewrite Z.mul_comm Z.div_add_l; first lia. rewrite Z.div_small; lia. }
-  have Emod : (pow2_nat K * h + l) mod pow2_nat K = l.
-  { rewrite Z.mul_comm Z.add_comm Z.mod_add; first lia. exact: Z.mod_small. }
+  have Emod : low_bits K (pow2_nat K * h + l) = l.
+  { rewrite Z.add_comm ZBitSeq.low_bits_add_mul. exact: ZBitSeq.low_bits_small. }
   case: Z.ltb_spec => Hnk.
   - have := Z.mod_pow2_bits_low (pow2_nat K * h + l) (Z.of_nat K) n Hnk.
-    rewrite -/(pow2_nat K) Emod => ->. reflexivity.
+    rewrite -ZBitSeq.low_bits_mod Emod => ->. reflexivity.
   - have := Z.div_pow2_bits (pow2_nat K * h + l) (Z.of_nat K) (n - Z.of_nat K)
               (Nat2Z.is_nonneg K) ltac:(lia).
     rewrite -/(pow2_nat K) Ediv Z.sub_add => ->. reflexivity.
@@ -84,13 +84,13 @@ Proof.
   have Hhigh : forall x n, 0 <= x < pow2_nat K -> Z.of_nat K <= n -> Z.testbit x n = false.
   { move=> x n Hx Hn. rewrite -(Z.mod_small x (pow2_nat K)) // /pow2_nat.
     apply: Z.mod_pow2_bits_high. lia. }
-  have E : opZ a b = opZ a b mod pow2_nat K.
-  { apply: Z.bits_inj' => n Hn. rewrite /pow2_nat.
+  have E : opZ a b = low_bits K (opZ a b).
+  { apply: Z.bits_inj' => n Hn. rewrite ZBitSeq.low_bits_mod.
     case: (Z.lt_ge_cases n (Z.of_nat K)) => Hnk.
     - by rewrite Z.mod_pow2_bits_low.
     - rewrite Z.mod_pow2_bits_high; first lia.
       by rewrite Hag (Hhigh a n Ha Hnk) (Hhigh b n Hb Hnk). }
-  rewrite E. apply: Z.mod_pos_bound. exact: pow2_nat_pos.
+  rewrite E. exact: ZBitSeq.low_bits_bounds.
 Qed.
 
 Lemma bitop_box_split (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : nat)

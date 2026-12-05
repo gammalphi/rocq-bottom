@@ -323,6 +323,19 @@ Module ZBitSeq.
     by case: (Nat.ltb_spec i n); case: (Z.ltb_spec (Z.of_nat i) (Z.of_nat n)) => //; lia.
   Qed.
 
+  Lemma low_bits_lt (n : nat) (x : Z) (i : nat) :
+    (i < n)%nat -> (low_bits n x).[i] = x.[i].
+  Proof. move=> /Nat.ltb_lt Hi. by rewrite low_bits_spec Hi. Qed.
+
+  Lemma low_bits_small (n : nat) (x : Z) :
+    0 <= x < 2 ^ Z.of_nat n -> low_bits n x = x.
+  Proof. move=> Hx. by rewrite low_bits_mod Z.mod_small. Qed.
+
+  (** Adding a multiple of [2^n] leaves the low [n] bits alone. *)
+  Lemma low_bits_add_mul (n : nat) (x q : Z) :
+    low_bits n (x + 2 ^ Z.of_nat n * q) = low_bits n x.
+  Proof. by rewrite !low_bits_mod Z.mul_comm Z_mod_plus_full. Qed.
+
   Lemma shiftr (x : Z) (s i : nat) :
     (shiftr_nat x s).[i] = x.[i + s].
   Proof. rewrite /testbit_nat /shiftr_nat Z.shiftr_spec; first lia. by rewrite Nat2Z.inj_add. Qed.

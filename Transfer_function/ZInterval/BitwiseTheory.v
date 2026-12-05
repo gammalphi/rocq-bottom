@@ -2287,17 +2287,15 @@ Section Signed_bridge.
   (** On the representable range the encoding is the residue. *)
   Lemma encb_mod (W : nat) (v : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= v < pow2_nat (W - 1) ->
-    encb W v = v mod pow2_nat W.
+    encb W v = low_bits W v.
   Proof.
     move=> HW Hv.
     have Hp1 : 0 < pow2_nat (W - 1) := pow2_nat_pos (W - 1).
-    have Hpow : pow2_nat W = 2 * pow2_nat (W - 1) := pow2_nat_pred W HW.
-    rewrite /encb. case: (Z.leb_spec 0 v) => Hv0.
-    - symmetry. apply Z.mod_small. lia.
-    - have -> : v = (v + pow2_nat W) + (-1) * pow2_nat W by lia.
-      rewrite Z.mod_add; first lia.
-      have -> : v + pow2_nat W + -1 * pow2_nat W = v by lia.
-      symmetry. apply Z.mod_small. lia.
+    have Hpow : 2 ^ Z.of_nat W = 2 * pow2_nat (W - 1) := pow2_nat_pred W HW.
+    rewrite /encb /pow2_nat. case: (Z.leb_spec 0 v) => Hv0.
+    - symmetry. apply: ZBitSeq.low_bits_small. lia.
+    - rewrite -(ZBitSeq.low_bits_add_mul W v 1) Z.mul_1_r.
+      rewrite ZBitSeq.low_bits_small //. lia.
   Qed.
 
   Lemma encb_range (W : nat) (v : Z) : (0 < W)%nat ->
@@ -2375,7 +2373,7 @@ Section Signed_bridge.
     move=> HW Hx Hy.
     rewrite (encb_mod W x HW Hx) (encb_mod W y HW Hy)
             (encb_mod W _ HW (lor_signed_range W x y HW Hx Hy)).
-    by rewrite (lor_mod_pow2 (Z.of_nat W) x y ltac:(lia)).
+    by rewrite !ZBitSeq.low_bits_mod (lor_mod_pow2 (Z.of_nat W) x y ltac:(lia)).
   Qed.
 
   Lemma land_encb (W : nat) (x y : Z) : (0 < W)%nat ->
@@ -2386,7 +2384,7 @@ Section Signed_bridge.
     move=> HW Hx Hy.
     rewrite (encb_mod W x HW Hx) (encb_mod W y HW Hy)
             (encb_mod W _ HW (land_signed_range W x y HW Hx Hy)).
-    by rewrite (land_mod_pow2 (Z.of_nat W) x y ltac:(lia)).
+    by rewrite !ZBitSeq.low_bits_mod (land_mod_pow2 (Z.of_nat W) x y ltac:(lia)).
   Qed.
 
 End Signed_bridge.
@@ -4704,7 +4702,7 @@ Section Signed_lxor.
     move=> HW Hx Hy.
     rewrite (encb_mod W x HW Hx) (encb_mod W y HW Hy)
             (encb_mod W _ HW (lxor_signed_range W x y HW Hx Hy)).
-    by rewrite (lxor_mod_pow2 (Z.of_nat W) x y ltac:(lia)).
+    by rewrite !ZBitSeq.low_bits_mod (lxor_mod_pow2 (Z.of_nat W) x y ltac:(lia)).
   Qed.
 
   (** The transport identity. The result's offset is the [Z.lxor] of the

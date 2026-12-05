@@ -138,12 +138,9 @@ Section Bitop_sign.
         apply/Z.ltb_lt; lia. }
     have Hsign : op (a <? 0) (c <? 0) = (opZ x y <? 0)
       by rewrite -Esx -Esy (bitop_sign W x y HW Hxr Hyr).
-    have E2 : encb W x = x mod 2 ^ Z.of_nat W := encb_mod W x HW Hxr.
-    have E1 : encb W y = y mod 2 ^ Z.of_nat W := encb_mod W y HW Hyr.
-    have E0 : encb W (opZ x y) = opZ x y mod 2 ^ Z.of_nat W
-      := encb_mod W _ HW Hrr.
-    rewrite -(encb_shift W a b x Ha Hx) -(encb_shift W c d y Hc Hy) E2 E1.
-    rewrite -(bitop_mod opZ op W x y Hag Hff) -E0 /ooff /encb Hsign.
+    rewrite -(encb_shift W a b x Ha Hx) -(encb_shift W c d y Hc Hy).
+    rewrite (encb_mod W x HW Hxr) (encb_mod W y HW Hyr).
+    rewrite -(bitop_mod opZ op W x y Hag Hff) -(encb_mod W _ HW Hrr) /ooff /encb Hsign.
     case: (Z.leb_spec 0 (opZ x y)) => H0.
     - have -> : (opZ x y <? 0) = false by apply/Z.ltb_ge; lia.
       lia.
@@ -202,16 +199,9 @@ Lemma testbit_nat_add_pow2 (W : nat) (c : Z) (k : nat) : (k < W)%nat ->
   (c + pow2_nat W).[k] = c.[k].
 Proof.
   move=> Hk.
-  have HA : Z.testbit ((c + pow2_nat W) mod 2 ^ Z.of_nat W) (Z.of_nat k)
-          = Z.testbit (c + pow2_nat W) (Z.of_nat k)
-    by apply: Z.mod_pow2_bits_low; lia.
-  have HB : Z.testbit (c mod 2 ^ Z.of_nat W) (Z.of_nat k)
-          = Z.testbit c (Z.of_nat k)
-    by apply: Z.mod_pow2_bits_low; lia.
-  have HE : c + pow2_nat W = c + 1 * 2 ^ Z.of_nat W by rewrite /pow2_nat; lia.
-  have HM : (c + pow2_nat W) mod 2 ^ Z.of_nat W = c mod 2 ^ Z.of_nat W
-    by rewrite HE Z_mod_plus_full.
-  by rewrite /testbit_nat -HA -HB HM.
+  have HM : low_bits W (c + pow2_nat W) = low_bits W c
+    by rewrite -(ZBitSeq.low_bits_add_mul W c 1) /pow2_nat Z.mul_1_r.
+  by rewrite -(ZBitSeq.low_bits_lt W _ _ Hk) HM ZBitSeq.low_bits_lt.
 Qed.
 
 Lemma kb_val_qoff (W : nat) (may mst c q : Z) :

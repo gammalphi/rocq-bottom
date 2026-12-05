@@ -1702,16 +1702,10 @@ Qed.
 Lemma bias_bit_low (m k : nat) (x : Z) : (k < m)%nat ->
   (x + 2 ^ Z.of_nat m).[k] = x.[k].
 Proof.
-  move=> Hk. rewrite /testbit_nat.
-  have Hm : 0 < 2 ^ Z.of_nat m := pow2_pos m.
-  have Hlt : Z.of_nat k < Z.of_nat m by lia.
-  have E : (x + 2 ^ Z.of_nat m) mod 2 ^ Z.of_nat m = x mod 2 ^ Z.of_nat m.
-  { have -> : x + 2 ^ Z.of_nat m = x + 1 * 2 ^ Z.of_nat m by ring.
-    apply: Z.mod_add. lia. }
-  have Hk0 : 0 <= Z.of_nat k by lia.
-  have Hm0 : 0 <= Z.of_nat m by lia.
-  rewrite -(Z.mod_pow2_bits_low (x + 2 ^ Z.of_nat m) _ _ Hlt) E.
-  by rewrite (Z.mod_pow2_bits_low x _ _ Hlt).
+  move=> Hk.
+  have E : low_bits m (x + 2 ^ Z.of_nat m) = low_bits m x
+    by rewrite -{1}(Z.mul_1_r (2 ^ _)) ZBitSeq.low_bits_add_mul.
+  by rewrite -(ZBitSeq.low_bits_lt m _ _ Hk) E ZBitSeq.low_bits_lt.
 Qed.
 
 (** ... and complements the sign bit. *)
@@ -2021,31 +2015,29 @@ Qed.
 (** ** Splitting at a position, and reassembling. *)
 
 Definition splice (k : nat) (x H : Z) : Z :=
-  x mod 2 ^ Z.of_nat k + 2 ^ Z.of_nat k * H.
+  low_bits k x + 2 ^ Z.of_nat k * H.
 
 Lemma splice_hi (k : nat) (x H : Z) : splice k x H / 2 ^ Z.of_nat k = H.
 Proof.
   have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hm := Z.mod_pos_bound x (2 ^ Z.of_nat k) Hp.
+  have Hm := ZBitSeq.low_bits_bounds k (x := x).
   rewrite /splice (Z.mul_comm _ H) Z.div_add; first by lia.
   by rewrite (Z.div_small _ _ Hm).
 Qed.
 
 Lemma splice_lo (k : nat) (x H : Z) :
-  splice k x H mod 2 ^ Z.of_nat k = x mod 2 ^ Z.of_nat k.
+  low_bits k (splice k x H) = low_bits k x.
 Proof.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  rewrite /splice (Z.mul_comm _ H) Z.mod_add; first by lia.
-  by rewrite Z.mod_mod; first by lia.
+  rewrite /splice ZBitSeq.low_bits_add_mul.
+  exact: ZBitSeq.low_bits_small (ZBitSeq.low_bits_bounds k).
 Qed.
 
 Lemma bitw_splice (k : nat) (x H : Z) (j : nat) :
   (splice k x H).[j] = if (j <? k)%nat then x.[j] else H.[(j - k)%nat].
 Proof.
   case Hj: (j <? k)%nat.
-  - have Hlt : Z.of_nat j < Z.of_nat k by move: Hj => /Nat.ltb_lt; lia.
-    rewrite /testbit_nat -(Z.mod_pow2_bits_low (splice k x H) _ _ Hlt) splice_lo.
-    exact: Z.mod_pow2_bits_low.
+  - have Hlt : (j < k)%nat by apply/Nat.ltb_lt.
+    by rewrite -(ZBitSeq.low_bits_lt k _ _ Hlt) splice_lo ZBitSeq.low_bits_lt.
   - have Hge : (k <= j)%nat by move: Hj => /Nat.ltb_ge; lia.
     have Hk0 : 0 <= Z.of_nat k by lia.
     have Hd : 0 <= Z.of_nat (j - k)%nat by lia.
@@ -2072,13 +2064,12 @@ Proof.
   move=> Hv.
   have Hpd : 0 < 2 ^ Z.of_nat d := pow2_pos d.
   case Hj: (j <? d)%nat.
-  - have Hlt : Z.of_nat j < Z.of_nat d by move: Hj => /Nat.ltb_lt; lia.
-    have Hmod : sgnv d s v mod 2 ^ Z.of_nat d = v mod 2 ^ Z.of_nat d.
+  - have Hlt : (j < d)%nat by apply/Nat.ltb_lt.
+    have Hmod : low_bits d (sgnv d s v) = low_bits d v.
     { rewrite /sgnv. case: s; last by rewrite Z.add_0_l.
-      have -> : - 2 ^ Z.of_nat d + v = v + (-1) * 2 ^ Z.of_nat d by ring.
-      by rewrite Z.mod_add; first by lia. }
-    rewrite /testbit_nat -(Z.mod_pow2_bits_low (sgnv d s v) _ _ Hlt) Hmod.
-    exact: Z.mod_pow2_bits_low.
+      have -> : - 2 ^ Z.of_nat d + v = v + 2 ^ Z.of_nat d * (-1) by ring.
+      exact: ZBitSeq.low_bits_add_mul. }
+    by rewrite -(ZBitSeq.low_bits_lt d _ _ Hlt) Hmod ZBitSeq.low_bits_lt.
   - have Hge : (d <= j)%nat by move: Hj => /Nat.ltb_ge; lia.
     have Hple : 2 ^ Z.of_nat d <= 2 ^ Z.of_nat j
       by apply: Z.pow_le_mono_r; lia.
@@ -2266,12 +2257,12 @@ Lemma splice_shift_down (P x t : Z) : 0 < P -> t <= -1 -> x + P * t <= x - P.
 Proof. nia. Qed.
 
 (** The value facts. All four come from the same decomposition: [contract] is
-   [x mod 2^k] plus [2^k] times a high part in [[-8, 8)], so its region is the
-   high part's. *)
+   [low_bits k x] plus [2^k] times a high part in [[-8, 8)], so its region is
+   the high part's. *)
 
 Lemma contract_eq (k q2 q1 q0 : nat) (x : Z) :
   contract k q2 q1 q0 x
-  = x mod 2 ^ Z.of_nat k
+  = low_bits k x
     + 2 ^ Z.of_nat k * sgnv 3 (x <? 0)
         (triple_val x.[k + q2] x.[k + q1] x.[k + q0]).
 Proof. by []. Qed.
@@ -2280,7 +2271,7 @@ Lemma contract_bounds (k q2 q1 q0 : nat) (x : Z) :
   - 2 ^ Z.of_nat (k + 3) <= contract k q2 q1 q0 x < 2 ^ Z.of_nat (k + 3).
 Proof.
   have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hm := Z.mod_pos_bound x (2 ^ Z.of_nat k) Hp.
+  have Hm := ZBitSeq.low_bits_bounds k (x := x).
   have Hs := sgnv_range 3 (x <? 0)
                (triple_val x.[k + q2] x.[k + q1] x.[k + q0])
                (triple_val_range _ _ _).
@@ -2299,8 +2290,8 @@ Proof.
   have Hbit : forall q : nat, x.[(k + q)%nat] = (x <? 0)
     by move=> q; apply: (bitw_high_sign k _ x Hx); lia.
   have Hdiv := hpart_inner k x Hx.
-  have Hmod : x mod 2 ^ Z.of_nat k = x - 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k)
-    by rewrite Z.mod_eq; lia.
+  have Hmod : low_bits k x = x - 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k)
+    by rewrite ZBitSeq.low_bits_mod Z.mod_eq; lia.
   rewrite contract_eq !Hbit Hmod Hdiv /sgnv /triple_val /=.
   by case: (Z.ltb_spec x 0) => _; lia.
 Qed.
@@ -2311,7 +2302,7 @@ Lemma contract_up (k q2 q1 q0 q : nat) (x : Z) :
   2 ^ Z.of_nat k <= contract k q2 q1 q0 x.
 Proof.
   move=> Hx Hq Hb. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hm := Z.mod_pos_bound x (2 ^ Z.of_nat k) Hp.
+  have Hm := ZBitSeq.low_bits_bounds k (x := x).
   have Hneg : (x <? 0) = false by apply/Z.ltb_ge; lia.
   have Hor : (x.[k + q2] || x.[k + q1] || x.[k + q0])%bool = true
     by case: Hq => [Hq|[Hq|Hq]]; subst q; rewrite Hb; rewrite ?orbT.
@@ -2326,7 +2317,7 @@ Lemma contract_down (k q2 q1 q0 q : nat) (x : Z) :
   contract k q2 q1 q0 x < - 2 ^ Z.of_nat k.
 Proof.
   move=> Hx Hq Hb. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hm := Z.mod_pos_bound x (2 ^ Z.of_nat k) Hp.
+  have Hm := ZBitSeq.low_bits_bounds k (x := x).
   have Hneg : (x <? 0) = true by apply/Z.ltb_lt; lia.
   have Hand : (x.[k + q2] && x.[k + q1] && x.[k + q0])%bool = false
     by case: Hq => [Hq|[Hq|Hq]]; subst q; rewrite Hb; rewrite ?andbF.
@@ -2373,8 +2364,8 @@ Lemma grow_eq (k : nat) (x : Z) :
   grow k x = x + 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k + (if x.[k] then 1 else 0)).
 Proof.
   have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hmod : x mod 2 ^ Z.of_nat k = x - 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k)
-    by rewrite Z.mod_eq; lia.
+  have Hmod : low_bits k x = x - 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k)
+    by rewrite ZBitSeq.low_bits_mod Z.mod_eq; lia.
   rewrite /grow /splice Hmod. ring.
 Qed.
 

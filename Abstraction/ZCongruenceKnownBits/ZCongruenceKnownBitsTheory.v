@@ -40,19 +40,17 @@ Proof.
 Qed.
 
 (** Agreement with the residue below any [n] whose [2^n] divides the modulus,
-    read off the congruence by [Z.mod_pow2_bits_low]. *)
+    read off the congruence by [ZBitSeq.low_bits_lt]. *)
 Lemma testbit_of_cong (r m d : Z) (n : nat) :
   (pow2_nat n | m) -> (exists z, d - r = z * m) ->
   forall p : nat, (p < n)%nat -> d.[p] = r.[p].
 Proof.
   move=> [q Hq] [z Hz] p Hp.
-  have Hmod : d mod pow2_nat n = r mod pow2_nat n.
-  { have Hpos : 0 < pow2_nat n := pow2_nat_pos n.
-    have -> : d = r + (z * q) * pow2_nat n by rewrite Hq in Hz; lia.
-    by rewrite Z_mod_plus_full. }
-  have := f_equal (fun w => Z.testbit w (Z.of_nat p)) Hmod.
-  rewrite /pow2_nat !Z.mod_pow2_bits_low; try lia.
-  by rewrite /testbit_nat.
+  have Hmod : low_bits n d = low_bits n r.
+  { have -> : d = r + pow2_nat n * (z * q) by rewrite Hq in Hz; lia.
+    exact: ZBitSeq.low_bits_add_mul. }
+  have := f_equal (fun w => w.[p]) Hmod.
+  by rewrite !ZBitSeq.low_bits_lt.
 Qed.
 
 (** Agreement on the low bits below a width [n] is congruence mod [2^n], on the

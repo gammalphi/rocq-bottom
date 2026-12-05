@@ -1063,11 +1063,11 @@ Qed.
 (** The same window read as a [k]-bit one: the bounds lose their constant high
    part, the masks are untouched ([kb_val k] reads only bits below [k]). *)
 Definition wlow (k : nat) (w : FWin) : FWin :=
-  {| fw_lo2 := fw_lo2 w mod 2 ^ Z.of_nat k;
-     fw_hi2 := fw_hi2 w mod 2 ^ Z.of_nat k;
+  {| fw_lo2 := low_bits k (fw_lo2 w);
+     fw_hi2 := low_bits k (fw_hi2 w);
      fw_may2 := fw_may2 w; fw_mst2 := fw_mst2 w;
-     fw_lo1 := fw_lo1 w mod 2 ^ Z.of_nat k;
-     fw_hi1 := fw_hi1 w mod 2 ^ Z.of_nat k;
+     fw_lo1 := low_bits k (fw_lo1 w);
+     fw_hi1 := low_bits k (fw_hi1 w);
      fw_may1 := fw_may1 w; fw_mst1 := fw_mst1 w |}.
 
 (** The constant the skipped bits contribute. *)
@@ -1107,8 +1107,7 @@ Qed.
 Lemma fwdigits_wlow (k : nat) (w : FWin) (j : nat) :
   (j < k)%nat -> fwdigits (wlow k w) j = fwdigits w j.
 Proof.
-  move=> Hj. rewrite /fwdigits /wlow /testbit_nat /=.
-  by rewrite !Z.mod_pow2_bits_low //; lia.
+  move=> Hj. by rewrite /fwdigits /wlow /= !ZBitSeq.low_bits_lt.
 Qed.
 
 Lemma bitop_forward_wlow (op : bool -> bool -> bool) (k : nat) (w : FWin) :
@@ -1121,12 +1120,12 @@ Qed.
 (** ** Splitting a number, and a bitwise operation, at bit [k]. *)
 
 Lemma prefix_mod_split (k : nat) (x : Z) :
-  x = 2 ^ Z.of_nat k * prefix k x + x mod 2 ^ Z.of_nat k.
-Proof. rewrite /prefix. have := Z_div_mod_eq_full x (2 ^ Z.of_nat k). lia. Qed.
+  x = 2 ^ Z.of_nat k * prefix k x + low_bits k x.
+Proof. rewrite /prefix ZBitSeq.low_bits_mod. have := Z_div_mod_eq_full x (2 ^ Z.of_nat k). lia. Qed.
 
 Lemma glue_pre (k : nat) (P d : Z) : 0 <= d < 2 ^ Z.of_nat k ->
   prefix k (2 ^ Z.of_nat k * P + d) = P
-  /\ (2 ^ Z.of_nat k * P + d) mod 2 ^ Z.of_nat k = d.
+  /\ low_bits k (2 ^ Z.of_nat k * P + d) = d.
 Proof.
   move=> Hd. have Hp := pow2_pos k. rewrite /prefix. split.
   - have E : 2 ^ Z.of_nat k * P + d = P * 2 ^ Z.of_nat k + d by ring.
@@ -1134,8 +1133,7 @@ Proof.
       by apply: Z.div_add_l; lia.
     have H0 : d / 2 ^ Z.of_nat k = 0 by apply: Z.div_small; lia.
     rewrite E H1 H0. lia.
-  - have E : 2 ^ Z.of_nat k * P + d = d + P * 2 ^ Z.of_nat k by ring.
-    rewrite E Z_mod_plus_full. apply: Z.mod_small. lia.
+  - rewrite Z.add_comm ZBitSeq.low_bits_add_mul. exact: ZBitSeq.low_bits_small.
 Qed.
 
 (** Equal prefixes at level [k] is agreement on every bit from [k] up. *)
@@ -1168,25 +1166,12 @@ Qed.
 Lemma bitop_mod (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (k : nat)
   (x y : Z) :
   bitop_agree opZ op -> op false false = false ->
-  (opZ x y) mod 2 ^ Z.of_nat k
-  = opZ (x mod 2 ^ Z.of_nat k) (y mod 2 ^ Z.of_nat k).
+  low_bits k (opZ x y) = opZ (low_bits k x) (low_bits k y).
 Proof.
   move=> Hag Hff. apply: Z.bits_inj' => n Hn.
-  case: (Z.lt_ge_cases n (Z.of_nat k)) => Hcmp.
-  - have HL : Z.testbit (opZ x y mod 2 ^ Z.of_nat k) n = Z.testbit (opZ x y) n
-      by apply: Z.mod_pow2_bits_low; lia.
-    have H2 : Z.testbit (x mod 2 ^ Z.of_nat k) n = Z.testbit x n
-      by apply: Z.mod_pow2_bits_low; lia.
-    have H1 : Z.testbit (y mod 2 ^ Z.of_nat k) n = Z.testbit y n
-      by apply: Z.mod_pow2_bits_low; lia.
-    by rewrite HL !Hag H2 H1.
-  - have HL : Z.testbit (opZ x y mod 2 ^ Z.of_nat k) n = false
-      by apply: Z.mod_pow2_bits_high; lia.
-    have H2 : Z.testbit (x mod 2 ^ Z.of_nat k) n = false
-      by apply: Z.mod_pow2_bits_high; lia.
-    have H1 : Z.testbit (y mod 2 ^ Z.of_nat k) n = false
-      by apply: Z.mod_pow2_bits_high; lia.
-    by rewrite HL Hag H2 H1.
+  have -> : n = Z.of_nat (Z.to_nat n) by lia.
+  rewrite Hag -!/(_.[_]) !ZBitSeq.low_bits_spec /testbit_nat Hag.
+  by case: (_ <? _)%nat.
 Qed.
 
 (** ** One operand, split.
@@ -1199,24 +1184,22 @@ Lemma operand_low_iff (W k : nat) (lo hi may mst : Z) :
   (forall j, (k <= j < W)%nat ->
      digit_ok may.[j] mst.[j] lo.[j] = true) ->
   forall c, (lo <= c <= hi /\ kb_val W may mst c)
-    <-> exists d, (lo mod 2 ^ Z.of_nat k <= d <= hi mod 2 ^ Z.of_nat k
+    <-> exists d, (low_bits k lo <= d <= low_bits k hi
                    /\ kb_val k may mst d)
                   /\ c = 2 ^ Z.of_nat k * prefix k lo + d.
 Proof.
   move=> HkW Hpre Hdig c. have Hp := pow2_pos k.
   have Slo := prefix_mod_split k lo. have Shi := prefix_mod_split k hi.
-  have Blo := Z.mod_pos_bound lo _ Hp. have Bhi := Z.mod_pos_bound hi _ Hp.
+  have Blo := ZBitSeq.low_bits_bounds k (x := lo).
+  have Bhi := ZBitSeq.low_bits_bounds k (x := hi).
   split.
   - move=> [[Hl Hh] Hkb].
     have Hpc : prefix k c = prefix k lo.
     { have H1 := prefix_mono k lo c Hl. have H2 := prefix_mono k c hi Hh. lia. }
-    have Sc := prefix_mod_split k c. have Bc := Z.mod_pos_bound c _ Hp.
-    exists (c mod 2 ^ Z.of_nat k). split; last lia.
+    have Sc := prefix_mod_split k c. have Bc := ZBitSeq.low_bits_bounds k (x := c).
+    exists (low_bits k c). split; last lia.
     split; first lia.
-    move=> j Hj.
-    have E : (c mod 2 ^ Z.of_nat k).[j] = c.[j]
-      by rewrite /testbit_nat; apply: Z.mod_pow2_bits_low; lia.
-    rewrite E. apply: Hkb. lia.
+    move=> j Hj. rewrite ZBitSeq.low_bits_lt //. apply: Hkb. lia.
   - move=> [d [[Hd Hkbd] Hc]].
     have Hd0 : 0 <= d < 2 ^ Z.of_nat k by lia.
     have [Hpc Hmc] := glue_pre k (prefix k lo) d Hd0.
@@ -1225,7 +1208,7 @@ Proof.
     move=> j Hj.
     case: (Nat.lt_ge_cases j k) => Hjk.
     + have E : c.[j] = d.[j].
-      { rewrite /testbit_nat -Hmc. symmetry. apply: Z.mod_pow2_bits_low. lia. }
+      { by rewrite -Hmc ZBitSeq.low_bits_lt. }
       rewrite E. by apply: Hkbd.
     + have E : c.[j] = lo.[j].
       { apply: (prefix_eq_bits k c lo j); [exact: Hpc | lia]. }
@@ -1247,10 +1230,10 @@ Proof.
   have Op1 := operand_low_iff nbits k (fw_lo1 w) (fw_hi1 w) (fw_may1 w) (fw_mst1 w)
                 HkW Hp1 Hd1.
   rewrite /fwin_solutions /wlow /fconst /=.
-  have Bl2 := Z.mod_pos_bound (fw_lo2 w) _ Hp.
-  have Bh2 := Z.mod_pos_bound (fw_hi2 w) _ Hp.
-  have Bl1 := Z.mod_pos_bound (fw_lo1 w) _ Hp.
-  have Bh1 := Z.mod_pos_bound (fw_hi1 w) _ Hp.
+  have Bl2 := ZBitSeq.low_bits_bounds k (x := fw_lo2 w).
+  have Bh2 := ZBitSeq.low_bits_bounds k (x := fw_hi2 w).
+  have Bl1 := ZBitSeq.low_bits_bounds k (x := fw_lo1 w).
+  have Bh1 := ZBitSeq.low_bits_bounds k (x := fw_hi1 w).
   split.
   - move=> [c2 [c1 [H2 [H1 Hv]]]].
     have [d2 [Hd2' Hc2]] := proj1 (Op2 c2) H2.
@@ -1265,7 +1248,7 @@ Proof.
        two constant prefixes, the low half is [op] of the two remainders. *)
     have Hpre : prefix k (opZ c2 c1) = prefix k (opZ (fw_lo2 w) (fw_lo1 w)).
     { by rewrite !(bitop_pre opZ op _ _ _ Hag) G2p G1p. }
-    have Hmod : (opZ c2 c1) mod 2 ^ Z.of_nat k = opZ d2 d1.
+    have Hmod : low_bits k (opZ c2 c1) = opZ d2 d1.
     { by rewrite (bitop_mod opZ op _ _ _ Hag Hff) G2m G1m. }
     have Hs := prefix_mod_split k (opZ c2 c1). rewrite Hpre Hmod in Hs.
     by rewrite Hv Hs.
@@ -1281,7 +1264,7 @@ Proof.
     split; first by apply: (proj2 (Op1 c1)); exists d1.
     have Hpre : prefix k (opZ c2 c1) = prefix k (opZ (fw_lo2 w) (fw_lo1 w)).
     { by rewrite !(bitop_pre opZ op _ _ _ Hag) -/c2 -/c1 G2p G1p. }
-    have Hmod : (opZ c2 c1) mod 2 ^ Z.of_nat k = opZ d2 d1.
+    have Hmod : low_bits k (opZ c2 c1) = opZ d2 d1.
     { by rewrite (bitop_mod opZ op _ _ _ Hag Hff) -/c2 -/c1 G2m G1m. }
     have Hs := prefix_mod_split k (opZ c2 c1). rewrite Hpre Hmod in Hs.
     by rewrite Hv Hv' Hs.
@@ -1307,10 +1290,10 @@ Proof.
   have Hp := pow2_pos k.
   have Hfitl : fwin_fits (wlow k w) k.
   { rewrite /fwin_fits /wlow /=.
-    have H1 := Z.mod_pos_bound (fw_lo2 w) _ Hp.
-    have H2 := Z.mod_pos_bound (fw_hi2 w) _ Hp.
-    have H3 := Z.mod_pos_bound (fw_lo1 w) _ Hp.
-    have H4 := Z.mod_pos_bound (fw_hi1 w) _ Hp. by repeat split; lia. }
+    have H1 := ZBitSeq.low_bits_bounds k (x := fw_lo2 w).
+    have H2 := ZBitSeq.low_bits_bounds k (x := fw_hi2 w).
+    have H3 := ZBitSeq.low_bits_bounds k (x := fw_lo1 w).
+    have H4 := ZBitSeq.low_bits_bounds k (x := fw_hi1 w). by repeat split; lia. }
   have Hsplit := fwin_solutions_split opZ op nbits k w Hag Hff HkW Hforced.
   rewrite -(bitop_forward_wlow op k w).
   case Ek: (bitop_forward op k (wlow k w)) => [[lo' hi'] |];
