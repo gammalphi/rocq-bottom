@@ -230,6 +230,10 @@ Extract Inlined Constant for_down =>
   "(fun n f a -> let r = ref a in for i = n - 1 downto 0 do r := f i !r done; !r)".
 Extract Inlined Constant for_up_down =>
   "(fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i (n - 1 - i) !r done; !r)".
+(** A [while], not a local [let rec]: that one allocates its closure on
+    every call. Stopping sets [i] to [-1]; nothing is allocated per step. *)
+Extract Inlined Constant find_down =>
+  "(fun n f dflt -> let i = ref (n - 1) and r = ref dflt in while !i >= 0 do (match f !i with Some b -> r := b; i := -1 | None -> i := !i - 1) done; !r)".
 
 Remark pow2_nat_shiftl (k : nat) : pow2_nat k = Z.shiftl 1 (Z.of_nat k).
 Proof.

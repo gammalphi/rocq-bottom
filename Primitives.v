@@ -25,7 +25,7 @@ Notation "x .[ k ]" := (testbit_nat x k) (at level 1, format "x .[ k ]").
 
     A structural recursion on [nat] extracts to a match function applied to
     two branch closures, which allocate at every step. These iterations are
-    realized as native [for] loops instead ([PrimitiveExtraction.v]); proofs
+    realized as native loops instead ([PrimitiveExtraction.v]); proofs
     see the plain recursion. *)
 
 (** [f 0] first, [f (n-1)] last. *)
@@ -42,12 +42,24 @@ Fixpoint for_down {A} (n : nat) (f : nat -> A -> A) (a : A) : A :=
 Definition for_up_down {A} (n : nat) (f : nat -> nat -> A -> A) (a : A) : A :=
   for_up n (fun i => f i (n - 1 - i)%nat) a.
 
+(** The first [Some] of [f (n-1)], …, [f 0], else [dflt]. *)
+Fixpoint find_down {B} (n : nat) (f : nat -> option B) (dflt : B) : B :=
+  match n with
+  | O => dflt
+  | S n' => match f n' with Some b => b | None => find_down n' f dflt end
+  end.
+
 Lemma for_up_S {A} (n : nat) (f : nat -> A -> A) (a : A) :
   for_up (S n) f a = f n (for_up n f a).
 Proof. reflexivity. Qed.
 
 Lemma for_down_S {A} (n : nat) (f : nat -> A -> A) (a : A) :
   for_down (S n) f a = for_down n f (f n a).
+Proof. reflexivity. Qed.
+
+Lemma find_down_S {B} (n : nat) (f : nat -> option B) (dflt : B) :
+  find_down (S n) f dflt
+  = match f n with Some b => b | None => find_down n f dflt end.
 Proof. reflexivity. Qed.
 
 (** [2^k] at an exponent counted in [nat]. *)
