@@ -239,17 +239,125 @@ Qed.
 Lemma land_ones_nat (x : Z) (k : nat) : Z.land x (ones_nat k) = x mod pow2_nat k.
 Proof. rewrite ones_nat_ones Z.land_ones; first lia. reflexivity. Qed.
 
-(** [x] masked to the low [n] bits is a non-negative number below [2^n],
-    whether or not [x] is non-negative. *)
-Lemma land_ones_nat_bounds (n : nat) {x : Z} :
-  0 <= Z.land x (ones_nat n) < pow2_nat n.
-Proof.
-  rewrite ones_nat_ones Z.land_ones.
-  - exact: Nat2Z.is_nonneg n.
-  - change (0 <= x mod pow2_nat n < pow2_nat n).
-    have Hpos : 0 < pow2_nat n by rewrite /pow2_nat; apply: Z.pow_pos_nonneg; lia.
-    exact: Z.mod_pos_bound x (pow2_nat n) Hpos.
-Qed.
+
+(** * Integers as bit sequences
+
+    [x] read through [testbit_nat x] is its two's-complement bit sequence,
+    eventually equal to its sign. Lemmas are used qualified
+    ([ZBitSeq.sign_tail]), as for [ZSum]. *)
+
+Lemma b2z_bounds (b : bool) : 0 <= Z.b2z b <= 1.
+Proof. by case: b => /=; lia. Qed.
+
+Module ZBitSeq.
+
+  (** ** The sign tail *)
+
+  (** Every integer is an eventually constant bit sequence.
+      [tail_start x] is where the bits of [x] become its sign: [x] fits in
+      [tail_start x] bits plus a sign bit. It is the bit length of [x], or of
+      [lnot x] when [x < 0]; [-4 = …11100] has tail start 2, one less than
+      the bit length of [|x|]. *)
+  Definition tail_start (x : Z) : nat :=
+    Z.to_nat (Z.log2_up (if x <? 0 then - x else x + 1)).
+
+  Lemma tail_start_spec (x : Z) (n : nat) :
+    (tail_start x <= n)%nat <-> - 2 ^ Z.of_nat n <= x < 2 ^ Z.of_nat n.
+  Proof.
+    rewrite /tail_start.
+    have := Z.pow_pos_nonneg 2 (Z.of_nat n) ltac:(lia) ltac:(lia).
+    case: (Z.ltb_spec x 0) => Hx Hp.
+    - have := Z.log2_up_le_pow2 (- x) (Z.of_nat n) ltac:(lia).
+      have := Z.log2_up_nonneg (- x). lia.
+    - have := Z.log2_up_le_pow2 (x + 1) (Z.of_nat n) ltac:(lia).
+      have := Z.log2_up_nonneg (x + 1). lia.
+  Qed.
+
+  Lemma sign_tail (x : Z) (i : nat) :
+    (tail_start x <= i)%nat -> x.[i] = (x <? 0).
+  Proof. move=> /tail_start_spec Hx. apply: (sign_bits_high (Z.of_nat i)); lia. Qed.
+
+  (** [tail_start x] is the least such index. *)
+  Lemma tail_start_least (x : Z) (n : nat) :
+    (forall i : nat, (n <= i)%nat -> x.[i] = (x <? 0)) -> (tail_start x <= n)%nat.
+  Proof.
+    move=> H. apply/tail_start_spec.
+    have Hp : 0 < 2 ^ Z.of_nat n by apply: Z.pow_pos_nonneg; lia.
+    have Hq : x / 2 ^ Z.of_nat n = if x <? 0 then -1 else 0.
+    { rewrite -Z.shiftr_div_pow2; first lia.
+      apply: Z.bits_inj' => j Hj. rewrite Z.shiftr_spec //.
+      have := H (Z.to_nat j + n)%nat ltac:(lia). rewrite /testbit_nat.
+      have -> : Z.of_nat (Z.to_nat j + n) = j + Z.of_nat n by lia.
+      move=> ->. by case: (x <? 0); rewrite ?Z.bits_m1 ?Z.bits_0. }
+    have Hd := Z.div_mod x (2 ^ Z.of_nat n) ltac:(lia).
+    have := Z.mod_pos_bound x (2 ^ Z.of_nat n) Hp.
+    case: (Z.ltb_spec x 0) Hq => _ Hq; rewrite Hq in Hd; lia.
+  Qed.
+
+  (** ** Windows: [x mod 2^n], [Z.land x (ones_nat n)], the bits below [n] *)
+
+  (** [x] masked to the low [n] bits is a non-negative number below [2^n],
+      whether or not [x] is non-negative. *)
+  Lemma land_ones_bounds (n : nat) {x : Z} :
+    0 <= Z.land x (ones_nat n) < pow2_nat n.
+  Proof.
+    rewrite ones_nat_ones Z.land_ones.
+    - exact: Nat2Z.is_nonneg n.
+    - change (0 <= x mod pow2_nat n < pow2_nat n).
+      have Hpos : 0 < pow2_nat n by rewrite /pow2_nat; apply: Z.pow_pos_nonneg; lia.
+      exact: Z.mod_pos_bound x (pow2_nat n) Hpos.
+  Qed.
+
+  Lemma mod_pow2_bounds (x : Z) (n : nat) : 0 <= x mod 2 ^ Z.of_nat n < 2 ^ Z.of_nat n.
+  Proof. apply: Z.mod_pos_bound. apply: Z.pow_pos_nonneg; lia. Qed.
+
+  (** Bit [k] of [v] is the parity of its block [v / 2^k]. *)
+  Lemma odd_div (k : nat) (v : Z) :
+    v.[k] = Z.odd (v / 2 ^ Z.of_nat k).
+  Proof.
+    have H0 : 0 <= Z.of_nat k by lia.
+    rewrite /testbit_nat -Z.bit0_odd -(Z.shiftr_div_pow2 _ _ H0).
+    by rewrite (Z.shiftr_spec _ _ _ (Z.le_refl 0)) Z.add_0_l.
+  Qed.
+
+  Lemma land_ones (x : Z) (n i : nat) :
+    (Z.land x (ones_nat n)).[i] = (i <? n)%nat && x.[i].
+  Proof.
+    rewrite land_ones_nat /testbit_nat Z.testbit_mod_pow2; first lia.
+    by case: (Nat.ltb_spec i n); case: (Z.ltb_spec (Z.of_nat i) (Z.of_nat n)) => //; lia.
+  Qed.
+
+  Lemma shiftr (x : Z) (s i : nat) :
+    (shiftr_nat x s).[i] = x.[i + s].
+  Proof. rewrite /testbit_nat /shiftr_nat Z.shiftr_spec; first lia. by rewrite Nat2Z.inj_add. Qed.
+
+  (** ** Reconstruction: [x mod 2^n] is the sum of its bits *)
+
+  (** Peeling the top bit off a residue. *)
+  Lemma mod_pow2_S (x : Z) (n : nat) :
+    x mod 2 ^ Z.of_nat (S n) = x mod 2 ^ Z.of_nat n + 2 ^ Z.of_nat n * Z.b2z x.[n].
+  Proof.
+    have HT : 0 < 2 ^ Z.of_nat n by apply: Z.pow_pos_nonneg; lia.
+    set T := 2 ^ Z.of_nat n in HT *.
+    have Hb : Z.b2z x.[n] = (x / T) mod 2
+      by rewrite /testbit_nat Z.testbit_spec'; [lia | reflexivity].
+    rewrite pow2_S -/T Hb.
+    symmetry. apply: (Z.mod_unique_pos _ _ (x / T / 2)).
+    - have := Z.mod_pos_bound x T HT.
+      have := Z.mod_pos_bound (x / T) 2 ltac:(lia). nia.
+    - have Ex := Z.div_mod x T ltac:(lia).
+      have Eq := Z.div_mod (x / T) 2 ltac:(lia).
+      rewrite {1}Ex {1}Eq. ring.
+  Qed.
+
+  Lemma zsum_bits (n : nat) (x : Z) :
+    Σ_(i < n) Z.b2z x.[i] * 2 ^ Z.of_nat i = x mod 2 ^ Z.of_nat n.
+  Proof.
+    elim: n => [| n IH] /=; first by rewrite Z.mod_1_r.
+    rewrite IH mod_pow2_S. lia.
+  Qed.
+
+End ZBitSeq.
 
 (** * Bit-twiddling: identities on the individual bits.
 
@@ -977,57 +1085,3 @@ Proof.
   - move=> [ [c2 [c1 [Hc2 [Hc1 Heq]]]] | [c2 [c1 [Hc2 [Hc1 Heq]]]] ];
       exists c2, c1; (repeat split=> //); by move: Hc2 => [Hc2 _].
 Qed.
-
-(** * Bits as integers *)
-
-Definition bit (x : Z) (i : nat) : Z := Z.b2z x.[i].
-
-Lemma bit_bounds (x : Z) (i : nat) : 0 <= bit x i <= 1.
-Proof. rewrite /bit. by case: (x.[i]) => /=; lia. Qed.
-
-(** Peeling the top bit off a residue. *)
-Lemma mod_pow2_S (x : Z) (n : nat) :
-  x mod 2 ^ Z.of_nat (S n) = x mod 2 ^ Z.of_nat n + 2 ^ Z.of_nat n * bit x n.
-Proof.
-  have HT : 0 < 2 ^ Z.of_nat n by apply: Z.pow_pos_nonneg; lia.
-  set T := 2 ^ Z.of_nat n in HT *.
-  have Hb : bit x n = (x / T) mod 2
-    by rewrite /bit /testbit_nat Z.testbit_spec'; [lia | reflexivity].
-  rewrite pow2_S -/T Hb.
-  symmetry. apply: (Z.mod_unique_pos _ _ (x / T / 2)).
-  - have := Z.mod_pos_bound x T HT.
-    have := Z.mod_pos_bound (x / T) 2 ltac:(lia). nia.
-  - have Ex := Z.div_mod x T ltac:(lia).
-    have Eq := Z.div_mod (x / T) 2 ltac:(lia).
-    rewrite {1}Ex {1}Eq. ring.
-Qed.
-
-Lemma zsum_bits (n : nat) (x : Z) :
-  Σ_(i < n) bit x i * 2 ^ Z.of_nat i = x mod 2 ^ Z.of_nat n.
-Proof.
-  elim: n => [| n IH] /=; first by rewrite Z.mod_1_r.
-  rewrite IH mod_pow2_S. lia.
-Qed.
-
-Lemma mod_pow2_bounds (x : Z) (n : nat) : 0 <= x mod 2 ^ Z.of_nat n < 2 ^ Z.of_nat n.
-Proof. apply: Z.mod_pos_bound. apply: Z.pow_pos_nonneg; lia. Qed.
-
-(** Bit [k] of [v] is the parity of its block [v / 2^k]. *)
-Lemma testbit_block (k : nat) (v : Z) :
-  v.[k] = Z.odd (v / 2 ^ Z.of_nat k).
-Proof.
-  have H0 : 0 <= Z.of_nat k by lia.
-  rewrite /testbit_nat -Z.bit0_odd -(Z.shiftr_div_pow2 _ _ H0).
-  by rewrite (Z.shiftr_spec _ _ _ (Z.le_refl 0)) Z.add_0_l.
-Qed.
-
-Lemma testbit_land_ones (x : Z) (n i : nat) :
-  (Z.land x (ones_nat n)).[i] = (i <? n)%nat && x.[i].
-Proof.
-  rewrite land_ones_nat /testbit_nat Z.testbit_mod_pow2; first lia.
-  by case: (Nat.ltb_spec i n); case: (Z.ltb_spec (Z.of_nat i) (Z.of_nat n)) => //; lia.
-Qed.
-
-Lemma testbit_shiftr_nat (x : Z) (s i : nat) :
-  (shiftr_nat x s).[i] = x.[i + s].
-Proof. rewrite /testbit_nat /shiftr_nat Z.shiftr_spec; first lia. by rewrite Nat2Z.inj_add. Qed.
