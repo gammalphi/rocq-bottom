@@ -126,26 +126,23 @@ let wcompl k x =
 let min_lor k a b c d =
   wcompl k (max_land (wcompl k b) (wcompl k a) (wcompl k d) (wcompl k c))
 
-(** val lxor_scan : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t * Z.t **)
+(** val lxor_step : Z.t -> Z.t -> int -> (Z.t * Z.t) -> Z.t * Z.t **)
 
-let rec lxor_scan fuel pv a b c d =
-  (fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
-    (fun _ -> (b, d))
-    (fun k ->
-    let pv0 = (fun x -> Z.shift_right x 1) pv in
-    if (&&) (Z.testbit b k) (Z.testbit d k)
-    then if Z.leq a (lower_at b pv0)
-         then lxor_scan k pv0 a (lower_at b pv0) c d
-         else if Z.leq c (lower_at d pv0)
-              then lxor_scan k pv0 a b c (lower_at d pv0)
-              else lxor_scan k pv0 a b c d
-    else lxor_scan k pv0 a b c d)
-    fuel
+let lxor_step a c k bd = match bd with
+| (b, d) ->
+  if (&&) (Z.testbit b k) (Z.testbit d k)
+  then let pv = (fun k -> Z.shift_left Z.one k) k in
+       let b' = lower_at b pv in
+       if Z.leq a b'
+       then (b', d)
+       else let d' = lower_at d pv in if Z.leq c d' then (b, d') else bd
+  else bd
 
 (** val max_lxor_aux : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t * Z.t **)
 
 let max_lxor_aux fuel a b c d =
-  lxor_scan fuel ((fun k -> Z.shift_left Z.one k) fuel) a b c d
+  (fun n f a -> let r = ref a in for i = n - 1 downto 0 do r := f i !r done; !r)
+    fuel (lxor_step a c) (b, d)
 
 (** val max_lxor : Z.t -> Z.t -> Z.t -> Z.t -> Z.t **)
 

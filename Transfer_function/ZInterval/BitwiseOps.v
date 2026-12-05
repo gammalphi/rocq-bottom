@@ -76,16 +76,17 @@ Definition interval_lnot (i : interval) : interval :=
 
     The three scans of this file, and [BitOpBackwardOps.v]'s [dp_fold], walk
     the bit positions of a window downwards and need the place value [2^p] as a
-    mask. Each *carries* that place value down its own recursion, halving it
-    per step ([Z.div2], one shift), instead of recomputing [Z.pow] at every
-    position: the [*_scan] fixpoints take it as an argument and the [max_*_aux]
-    wrappers start it at [2^fuel]. The bit index [p] is passed too, for the
+    mask. [pow2_nat] is one shift, the price of the [Z.div2] that halves a
+    carried place value, so [lxor_step] recomputes it, and only at a shared
+    bit. [lor_scan] and [land_scan] carry it down their recursion, started at
+    [2^fuel] by the [max_*_aux] wrappers. The bit index [p] is passed too, for the
     [Z.testbit]s, as [Primitives.testbit_nat] — the index is the fuel itself,
     a [nat], which extracts to an [int], so that call carries no conversion and
     no sign guard. Testing the mask instead ([Z.land x pv <> 0]) is faster
     while the operand fits in a native int but 6x slower once zarith boxes it
     at [2^62], which is exactly where these scans do their work. (A shared
-    higher-order fold over the four recursions was tried and reverted.) *)
+    higher-order fold over the four recursions was tried and reverted, before
+    [for_down] was a native loop.) *)
 
 (** [v] with the bit at place value [pv = 2^p] cleared and every lower bit set
     — the largest value below [v] whose bit [p] is 0. This is the move Warren's
@@ -262,20 +263,18 @@ Definition min_lor (k : nat) (a b c d : Z) : Z :=
     only ever moves a bound to another point of its own interval — and it is the
     upper bound that does the work. *)
 
-Fixpoint lxor_scan (fuel : nat) (pv a b c d : Z) : Z * Z :=
-  match fuel with
-  | O => (b, d)
-  | S k =>
-      let pv := Z.div2 pv in
-      if (b.[k] && d.[k])%bool then
-        if a <=? lower_at b pv then lxor_scan k pv a (lower_at b pv) c d
-        else if c <=? lower_at d pv then lxor_scan k pv a b c (lower_at d pv)
-        else lxor_scan k pv a b c d
-      else lxor_scan k pv a b c d
-  end.
+Definition lxor_step (a c : Z) (k : nat) (bd : Z * Z) : Z * Z :=
+  let '(b, d) := bd in
+  if (b.[k] && d.[k])%bool then
+    let pv := pow2_nat k in
+    let b' := lower_at b pv in
+    if a <=? b' then (b', d)
+    else let d' := lower_at d pv in
+         if c <=? d' then (b, d') else bd
+  else bd.
 
 Definition max_lxor_aux (fuel : nat) (a b c d : Z) : Z * Z :=
-  lxor_scan fuel (pow2_nat fuel) a b c d.
+  for_down fuel (lxor_step a c) (b, d).
 
 Definition max_lxor (a b c d : Z) : Z :=
   let (b', d') := max_lxor_aux (scan_fuel b d) a b c d in

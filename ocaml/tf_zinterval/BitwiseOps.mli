@@ -37,7 +37,7 @@ val wcompl : int -> Z.t -> Z.t
 
 val min_lor : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t
 
-val lxor_scan : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t * Z.t
+val lxor_step : Z.t -> Z.t -> int -> (Z.t * Z.t) -> Z.t * Z.t
 
 val max_lxor_aux : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t * Z.t
 

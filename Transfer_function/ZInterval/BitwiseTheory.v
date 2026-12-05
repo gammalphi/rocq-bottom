@@ -4201,7 +4201,7 @@ Section Max_lxor.
               then max_lxor_aux k a b c (lower_at d (2 ^ Z.of_nat k))
               else max_lxor_aux k a b c d
        else max_lxor_aux k a b c d).
-  Proof. by rewrite /max_lxor_aux /pow2_nat -[2 ^ Z.of_nat k]pow2_of_nat_div2. Qed.
+  Proof. by rewrite /max_lxor_aux for_down_S /lxor_step /pow2_nat; do !case: ifP. Qed.
 
   Lemma max_lxor_aux_range (fuel : nat) (a c : Z) : 0 <= a -> 0 <= c ->
     forall b d, a <= b -> c <= d ->
