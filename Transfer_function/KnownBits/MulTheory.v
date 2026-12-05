@@ -10,7 +10,8 @@
    [w] a bit is a column ([MulKernelTheory.v]); at or above it, with
    [w] two past the operands' tail starts, the product is either small,
    so its bit is its sign, or free, because an operand's free tail moves
-   the product by an odd multiple of [2^k]. *)
+   the product by an odd multiple of [2^k]. It is neither exact nor
+   α-complete ([kb_mul_not_exact], [kb_mul_not_alpha_complete]). *)
 
 From Stdlib Require Import ZArith Lia.
 From Stdlib Require Import ssreflect ssrbool.
@@ -381,4 +382,82 @@ Theorem kb_mul_sound :
 Proof.
   apply: kb_sound_of_nb => kb2 kb1 Hnb2 Hnb1.
   by case: (kb_mul_best (exist _ kb2 Hnb2) (exist _ kb1 Hnb1)).
+Qed.
+
+(** * Negative results *)
+
+(** [kb_mul] is not exact: with [a = α {1,3}], [11 ∈ γ (kb_mul a a)] but
+    no product of two elements of [{1,3}] exceeds 9. No known-bits value
+    is: the products [{1,3,9}] differ at bits 1 and 3, so any value
+    containing them contains 11. *)
+Definition kb_one_three : must0_must1 := {| must0 := 3; must1 := 1 |}.
+
+Lemma kb_mul_not_exact :
+  ~ binary_exact knownbits knownbits knownbits kb_mul (collecting_binary_forward Z.mul).
+Proof.
+  move=> /(_ kb_one_three kb_one_three) [Hsub _].
+  have H11 : 11 ∈ γ[knownbits] (kb_mul kb_one_three kb_one_three)
+    by apply/kb_gammaP; vm_compute.
+  have [p [q [Hp [Hq Hpq]]]] :
+    exists p q, p ∈ γ[knownbits] kb_one_three /\ q ∈ γ[knownbits] kb_one_three /\ p * q = 11.
+  { move: (Hsub _ H11). rewrite /collecting_binary_forward. by unfold_set. }
+  have Hb v : v ∈ γ[knownbits] kb_one_three -> 0 <= v < 4.
+  { move/kb_gamma_impl => Hv. apply: (bits_high_false v 2) => i Hi.
+    apply: (proj1 (Hv i)). apply: ZBitSeq.sign_tail.
+    by have -> : ZBitSeq.tail_start (must0 kb_one_three) = 2%nat by vm_compute. }
+  have := Hb p Hp. have := Hb q Hq. nia.
+Qed.
+
+(** [kb_mul] is not α-complete: [S = {1,7}] has the known bits of
+    [{1,3,5,7}], whose products include [9 = 3·3]; but every product of
+    [S] has bit 3 clear, so the best abstraction of [S·S] excludes 9. *)
+Definition set_one_seven : ℘ Z := {[ x | x = 1 \/ x = 7 ]}.
+Definition kb_one_seven : must0_must1 := {| must0 := 7; must1 := 1 |}.
+
+Lemma kb_one_seven_is_alpha : IsAlpha (A := knownbits) kb_one_seven set_one_seven.
+Proof.
+  have Hmem : forall x, x = 1 \/ x = 7 -> x ∈ set_one_seven.
+  { move=> x Hx. by unfold_set. }
+  apply: (kb_is_alpha_of_free_bits _ _ 1); first by apply Hmem; tauto.
+  - move=> v. unfold_set => -[->|->]; apply/kb_gammaP; by vm_compute.
+  - move=> j Hj. have := kb_free_bit_lt kb_one_seven 3 j ltac:(simpl; lia) Hj.
+    case: j Hj => [|[|[|j]]] Hj Hlt; try lia; try by vm_compute in Hj.
+    + by apply: (bit_takes_both_differ _ _ 1 7) => //; apply Hmem; tauto.
+    + by apply: (bit_takes_both_differ _ _ 1 7) => //; apply Hmem; tauto.
+Qed.
+
+(** [α {1,7,49}]: bits 1, 2, 4, 5 unknown, bit 0 set, bit 3 clear. *)
+Definition kb_one_seven_sq : must0_must1 := {| must0 := 55; must1 := 1 |}.
+
+Lemma one_seven_sq_in :
+  collecting_binary_forward Z.mul set_one_seven set_one_seven ⊆ γ[knownbits] kb_one_seven_sq.
+Proof.
+  move=> x Hx.
+  have [p [q [Hp [Hq <-]]]] :
+    exists p q, (p = 1 \/ p = 7) /\ (q = 1 \/ q = 7) /\ p * q = x.
+  { move: Hx. rewrite /set_one_seven. by unfold_set. }
+  case: Hp => ->; case: Hq => ->; apply/kb_gammaP; by vm_compute.
+Qed.
+
+Lemma kb_mul_not_alpha_complete_witness :
+  ~ binary_alpha_complete knownbits knownbits knownbits kb_mul
+      (collecting_binary_forward Z.mul) kb_one_seven kb_one_seven set_one_seven set_one_seven.
+Proof.
+  move=> Hac.
+  have Halpha := Hac kb_one_seven_is_alpha kb_one_seven_is_alpha.
+  have Hle : kb_mul kb_one_seven kb_one_seven ⊑[knownbits] kb_one_seven_sq.
+  { apply (proj1 (Halpha kb_one_seven_sq)). exact: one_seven_sq_in. }
+  have H9 : 9 ∈ γ[knownbits] (kb_mul kb_one_seven kb_one_seven)
+    by apply/kb_gammaP; vm_compute.
+  move/kb_gamma_impl/(_ 3%nat): (kb_sqsubseteq_sound _ _ Hle _ H9) => [H0 _].
+  by move: (H0 (eq_refl _)).
+Qed.
+
+Lemma kb_mul_not_alpha_complete :
+  ~ (forall (a2 a1 : must0_must1) (S2 S1 : ℘ Z),
+       binary_alpha_complete knownbits knownbits knownbits kb_mul
+         (collecting_binary_forward Z.mul) a2 a1 S2 S1).
+Proof.
+  move=> H.
+  exact: (kb_mul_not_alpha_complete_witness (H kb_one_seven kb_one_seven set_one_seven set_one_seven)).
 Qed.
