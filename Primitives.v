@@ -36,6 +36,12 @@ Definition ones_nat (k : nat) : Z := Z.pred (pow2_nat k).
 Lemma ones_nat_ones (k : nat) : ones_nat k = Z.ones (Z.of_nat k).
 Proof. unfold ones_nat, pow2_nat. rewrite Z.ones_equiv. reflexivity. Qed.
 
+(** [low_bits n x] is [x] restricted to its low [n] bits, a number in
+    [[0, 2^n)]. It has three spellings: [Z.land x (ones_nat n)],
+    [x mod pow2_nat n] and [x mod 2 ^ Z.of_nat n] ([ZBitSeq.low_bits_mod]);
+    the mask is the definition, being the cheapest to compute. *)
+Definition low_bits (n : nat) (x : Z) : Z := Z.land x (ones_nat n).
+
 (** [m]'s lowest set bit, with every other bit cleared: [m & -m]. For [0 < m]
     that is the largest power of two dividing [m]; for [m = 0] it is [0].
     Total, and both [Z.land] and [Z.opp] are extracted, so it needs no

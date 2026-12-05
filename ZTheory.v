@@ -294,22 +294,18 @@ Module ZBitSeq.
     case: (Z.ltb_spec x 0) Hq => _ Hq; rewrite Hq in Hd; lia.
   Qed.
 
-  (** ** Windows: [x mod 2^n], [Z.land x (ones_nat n)], the bits below [n] *)
+  (** ** Windows: [low_bits n x], the bits below [n] *)
+
+  Lemma low_bits_mod (n : nat) (x : Z) : low_bits n x = x mod 2 ^ Z.of_nat n.
+  Proof. exact: land_ones_nat. Qed.
+
+  Lemma low_bits_0 (x : Z) : low_bits 0 x = 0.
+  Proof. by rewrite low_bits_mod Z.mod_1_r. Qed.
 
   (** [x] masked to the low [n] bits is a non-negative number below [2^n],
       whether or not [x] is non-negative. *)
-  Lemma land_ones_bounds (n : nat) {x : Z} :
-    0 <= Z.land x (ones_nat n) < pow2_nat n.
-  Proof.
-    rewrite ones_nat_ones Z.land_ones.
-    - exact: Nat2Z.is_nonneg n.
-    - change (0 <= x mod pow2_nat n < pow2_nat n).
-      have Hpos : 0 < pow2_nat n by rewrite /pow2_nat; apply: Z.pow_pos_nonneg; lia.
-      exact: Z.mod_pos_bound x (pow2_nat n) Hpos.
-  Qed.
-
-  Lemma mod_pow2_bounds (x : Z) (n : nat) : 0 <= x mod 2 ^ Z.of_nat n < 2 ^ Z.of_nat n.
-  Proof. apply: Z.mod_pos_bound. apply: Z.pow_pos_nonneg; lia. Qed.
+  Lemma low_bits_bounds (n : nat) {x : Z} : 0 <= low_bits n x < 2 ^ Z.of_nat n.
+  Proof. rewrite low_bits_mod. apply: Z.mod_pos_bound. apply: Z.pow_pos_nonneg; lia. Qed.
 
   (** Bit [k] of [v] is the parity of its block [v / 2^k]. *)
   Lemma odd_div (k : nat) (v : Z) :
@@ -320,10 +316,10 @@ Module ZBitSeq.
     by rewrite (Z.shiftr_spec _ _ _ (Z.le_refl 0)) Z.add_0_l.
   Qed.
 
-  Lemma land_ones (x : Z) (n i : nat) :
-    (Z.land x (ones_nat n)).[i] = (i <? n)%nat && x.[i].
+  Lemma low_bits_spec (n : nat) (x : Z) (i : nat) :
+    (low_bits n x).[i] = (i <? n)%nat && x.[i].
   Proof.
-    rewrite land_ones_nat /testbit_nat Z.testbit_mod_pow2; first lia.
+    rewrite low_bits_mod /testbit_nat Z.testbit_mod_pow2; first lia.
     by case: (Nat.ltb_spec i n); case: (Z.ltb_spec (Z.of_nat i) (Z.of_nat n)) => //; lia.
   Qed.
 
@@ -331,12 +327,13 @@ Module ZBitSeq.
     (shiftr_nat x s).[i] = x.[i + s].
   Proof. rewrite /testbit_nat /shiftr_nat Z.shiftr_spec; first lia. by rewrite Nat2Z.inj_add. Qed.
 
-  (** ** Reconstruction: [x mod 2^n] is the sum of its bits *)
+  (** ** Reconstruction: [low_bits n x] is the sum of its bits *)
 
   (** Peeling the top bit off a residue. *)
-  Lemma mod_pow2_S (x : Z) (n : nat) :
-    x mod 2 ^ Z.of_nat (S n) = x mod 2 ^ Z.of_nat n + 2 ^ Z.of_nat n * Z.b2z x.[n].
+  Lemma low_bits_S (n : nat) (x : Z) :
+    low_bits (S n) x = low_bits n x + 2 ^ Z.of_nat n * Z.b2z x.[n].
   Proof.
+    rewrite !low_bits_mod.
     have HT : 0 < 2 ^ Z.of_nat n by apply: Z.pow_pos_nonneg; lia.
     set T := 2 ^ Z.of_nat n in HT *.
     have Hb : Z.b2z x.[n] = (x / T) mod 2
@@ -351,10 +348,10 @@ Module ZBitSeq.
   Qed.
 
   Lemma zsum_bits (n : nat) (x : Z) :
-    Σ_(i < n) Z.b2z x.[i] * 2 ^ Z.of_nat i = x mod 2 ^ Z.of_nat n.
+    Σ_(i < n) Z.b2z x.[i] * 2 ^ Z.of_nat i = low_bits n x.
   Proof.
-    elim: n => [| n IH] /=; first by rewrite Z.mod_1_r.
-    rewrite IH mod_pow2_S. lia.
+    elim: n => [| n IH]; first by rewrite low_bits_0.
+    rewrite /= IH low_bits_S. lia.
   Qed.
 
 End ZBitSeq.
