@@ -4,7 +4,8 @@
    files of this directory.
 
    STATUS: lor, land, lxor (BitwiseTheory), add, sub (AddSubTheory);
-   backward land, lor, lxor (BackwardBitwiseTheory). *)
+   backward land, lor, lxor (BackwardBitwiseTheory). Multiplication is in
+   [MulOps.v], best ([MulTheory.v]). *)
 
 From Stdlib Require Import ZArith.
 Require Import KnownBits.
