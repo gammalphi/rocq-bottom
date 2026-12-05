@@ -106,6 +106,36 @@ Lemma bits_high (W : nat) (x n : Z) :
   0 <= x < 2 ^ Z.of_nat W -> Z.of_nat W <= n -> Z.testbit x n = false.
 Proof. move=> Hx Hn; apply: (bits_above_window (Z.of_nat W)) => //; lia. Qed.
 
+Lemma sign_bits_high (k v n : Z) :
+  - 2 ^ k <= v < 2 ^ k -> 0 <= k -> k <= n -> Z.testbit v n = (v <? 0).
+Proof.
+  move=> Hv Hk Hn.
+  case: (Z.ltb_spec v 0) => Hs.
+  - have Hu : 0 <= Z.lnot v < 2 ^ k by rewrite Z.lnot_eq_pred_opp; lia.
+    have := bits_above_window k (Z.lnot v) n Hk Hu Hn.
+    rewrite (Z.lnot_spec v n (ltac:(lia))). by case: (Z.testbit v n).
+  - exact: (bits_above_window k v n Hk (ltac:(lia)) Hn).
+Qed.
+
+(** Two values that agree on every bit below [n] are congruent mod [2^n].
+    Stated as an equality of remainders because that is what the [cong]
+    membership proof consumes. *)
+Lemma mod_pow2_eq_of_bits (n : nat) (x y : Z) :
+  (forall p : nat, (p < n)%nat -> testbit_nat x p = testbit_nat y p) ->
+  x mod pow2_nat n = y mod pow2_nat n.
+Proof.
+  move=> H. apply: Z.bits_inj' => i Hi.
+  rewrite /pow2_nat.
+  case: (Z_lt_le_dec i (Z.of_nat n)) => Hin.
+  - rewrite !Z.mod_pow2_bits_low //.
+    have := H (Z.to_nat i) ltac:(lia).
+    by rewrite /testbit_nat Z2Nat.id.
+  - by rewrite !Z.mod_pow2_bits_high //; lia.
+Qed.
+
+Lemma land_ones_nat (x : Z) (k : nat) : Z.land x (ones_nat k) = x mod pow2_nat k.
+Proof. rewrite ones_nat_ones Z.land_ones; first lia. reflexivity. Qed.
+
 (** * Bit-twiddling: identities on the individual bits.
 
     [Z]'s logical and shift operations redistribute over each other,

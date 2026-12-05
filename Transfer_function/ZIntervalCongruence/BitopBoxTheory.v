@@ -302,9 +302,6 @@ Qed.
 Lemma zic_val_zero (r : Z) (Hm : 0 <= 0) : zic_val (mk_cong r 0 Hm) = 0%nat.
 Proof. by rewrite /zic_val; case: Sumbool.sumbool_of_bool. Qed.
 
-#[local] Lemma land_ones_nat (x : Z) (k : nat) : Z.land x (ones_nat k) = x mod pow2_nat k.
-Proof. rewrite ones_nat_ones Z.land_ones; first lia. reflexivity. Qed.
-
 (** Coordinates at bit [K] are unique, and ordered lexicographically. *)
 #[local] Lemma coords_unique (P h l : Z) : 0 <= l < P ->
   (P * h + l) / P = h /\ (P * h + l) mod P = l.

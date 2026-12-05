@@ -39,22 +39,6 @@ Proof.
   by rewrite (testbit_pred_low_mask m p Hm) and_comm.
 Qed.
 
-(** Two values that agree on every bit below [n] are congruent mod [2^n].
-    Stated as an equality of remainders because that is what the [cong]
-    membership proof consumes. *)
-Lemma mod_pow2_eq_of_bits (n : nat) (x y : Z) :
-  (forall p : nat, (p < n)%nat -> testbit_nat x p = testbit_nat y p) ->
-  x mod pow2_nat n = y mod pow2_nat n.
-Proof.
-  move=> H. apply: Z.bits_inj' => i Hi.
-  rewrite /pow2_nat.
-  case: (Z_lt_le_dec i (Z.of_nat n)) => Hin.
-  - rewrite !Z.mod_pow2_bits_low //.
-    have := H (Z.to_nat i) ltac:(lia).
-    by rewrite /testbit_nat Z2Nat.id.
-  - by rewrite !Z.mod_pow2_bits_high //; lia.
-Qed.
-
 (** Agreement with the residue below any [n] whose [2^n] divides the modulus,
     read off the congruence by [Z.mod_pow2_bits_low]. *)
 Lemma testbit_of_cong (r m d : Z) (n : nat) :

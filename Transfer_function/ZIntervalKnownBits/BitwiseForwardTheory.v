@@ -65,17 +65,6 @@ Proof.
   rewrite Hq in He. clear H Hq. rewrite /pow2_nat. case: b He => He; lia.
 Qed.
 
-Lemma sign_bits_high (k v n : Z) :
-  - 2 ^ k <= v < 2 ^ k -> 0 <= k -> k <= n -> Z.testbit v n = (v <? 0).
-Proof.
-  move=> Hv Hk Hn.
-  case: (Z.ltb_spec v 0) => Hs.
-  - have Hu : 0 <= Z.lnot v < 2 ^ k by rewrite Zlnot_alt; lia.
-    have := bits_above_window k (Z.lnot v) n Hk Hu Hn.
-    rewrite (Z.lnot_spec v n (ltac:(lia))). by case: (Z.testbit v n).
-  - exact: (bits_above_window k v n Hk (ltac:(lia)) Hn).
-Qed.
-
 (** * One offset rule for every truth table.
 
     The section variables are the truth table and its two structural
