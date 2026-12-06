@@ -126,12 +126,12 @@ Program Definition rem_min_c1 (l2 h2 c1 : Z) (Hc1 : 0 < c1) : Z :=
     [[0, h1-1]]).  That exit is [Z.eq_dec] rather than [c1 =? l1] — same
     single comparison, but its [right] branch carries the [c1 <> l1] the
     recursive call's [l1 <= c1 - 1] is built from. *)
-Program Fixpoint rem_max_scan (fuel : nat) (h2 d l1 c1 acc : Z)
+Program Fixpoint rem_max_scan (fuel : Fuel.t) (h2 d l1 c1 acc : Z)
                               (Hl1 : 0 < l1) (Hc1 : l1 <= c1)
                               {struct fuel} : option Z :=
   match fuel with
-  | O => None
-  | S k =>
+  | Fuel.Stop => None
+  | Fuel.More k =>
       let a := Z.max acc (rem_max_c1 h2 d c1 _) in
       if a >=? c1 - 1 then Some a
       else match Z.eq_dec c1 l1 with
@@ -147,11 +147,11 @@ Program Fixpoint rem_max_scan (fuel : nat) (h2 d l1 c1 acc : Z)
     to [h1], accumulating the smallest [rem_min_c1]; exits at the first [0]
     (the absolute minimum), or once [c1] passes [h1]; fuel exhaustion returns
     [None]. *)
-Program Fixpoint rem_min_scan (fuel : nat) (l2 h2 h1 c1 acc : Z) (Hc1 : 0 < c1)
+Program Fixpoint rem_min_scan (fuel : Fuel.t) (l2 h2 h1 c1 acc : Z) (Hc1 : 0 < c1)
                               {struct fuel} : option Z :=
   match fuel with
-  | O => None
-  | S k =>
+  | Fuel.Stop => None
+  | Fuel.More k =>
       let a := Z.min acc (rem_min_c1 l2 h2 c1 Hc1) in
       if a =? 0 then Some a
       else if c1 =? h1 then Some a
@@ -168,9 +168,8 @@ Program Fixpoint rem_min_scan (fuel : nat) (l2 h2 h1 c1 acc : Z) (Hc1 : 0 < c1)
 
     The two must stay equal, and are held so by construction:
     [rem_max_fuel] *is* [rem_min_fuel]. *)
-#[warnings="-abstract-large-number"]
-Definition rem_min_fuel : nat := 65536.
-Definition rem_max_fuel : nat := rem_min_fuel.
+Definition rem_min_fuel : Fuel.t := Fuel.of_N 65536 eq_refl.
+Definition rem_max_fuel : Fuel.t := rem_min_fuel.
 
 (** O(1) maximum-remainder fast path for the residual region, valid when the
     divisor range reaches the *top* quotient-block of [h2] ([h2 < 2 * h1]):

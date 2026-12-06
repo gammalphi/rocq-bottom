@@ -67,8 +67,6 @@ val land_forward : non_empty -> non_empty -> t
 
 val land_round : non_empty -> non_empty -> non_empty -> zic_binary_result
 
-val land_rounds : int
-
 val impl_backward_zic_land :
   non_empty -> non_empty -> non_empty -> zic_binary_result
 
@@ -81,8 +79,6 @@ val lxor_forward : non_empty -> non_empty -> t
 
 val impl_backward_zic_lxor :
   non_empty -> non_empty -> non_empty -> zic_binary_result
-
-val shift_count_fuel : int
 
 val scan_fits : Z.t -> Z.t -> Z.t -> bool
 

@@ -82,6 +82,7 @@
 
 From Stdlib Require Import ZArith Lia Zquot.
 Require Import ssreflect ssrbool ssrfun.
+Require Import Primitives.
 Require Import
   base Abstraction AbstractLattice
   BoundAbstraction AbstractionCombination BoundLattice
@@ -227,27 +228,27 @@ Proof.
              /Primitives.quot_non_zero.
 Qed.
 
-Fixpoint rem_max_scan_v (fuel : nat) (h2 d l1 c1 acc : Z) : option Z :=
+Fixpoint rem_max_scan_v (fuel : Fuel.t) (h2 d l1 c1 acc : Z) : option Z :=
   match fuel with
-  | O => None
-  | S k =>
+  | Fuel.Stop => None
+  | Fuel.More k =>
       let a := Z.max acc (rem_max_c1_v h2 d c1) in
       if a >=? c1 - 1 then Some a
       else if c1 =? l1 then Some a
       else rem_max_scan_v k h2 d l1 (c1 - 1) a
   end.
 
-Fixpoint rem_min_scan_v (fuel : nat) (l2 h2 h1 c1 acc : Z) : option Z :=
+Fixpoint rem_min_scan_v (fuel : Fuel.t) (l2 h2 h1 c1 acc : Z) : option Z :=
   match fuel with
-  | O => None
-  | S k =>
+  | Fuel.Stop => None
+  | Fuel.More k =>
       let a := Z.min acc (rem_min_c1_v l2 h2 c1) in
       if a =? 0 then Some a
       else if c1 =? h1 then Some a
       else rem_min_scan_v k l2 h2 h1 (c1 + 1) a
   end.
 
-Lemma rem_max_scan_v_E (fuel : nat) (h2 d l1 : Z) :
+Lemma rem_max_scan_v_E (fuel : Fuel.t) (h2 d l1 : Z) :
   forall (c1 acc : Z) (Hl1 : 0 < l1) (Hc1 : l1 <= c1),
     rem_max_scan fuel h2 d l1 c1 acc Hl1 Hc1
     = rem_max_scan_v fuel h2 d l1 c1 acc.
@@ -259,7 +260,7 @@ Proof.
   by rewrite (proj2 (Z.eqb_neq c1 l1) Hne) IH.
 Qed.
 
-Lemma rem_min_scan_v_E (fuel : nat) (l2 h2 h1 : Z) :
+Lemma rem_min_scan_v_E (fuel : Fuel.t) (l2 h2 h1 : Z) :
   forall (c1 acc : Z) (Hc1 : 0 < c1),
     rem_min_scan fuel l2 h2 h1 c1 acc Hc1
     = rem_min_scan_v fuel l2 h2 h1 c1 acc.
@@ -1733,7 +1734,7 @@ Proof.
     { move: Hlt => /Z.ltb_ge. exact. }
     exists h2. split; [lia |]. by [].
 Qed.
-Lemma rem_min_scan_lb (fuel : nat) (l2 h2 l1 h1 c1 acc a : Z) :
+Lemma rem_min_scan_lb (fuel : Fuel.t) (l2 h2 l1 h1 c1 acc a : Z) :
   l1 <= h1 -> 0 < l1 -> 0 <= l2 -> l1 <= c1 -> c1 <= h1 ->
   (forall c', l1 <= c' -> c' < c1 -> acc <= rem_min_c1_v l2 h2 c') ->
   rem_min_scan_v fuel l2 h2 h1 c1 acc = Some a ->
@@ -1803,7 +1804,7 @@ Qed.
     this gives the attained image lower bound needed for residual bestness.
     The invariant on [acc] (sentinel [h1-1], or realized below [c1]) is the
     scan's accumulator: it is always either untouched or a realised value. *)
-Lemma rem_min_scan_attained (fuel : nat) (l2 h2 l1 h1 c1 acc a : Z) :
+Lemma rem_min_scan_attained (fuel : Fuel.t) (l2 h2 l1 h1 c1 acc a : Z) :
   l1 <= h1 -> 0 < l1 -> 0 <= l2 -> l1 <= c1 -> c1 <= h1 ->
   (acc = h1 - 1 \/ (exists c, l1 <= c < c1 /\ rem_min_c1_v l2 h2 c = acc)) ->
   rem_min_scan_v fuel l2 h2 h1 c1 acc = Some a ->
@@ -1865,7 +1866,7 @@ Qed.
 
 (** A [rem_max_scan] returning [Some a] upper-bounds every per-divisor
     maximum: [a >= rem_max_c1 h2 d c'] for every [c'] in [[l1, h1]]. *)
-Lemma rem_max_scan_ub (fuel : nat) (l2 h2 d l1 h1 c1 acc a : Z) :
+Lemma rem_max_scan_ub (fuel : Fuel.t) (l2 h2 d l1 h1 c1 acc a : Z) :
   l1 <= h1 -> 0 < l1 -> 0 <= h2 -> l1 <= c1 -> c1 <= h1 ->
   (forall c', c1 < c' -> c' <= h1 -> acc >= rem_max_c1_v h2 d c') ->
   rem_max_scan_v fuel h2 d l1 c1 acc = Some a ->
@@ -1956,7 +1957,7 @@ Qed.
     [[l1, h1]].  The accumulator [acc] is [0] initially, or already realised in
     [[c1, h1]].  With [collecting_rem_max_c1_attained] this is the attained
     image upper bound needed for residual bestness. *)
-Lemma rem_max_scan_attained (fuel : nat) (l2 h2 d l1 h1 c1 acc a : Z) :
+Lemma rem_max_scan_attained (fuel : Fuel.t) (l2 h2 d l1 h1 c1 acc a : Z) :
   0 < l1 -> l1 <= h1 -> l1 <= c1 -> c1 <= h1 -> 0 <= h2 ->
   (acc = 0 \/ (exists c, c1 <= c <= h1 /\ rem_max_c1_v h2 d c = acc)) ->
   rem_max_scan_v fuel h2 d l1 c1 acc = Some a ->
@@ -2030,7 +2031,7 @@ Qed.
     the fuel can carry it to the end [h1]: each step either early-exits at a
     [0] or when [c1 = h1], or advances [c1] by one, so [h1 - c1 + 1] steps
     reach the far end and force a terminal [Some]. *)
-Lemma rem_min_scan_complete (fuel : nat) (l2 h2 l1 h1 c1 acc : Z) :
+Lemma rem_min_scan_complete (fuel : Fuel.t) (l2 h2 l1 h1 c1 acc : Z) :
   l1 <= c1 -> c1 <= h1 ->
   Z.of_nat fuel >= h1 - c1 + 1 ->
   exists a, rem_min_scan_v fuel l2 h2 h1 c1 acc = Some a.
@@ -2044,8 +2045,7 @@ Proof.
       * exists a. rewrite /rem_min_scan_v H0 Hc1. by [].
       * have Hc1' : l1 <= c1 + 1 by lia.
         have Hh1' : c1 + 1 <= h1 by lia.
-        have Hfuel' : Z.of_nat k >= h1 - (c1 + 1) + 1.
-        { have Hk : Z.of_nat k + 1 = Z.of_nat (S k) by lia. lia. }
+        have Hfuel' : Z.of_nat k >= h1 - (c1 + 1) + 1 by lia.
         have [b Hb] := IH (c1 + 1) a Hc1' Hh1' Hfuel'.
         exists b.
         rewrite /rem_min_scan_v H0 Hc1.
@@ -2060,8 +2060,8 @@ Qed.
     first step: at [c1 = h1] the wrap value [h1 - 1] is already unbeatable, so
     one unit of fuel answers however wide the divisor range is.  This is what
     makes [rem_fuel_covers] sufficient and not necessary. *)
-Lemma rem_max_scan_exits_at_once (k : nat) (h2 d l1 h1 : Z) :
-  0 < h1 -> Z.rem h2 h1 < d -> rem_max_scan_v (S k) h2 d l1 h1 0 = Some (h1 - 1).
+Lemma rem_max_scan_exits_at_once (k : Fuel.t) (h2 d l1 h1 : Z) :
+  0 < h1 -> Z.rem h2 h1 < d -> rem_max_scan_v (Fuel.More k) h2 d l1 h1 0 = Some (h1 - 1).
 Proof.
   move=> Hh1 Hlt.
   rewrite /rem_max_scan_v (rem_max_c1_E _ _ h1 ltac:(lia)).
@@ -2070,7 +2070,7 @@ Proof.
   by have -> : (h1 - 1 >=? h1 - 1) = true by apply/Z.geb_le; lia.
 Qed.
 
-Lemma rem_max_scan_complete (fuel : nat) (l2 h2 d l1 h1 c1 acc : Z) :
+Lemma rem_max_scan_complete (fuel : Fuel.t) (l2 h2 d l1 h1 c1 acc : Z) :
   l1 <= c1 -> c1 <= h1 ->
   Z.of_nat fuel >= c1 - l1 + 1 ->
   exists a, rem_max_scan_v fuel h2 d l1 c1 acc = Some a.
@@ -2083,8 +2083,7 @@ Proof.
       * exists (Z.max acc (rem_max_c1_v h2 d c1)). by [].
       * have Hl1c1' : l1 <= c1 - 1 by lia.
         have Hc1h1' : c1 - 1 <= h1 by lia.
-        have Hfuel' : Z.of_nat k >= (c1 - 1) - l1 + 1.
-        { have Hk : Z.of_nat k + 1 = Z.of_nat (S k) by lia. lia. }
+        have Hfuel' : Z.of_nat k >= (c1 - 1) - l1 + 1 by lia.
         have [b Hb] := H1 (c1 - 1) (Z.max acc (rem_max_c1_v h2 d c1)) l1 Hl1c1' Hc1h1' Hfuel'.
         by exists b.
 Qed.
@@ -2340,7 +2339,7 @@ Proof. by vm_compute. Qed.
     per-divisor minimum (by the scan lemma) and [mx] upper-bounds every
     per-divisor maximum (by the supplied bound), and each per-divisor
     [min]/[max] bounds the actual remainders (by the per-divisor lemmas). *)
-Lemma interval_rem_residual_sound (fuel_min : nat) (l2 h2 l1 h1 mn mx : Z) :
+Lemma interval_rem_residual_sound (fuel_min : Fuel.t) (l2 h2 l1 h1 mn mx : Z) :
   0 <= l2 -> 0 < l1 -> l1 <= h1 -> h1 <= l2 -> l2 <= h2 -> h2 - l2 < h1 ->
   rem_min_scan_v fuel_min l2 h2 h1 l1 (h1 - 1) = Some mn ->
   (forall c1, l1 <= c1 -> c1 <= h1 -> rem_max_c1_v h2 (h2 - l2) c1 <= mx) ->
@@ -2379,7 +2378,7 @@ Qed.
     [mx] by [c1m] then [collecting_rem_max_c1_attained]; soundness is
     [interval_rem_residual_sound].  So the residual region is *best*, not just
     sound — the last hole in the positive/positive quarter. *)
-Lemma interval_rem_residual_best (fuel_min : nat) (l2 h2 l1 h1 mn mx c1m : Z) :
+Lemma interval_rem_residual_best (fuel_min : Fuel.t) (l2 h2 l1 h1 mn mx c1m : Z) :
   0 <= l2 -> 0 < l1 -> l1 <= h1 -> h1 <= l2 -> l2 <= h2 -> h2 - l2 < h1 ->
   rem_min_scan_v fuel_min l2 h2 h1 l1 (h1 - 1) = Some mn ->
   l1 <= c1m -> c1m <= h1 ->

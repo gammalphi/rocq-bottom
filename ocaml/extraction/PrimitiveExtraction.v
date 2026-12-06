@@ -85,12 +85,22 @@ Extract Inductive Z => "Z.t"
  "(fun f0 fp fn z -> let s = Z.sign z in
   if s = 0 then f0 () else if s > 0 then fp z else fn (Z.neg z))".
 
-(* We use nat as fuel, so we can extract it as int. 
-   MAYBE: Introduce an alternative to nat; something like "fuel",
-   maybe with only decr, or at least an operation that proves that we are decreasing.
-   This ensures not overflow when extracting. *)
+(* [nat] is extracted as [int]. Fuel is not a [nat]: it has its own type,
+   [Fuel.t], below. *)
 Extract Inductive nat => "int" [ "0" "succ" ]
  "(fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))".
+
+(** [Fuel.t] only counts down: [More] is left unbound, so code that builds fuel
+    at run time fails to compile, and a count down from a constant cannot
+    overflow. *)
+Extract Inductive Fuel.t => "int" [ "0" "fuel_more_is_not_extractable" ]
+ "(fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))".
+(** Unbound names that say why. A constant is pinned in the driver. *)
+Extract Inlined Constant Fuel.of_N => "fuel_constant_must_be_pinned".
+(** [of_N_unchecked] is proof-only. Should run-time fuel be needed, realize it
+    instead as the identity checked against [max_int], failing beyond it, as
+    [BitWidth.add] does. *)
+Extract Inlined Constant Fuel.of_N_unchecked => "fuel_of_N_unchecked_is_proof_only".
 
 (** Avoid polymorphic comparison *)
 Extract Inlined Constant Nat.eqb => "(fun (x:int) (y:int) -> x = y)".

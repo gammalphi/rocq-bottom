@@ -202,24 +202,24 @@ Definition rem_block_last (l2 : Z) (h2 : WithTop.with_top Z) (c1 l0 : Z)
    do.  We only want the holes filled, so: ordinary matches. *)
 #[local] Unset Program Cases.
 
-Program Fixpoint rem_div_scan_lo (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Program Fixpoint rem_div_scan_lo (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                  (l0 : Z) (h0 : WithTop.with_top Z)
                                  (c1 hi : Z) (Hc1 : 0 < c1) {struct fuel} : Z :=
   match fuel with
-  | O => c1
-  | S k =>
+  | Fuel.Stop => c1
+  | Fuel.More k =>
       if hi <? c1 then c1
       else if rem_img_meetsb l2 h2 c1 l0 h0 Hc1 then c1
       else rem_div_scan_lo k l2 h2 l0 h0 (c1 + 1) hi _
   end.
 
 (** Largest feasible divisor at or below [c1], not looking past [lo]. *)
-Program Fixpoint rem_div_scan_hi (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Program Fixpoint rem_div_scan_hi (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                  (l0 : Z) (h0 : WithTop.with_top Z)
                                  (c1 lo : Z) (Hlo : 0 < lo) {struct fuel} : Z :=
   match fuel with
-  | O => c1
-  | S k =>
+  | Fuel.Stop => c1
+  | Fuel.More k =>
       match Z_lt_dec c1 lo with
       | left Hlt => c1
       | right Hge =>
@@ -244,13 +244,13 @@ Definition rem_acc_max (acc v : option Z) : option Z :=
     [max(l2, l0)], which no block can undercut ([c2 rem c1 <= c2] on a
     non-negative dividend), so reaching it ends the scan; [None] means no
     divisor in the range admits any dividend at all. *)
-Program Fixpoint rem_dvd_scan_lo (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Program Fixpoint rem_dvd_scan_lo (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                  (l0 : Z) (h0 : WithTop.with_top Z)
                                  (c1 hi : Z) (floor : Z) (Hc1 : 0 < c1)
                                  (acc : option Z) {struct fuel} : option Z :=
   match fuel with
-  | O => Some floor
-  | S k =>
+  | Fuel.Stop => Some floor
+  | Fuel.More k =>
       if hi <? c1 then acc
       else
         let acc' := rem_acc_min acc (rem_block_first l2 h2 c1 l0 h0 Hc1) in
@@ -261,13 +261,13 @@ Program Fixpoint rem_dvd_scan_lo (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
 (** The largest dividend any divisor in [[lo, c1]] admits, ceiling [h2].
     Descending, so it is the floor ([Hlo : 0 < lo]) that is typed, like
     [rem_div_scan_hi] above. *)
-Program Fixpoint rem_dvd_scan_hi (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Program Fixpoint rem_dvd_scan_hi (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                  (l0 : Z) (h0 : WithTop.with_top Z)
                                  (c1 lo : Z) (ceil : Z) (Hlo : 0 < lo)
                                  (acc : option Z) {struct fuel} : option Z :=
   match fuel with
-  | O => Some ceil
-  | S k =>
+  | Fuel.Stop => Some ceil
+  | Fuel.More k =>
       match Z_lt_dec c1 lo with
       | left Hlt => acc
       | right Hge =>
@@ -282,7 +282,7 @@ Program Fixpoint rem_dvd_scan_hi (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
     ([rem_min_fuel] / [rem_max_fuel], [RemOps.v]). Held equal by
     construction, so it needs no pin of its own. Running out is sound
     at any value, so this only ever costs precision. *)
-Definition rem_backward_fuel : nat := rem_min_fuel.
+Definition rem_backward_fuel : Fuel.t := rem_min_fuel.
 
 (** ** The leaf: non-negative dividend, positive divisor, non-negative result.
 
@@ -323,7 +323,7 @@ Definition rem_bwd_meets (l2 : Z) (h2 : WithTop.with_top Z)
     γ-unreachable, so what the clamp adds there is never read. That is the
     [log2_clamped] pattern: the precondition is discharged where the value is
     built, not threaded through every caller. *)
-Program Definition rem_bwd_d1lo (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Program Definition rem_bwd_d1lo (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                  (l1 : Z) (h1 : WithTop.with_top Z)
                                  (l0 : Z) (h0 : WithTop.with_top Z) : Z :=
   let lo := Z.max 1 (Z.max l1 (l0 + 1)) in
@@ -351,7 +351,7 @@ Program Definition rem_bwd_d1lo (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
     returns below its start.  Load-bearing here -- [rem_bwd_d1lo_pos] reads
     the scan branch through it -- and restated by [RemBackwardTheory.v]'s
     facts of the same names, so this is the one definition of the fact. *)
-Lemma rem_div_scan_lo_lb (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_lo_lb (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                          (l0 : Z) (h0 : WithTop.with_top Z) (c1 hi : Z)
                          (Hc1 : 0 < c1) :
   c1 <= rem_div_scan_lo fuel l2 h2 l0 h0 c1 hi Hc1.
@@ -369,7 +369,7 @@ Qed.
 (** The divisor's low bound is positive.  The clamp makes it so outright, and
     the scan branch reads it off the start [lo], which [Z.max 1 _] pins:
     [rem_div_scan_lo_lb] says the scan never returns below its start. *)
-Lemma rem_bwd_d1lo_pos (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_d1lo_pos (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                        (l1 : Z) (h1 : WithTop.with_top Z)
                        (l0 : Z) (h0 : WithTop.with_top Z) :
   0 < rem_bwd_d1lo fuel l2 h2 l1 h1 l0 h0.
@@ -399,7 +399,7 @@ Qed.
     a block is entirely spanning; and a divisor above the dividend is feasible
     exactly when the dividend range meets the result range -- which, read the
     other way, caps the scan at [h2] when it does not. *)
-Definition rem_bwd_d1hi_at (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Definition rem_bwd_d1hi_at (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                            (h1 : WithTop.with_top Z)
                            (l0 : Z) (h0 : WithTop.with_top Z)
                            (d1lo : Z) (Hd1lo : 0 < d1lo) : WithTop.with_top Z :=
@@ -425,7 +425,7 @@ Definition rem_bwd_d1hi_at (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
     recomputes it. Every lemma in [RemBackwardTheory.v] is stated on this one;
     [rem_bwd_leaf] uses the [_at] form and passes one shared [d1lo]. Equal by
     definition, so the two views never have to be reconciled. *)
-Definition rem_bwd_d1hi (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Definition rem_bwd_d1hi (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                         (l1 : Z) (h1 : WithTop.with_top Z)
                         (l0 : Z) (h0 : WithTop.with_top Z) : WithTop.with_top Z :=
   rem_bwd_d1hi_at fuel l2 h2 h1 l0 h0 (rem_bwd_d1lo fuel l2 h2 l1 h1 l0 h0)
@@ -434,7 +434,7 @@ Definition rem_bwd_d1hi (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
 Definition rem_bwd_div_at (d1lo : Z) (d1hi : WithTop.with_top Z) : interval :=
   (WithTop.NotTop d1lo, d1hi).
 
-Definition rem_bwd_div (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Definition rem_bwd_div (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                        (l1 : Z) (h1 : WithTop.with_top Z)
                        (l0 : Z) (h0 : WithTop.with_top Z) : interval :=
   rem_bwd_div_at (rem_bwd_d1lo fuel l2 h2 l1 h1 l0 h0)
@@ -452,7 +452,7 @@ Definition rem_bwd_div (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
     exceed.  Divisors past [dcap] all behave alike (above the dividend every
     remainder is the dividend itself), so one stands in for them all and the
     scans need no infinite limit. *)
-Definition rem_bwd_dvd_at (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Definition rem_bwd_dvd_at (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                           (l0 : Z) (h0 : WithTop.with_top Z)
                           (d1lo : Z) (Hd1lo : 0 < d1lo)
                           (d1hi : WithTop.with_top Z) : interval :=
@@ -531,7 +531,7 @@ Definition rem_bwd_dvd_at (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
     and both [rem_bwd_div] and [rem_bwd_dvd] need both — and each of them can
     run a scan up to [rem_backward_fuel]. Equal by definition, so the sharing
     costs the theory nothing. *)
-Definition rem_bwd_dvd (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Definition rem_bwd_dvd (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                        (l1 : Z) (h1 : WithTop.with_top Z)
                        (l0 : Z) (h0 : WithTop.with_top Z) : interval :=
   let d1lo := rem_bwd_d1lo fuel l2 h2 l1 h1 l0 h0 in
@@ -553,7 +553,7 @@ Definition rem_bwd_dvd (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
     A contradiction is reported on *both* operands — the two refinements are
     the two projections of one relation, so they are empty together, which is
     what [Backward.pair] then hoists into a single [Bot]. *)
-Definition rem_bwd_leaf (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Definition rem_bwd_leaf (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                         (l1 : Z) (h1 : WithTop.with_top Z)
                         (l0 : Z) (h0 : WithTop.with_top Z)
   : interval * interval :=
@@ -589,7 +589,7 @@ Definition rem_bwd_leaf (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
     is called — the sign splits clamp them ([clamp_lower_bound] never yields
     [Top]) — so the other branch is unreachable, and returns the operands
     unrefined, which is sound whatever reaches it. *)
-Definition rem_bwd_leaf_itv (fuel : nat) (i2 M i0 : interval) : interval * interval :=
+Definition rem_bwd_leaf_itv (fuel : Fuel.t) (i2 M i0 : interval) : interval * interval :=
   match i2, M, i0 with
   | (WithTop.NotTop l2, h2), (WithTop.NotTop l1, h1), (WithTop.NotTop l0, h0) =>
       rem_bwd_leaf fuel l2 h2 l1 h1 l0 h0
@@ -611,7 +611,7 @@ Definition rem_bwd_leaf_itv (fuel : nat) (i2 M i0 : interval) : interval * inter
     part of [i0] with that sign. Clamping it is what makes the leaf's
     "non-negative result" precondition true, and an empty clamp rules the half
     out — a positive dividend cannot produce a negative remainder. *)
-Definition rem_bwd_dividend_split (fuel : nat) (i2 M i0 : interval)
+Definition rem_bwd_dividend_split (fuel : Fuel.t) (i2 M i0 : interval)
   : interval * interval :=
   let n := ZInterval.itv_negative_or_zero_part i2 in
   let p := ZInterval.itv_positive_or_zero_part i2 in
@@ -633,7 +633,7 @@ Definition rem_bwd_dividend_split (fuel : nat) (i2 M i0 : interval)
     negative half is solved on its magnitude; unlike the forward direction,
     the *refinement* it produces is about the magnitude and has to be negated
     back out. *)
-Definition rem_bwd_divisor_split (fuel : nat) (i2 i1 i0 : interval)
+Definition rem_bwd_divisor_split (fuel : Fuel.t) (i2 i1 i0 : interval)
   : interval * interval :=
   let n := ZInterval.itv_strictly_negative_part i1 in
   let p := ZInterval.itv_strictly_positive_part i1 in
@@ -651,7 +651,7 @@ Definition rem_bwd_divisor_split (fuel : nat) (i2 i1 i0 : interval)
     [_lower_bound] hold on the nose — [⊑[itv]] is the pointwise bound order and
     does not see γ-emptiness, so a raw ⊥ escaping a guard would fail it against
     some operands and pass against others by accident of where they sit. *)
-Definition rem_bwd_pair_at (fuel : nat) (i2 i1 i0 : nb_interval)
+Definition rem_bwd_pair_at (fuel : Fuel.t) (i2 i1 i0 : nb_interval)
   : interval * interval :=
   let r := rem_bwd_divisor_split fuel (`i2) (`i1) (`i0) in
   (ZInterval.meet (`i2) (fst r), ZInterval.meet (`i1) (snd r)).

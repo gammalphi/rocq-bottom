@@ -8,6 +8,7 @@
 From Stdlib Require Import ZArith Znumtheory Lia.
 Require Import ssreflect ssrbool ssrfun.
 Require Import base Abstraction AbstractLattice AbstractionCombination.
+Require Import Primitives.   (* [Fuel] *)
 Require Import ZCongruence ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Require Import Transfer_function.ZCongruence.DivTheory.
@@ -556,7 +557,7 @@ Section Scan.
     split=> [[H|[H|H]]|[[H|H]|H]]; by [left; left | left; right | right | left | right; left | right; right].
   Qed.
 
-  Theorem cong_times_progression_scan_sound (fuel : nat) :
+  Theorem cong_times_progression_scan_sound (fuel : Fuel.t) :
     forall (p : Z) (Hp : p <> 0) (k : Z) (ph : scan_phase)
            (acc : WithBottom.with_bottom zcongruence) (A : ℘ Z),
       phase_inv ph p A -> A ⊆ γ[cong] c2 -> A ⊆ γ[WithBottom.ad cong] acc ->
@@ -574,7 +575,7 @@ Section Scan.
       apply: IH; [exact: step_next Es | by move=> z [/HA2|[]] | exact: join_cover].
   Qed.
 
-  Theorem cong_times_progression_scan_best (fuel : nat) :
+  Theorem cong_times_progression_scan_best (fuel : Fuel.t) :
     forall (p : Z) (Hp : p <> 0) (k : Z) (ph : scan_phase)
            (acc : WithBottom.with_bottom zcongruence) (A : ℘ Z),
       phase_inv ph p A -> 0 <= k < m * (Z.of_nat fuel + 1) ->
@@ -603,7 +604,7 @@ Section Scan.
 End Scan.
 
 Theorem cong_times_progression_preimage_sound (c2 c0 : zcongruence) (q m : Z) (Hm : 0 < m) (Hq : q <> 0)
-    (fuel : nat) (p : Z) (Hp : p <> 0) (k : Z) :
+    (fuel : Fuel.t) (p : Z) (Hp : p <> 0) (k : Z) :
   progression_preimage c2 c0 p q k m
     ⊆ γ[WithBottom.ad cong] (cong_times_progression_preimage fuel c2 c0 p q Hp Hq k m).
 Proof.
@@ -612,7 +613,7 @@ Proof.
 Qed.
 
 Theorem cong_times_progression_preimage_best (c2 c0 : zcongruence) (q m : Z) (Hm : 0 < m) (Hq : q <> 0)
-    (fuel : nat) (p : Z) (Hp : p <> 0) (k : Z) :
+    (fuel : Fuel.t) (p : Z) (Hp : p <> 0) (k : Z) :
   0 <= k < m * (Z.of_nat fuel + 1) ->
   BestAbstraction (A:=WithBottom.ad cong)
     (cong_times_progression_preimage fuel c2 c0 p q Hp Hq k m)
@@ -667,7 +668,7 @@ Section DivProgression.
     split=> //. by rewrite Et Z.pow_0_r Z.mul_1_r in H.
   Qed.
 
-  Theorem cong_div_progression_preimage_sound (Hq : 0 < q) (fuel : nat) (p : Z) (Hp : 0 < p) (k : Z) :
+  Theorem cong_div_progression_preimage_sound (Hq : 0 < q) (fuel : Fuel.t) (p : Z) (Hp : 0 < p) (k : Z) :
     div_progression c2 c0 p q k m
       ⊆ γ[WithBottom.ad cong] (cong_div_progression_preimage fuel c2 c0 p q Hp Hq k m).
   Proof using Hm.
@@ -679,7 +680,7 @@ Section DivProgression.
       + apply: (WithBottom.join_sub_r cong). exact: IH.
   Qed.
 
-  Theorem cong_div_progression_preimage_best (Hq : 0 < q) (fuel : nat) (p : Z) (Hp : 0 < p) (k : Z) :
+  Theorem cong_div_progression_preimage_best (Hq : 0 < q) (fuel : Fuel.t) (p : Z) (Hp : 0 < p) (k : Z) :
     0 <= k < m * (Z.of_nat fuel + 1) ->
     BestAbstraction (A:=WithBottom.ad cong)
       (cong_div_progression_preimage fuel c2 c0 p q Hp Hq k m) (div_progression c2 c0 p q k m).

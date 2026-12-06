@@ -596,10 +596,10 @@ Qed.
     stopped at, not the [n] it started from — and that is sound for the
     same reason the whole budget is: it stopped at a magnitude it had just
     certified infeasible, so it is still below every feasible one. *)
-Fixpoint mul_snap_out (fuel : nat) (i0 P : interval) (threshold n lim : Z) (Hn : 0 < n) : Z :=
+Fixpoint mul_snap_out (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z) (Hn : 0 < n) : Z :=
   match fuel with
-  | O => n
-  | S k =>
+  | Fuel.Stop => n
+  | Fuel.More k =>
       let B := mul_block i0 n (strictly_positive_non_zero n Hn) in
       if ZInterval.intersects P B then n
       else if Z_lt_dec n lim
@@ -614,11 +614,11 @@ Fixpoint mul_snap_out (fuel : nat) (i0 P : interval) (threshold n lim : Z) (Hn :
     endpoint, and [0 < lim] is what keeps every candidate a legal
     multiplier — the reason this one carries a hypothesis the outward scan
     does not. *)
-Fixpoint mul_snap_in (fuel : nat) (i0 P : interval) (threshold n lim : Z)
+Fixpoint mul_snap_in (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z)
                      (Hlim : 0 < lim) (Hn : 0 < n) : Z :=
   match fuel with
-  | O => n
-  | S k =>
+  | Fuel.Stop => n
+  | Fuel.More k =>
       let B := mul_block i0 n (strictly_positive_non_zero n Hn) in
       if ZInterval.intersects P B then n
       else match Z_lt_dec lim n with
@@ -632,7 +632,7 @@ Fixpoint mul_snap_in (fuel : nat) (i0 P : interval) (threshold n lim : Z)
 (** Both scans return one of the candidates they walked, and every candidate
     is positive by construction, so the result is a legal multiplier
     magnitude. Needed to build the [<> 0] arguments of [mul_hull2] below. *)
-Lemma mul_snap_out_pos (fuel : nat) (i0 P : interval) (threshold n lim : Z) (Hn : 0 < n) :
+Lemma mul_snap_out_pos (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z) (Hn : 0 < n) :
   0 < mul_snap_out fuel i0 P threshold n lim Hn.
 Proof.
   revert n Hn. induction fuel as [|k IH]; intros n Hn; simpl; try exact Hn.
@@ -641,7 +641,7 @@ Proof.
 Qed.
 #[local] Hint Resolve mul_snap_out_pos : mul_pf.
 
-Lemma mul_snap_in_pos (fuel : nat) (i0 P : interval) (threshold n lim : Z)
+Lemma mul_snap_in_pos (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z)
                       (Hlim : 0 < lim) (Hn : 0 < n) :
   0 < mul_snap_in fuel i0 P threshold n lim Hlim Hn.
 Proof.
@@ -677,8 +677,7 @@ Qed.
     [ocaml/extraction/driver/extract.v] realizes this constant directly
     rather than letting extraction emit [succ] applied to itself 8192
     times. *)
-#[warnings="-abstract-large-number"]
-Definition mul_snap_fuel : nat := 8192.
+Definition mul_snap_fuel : Fuel.t := Fuel.of_N 8192 eq_refl.
 
 (** *** 3.3 The snapped hull. *)
 
@@ -710,7 +709,7 @@ Program Definition mul_hull2_or_bot_neg (i0 : interval) (x y : Z)
 (** The snapped solve step on a positive half: the endpoint nearest zero moves
     up, the one furthest moves down, each stopping at the other. Guarded by
     [non_bottomb] at the call sites exactly as [mul_div_hull_pos] is. *)
-Program Definition mul_scan_hull_pos (fuel : nat) (i0 P h2 : interval) : interval :=
+Program Definition mul_scan_hull_pos (fuel : Fuel.t) (i0 P h2 : interval) : interval :=
   match mul_clamp_mag i0 with
   | None => itv_top
   | Some m =>
@@ -752,7 +751,7 @@ Qed.
     rather than hidden behind the [near]/[far] let-bindings, so that
     unfolding this definition in a proof leaves it visible instead of a
     zeta-redex. *)
-Program Definition mul_scan_hull_neg (fuel : nat) (i0 P h2 : interval) : interval :=
+Program Definition mul_scan_hull_neg (fuel : Fuel.t) (i0 P h2 : interval) : interval :=
   match mul_clamp_mag i0 with
   | None => itv_top
   | Some m =>
@@ -828,7 +827,7 @@ Definition mul_refine_quadrant
 (** The four quadrants, joined, plus the [c1 = 0] point they miss — the
     quadrants carry strict signs, and [c1 = 0] is a partner exactly when
     [0 ∈ γ i0] ([γ i2] is inhabited, which its type supplies). *)
-Definition mul_quadrant_join (fuel : nat) (i2 i1 i0 : interval) : interval :=
+Definition mul_quadrant_join (fuel : Fuel.t) (i2 i1 i0 : interval) : interval :=
   let n2 := ZInterval.itv_strictly_negative_part i2 in
   let p2 := ZInterval.itv_strictly_positive_part i2 in
   let n1 := ZInterval.itv_strictly_negative_part i1 in
@@ -876,7 +875,7 @@ Definition mul_quadrant_join (fuel : nat) (i2 i1 i0 : interval) : interval :=
     are its instance at [mul_snap_fuel], which is what the interface and
     the extraction use. *)
 Definition backward_interval_mul_right_unopt_at
-    (fuel : nat) (i2 i1 i0 : nb_interval) : interval :=
+    (fuel : Fuel.t) (i2 i1 i0 : nb_interval) : interval :=
   if mul_solve_is_top (`i2) (`i0) then refine_by i1 itv_top
   else mul_quadrant_join fuel (`i2) (`i1) (`i0).
 

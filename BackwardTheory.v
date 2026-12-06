@@ -17,6 +17,7 @@
 Require Import Abstraction AbstractLattice AbstractionCombination Backward.
 Require Import ssreflect ssrbool ssrfun.
 Require Import base.
+Require Import Primitives.   (* [Fuel] *)
 
 Generalizable All Variables.
 
@@ -362,7 +363,7 @@ Section OperandChain.
 End OperandChain.
 
 Lemma iterate_S {A2 A1 A0 : Type} k (b : A2 -> A1 -> A0 -> binary_result A2 A1) a2 a1 a0 :
-  Backward.iterate (S k) b a2 a1 a0 =
+  Backward.iterate (Fuel.More k) b a2 a1 a0 =
   match b a2 a1 a0 with
   | WithBottom.Bot => WithBottom.Bot
   | WithBottom.NotBot (None, None) => WithBottom.NotBot (None, None)

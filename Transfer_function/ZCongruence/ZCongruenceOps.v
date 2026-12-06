@@ -367,7 +367,7 @@ Definition scan_step (c2 c0 : zcongruence) (p q : Z)
     with [m·t <= k] ([m > 0]): the join of the pieces, [acc] the join so
     far, until [scan_step] stops. Sound at any fuel — out of it, [γ c2] —
     and best when [fuel] covers the [t]s. *)
-Fixpoint cong_times_progression_scan (fuel : nat) (c2 c0 : zcongruence)
+Fixpoint cong_times_progression_scan (fuel : Fuel.t) (c2 c0 : zcongruence)
     (p q : Z) (Hp : p <> 0) (Hq : q <> 0) (k m : Z) (ph : scan_phase)
     (acc : WithBottom.with_bottom zcongruence) : WithBottom.with_bottom zcongruence :=
   let here := cong_times_piece c2 c0 p Hp in
@@ -377,13 +377,13 @@ Fixpoint cong_times_progression_scan (fuel : nat) (c2 c0 : zcongruence)
        | None => acc'
        | Some ph' =>
            match fuel with
-           | O => WithBottom.NotBot c2
-           | S f => cong_times_progression_scan f c2 c0 (p * q) q (mul_non_zero p q Hp Hq) Hq
+           | Fuel.Stop => WithBottom.NotBot c2
+           | Fuel.More f => cong_times_progression_scan f c2 c0 (p * q) q (mul_non_zero p q Hp Hq) Hq
                       (k - m) m ph' acc'
            end
        end.
 
-Definition cong_times_progression_preimage (fuel : nat) (c2 c0 : zcongruence)
+Definition cong_times_progression_preimage (fuel : Fuel.t) (c2 c0 : zcongruence)
     (p q : Z) (Hp : p <> 0) (Hq : q <> 0) (k m : Z) : WithBottom.with_bottom zcongruence :=
   cong_times_progression_scan fuel c2 c0 p q Hp Hq k m (Unsettled (Z.gcd p (snd (`c0)))) WithBottom.Bot.
 
@@ -398,13 +398,13 @@ Definition cong_times_progression_preimage (fuel : nat) (c2 c0 : zcongruence)
 Lemma mul_pos (p q : Z) : 0 < p -> 0 < q -> 0 < p * q.
 Proof. intros; apply Z.mul_pos_pos; auto. Qed.
 
-Fixpoint cong_div_progression_preimage (fuel : nat) (c2 c0 : zcongruence)
+Fixpoint cong_div_progression_preimage (fuel : Fuel.t) (c2 c0 : zcongruence)
     (p q : Z) (Hp : 0 < p) (Hq : 0 < q) (k m : Z) : WithBottom.with_bottom zcongruence :=
   let here := cong_div_preimage_in c2 c0 p Hp in
   if k <? m then here
   else match fuel with
-       | O => WithBottom.NotBot c2
-       | S f => WithBottom.join cong_join here
+       | Fuel.Stop => WithBottom.NotBot c2
+       | Fuel.More f => WithBottom.join cong_join here
                   (cong_div_progression_preimage f c2 c0 (p * q) q (mul_pos p q Hp Hq) Hq (k - m) m)
        end.
 

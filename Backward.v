@@ -19,6 +19,7 @@
    - an operand is *refined*, [Some a'] with [a'] strictly below it. *)
 
 Require Import AbstractionCombination.   (* [WithBottom.with_bottom] *)
+Require Import Primitives.               (* [Fuel] *)
 
 (** * The two result types. *)
 
@@ -127,10 +128,10 @@ Section Combinators.
 
   (** [b], rerun on its own answer at most [k] more times, stopping as soon as
       it learns nothing. *)
-  Fixpoint iterate (k : nat) (b : step) : step := fun a2 a1 a0 =>
+  Fixpoint iterate (k : Fuel.t) (b : step) : step := fun a2 a1 a0 =>
     match k with
-    | O => b a2 a1 a0
-    | S k' =>
+    | Fuel.Stop => b a2 a1 a0
+    | Fuel.More k' =>
         match b a2 a1 a0 with
         | WithBottom.Bot => WithBottom.Bot
         | WithBottom.NotBot (None, None) => WithBottom.NotBot (None, None)

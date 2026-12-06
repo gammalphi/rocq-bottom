@@ -216,7 +216,7 @@ Definition land_round : non_empty -> non_empty -> non_empty -> zic_binary_result
     forever, where the forward image [x & 6 ∈ [2, 6]] answers [Bot] at once.
     With it, the fixpoint takes at most 4 rounds over 33600 small bounded
     operand triples, and 3 over 191880 half-bounded ones. *)
-Definition land_rounds : nat := 3.
+Definition land_rounds : Fuel.t := Fuel.of_N 3 eq_refl.
 
 Definition impl_backward_zic_land : non_empty -> non_empty -> non_empty -> zic_binary_result :=
   Backward.iterate land_rounds land_round.
@@ -254,7 +254,10 @@ Definition impl_backward_zic_lxor : non_empty -> non_empty -> non_empty -> zic_b
     step [1]. A count past the allocation cap, more counts a side than the
     fuel covers, or an unbounded count set, keeps the interval step's
     answer. *)
-Definition shift_count_fuel : nat := 64.
+Definition shift_count_fuel : Fuel.t := Fuel.of_N 64 eq_refl.
+
+(** How many counts a side [shift_count_fuel] covers. *)
+Definition shift_count_span : Z := 65.
 
 Lemma pow2_count_pos (n : Z) (Hn : 0 <= n <= shiftl_alloc_limit) :
   0 < shiftl_positive_or_zero 1 n Hn.
@@ -264,7 +267,7 @@ Proof. unfold shiftl_positive_or_zero. rewrite Z.shiftl_1_l. apply Z.pow_pos_non
     allocation cap: checked before the scan, which would otherwise build
     [2^(e + k)] and drop its work when the fuel runs out. *)
 Definition scan_fits (e k m : Z) : bool :=
-  (e + k <=? shiftl_alloc_limit) && (k <? m * Z.of_nat (S shift_count_fuel)).
+  (e + k <=? shiftl_alloc_limit) && (k <? m * shift_count_span).
 
 (** The classes over non-negative counts [e + m1·t], [max 1 m1 · t <= k],
     given as [r = (e, k)]. *)

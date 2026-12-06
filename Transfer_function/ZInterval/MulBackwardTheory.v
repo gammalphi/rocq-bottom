@@ -1014,7 +1014,7 @@ Proof.
   exact: (mul_snap_prev_skips i0 P threshold n lim c Hn Hc Hlim Hlt Hfn).
 Qed.
 
-Lemma mul_snap_out_ge (fuel : nat) (i0 P : interval) (threshold n lim : Z) (Hn : 0 < n) :
+Lemma mul_snap_out_ge (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z) (Hn : 0 < n) :
   n <= mul_snap_out fuel i0 P threshold n lim Hn.
 Proof.
   move: n Hn. elim: fuel => [|k IH] n Hn; first by rewrite /=; lia.
@@ -1024,7 +1024,7 @@ Proof.
   have := mul_snap_next_blk_gt i0 (mul_block i0 n (strictly_positive_non_zero n Hn)) threshold n lim. lia.
 Qed.
 
-Lemma mul_snap_out_le_max (fuel : nat) (i0 P : interval) (threshold n lim : Z) (Hn : 0 < n) :
+Lemma mul_snap_out_le_max (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z) (Hn : 0 < n) :
   mul_snap_out fuel i0 P threshold n lim Hn <= Z.max n lim.
 Proof.
   move: n Hn. elim: fuel => [|k IH] n Hn; first by rewrite /=; lia.
@@ -1037,7 +1037,7 @@ Qed.
 (** The soundness invariant of the outward scan. Note [lim] plays no part:
     the scan stops at [n] whenever it would pass [lim], and [n <= c] is
     already the hypothesis. *)
-Lemma mul_snap_out_le_feasible (fuel : nat) (i0 P : interval) (threshold n lim c : Z)
+Lemma mul_snap_out_le_feasible (fuel : Fuel.t) (i0 P : interval) (threshold n lim c : Z)
       (Hn : 0 < n) (Hc : c <> 0) :
   n <= c -> mul_feasibleb i0 P c Hc -> mul_snap_out fuel i0 P threshold n lim Hn <= c.
 Proof.
@@ -1052,7 +1052,7 @@ Proof.
   by rewrite Hsk in Hf.
 Qed.
 
-Lemma mul_snap_out_fixed (fuel : nat) (i0 P : interval) (threshold n lim : Z)
+Lemma mul_snap_out_fixed (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z)
       (Hn : 0 < n) (H : n <> 0) :
   mul_feasibleb i0 P n H -> mul_snap_out fuel i0 P threshold n lim Hn = n.
 Proof.
@@ -1060,7 +1060,7 @@ Proof.
   by rewrite /= mul_feasibleb_blk_eq (mul_feasibleb_irr _ _ _ _ H) Hf.
 Qed.
 
-Lemma mul_snap_in_le (fuel : nat) (i0 P : interval) (threshold n lim : Z)
+Lemma mul_snap_in_le (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z)
       (Hlim : 0 < lim) (Hn : 0 < n) :
   mul_snap_in fuel i0 P threshold n lim Hlim Hn <= n.
 Proof.
@@ -1071,7 +1071,7 @@ Proof.
   have := mul_snap_prev_blk_lt i0 (mul_block i0 n (strictly_positive_non_zero n Hn)) threshold n lim. lia.
 Qed.
 
-Lemma mul_snap_in_ge_min (fuel : nat) (i0 P : interval) (threshold n lim : Z)
+Lemma mul_snap_in_ge_min (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z)
       (Hlim : 0 < lim) (Hn : 0 < n) :
   Z.min n lim <= mul_snap_in fuel i0 P threshold n lim Hlim Hn.
 Proof.
@@ -1082,7 +1082,7 @@ Proof.
   have := mul_snap_prev_blk_ge i0 (mul_block i0 n (strictly_positive_non_zero n Hn)) threshold n lim H. lia.
 Qed.
 
-Lemma mul_snap_in_ge_feasible (fuel : nat) (i0 P : interval) (threshold n lim c : Z)
+Lemma mul_snap_in_ge_feasible (fuel : Fuel.t) (i0 P : interval) (threshold n lim c : Z)
       (Hlim : 0 < lim) (Hn : 0 < n) (Hc : c <> 0) :
   c <= n -> mul_feasibleb i0 P c Hc -> c <= mul_snap_in fuel i0 P threshold n lim Hlim Hn.
 Proof.
@@ -1095,7 +1095,7 @@ Proof.
   by rewrite Hsk in Hf.
 Qed.
 
-Lemma mul_snap_in_fixed (fuel : nat) (i0 P : interval) (threshold n lim : Z)
+Lemma mul_snap_in_fixed (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z)
       (Hlim : 0 < lim) (Hn : 0 < n) (H : n <> 0) :
   mul_feasibleb i0 P n H -> mul_snap_in fuel i0 P threshold n lim Hlim Hn = n.
 Proof.
@@ -1121,7 +1121,7 @@ Qed.
     interchangeable anyway. Building one here would force a [rewrite] of the
     scan's value underneath a dependent argument, which is the one move that
     does not typecheck. *)
-Lemma mul_snap_out_complete (fuel : nat) (i0 P : interval) (threshold n lim c : Z)
+Lemma mul_snap_out_complete (fuel : Fuel.t) (i0 P : interval) (threshold n lim c : Z)
       (Hn : 0 < n) (Hc : c <> 0) :
   lim - n < Z.of_nat fuel -> n <= c -> c <= lim -> mul_feasibleb i0 P c Hc ->
   forall H : mul_snap_out fuel i0 P threshold n lim Hn <> 0,
@@ -1140,14 +1140,14 @@ Proof.
           have Hsk := mul_snap_next_blk_skips i0 P threshold n lim c Hn Hc Hfn Hnc Hlt.
           by rewrite Hsk in Hf. }
         apply: IH; [|exact: Hge|lia|exact: Hf].
-        move: Hfuel; rewrite Nat2Z.inj_succ.
+        move: Hfuel.
         have := mul_snap_next_blk_gt i0 (mul_block i0 n (strictly_positive_non_zero n Hn)) threshold n lim. lia.
       * (* The scan has reached [lim], so [c = n] — which is both feasible and
            infeasible. *)
         have Hne := mul_feasibleb_neq i0 P n c (strictly_positive_non_zero n Hn) Hc Hfn Hf. lia.
 Qed.
 
-Lemma mul_snap_in_complete (fuel : nat) (i0 P : interval) (threshold n lim c : Z)
+Lemma mul_snap_in_complete (fuel : Fuel.t) (i0 P : interval) (threshold n lim c : Z)
       (Hlim : 0 < lim) (Hn : 0 < n) (Hc : c <> 0) :
   n - lim < Z.of_nat fuel -> lim <= c -> c <= n -> mul_feasibleb i0 P c Hc ->
   forall H : mul_snap_in fuel i0 P threshold n lim Hlim Hn <> 0,
@@ -1163,7 +1163,7 @@ Proof.
           have Hsk := mul_snap_prev_blk_skips i0 P threshold n lim c Hn Hc Hlim Hnl Hfn Hlt Hcn.
           by rewrite Hsk in Hf. }
         apply: IH; [|lia|exact: Hge|exact: Hf].
-        move: Hfuel; rewrite Nat2Z.inj_succ.
+        move: Hfuel.
         have := mul_snap_prev_blk_lt i0 (mul_block i0 n (strictly_positive_non_zero n Hn)) threshold n lim. lia.
       * have Hne := mul_feasibleb_neq i0 P n c (strictly_positive_non_zero n Hn) Hc Hfn Hf. lia.
 Qed.
@@ -1176,7 +1176,7 @@ Qed.
     That is how an empty quadrant comes back γ-empty rather than merely sound,
     which is what [IsAlpha] of ∅ demands — raw [itv] has no least element, so
     "⊥ is reported exactly" is a theorem about these two. *)
-Lemma mul_snap_out_exhausts (fuel : nat) (i0 P : interval) (threshold n lim : Z) (Hn : 0 < n) :
+Lemma mul_snap_out_exhausts (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z) (Hn : 0 < n) :
   lim - n < Z.of_nat fuel -> n <= lim ->
   (forall c (Hc : c <> 0), n <= c -> c <= lim -> mul_feasibleb i0 P c Hc = false) ->
   mul_snap_out fuel i0 P threshold n lim Hn = lim.
@@ -1188,12 +1188,12 @@ Proof.
     have Hgt := mul_snap_next_blk_gt i0 (mul_block i0 n (strictly_positive_non_zero n Hn)) threshold n lim.
     have Hup := mul_snap_next_blk_le i0 (mul_block i0 n (strictly_positive_non_zero n Hn)) threshold n lim Hnl.
     apply: IH.
-    + move: Hfuel; rewrite Nat2Z.inj_succ; lia.
+    + move: Hfuel; lia.
     + lia.
     + move=> c Hc H1 H2. apply: (Hinf c Hc); lia.
 Qed.
 
-Lemma mul_snap_in_exhausts (fuel : nat) (i0 P : interval) (threshold n lim : Z)
+Lemma mul_snap_in_exhausts (fuel : Fuel.t) (i0 P : interval) (threshold n lim : Z)
       (Hlim : 0 < lim) (Hn : 0 < n) :
   n - lim < Z.of_nat fuel -> lim <= n ->
   (forall c (Hc : c <> 0), lim <= c -> c <= n -> mul_feasibleb i0 P c Hc = false) ->
@@ -1206,7 +1206,7 @@ Proof.
     have Hlt := mul_snap_prev_blk_lt i0 (mul_block i0 n (strictly_positive_non_zero n Hn)) threshold n lim.
     have Hdown := mul_snap_prev_blk_ge i0 (mul_block i0 n (strictly_positive_non_zero n Hn)) threshold n lim Hnl.
     apply: IH.
-    + move: Hfuel; rewrite Nat2Z.inj_succ; lia.
+    + move: Hfuel; lia.
     + lia.
     + move=> c Hc H1 H2. apply: (Hinf c Hc); lia.
 Qed.
@@ -1294,7 +1294,7 @@ Proof. case: l => [|lz] /=; lia. Qed.
     half would be at or above the outward scan's stop and at or below the
     inward one's, so the two could not have crossed. Fuel exhaustion does not
     weaken it — the ranges the scans *did* test still cover the half. *)
-Lemma mul_snap_crossed_infeasible (fuel : nat) (i0 P : interval) (threshold x y c : Z)
+Lemma mul_snap_crossed_infeasible (fuel : Fuel.t) (i0 P : interval) (threshold x y c : Z)
       (Hx : 0 < x) (Hy : 0 < y) (Hc : c <> 0) :
   x <= c -> c <= y ->
   mul_snap_in fuel i0 P threshold y x Hx Hy < mul_snap_out fuel i0 P threshold x y Hx ->
@@ -1407,7 +1407,7 @@ Qed.
       [y = m] — which is feasible ([mul_clamp_mag_feasible]), so the scan stops
       on it; or [m < x], and then [y = x] is already the scan's floor. Either
       way [y' = y >= m]. *)
-Lemma mul_scan_hull_pos_covers_bounds (fuel : nat) (P : interval)
+Lemma mul_scan_hull_pos_covers_bounds (fuel : Fuel.t) (P : interval)
       (a0 b0 ipl iph : WithTop.with_top Z) (c2 c1 : Z) :
   0 < c2 -> c2 ∈ γ[itv] ((ipl, iph) : interval) ->
   (exists d, d ∈ γ[itv] P /\ d * c2 ∈ γ[itv] ((a0, b0) : interval)) ->
@@ -1495,7 +1495,7 @@ Proof.
   exact: (mul_hull2_or_bot_pos_covers a0 b0 m _ _ c2 c1 _ _ Hm Hx'c Hord Hd Hc1).
 Qed.
 
-Lemma mul_scan_hull_pos_covers (fuel : nat) (i0 P ip : interval) (c2 c1 : Z) :
+Lemma mul_scan_hull_pos_covers (fuel : Fuel.t) (i0 P ip : interval) (c2 c1 : Z) :
   0 < c2 -> c2 ∈ γ[itv] ip -> c1 ∈ γ[itv] P -> c1 * c2 ∈ γ[itv] i0 ->
   c1 ∈ γ[itv] (mul_scan_hull_pos fuel i0 P ip).
 Proof.
@@ -1509,7 +1509,7 @@ Qed.
     the feasibility of [- c2] without any statement about [B(-c)] versus
     [B(c)]. The [c2 < y] branch is [mul_neg_lo_ge] against [mul_neg_lo_le],
     exactly as [mul_pos_hi_le] against [mul_pos_hi_ge] above. *)
-Lemma mul_scan_hull_neg_covers_bounds (fuel : nat) (P : interval)
+Lemma mul_scan_hull_neg_covers_bounds (fuel : Fuel.t) (P : interval)
       (a0 b0 iml imh : WithTop.with_top Z) (c2 c1 : Z) :
   c2 < 0 -> c2 ∈ γ[itv] ((iml, imh) : interval) ->
   (exists d, d ∈ γ[itv] P /\ d * c2 ∈ γ[itv] ((a0, b0) : interval)) ->
@@ -1612,7 +1612,7 @@ Proof.
   exact: (mul_hull2_or_bot_neg_covers a0 b0 m _ _ c2 c1 _ _ Hm Hxc2 Hxy2 Hd Hc1).
 Qed.
 
-Lemma mul_scan_hull_neg_covers (fuel : nat) (i0 P im : interval) (c2 c1 : Z) :
+Lemma mul_scan_hull_neg_covers (fuel : Fuel.t) (i0 P im : interval) (c2 c1 : Z) :
   c2 < 0 -> c2 ∈ γ[itv] im -> c1 ∈ γ[itv] P -> c1 * c2 ∈ γ[itv] i0 ->
   c1 ∈ γ[itv] (mul_scan_hull_neg fuel i0 P im).
 Proof.
@@ -1801,7 +1801,7 @@ Definition mul_solve_set (i0 P ip : interval) : ℘ Z :=
 
 (** The non-split form of the covering lemma, with feasibility as a partner
     rather than as a boolean. *)
-Lemma mul_scan_hull_pos_covers_feasible (fuel : nat) (i0 P ip : interval)
+Lemma mul_scan_hull_pos_covers_feasible (fuel : Fuel.t) (i0 P ip : interval)
       (c2 c1 : Z) :
   0 < c2 -> c2 ∈ γ[itv] ip ->
   (exists d, d ∈ γ[itv] P /\ d * c2 ∈ γ[itv] i0) ->
@@ -1811,7 +1811,7 @@ Proof.
   move: i0 ip => [a0 b0] [ipl iph]. exact: mul_scan_hull_pos_covers_bounds.
 Qed.
 
-Lemma mul_scan_hull_neg_covers_feasible (fuel : nat) (i0 P im : interval)
+Lemma mul_scan_hull_neg_covers_feasible (fuel : Fuel.t) (i0 P im : interval)
       (c2 c1 : Z) :
   c2 < 0 -> c2 ∈ γ[itv] im ->
   (exists d, d ∈ γ[itv] P /\ d * c2 ∈ γ[itv] i0) ->
@@ -1959,7 +1959,7 @@ Proof. move: i0 => [[|a] [|b]] Hm; by move: Hm. Qed.
     contains their join, hence every block between them, by the covering lemma
     again. So no monotonicity of the block bounds in the multiplier is needed
     anywhere. *)
-Lemma mul_scan_hull_pos_is_alpha (fuel : nat) (i0 P ip : interval) :
+Lemma mul_scan_hull_pos_is_alpha (fuel : Fuel.t) (i0 P ip : interval) :
   (mul_snap_fuel_for i0 <= fuel)%nat ->
   (forall k, k ∈ γ[itv] ip -> 0 < k) ->
   (exists k, k ∈ mul_feasible_set i0 P ip) ->
@@ -2057,7 +2057,7 @@ Qed.
     magnitude-invariant ([B(-c) = -B(c)]) but *meeting [P]* is not, so the
     scans of this half run against [interval_opp P] and every partner has to
     be negated on the way in and out. *)
-Lemma mul_scan_hull_neg_is_alpha (fuel : nat) (i0 P im : interval) :
+Lemma mul_scan_hull_neg_is_alpha (fuel : Fuel.t) (i0 P im : interval) :
   (mul_snap_fuel_for i0 <= fuel)%nat ->
   (forall k, k ∈ γ[itv] im -> k < 0) ->
   (exists k, k ∈ mul_feasible_set i0 P im) ->
@@ -2172,7 +2172,7 @@ Qed.
     they stop on the same magnitude — but then the hull is that one block
     ([itv_join_idem]), which the meet with [P] empties because the candidate is
     infeasible. *)
-Lemma mul_scan_hull_pos_bottom (fuel : nat) (i0 P ip : interval) (c : Z) :
+Lemma mul_scan_hull_pos_bottom (fuel : Fuel.t) (i0 P ip : interval) (c : Z) :
   (mul_snap_fuel_for i0 <= fuel)%nat ->
   (forall k, k ∈ γ[itv] ip -> 0 < k) ->
   (exists k, k ∈ γ[itv] ip) ->
@@ -2226,7 +2226,7 @@ Proof.
     exact: itv_gamma_bottom.
 Qed.
 
-Lemma mul_scan_hull_neg_bottom (fuel : nat) (i0 P im : interval) (c : Z) :
+Lemma mul_scan_hull_neg_bottom (fuel : Fuel.t) (i0 P im : interval) (c : Z) :
   (mul_snap_fuel_for i0 <= fuel)%nat ->
   (forall k, k ∈ γ[itv] im -> k < 0) ->
   (exists k, k ∈ γ[itv] im) ->
@@ -2408,7 +2408,7 @@ Qed.
     fuel it stops on a feasible magnitude whenever one exists
     ([mul_snap_out_complete]), so testing its stopping point settles the
     question with a boolean. *)
-Lemma mul_scan_hull_pos_dec (fuel : nat) (i0 P ip : interval) :
+Lemma mul_scan_hull_pos_dec (fuel : Fuel.t) (i0 P ip : interval) :
   (mul_snap_fuel_for i0 <= fuel)%nat ->
   (forall k, k ∈ γ[itv] ip -> 0 < k) ->
   (exists k, k ∈ γ[itv] ip) ->
@@ -2464,7 +2464,7 @@ Proof.
     by move: Hx'f; rewrite Hf.
 Qed.
 
-Lemma mul_scan_hull_neg_dec (fuel : nat) (i0 P im : interval) :
+Lemma mul_scan_hull_neg_dec (fuel : Fuel.t) (i0 P im : interval) :
   (mul_snap_fuel_for i0 <= fuel)%nat ->
   (forall k, k ∈ γ[itv] im -> k < 0) ->
   (exists k, k ∈ γ[itv] im) ->
@@ -2595,7 +2595,7 @@ Qed.
     [sH] refines the multiplier, so it is picked by [H1]'s sign; [sF] solves
     over the refined multiplier [F ⊑ H2], so it is picked by [H2]'s. That is
     why the two below are indexed by [H2] and take [sH] as a parameter. *)
-Lemma mul_quadrant_sH_pos (fuel : nat) (H2 H1 i0 : interval) :
+Lemma mul_quadrant_sH_pos (fuel : Fuel.t) (H2 H1 i0 : interval) :
   (forall k, k ∈ γ[itv] H1 -> 0 < k) ->
   forall G, (forall k, k ∈ γ[itv] G -> k ∈ γ[itv] H1) ->
   forall c2 c1, c2 ∈ γ[itv] H2 -> c1 ∈ γ[itv] G -> c1 * c2 ∈ γ[itv] i0 ->
@@ -2606,7 +2606,7 @@ Proof.
   by rewrite Z.mul_comm.
 Qed.
 
-Lemma mul_quadrant_sH_neg (fuel : nat) (H2 H1 i0 : interval) :
+Lemma mul_quadrant_sH_neg (fuel : Fuel.t) (H2 H1 i0 : interval) :
   (forall k, k ∈ γ[itv] H1 -> k < 0) ->
   forall G, (forall k, k ∈ γ[itv] G -> k ∈ γ[itv] H1) ->
   forall c2 c1, c2 ∈ γ[itv] H2 -> c1 ∈ γ[itv] G -> c1 * c2 ∈ γ[itv] i0 ->
@@ -2617,7 +2617,7 @@ Proof.
   by rewrite Z.mul_comm.
 Qed.
 
-Lemma mul_quadrant_pos2_is_alpha_canon (fuel : nat)
+Lemma mul_quadrant_pos2_is_alpha_canon (fuel : Fuel.t)
       (sH : interval -> interval -> interval -> interval) (H2 H1 i0 : interval) :
   (mul_snap_fuel_for i0 <= fuel)%nat ->
   (forall k, k ∈ γ[itv] H2 -> 0 < k) ->
@@ -2646,7 +2646,7 @@ Proof.
               (fun k Hk => Hsgn k (HF k Hk)) HexF Hno Hc).
 Qed.
 
-Lemma mul_quadrant_neg2_is_alpha_canon (fuel : nat)
+Lemma mul_quadrant_neg2_is_alpha_canon (fuel : Fuel.t)
       (sH : interval -> interval -> interval -> interval) (H2 H1 i0 : interval) :
   (mul_snap_fuel_for i0 <= fuel)%nat ->
   (forall k, k ∈ γ[itv] H2 -> k < 0) ->
@@ -2695,7 +2695,7 @@ Qed.
     [c1 ≠ 0] the partner is non-zero too — otherwise [c2 = 0] would put [0] in
     both [γ i2] and [γ i0] and fire the guard — so the two signs pick a
     quadrant. This is the soundness proof's case split, read backwards. *)
-Lemma mul_quadrant_join_is_alpha (fuel : nat) (i2 i1 i0 : interval) :
+Lemma mul_quadrant_join_is_alpha (fuel : Fuel.t) (i2 i1 i0 : interval) :
   (mul_snap_fuel_for i0 <= fuel)%nat -> non_bottom i2 ->
   mul_solve_is_top i2 i0 = false ->
   IsAlpha (A:=itv_canon_ad) (mul_quadrant_join fuel i2 i1 i0)
@@ -2833,7 +2833,7 @@ Qed.
     because the two domains share the carrier *and* γ, so [MostPrecise] is
     literally the same proposition on both. *)
 Lemma backward_interval_mul_right_unopt_at_most_precise
-      (fuel : nat) (i2 i1 i0 : nb_interval) :
+      (fuel : Fuel.t) (i2 i1 i0 : nb_interval) :
   (mul_snap_fuel_for (`i0) <= fuel)%nat ->
   MostPrecise (A:=itv) (backward_interval_mul_right_unopt_at fuel i2 i1 i0)
     (collecting_binary_backward_right Z.mul
@@ -2868,7 +2868,7 @@ Qed.
     only ever step over a magnitude they have just found infeasible, so
     stopping early can lose precision but never soundness. Nothing below
     mentions the fuel except to pass it along. *)
-Lemma backward_interval_mul_right_unopt_at_sound (fuel : nat) :
+Lemma backward_interval_mul_right_unopt_at_sound (fuel : Fuel.t) :
   ternary_overapproximation nbitv nbitv nbitv itv
     (backward_interval_mul_right_unopt_at fuel)
     (collecting_binary_backward_right Z.mul).
@@ -3158,7 +3158,7 @@ Proof.
   exact: itv_strictly_negative_part_lower_bound.
 Qed.
 
-Lemma mul_quadrant_join_lower_bound (fuel : nat) (i2 i1 i0 : interval) :
+Lemma mul_quadrant_join_lower_bound (fuel : Fuel.t) (i2 i1 i0 : interval) :
   mul_quadrant_join fuel i2 i1 i0 ⊑[itv] i1.
 Proof.
   rewrite /mul_quadrant_join.
@@ -3201,7 +3201,7 @@ Qed.
     function was a meet — and now differs from the optimized form only in the
     [mul_solve_is_top] branch, where the meet against [itv_top] survives. *)
 Lemma backward_interval_mul_right_unopt_at_lower_bound
-    (fuel : nat) (i2 i1 i0 : nb_interval) :
+    (fuel : Fuel.t) (i2 i1 i0 : nb_interval) :
   backward_interval_mul_right_unopt_at fuel i2 i1 i0 ⊑[itv] (`i1).
 Proof.
   rewrite /backward_interval_mul_right_unopt_at.
@@ -3283,7 +3283,7 @@ Qed.
     "sufficient fuel and the two agree" bridge is the same lemma instantiated
     twice rather than a separate proof. *)
 Definition backward_interval_mul_right_exhaustive (i2 i1 i0 : nb_interval) : interval :=
-  backward_interval_mul_right_unopt_at (mul_snap_fuel_for (`i0)) i2 i1 i0.
+  backward_interval_mul_right_unopt_at (Fuel.of_N_unchecked (N.of_nat (mul_snap_fuel_for (`i0)))) i2 i1 i0.
 
 Definition backward_interval_mul_left_exhaustive (i2 i1 i0 : nb_interval) : interval :=
   backward_interval_mul_right_exhaustive i1 i2 i0.
@@ -3293,8 +3293,9 @@ Theorem backward_interval_mul_right_best :
     (collecting_binary_backward_right Z.mul).
 Proof.
   move=> i2 i1 i0.
-  exact: (backward_interval_mul_right_unopt_at_most_precise _ i2 i1 i0
-            (Nat.le_refl _)).
+  have Hf : (mul_snap_fuel_for (`i0)
+              <= Fuel.of_N_unchecked (N.of_nat (mul_snap_fuel_for (`i0))))%nat by lia.
+  exact: (backward_interval_mul_right_unopt_at_most_precise _ i2 i1 i0 Hf).
 Qed.
 
 (** [Z.mul] is commutative, so the left refinement is the right one on the
@@ -3368,7 +3369,7 @@ Local Definition mul_nb0_i0 : nb_interval :=
     asking *unification* to reconcile a computed scan term with a literal
     does not return at [mul_snap_fuel]. *)
 Local Fact mul_nb0_budgeted :
-  backward_interval_mul_right_unopt_at 0 mul_nb0_i2 mul_nb0_i1 mul_nb0_i0
+  backward_interval_mul_right_unopt_at Fuel.Stop mul_nb0_i2 mul_nb0_i1 mul_nb0_i0
   = (WithTop.NotTop (-2), WithTop.NotTop (-1)).
 Proof. vm_compute. reflexivity. Qed.
 
@@ -3382,7 +3383,7 @@ Proof. vm_compute. reflexivity. Qed.
     ([2 ∤ 5]) and its ends still leak into the hull. *)
 Example backward_interval_mul_not_best_at_fuel_0 :
   ~ MostPrecise (A:=itv)
-      (backward_interval_mul_right_unopt_at 0 mul_nb0_i2 mul_nb0_i1 mul_nb0_i0)
+      (backward_interval_mul_right_unopt_at Fuel.Stop mul_nb0_i2 mul_nb0_i1 mul_nb0_i0)
       (collecting_binary_backward_right Z.mul
          (γ[nbitv] mul_nb0_i2) (γ[nbitv] mul_nb0_i1) (γ[nbitv] mul_nb0_i0)).
 Proof.
@@ -3422,16 +3423,16 @@ Proof. vm_cast_no_check (erefl (WithTop.NotTop 1, WithTop.NotTop 3259) : _ = _).
 
 (** No divisor of [n] at or above [d], up to [√n]. Stops as soon as [d²]
     passes [n], so the [fuel] only has to cover [√n - d]. *)
-Fixpoint nodiv (fuel : nat) (d n : Z) : bool :=
+Fixpoint nodiv (fuel : Fuel.t) (d n : Z) : bool :=
   match fuel with
-  | O => true
-  | S k =>
+  | Fuel.Stop => true
+  | Fuel.More k =>
       if n <? d * d then true
       else if Z.eqb (Z.modulo n d) 0 then false
       else nodiv k (d + 1) n
   end.
 
-Lemma nodiv_sound (fuel : nat) (d n e : Z) :
+Lemma nodiv_sound (fuel : Fuel.t) (d n e : Z) :
   0 < d -> d <= e -> e * e <= n -> e - d < Z.of_nat fuel ->
   nodiv fuel d n = true -> Z.modulo n e <> 0.
 Proof.
@@ -3441,10 +3442,10 @@ Proof.
   case Hm: (Z.eqb (Z.modulo n d) 0) => // Hrec.
   case: (Z.eq_dec e d) => [->|Hne]; first by move/Z.eqb_neq in Hm.
   apply: (IH (d + 1) e); [lia|lia|lia| |exact: Hrec].
-  move: Hf; rewrite Nat2Z.inj_succ; lia.
+  move: Hf; lia.
 Qed.
 
-Local Fact mul_nbf_nodiv : nodiv 7400 2 53406121 = true.
+Local Fact mul_nbf_nodiv : nodiv (Fuel.of_N 7400 eq_refl) 2 53406121 = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (** [53 406 121] is prime, so the only partner-carrying [c1] is [1]: the
@@ -3468,8 +3469,8 @@ Proof.
   { rewrite -Hmul /e; case: (Z.min_spec c1 c2) => [[_ ->]|[_ ->]].
     - by rewrite Z.mod_mul; lia.
     - by rewrite Z.mul_comm Z.mod_mul; lia. }
-  by have := nodiv_sound 7400 2 53406121 e ltac:(lia) Hege Hesq
-                ltac:(rewrite /=; lia) mul_nbf_nodiv.
+  by have := nodiv_sound (Fuel.of_N 7400 eq_refl) 2 53406121 e ltac:(lia) Hege Hesq
+                ltac:(rewrite /Fuel.of_N; lia) mul_nbf_nodiv.
 Qed.
 
 (** [[1,1]] is sound for the solve set: every [c1] with a partner is [1]. *)

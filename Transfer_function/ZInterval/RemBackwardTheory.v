@@ -17,6 +17,7 @@
 
 From Stdlib Require Import ZArith Lia Zquot.
 Require Import ssreflect ssrbool ssrfun.
+Require Import Primitives.
 Require Import
   base Abstraction AbstractLattice
   BoundAbstraction AbstractionCombination BoundLattice
@@ -616,7 +617,7 @@ Proof. move=> E. by move: Hc Hc'; rewrite E => Hc Hc'. Qed.
     at a position it has earned, so the bound it reports is still an
     over-approximation. *)
 
-Lemma rem_div_scan_lo_lb (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_lo_lb (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                          (l0 : Z) (h0 : WithTop.with_top Z) (c1 hi : Z)
                          (Hc1 : 0 < c1) :
   c1 <= rem_div_scan_lo fuel l2 h2 l0 h0 c1 hi Hc1.
@@ -627,7 +628,7 @@ Proof.
   have := IH (c1 + 1) (BackwardRemOps.rem_div_scan_lo_obligation_1 c1 Hc1). lia.
 Qed.
 
-Lemma rem_div_scan_lo_skipped (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_lo_skipped (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                               (l0 : Z) (h0 : WithTop.with_top Z) (c1 hi x : Z)
                               (Hc1 : 0 < c1) :
   c1 <= x < rem_div_scan_lo fuel l2 h2 l0 h0 c1 hi Hc1 ->
@@ -643,7 +644,7 @@ Qed.
 (** With enough fuel the scan is *complete*: it either lands on a feasible
     divisor or reports [hi + 1], which makes the divisor interval γ-empty and
     is turned into [Bot] once, by [hoist_itv]. *)
-Lemma rem_div_scan_lo_complete (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_lo_complete (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                (l0 : Z) (h0 : WithTop.with_top Z) (c1 hi : Z)
                                (Hc1 : 0 < c1) :
   c1 <= hi + 1 -> (Z.to_nat (hi - c1 + 1) <= fuel)%nat ->
@@ -663,7 +664,7 @@ Proof.
         move: Hf. lia.
 Qed.
 
-Lemma rem_div_scan_hi_ub (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_hi_ub (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                          (l0 : Z) (h0 : WithTop.with_top Z) (c1 lo : Z)
                          (Hlo : 0 < lo) :
   rem_div_scan_hi fuel l2 h2 l0 h0 c1 lo Hlo <= c1.
@@ -674,7 +675,7 @@ Proof.
   have := IH (c1 - 1). lia.
 Qed.
 
-Lemma rem_div_scan_hi_skipped (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_hi_skipped (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                               (l0 : Z) (h0 : WithTop.with_top Z) (c1 lo x : Z)
                               (Hlo : 0 < lo) :
   rem_div_scan_hi fuel l2 h2 l0 h0 c1 lo Hlo < x <= c1 ->
@@ -687,7 +688,7 @@ Proof.
   apply: (IH (c1 - 1)). lia.
 Qed.
 
-Lemma rem_div_scan_hi_complete (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_hi_complete (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                (l0 : Z) (h0 : WithTop.with_top Z) (c1 lo : Z)
                                (Hlo : 0 < lo) :
   lo - 1 <= c1 -> (Z.to_nat (c1 - lo + 1) <= fuel)%nat ->
@@ -717,7 +718,7 @@ Qed.
     [backward_interval_rem_not_best_at_default_fuel] at the end of this file,
     whose witness would otherwise put four 65 536-step [vm_compute]s on every
     build. *)
-Lemma rem_div_scan_lo_exhausted (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_lo_exhausted (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                 (l0 : Z) (h0 : WithTop.with_top Z) (c1 hi : Z)
                                 (Hc1 : 0 < c1) :
   c1 + Z.of_nat fuel <= hi + 1 ->
@@ -738,7 +739,7 @@ Proof.
     lia.
 Qed.
 
-Lemma rem_div_scan_hi_exhausted (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_hi_exhausted (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                 (l0 : Z) (h0 : WithTop.with_top Z) (c1 lo : Z)
                                 (Hlo : 0 < lo) :
   lo - 1 <= c1 - Z.of_nat fuel ->
@@ -929,7 +930,7 @@ Proof.
   exact: (rem_block_last_ceil l2 H2 c l0 h0 Hc y Hl2 Hl0 Hne HE).
 Qed.
 
-Lemma rem_dvd_scan_lo_sound (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_lo_sound (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z)
                             (c1 hi floor : Z) (Hc1 : 0 < c1) (acc : option Z) :
   (forall c (Hc : 0 < c) y,
@@ -981,7 +982,7 @@ Proof.
            exact: (rem_acc_le_mono _ a y (J2 a Ea) Hay).
 Qed.
 
-Lemma rem_dvd_scan_hi_sound (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_hi_sound (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z)
                             (c1 lo ceil : Z) (Hlo : 0 < lo) (acc : option Z) :
   (forall c (Hc : 0 < c) y,
@@ -1052,7 +1053,7 @@ Proof.
   case: (Z.leb_spec w0 x) => H; [right | left]; f_equal; lia.
 Qed.
 
-Lemma rem_dvd_scan_lo_attained (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_lo_attained (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                (l0 : Z) (h0 : WithTop.with_top Z)
                                (c1 hi floor : Z) (Hc1 : 0 < c1) (acc : option Z) :
   (S (Z.to_nat (hi - c1 + 1)) <= fuel)%nat ->
@@ -1079,7 +1080,7 @@ Proof.
   - right. exists c, Hc. split=> //. lia.
 Qed.
 
-Lemma rem_dvd_scan_hi_attained (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_hi_attained (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                (l0 : Z) (h0 : WithTop.with_top Z)
                                (c1 lo ceil : Z) (Hlo : 0 < lo) (acc : option Z) :
   (S (Z.to_nat (c1 - lo + 1)) <= fuel)%nat ->
@@ -1117,7 +1118,7 @@ Qed.
     The [None] accumulator is what rules the early exit out -- a scan that had
     already reached [floor] would have stopped -- so these are stated on the
     initial accumulator only, which is how [rem_bwd_dvd] calls them. *)
-Lemma rem_dvd_scan_lo_exhausted (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_lo_exhausted (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                 (l0 : Z) (h0 : WithTop.with_top Z)
                                 (c1 hi floor : Z) (Hc1 : 0 < c1) :
   c1 + Z.of_nat fuel <= hi + 1 ->
@@ -1131,7 +1132,7 @@ Proof.
   apply: IH; [lia | move=> x Hx Hr; apply: Hnone; lia].
 Qed.
 
-Lemma rem_dvd_scan_hi_exhausted (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_hi_exhausted (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                 (l0 : Z) (h0 : WithTop.with_top Z)
                                 (c1 lo ceil : Z) (Hlo : 0 < lo) :
   lo - 1 <= c1 - Z.of_nat fuel ->
@@ -1271,7 +1272,7 @@ Qed.
 
 (** ** The divisor's two bounds are sound *)
 
-Lemma rem_bwd_d1lo_sound (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_d1lo_sound (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                          (l1 : Z) (h1 : WithTop.with_top Z)
                          (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> rem_ne l2 h2 -> rem_ne l0 h0 ->
@@ -1318,7 +1319,7 @@ Qed.
 
 (** A feasible divisor at or below where a downward scan starts is never
     passed: the scan only steps over candidates it has verified infeasible. *)
-Lemma rem_div_scan_hi_bound (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_hi_bound (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z) (start lo c1 : Z)
                             (Hlo : 0 < lo) (Hc1 : 0 < c1) :
   rem_img_meetsb l2 h2 c1 l0 h0 Hc1 -> c1 <= start ->
@@ -1332,7 +1333,7 @@ Proof.
   by rewrite Hmb.
 Qed.
 
-Lemma rem_bwd_d1hi_sound (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_d1hi_sound (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                          (l1 : Z) (h1 : WithTop.with_top Z)
                          (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> rem_ne l2 h2 -> rem_ne l0 h0 ->
@@ -1368,7 +1369,7 @@ Qed.
 
 (** A scan whose accumulator is already inhabited never returns [None]:
     [rem_acc_min] / [rem_acc_max] of a [Some] stays [Some]. *)
-Lemma rem_dvd_scan_lo_acc_some (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_lo_acc_some (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                (l0 : Z) (h0 : WithTop.with_top Z)
                                (c1 hi floor : Z) (Hc1 : 0 < c1) :
   forall w, rem_dvd_scan_lo fuel l2 h2 l0 h0 c1 hi floor Hc1 (Some w) <> None.
@@ -1387,7 +1388,7 @@ Proof.
         exact: (IH (c1 + 1) (BackwardRemOps.rem_dvd_scan_lo_obligation_1 c1 Hc1) w).
 Qed.
 
-Lemma rem_dvd_scan_hi_acc_some (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_hi_acc_some (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                (l0 : Z) (h0 : WithTop.with_top Z)
                                (c1 lo ceil : Z) (Hlo : 0 < lo) :
   forall w, rem_dvd_scan_hi fuel l2 h2 l0 h0 c1 lo ceil Hlo (Some w) <> None.
@@ -1406,7 +1407,7 @@ Proof.
 Qed.
 
 (** A scan that passes a feasible divisor returns [Some]. *)
-Lemma rem_dvd_scan_lo_some (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_lo_some (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                            (l0 : Z) (h0 : WithTop.with_top Z)
                            (c1 hi floor c : Z) (Hc1 : 0 < c1) (Hc : 0 < c) :
   c1 <= c <= hi -> rem_block_first l2 h2 c l0 h0 Hc <> None ->
@@ -1432,7 +1433,7 @@ Proof.
         exact: (IH (c1 + 1) Hs Hr' Hbl).
 Qed.
 
-Lemma rem_dvd_scan_hi_some (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_hi_some (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                            (l0 : Z) (h0 : WithTop.with_top Z)
                            (c1 lo ceil c : Z) (Hlo : 0 < lo) (Hc : 0 < c) :
   lo <= c <= c1 -> rem_block_last l2 h2 c l0 h0 Hc <> None ->
@@ -1540,23 +1541,23 @@ Qed.
 
 (** On an empty range ([hi < c1]) the low scan returns [Some floor] when the
     fuel is [O], and [None] otherwise. *)
-Lemma rem_dvd_scan_lo_empty (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_lo_empty (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z)
                             (c1 hi floor : Z) (Hc1 : 0 < c1) :
   hi < c1 ->
   rem_dvd_scan_lo fuel l2 h2 l0 h0 c1 hi floor Hc1 None =
-  match fuel with O => Some floor | S _ => None end.
+  match fuel with Fuel.Stop => Some floor | Fuel.More _ => None end.
 Proof.
   move=> Hlt. elim: fuel => [|k IH] /=; first by rewrite /rem_dvd_scan_lo.
   rewrite /rem_dvd_scan_lo (proj2 (Z.ltb_lt hi c1) Hlt). done.
 Qed.
 
-Lemma rem_dvd_scan_hi_empty (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_scan_hi_empty (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z)
                             (c1 lo ceil : Z) (Hlo : 0 < lo) :
   c1 < lo ->
   rem_dvd_scan_hi fuel l2 h2 l0 h0 c1 lo ceil Hlo None =
-  match fuel with O => Some ceil | S _ => None end.
+  match fuel with Fuel.Stop => Some ceil | Fuel.More _ => None end.
 Proof.
   move=> Hlt. elim: fuel => [|k IH] /=; first by rewrite /rem_dvd_scan_hi.
   by case: (Z_lt_dec c1 lo) => Hd; [|lia].
@@ -1637,7 +1638,7 @@ Qed.
     lemma above makes exact.  [scap] is abstract here, with the two properties
     the caller establishes: it is at or above [d1lo], and whenever it falls
     short of a solution's divisor it is at least the cap. *)
-Lemma rem_bwd_dvd_top_scan (fuel : nat) (l2 l1 : Z) (h1' : WithTop.with_top Z)
+Lemma rem_bwd_dvd_top_scan (fuel : Fuel.t) (l2 l1 : Z) (h1' : WithTop.with_top Z)
                            (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z)
                            (d1lo scap : Z) (Hd1lo : 0 < d1lo) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 -> rem_ne l0 h0 ->
@@ -1695,7 +1696,7 @@ Qed.
     scans over the divisor range [[d1lo, scap]], with the fallback when the
     range is empty.  [d1lo] / [d1hi] are the divisor range's bounds already
     computed, [scap] caps the dividend scan at [d1hi] and [H2 + 1]. *)
-Lemma rem_bwd_dvd_finite (fuel : nat) (l2 H2 l1 : Z) (h1' : WithTop.with_top Z)
+Lemma rem_bwd_dvd_finite (fuel : Fuel.t) (l2 H2 l1 : Z) (h1' : WithTop.with_top Z)
                          (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z)
                          (d1lo : Z) (Hd1lo : 0 < d1lo)
                          (d1hi : WithTop.with_top Z) :
@@ -1856,7 +1857,7 @@ Proof.
     apply: gamma_itv_mk; rewrite /rem_ne; lia.
 Qed.
 
-Lemma rem_bwd_dvd_sound (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_dvd_sound (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                         (l1 : Z) (h1 : WithTop.with_top Z)
                         (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 -> rem_ne l2 h2 -> rem_ne l0 h0 ->
@@ -1951,7 +1952,7 @@ Proof.
   move=> Hc. apply/(non_bottombP i). apply/non_bottom_non_empty. by exists c.
 Qed.
 
-Lemma rem_bwd_leaf_sound (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_leaf_sound (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                          (l1 : Z) (h1 : WithTop.with_top Z)
                          (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 ->
@@ -2039,7 +2040,7 @@ Proof. by move: i => [l [|h]]; rewrite /rem_lb_ge /=; lia. Qed.
 (** The leaf on intervals.  Where a low bound is [Top] the operands come back
     unrefined, which is sound whatever reaches it -- and unreachable through
     the splits, by the four lemmas above. *)
-Lemma rem_bwd_leaf_itv_sound (fuel : nat) (i2 M i0 : interval) (c2 c1 : Z) :
+Lemma rem_bwd_leaf_itv_sound (fuel : Fuel.t) (i2 M i0 : interval) (c2 c1 : Z) :
   rem_lb_ge 0 i2 -> rem_lb_ge 1 M -> rem_lb_ge 0 i0 ->
   c2 ∈ γ[itv] i2 -> c1 ∈ γ[itv] M -> Z.rem c2 c1 ∈ γ[itv] i0 ->
   c2 ∈ γ[itv] (fst (rem_bwd_leaf_itv fuel i2 M i0))
@@ -2059,7 +2060,7 @@ Qed.
     sign and each half sees only the part of [i0] with that sign -- negated in
     on the negative half, along with the dividend itself, and the refinement
     negated back out. *)
-Lemma rem_bwd_dividend_split_sound (fuel : nat) (i2 M i0 : interval) (c2 c1 : Z) :
+Lemma rem_bwd_dividend_split_sound (fuel : Fuel.t) (i2 M i0 : interval) (c2 c1 : Z) :
   rem_lb_ge 1 M ->
   c2 ∈ γ[itv] i2 -> c1 ∈ γ[itv] M -> Z.rem c2 c1 ∈ γ[itv] i0 ->
   c2 ∈ γ[itv] (fst (rem_bwd_dividend_split fuel i2 M i0))
@@ -2117,7 +2118,7 @@ Qed.
     magnitude; unlike the forward direction, the *refinement* that comes back
     is about the magnitude and has to be negated out.  The cut is also what
     removes the zero divisors [collecting_rem] discards. *)
-Lemma rem_bwd_divisor_split_sound (fuel : nat) (i2 i1 i0 : interval) (c2 c1 : Z) :
+Lemma rem_bwd_divisor_split_sound (fuel : Fuel.t) (i2 i1 i0 : interval) (c2 c1 : Z) :
   c2 ∈ γ[itv] i2 -> c1 ∈ γ[itv] i1 -> c1 <> 0 -> Z.rem c2 c1 ∈ γ[itv] i0 ->
   c2 ∈ γ[itv] (fst (rem_bwd_divisor_split fuel i2 i1 i0))
   /\ c1 ∈ γ[itv] (snd (rem_bwd_divisor_split fuel i2 i1 i0)).
@@ -2152,7 +2153,7 @@ Qed.
     [rem_bwd_pair_at] meets each half of the split with its own operand, which
     is what makes [_lower_bound] hold on the nose and costs nothing in
     precision. *)
-Lemma rem_bwd_pair_at_sound (fuel : nat) (i2 i1 i0 : nb_interval) (c2 c1 : Z) :
+Lemma rem_bwd_pair_at_sound (fuel : Fuel.t) (i2 i1 i0 : nb_interval) (c2 c1 : Z) :
   c2 ∈ γ[itv] (`i2) -> c1 ∈ γ[itv] (`i1) -> c1 <> 0 ->
   Z.rem c2 c1 ∈ γ[itv] (`i0) ->
   c2 ∈ γ[itv] (fst (rem_bwd_pair_at fuel i2 i1 i0))
@@ -2306,7 +2307,7 @@ Qed.
     scans because they run over the same divisors -- so one bound serves all
     of them.  An unbounded dividend runs one scan, over the divisors up to
     [max(l2,h0) + 1], where they stop being distinguishable. *)
-Definition rem_bwd_fuel_ok (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Definition rem_bwd_fuel_ok (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                            (l0 : Z) (h0 : WithTop.with_top Z) : Prop :=
   match h2 with
   | WithTop.Top =>
@@ -2321,7 +2322,7 @@ Definition rem_bwd_fuel_ok (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
     scan returns a feasible divisor inside its range.  Stated once because
     both shapes of cap -- capped by the divisor range or by the dividend --
     need it. *)
-Lemma rem_div_scan_lo_finds (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_lo_finds (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z)
                             (start cap w : Z)
                             (Hs : 0 < start) (Hwp : 0 < w) :
@@ -2374,7 +2375,7 @@ Qed.
 (** The divisor's low bound is *attained*: it is itself a feasible divisor
     whenever any is.  The band answers it outright; the scan reaches it
     because its cap is exact. *)
-Lemma rem_bwd_d1lo_attained (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_d1lo_attained (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                             (l1 : Z) (h1 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 -> rem_ne l2 h2 -> rem_ne l0 h0 ->
@@ -2494,7 +2495,7 @@ Proof.
 Qed.
 
 (** The downward twin of [rem_div_scan_lo_finds]. *)
-Lemma rem_div_scan_hi_finds (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_hi_finds (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z)
                             (start lo w : Z)
                             (Hlo : 0 < lo) (Hwp : 0 < w) :
@@ -2522,7 +2523,7 @@ Qed.
 (** The divisor's low bound never undercuts the band's bottom, whichever
     branch produced it.  Both the fuel accounting and the [γ i1] membership of
     the *high* bound's scan rest on this. *)
-Lemma rem_bwd_d1lo_lb (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_d1lo_lb (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                       (l1 : Z) (h1 : WithTop.with_top Z)
                       (l0 : Z) (h0 : WithTop.with_top Z) :
   Z.max 1 (Z.max l1 (l0 + 1)) <= rem_bwd_d1lo fuel l2 h2 l1 h1 l0 h0.
@@ -2545,7 +2546,7 @@ Qed.
     O(1) answers are each exact: a spanning divisor range, a divisor range
     above the dividend where the two ranges meet, and an unbounded dividend,
     which makes every divisor span. *)
-Lemma rem_bwd_d1hi_attained (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_d1hi_attained (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                             (l1 : Z) (h1 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 -> rem_ne l2 h2 -> rem_ne l0 h0 ->
@@ -2665,7 +2666,7 @@ Definition rem_leaf_dvd_set (l2 : Z) (h2 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z) : ℘ Z :=
   {[ c2 | exists c1, rem_leaf_sol l2 h2 l1 h1 l0 h0 c2 c1 ]}.
 
-Lemma rem_bwd_div_is_alpha (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_div_is_alpha (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                            (l1 : Z) (h1 : WithTop.with_top Z)
                            (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 -> rem_ne l2 h2 -> rem_ne l0 h0 ->
@@ -2705,7 +2706,7 @@ Qed.
 
 (** The upward scan never runs past its own limit by more than one, whatever
     the fuel. *)
-Lemma rem_div_scan_lo_ub (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_div_scan_lo_ub (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                          (l0 : Z) (h0 : WithTop.with_top Z) (c1 hi : Z)
                          (Hc1 : 0 < c1) :
   rem_div_scan_lo fuel l2 h2 l0 h0 c1 hi Hc1 <= Z.max c1 (hi + 1).
@@ -2720,7 +2721,7 @@ Qed.
     [H2 + 1]: everything above the dividend behaves alike, so if the scan had
     walked past [H2 + 1] it would have walked past a divisor it had verified
     infeasible while one just like it is feasible. *)
-Lemma rem_bwd_d1lo_cap (fuel : nat) (l2 H2 l1 : Z) (h1 : WithTop.with_top Z)
+Lemma rem_bwd_d1lo_cap (fuel : Fuel.t) (l2 H2 l1 : Z) (h1 : WithTop.with_top Z)
                        (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 -> l2 <= H2 -> rem_ne l0 h0 -> l1 <= H2 ->
   rem_leaf_sol l2 (WithTop.NotTop H2) l1 h1 l0 h0 c2 c1 ->
@@ -2783,7 +2784,7 @@ Qed.
 (** The divisor's high bound never escapes the incoming divisor range: each
     branch either returns [h1] itself, or a value the downward scan produced
     at or below a start that is already at or below [h1]. *)
-Lemma rem_bwd_d1hi_le_h1 (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_d1hi_le_h1 (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                          (l1 : Z) (h1 : WithTop.with_top Z)
                          (l0 : Z) (h0 : WithTop.with_top Z) (v : Z) :
   rem_ne v (rem_bwd_d1hi fuel l2 h2 l1 h1 l0 h0) -> rem_ne v h1.
@@ -2927,7 +2928,7 @@ Qed.
     The low bound is whatever block the scan found, and a found block is a
     solution; upward the block runs forever, one period at a time, so [Top] is
     witnessed too. *)
-Lemma rem_bwd_dvd_top_is_alpha (fuel : nat) (l2 l1 : Z)
+Lemma rem_bwd_dvd_top_is_alpha (fuel : Fuel.t) (l2 l1 : Z)
                                (h1 : WithTop.with_top Z)
                                (l0 : Z) (h0 : WithTop.with_top Z)
                                (d1lo scap c2 c1 y : Z) (Hd1lo : 0 < d1lo) :
@@ -3000,7 +3001,7 @@ Qed.
     it, both scans return, so the fallback -- the branch that stands in for an
     empty scan range -- is dead here, and the two bounds are the extremes of
     blocks that exist. *)
-Lemma rem_bwd_dvd_finite_is_alpha (fuel : nat) (l2 H2 l1 : Z)
+Lemma rem_bwd_dvd_finite_is_alpha (fuel : Fuel.t) (l2 H2 l1 : Z)
                                   (h1 : WithTop.with_top Z)
                                   (l0 : Z) (h0 : WithTop.with_top Z)
                                   (d1lo scap y : Z) (Hd1lo : 0 < d1lo)
@@ -3076,7 +3077,7 @@ Qed.
     dividend runs one capped scan; the bounded one runs two.  In the last two
     the fallback for an empty scan range is dead, because the divisor's own
     low bound is feasible and sits at the bottom of the range. *)
-Lemma rem_bwd_dvd_is_alpha (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_dvd_is_alpha (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                            (l1 : Z) (h1 : WithTop.with_top Z)
                            (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 -> rem_ne l2 h2 -> rem_ne l0 h0 ->
@@ -3348,7 +3349,7 @@ Qed.
     branches cannot fire under a witness; the divisor-above-dividend rule
     returns the hull of the range intersection, which the branch's solve set
     is; the general case is [rem_bwd_dvd_is_alpha]. *)
-Lemma rem_bwd_leaf_dvd_is_alpha (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_leaf_dvd_is_alpha (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                 (l1 : Z) (h1 : WithTop.with_top Z)
                                 (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 -> rem_ne l2 h2 -> rem_ne l0 h0 ->
@@ -3415,7 +3416,7 @@ Proof.
 Qed.
 
 (** ** The leaf, best — divisor projection. *)
-Lemma rem_bwd_leaf_div_is_alpha (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_leaf_div_is_alpha (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                 (l1 : Z) (h1 : WithTop.with_top Z)
                                 (l0 : Z) (h0 : WithTop.with_top Z) (c2 c1 : Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 -> rem_ne l2 h2 -> rem_ne l0 h0 ->
@@ -3476,7 +3477,7 @@ Qed.
 
 (** On the finite-low operands the interval-level leaf is the integer-level
     leaf. *)
-Lemma rem_bwd_leaf_itv_leaf (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_leaf_itv_leaf (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                             (l1 : Z) (h1 : WithTop.with_top Z)
                             (l0 : Z) (h0 : WithTop.with_top Z) :
   rem_bwd_leaf_itv fuel (WithTop.NotTop l2, h2) (WithTop.NotTop l1, h1)
@@ -3487,7 +3488,7 @@ Proof. reflexivity. Qed.
     what the dividend sign split feeds; the [Top]-low cases are unreachable
     through the splits (the four [rem_lb_ge_*] lemmas), so they are excluded
     here. *)
-Lemma rem_bwd_leaf_itv_dvd_is_alpha (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_leaf_itv_dvd_is_alpha (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                     (l1 : Z) (h1 : WithTop.with_top Z)
                                     (l0 : Z) (h0 : WithTop.with_top Z)
                                     (c2 c1 : Z) :
@@ -3516,7 +3517,7 @@ Qed.
 
 (** The leaf, on the finite-low operands — divisor projection.  Twin of
     [rem_bwd_leaf_itv_dvd_is_alpha]. *)
-Lemma rem_bwd_leaf_itv_div_is_alpha (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_leaf_itv_div_is_alpha (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                     (l1 : Z) (h1 : WithTop.with_top Z)
                                     (l0 : Z) (h0 : WithTop.with_top Z)
                                     (c2 c1 : Z) :
@@ -3564,7 +3565,7 @@ Qed.
     parts of the dividend and result, which by [0 <= l2], [0 <= l0] are the
     operands themselves, so this is [rem_bwd_leaf_itv_dvd_is_alpha] on the raw
     operands. *)
-Lemma rem_dvd_split_pos_dvd_is_alpha (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_dvd_split_pos_dvd_is_alpha (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                                      (l1 : Z) (h1 : WithTop.with_top Z)
                                      (l0 : Z) (h0 : WithTop.with_top Z)
                                      (c2 c1 : Z) :
@@ -3601,7 +3602,7 @@ Qed.
     branch -- the band low bound, [H2 + 1] where the two ranges meet, or the
     downward scan's result -- but in every branch one of the three is. *)
 Lemma rem_bwd_div_nonbottom_feasible
-      (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+      (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
       (l1 : Z) (h1 : WithTop.with_top Z)
       (l0 : Z) (h0 : WithTop.with_top Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 -> rem_ne l2 h2 -> rem_ne l0 h0 ->
@@ -3758,7 +3759,7 @@ Qed.
     [rem_ne l1 h1] is what the divisor cut's guard supplies -- a leaf is only
     ever reached on a non-empty divisor half. *)
 Lemma rem_bwd_leaf_nonbottom_sol
-      (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+      (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
       (l1 : Z) (h1 : WithTop.with_top Z)
       (l0 : Z) (h0 : WithTop.with_top Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 ->
@@ -3800,7 +3801,7 @@ Qed.
 
 (** The contrapositive, in the shape [is_alpha_canon_of_bottom] consumes. *)
 Lemma rem_bwd_leaf_bottom_of_no_sol
-      (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+      (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
       (l1 : Z) (h1 : WithTop.with_top Z)
       (l0 : Z) (h0 : WithTop.with_top Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 ->
@@ -3820,7 +3821,7 @@ Proof.
 Qed.
 
 Lemma rem_bwd_leaf_itv_bottom_of_no_sol
-      (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+      (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
       (l1 : Z) (h1 : WithTop.with_top Z)
       (l0 : Z) (h0 : WithTop.with_top Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 ->
@@ -3881,7 +3882,7 @@ Qed.
 (** The fuel a whole dividend cut needs: what each of its two halves needs.
     The divisor does not enter [rem_bwd_fuel_ok], so these two cover all four
     leaves the two cuts together reach. *)
-Definition rem_bwd_fuel_ok_itv (fuel : nat) (i2 i0 : interval) : Prop :=
+Definition rem_bwd_fuel_ok_itv (fuel : Fuel.t) (i2 i0 : interval) : Prop :=
   rem_bwd_fuel_ok fuel (rem_nn_lb (fst i2)) (snd i2) (rem_nn_lb (fst i0)) (snd i0)
   /\ rem_bwd_fuel_ok fuel (rem_np_lb (snd i2)) (bound_opp (fst i2))
                           (rem_np_lb (snd i0)) (bound_opp (fst i0)).
@@ -3905,7 +3906,7 @@ Qed.
 
 (** The interval-level leaf, in the two shapes the halves use. *)
 Lemma rem_bwd_leaf_itv_nonbottom_sol
-      (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+      (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
       (l1 : Z) (h1 : WithTop.with_top Z)
       (l0 : Z) (h0 : WithTop.with_top Z) :
   0 <= l2 -> 0 < l1 -> 0 <= l0 ->
@@ -3927,7 +3928,7 @@ Qed.
     bestness lemmas apply on the nose.  The three cases are the guard, a
     non-bottom answer (which exhibits the witness those lemmas want), and a
     bottom answer (which is α of the empty set on the canonical domain). *)
-Lemma rem_dvd_half_pos_is_alpha (fuel : nat) (i2 i0 : interval)
+Lemma rem_dvd_half_pos_is_alpha (fuel : Fuel.t) (i2 i0 : interval)
                                 (m1 : Z) (mh : WithTop.with_top Z) :
   0 < m1 -> rem_ne m1 mh -> rem_bwd_fuel_ok_itv fuel i2 i0 ->
   IsAlpha (A:=itv_canon_ad)
@@ -4003,7 +4004,7 @@ Qed.
     transport is [is_alpha_itv_canon_opp_iff] ([OppTheory.v]), which was
     written for exactly this; the divisor refinement is not negated, the
     divisor being untouched by the dividend's sign. *)
-Lemma rem_dvd_half_neg_is_alpha (fuel : nat) (i2 i0 : interval)
+Lemma rem_dvd_half_neg_is_alpha (fuel : Fuel.t) (i2 i0 : interval)
                                 (m1 : Z) (mh : WithTop.with_top Z) :
   0 < m1 -> rem_ne m1 mh -> rem_bwd_fuel_ok_itv fuel i2 i0 ->
   IsAlpha (A:=itv_canon_ad)
@@ -4158,7 +4159,7 @@ Qed.
     The remainder carries the dividend's sign, so the two halves partition the
     solve set exactly -- which is the [S ⊆⊇ Sa ∪ Sb] side condition of
     [join_possibly_bottom_is_alpha_canon_gen]. *)
-Lemma rem_bwd_dividend_split_is_alpha (fuel : nat) (i2 i0 : interval)
+Lemma rem_bwd_dividend_split_is_alpha (fuel : Fuel.t) (i2 i0 : interval)
                                       (m1 : Z) (mh : WithTop.with_top Z) :
   0 < m1 -> rem_ne m1 mh -> rem_bwd_fuel_ok_itv fuel i2 i0 ->
   IsAlpha (A:=itv_canon_ad)
@@ -4251,7 +4252,7 @@ Lemma rem_gamma_opp' (i : interval) (z : Z) :
 Proof. have := rem_gamma_opp i (- z). by rewrite Z.opp_involutive. Qed.
 
 (** *** The divisor cut, best. *)
-Lemma rem_bwd_divisor_split_is_alpha (fuel : nat) (i2 i1 i0 : interval) :
+Lemma rem_bwd_divisor_split_is_alpha (fuel : Fuel.t) (i2 i1 i0 : interval) :
   rem_bwd_fuel_ok_itv fuel i2 i0 ->
   IsAlpha (A:=itv_canon_ad) (fst (rem_bwd_divisor_split fuel i2 i1 i0))
     {[ c | c ∈ γ[itv] i2 /\ exists c1, c1 ∈ γ[itv] i1 /\ c1 <> 0 /\
@@ -4422,7 +4423,7 @@ Proof.
 Qed.
 
 (** Both refinements, met with their operands, best. *)
-Lemma rem_bwd_pair_at_is_alpha (fuel : nat) (i2 i1 i0 : nb_interval) :
+Lemma rem_bwd_pair_at_is_alpha (fuel : Fuel.t) (i2 i1 i0 : nb_interval) :
   rem_bwd_fuel_ok_itv fuel (`i2) (`i0) ->
   IsAlpha (A:=itv_canon_ad) (fst (rem_bwd_pair_at fuel i2 i1 i0))
     (collecting_rem_backward_left (γ[itv] (`i2)) (γ[itv] (`i1)) (γ[itv] (`i0)))
@@ -4474,7 +4475,7 @@ Definition rem_bwd_fuel_need (l2 : Z) (h2 : WithTop.with_top Z)
   | WithTop.NotTop H2 => S (Z.to_nat (H2 - l0 + 1))
   end.
 
-Lemma rem_bwd_fuel_need_ok (fuel : nat) (l2 : Z) (h2 : WithTop.with_top Z)
+Lemma rem_bwd_fuel_need_ok (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
                            (l0 : Z) (h0 : WithTop.with_top Z) :
   (rem_bwd_fuel_need l2 h2 l0 h0 <= fuel)%nat -> rem_bwd_fuel_ok fuel l2 h2 l0 h0.
 Proof. by rewrite /rem_bwd_fuel_need /rem_bwd_fuel_ok; case: h2. Qed.
@@ -4488,7 +4489,7 @@ Definition rem_bwd_fuel_for (i2 i0 : interval) : nat :=
     (rem_bwd_fuel_need (rem_np_lb (snd i2)) (bound_opp (fst i2))
                        (rem_np_lb (snd i0)) (bound_opp (fst i0))).
 
-Lemma rem_bwd_fuel_for_ok (fuel : nat) (i2 i0 : interval) :
+Lemma rem_bwd_fuel_for_ok (fuel : Fuel.t) (i2 i0 : interval) :
   (rem_bwd_fuel_for i2 i0 <= fuel)%nat -> rem_bwd_fuel_ok_itv fuel i2 i0.
 Proof.
   rewrite /rem_bwd_fuel_for /rem_bwd_fuel_ok_itv => H.
@@ -4496,7 +4497,7 @@ Proof.
 Qed.
 
 (** Both refinements are most precise at any covering fuel. *)
-Lemma rem_bwd_pair_at_most_precise (fuel : nat) (i2 i1 i0 : nb_interval) :
+Lemma rem_bwd_pair_at_most_precise (fuel : Fuel.t) (i2 i1 i0 : nb_interval) :
   (rem_bwd_fuel_for (`i2) (`i0) <= fuel)%nat ->
   MostPrecise (A:=itv) (fst (rem_bwd_pair_at fuel i2 i1 i0))
     (collecting_rem_backward_left (γ[nbitv] i2) (γ[nbitv] i1) (γ[nbitv] i0))
@@ -4511,17 +4512,19 @@ Proof.
 Qed.
 
 Definition backward_interval_rem_dividend_exhaustive (i2 i1 i0 : nb_interval) : interval :=
-  fst (rem_bwd_pair_at (rem_bwd_fuel_for (`i2) (`i0)) i2 i1 i0).
+  fst (rem_bwd_pair_at (Fuel.of_N_unchecked (N.of_nat (rem_bwd_fuel_for (`i2) (`i0)))) i2 i1 i0).
 
 Definition backward_interval_rem_divisor_exhaustive (i2 i1 i0 : nb_interval) : interval :=
-  snd (rem_bwd_pair_at (rem_bwd_fuel_for (`i2) (`i0)) i2 i1 i0).
+  snd (rem_bwd_pair_at (Fuel.of_N_unchecked (N.of_nat (rem_bwd_fuel_for (`i2) (`i0)))) i2 i1 i0).
 
 Theorem backward_interval_rem_dividend_best :
   ternary_best nbitv nbitv nbitv itv backward_interval_rem_dividend_exhaustive
     collecting_rem_backward_left.
 Proof.
   move=> i2 i1 i0.
-  exact: (proj1 (rem_bwd_pair_at_most_precise _ i2 i1 i0 (Nat.le_refl _))).
+  have Hf : (rem_bwd_fuel_for (`i2) (`i0)
+              <= Fuel.of_N_unchecked (N.of_nat (rem_bwd_fuel_for (`i2) (`i0))))%nat by lia.
+  exact: (proj1 (rem_bwd_pair_at_most_precise _ i2 i1 i0 Hf)).
 Qed.
 
 Theorem backward_interval_rem_divisor_best :
@@ -4529,7 +4532,9 @@ Theorem backward_interval_rem_divisor_best :
     collecting_rem_backward_right.
 Proof.
   move=> i2 i1 i0.
-  exact: (proj2 (rem_bwd_pair_at_most_precise _ i2 i1 i0 (Nat.le_refl _))).
+  have Hf : (rem_bwd_fuel_for (`i2) (`i0)
+              <= Fuel.of_N_unchecked (N.of_nat (rem_bwd_fuel_for (`i2) (`i0))))%nat by lia.
+  exact: (proj2 (rem_bwd_pair_at_most_precise _ i2 i1 i0 Hf)).
 Qed.
 
 (** ...and the shipped function, whenever its budget happens to cover.  The
@@ -4634,7 +4639,7 @@ Local Definition rem_nb_i0 : nb_interval := nb (WithTop.NotTop 1, WithTop.NotTop
     [Z.mul] does: asking *unification* to reconcile a computed scan with a
     literal is the slow way round. *)
 Local Fact rem_nb_budgeted :
-  fst (rem_bwd_pair_at 0 rem_nb_i2 rem_nb_i1 rem_nb_i0)
+  fst (rem_bwd_pair_at Fuel.Stop rem_nb_i2 rem_nb_i1 rem_nb_i0)
   = (WithTop.NotTop 2, WithTop.NotTop 3).
 Proof. vm_compute. reflexivity. Qed.
 
@@ -4644,7 +4649,7 @@ Local Fact rem_nb_exhaustive :
 Proof. vm_compute. reflexivity. Qed.
 
 Example backward_interval_rem_not_best_at_fuel_0 :
-  ~ MostPrecise (A:=itv) (fst (rem_bwd_pair_at 0 rem_nb_i2 rem_nb_i1 rem_nb_i0))
+  ~ MostPrecise (A:=itv) (fst (rem_bwd_pair_at Fuel.Stop rem_nb_i2 rem_nb_i1 rem_nb_i0))
       (collecting_rem_backward_left
          (γ[nbitv] rem_nb_i2) (γ[nbitv] rem_nb_i1) (γ[nbitv] rem_nb_i0)).
 Proof.
@@ -4743,7 +4748,7 @@ Qed.
 
 (** The composite, at an abstract budget of [65536]. *)
 Section Rem_nbf.
-Variable fuel : nat.
+Variable fuel : Fuel.t.
 Hypothesis Hfuel : Z.of_nat fuel = 65536.
 
 Local Fact rem_nbf_div_lo (Hc1 : 0 < 200001) :
@@ -4892,7 +4897,7 @@ End Rem_nbf.
 (** The only place the shipped constant is looked at, and it is looked at
     through [Z.of_nat] rather than unfolded. *)
 Local Lemma rem_nbf_fuel : Z.of_nat rem_backward_fuel = 65536.
-Proof. by []. Qed.
+Proof. rewrite /rem_backward_fuel /rem_min_fuel /Fuel.of_N; lia. Qed.
 
 Local Fact rem_nbf_budgeted :
   backward_interval_rem_divisor rem_nbf_i2 rem_nbf_i1 rem_nbf_i0

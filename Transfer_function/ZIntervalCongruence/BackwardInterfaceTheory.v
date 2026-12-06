@@ -6,7 +6,7 @@
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool ssrfun.
 Require Import
-  base Abstraction AbstractLattice AbstractionCombination
+  base Abstraction AbstractLattice AbstractionCombination Primitives
   Quadrivalent QuadrivalentTheory
   ZInterval ZIntervalTheory
   ZCongruence ZCongruenceTheory
@@ -826,7 +826,7 @@ Section Round.
               _ _ product_itv_overapproximation product_cls_overapproximation).
   Qed.
 
-  Theorem product_iterate_overapproximation (k : nat) :
+  Theorem product_iterate_overapproximation (k : Fuel.t) :
     BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
       (Backward.iterate k (product_round fwd itv cls)).
   Proof using Hcls Hfwd Hitv.
@@ -836,7 +836,7 @@ Section Round.
 
   (** The first round's interval step is the lift's, against a result operand
       the narrowing can only shrink ([impl_backward_zic_of_itv_result_mono]). *)
-  Theorem product_iterate_le_lift (k : nat) (a2 a1 a0 : nbzic) :
+  Theorem product_iterate_le_lift (k : Fuel.t) (a2 a1 a0 : nbzic) :
     BackwardTheory.binary_result_le a2 a1 (Backward.iterate k (product_round fwd itv cls) a2 a1 a0)
       (impl_backward_zic_of_itv itv a2 a1 a0).
   Proof using Hcls Hfwd Hitv.

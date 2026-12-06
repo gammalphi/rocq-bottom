@@ -275,14 +275,18 @@ Section SplitClass.
   Qed.
 End SplitClass.
 
+Lemma shift_count_span_E : shift_count_span = Z.of_nat shift_count_fuel + 1.
+Proof. rewrite /shift_count_span /shift_count_fuel /Fuel.of_N; lia. Qed.
+
 Lemma shiftl_nonneg_class_best (c2 c0 : zcongruence) (e k m1 : Z) Hm :
-  0 <= e -> 0 <= k < Z.max 1 m1 * (Z.of_nat shift_count_fuel + 1) -> e + k <= shiftl_alloc_limit ->
+  0 <= e -> 0 <= k < Z.max 1 m1 * shift_count_span -> e + k <= shiftl_alloc_limit ->
   BestAbstraction (A:=WithBottom.ad cong) (shiftl_nonneg_class c2 c0 (e, k) m1 Hm)
     (count_set Z.shiftl c2 c0 e m1 k).
 Proof.
   move=> He Hk Hc. rewrite /shiftl_nonneg_class.
   case: (Sumbool.sumbool_of_bool _) => He'; last by move: He' => /andP []; split; apply/Z.leb_le; lia.
   have -> : scan_fits e k (Z.max 1 m1) by apply/andP; split; [apply/Z.leb_le | apply/Z.ltb_lt]; lia.
+  rewrite shift_count_span_E in Hk.
   apply: (best_abstraction_equiv _ (progression_preimage c2 c0 _ _ k (Z.max 1 m1))).
   { apply: cong_times_progression_preimage_best; lia. }
   have E x t : 0 <= t -> x * (shiftl_positive_or_zero 1 e (count_in_range e He')
@@ -293,13 +297,14 @@ Proof.
 Qed.
 
 Lemma shiftr_nonneg_class_best (c2 c0 : zcongruence) (e k m1 : Z) Hm :
-  0 <= e -> 0 <= k < Z.max 1 m1 * (Z.of_nat shift_count_fuel + 1) -> e + k <= shiftl_alloc_limit ->
+  0 <= e -> 0 <= k < Z.max 1 m1 * shift_count_span -> e + k <= shiftl_alloc_limit ->
   BestAbstraction (A:=WithBottom.ad cong) (shiftr_nonneg_class c2 c0 (e, k) m1 Hm)
     (count_set Z.shiftr c2 c0 e m1 k).
 Proof.
   move=> He Hk Hc. rewrite /shiftr_nonneg_class.
   case: (Sumbool.sumbool_of_bool _) => He'; last by move: He' => /andP []; split; apply/Z.leb_le; lia.
   have -> : scan_fits e k (Z.max 1 m1) by apply/andP; split; [apply/Z.leb_le | apply/Z.ltb_lt]; lia.
+  rewrite shift_count_span_E in Hk.
   apply: (best_abstraction_equiv _ (div_progression c2 c0 _ _ k (Z.max 1 m1))).
   { apply: cong_div_progression_preimage_best; lia. }
   have E x t : 0 <= t -> x / (shiftl_positive_or_zero 1 e (count_in_range e He')
@@ -327,7 +332,7 @@ Qed.
     under the allocation cap and each side fits the fuel. *)
 Theorem shiftl_class_best (c2 c0 : zcongruence) (l1 h1 m1 : Z) Hm :
   l1 <= h1 -> - shiftl_alloc_limit <= l1 -> h1 <= shiftl_alloc_limit ->
-  h1 - l1 < Z.max 1 m1 * (Z.of_nat shift_count_fuel + 1) ->
+  h1 - l1 < Z.max 1 m1 * shift_count_span ->
   BestAbstraction (A:=WithBottom.ad cong) (shiftl_class c2 c0 l1 h1 m1 Hm)
     (count_set Z.shiftl c2 c0 l1 m1 (h1 - l1)).
 Proof.
@@ -339,7 +344,7 @@ Qed.
 
 Theorem shiftr_class_best (c2 c0 : zcongruence) (l1 h1 m1 : Z) Hm :
   l1 <= h1 -> - shiftl_alloc_limit <= l1 -> h1 <= shiftl_alloc_limit ->
-  h1 - l1 < Z.max 1 m1 * (Z.of_nat shift_count_fuel + 1) ->
+  h1 - l1 < Z.max 1 m1 * shift_count_span ->
   BestAbstraction (A:=WithBottom.ad cong) (shiftr_class c2 c0 l1 h1 m1 Hm)
     (count_set Z.shiftr c2 c0 l1 m1 (h1 - l1)).
 Proof.
