@@ -520,6 +520,11 @@ Definition six : t := of_nat 6.
 
 Definition succ (a : t) : t := of_nat (S (to_nat a)).
 
+(** [z ()] at [0], [s p] at [p + 1]: a case on a number of bits, which a
+    [match] on [to_nat] would compute in [nat]. *)
+Definition pred_case {A} (n : t) (z : unit -> A) (s : t -> A) : A :=
+  match to_nat n with O => z tt | S p => s (of_nat p) end.
+
 (** Kept folded by [simpl]: numbers of bits appear in types, where an
     unfolded sum is noise. Proofs go through [lia], by the [Zify] instances
     below, and the [_E] lemmas. *)

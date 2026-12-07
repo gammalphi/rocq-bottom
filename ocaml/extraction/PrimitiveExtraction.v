@@ -214,9 +214,9 @@ Extract Inlined Constant InBits.add =>
   "(fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith ""InBits.add: overflow"")".
 (** [InBits.add_checked]'s sum is at most its third argument, an [int]:
     native [+] is exact. *)
-Extract Inlined Constant InBits.add_checked => "(fun (a:int) (b:int) _ -> a + b)".
+Extract Inlined Constant InBits.add_checked => "(fun a b _ -> a + b)".
 (** [InBits.sub a b] carries [b <= a], where native [-] agrees with [Nat.sub]. *)
-Extract Inlined Constant InBits.sub => "(fun (a:int) (b:int) -> a - b)".
+Extract Inlined Constant InBits.sub => "(-)".
 Extract Inlined Constant InBits.max => "Int.max".
 Extract Inlined Constant InBits.min => "Int.min".
 Extract Inlined Constant InBits.to_Z => "Z.of_int".
@@ -230,6 +230,8 @@ Extract Inlined Constant InBits.zero => "0".
 Extract Inlined Constant InBits.one => "1".
 Extract Inlined Constant InBits.two => "2".
 Extract Inlined Constant InBits.six => "6".
+Extract Inlined Constant InBits.pred_case =>
+  "(fun n z s -> if n = 0 then z () else s (n - 1))".
 Extract Inlined Constant InBits.succ =>
   "(fun (a:int) -> if a < max_int then a + 1 else failwith ""InBits.succ: overflow"")".
 (** The loops, as native [for] loops. The [ref] does not escape, so

@@ -63,10 +63,7 @@ let fast_block kw x rx y k shift =
   let recent = recent_columns kw rx y shift d in
   let mask = (fun k -> Z.pred (Z.shift_left Z.one k)) d in
   let residue =
-    Z.logand
-      ((fun x k -> Z.shift_right x k) (Z.mul x y)
-        ((fun (a:int) (b:int) -> a - b) k d))
-      mask
+    Z.logand ((fun x k -> Z.shift_right x k) (Z.mul x y) ((-) k d)) mask
   in
   let wrapped = Z.lt residue (Z.logand recent mask) in
   Z.sub
