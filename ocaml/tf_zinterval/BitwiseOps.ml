@@ -40,7 +40,7 @@ let max_lor_aux fuel a b c d =
 (** val scan_fuel_of : Z.t -> int **)
 
 let scan_fuel_of s =
-  if Z.lt Z.zero s then succ (Z.log2 s) else succ 0
+  if Z.lt Z.zero s then Z.numbits s else 1
 
 (** val scan_fuel : Z.t -> Z.t -> int **)
 
@@ -53,7 +53,7 @@ let max_lor_free b d =
   let s = Z.logand b d in
   if Z.lt Z.zero s
   then Z.logor (Z.logor b d)
-         (Z.pred ((fun k -> Z.shift_left Z.one k) (Z.log2 s)))
+         ((fun k -> Z.pred (Z.shift_left Z.one k)) (Z.log2 s))
   else Z.logor b d
 
 (** val max_lor : Z.t -> Z.t -> Z.t -> Z.t -> Z.t **)
@@ -63,9 +63,8 @@ let max_lor a b c d =
   then max_lor_free b d
   else let s = Z.logor b d in
        Z.logor s
-         (Z.pred
-           ((fun k -> Z.shift_left Z.one k)
-             (max_lor_aux (scan_fuel_of s) a b c d)))
+         ((fun k -> Z.pred (Z.shift_left Z.one k))
+           (max_lor_aux (scan_fuel_of s) a b c d))
 
 (** val lower_b_feasible : Z.t -> Z.t -> Z.t -> int -> Z.t -> bool **)
 

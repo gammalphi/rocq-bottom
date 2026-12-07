@@ -39,7 +39,7 @@
 
     Conventions. Operand bounds are [(a, b)] (left) and [(c, d)] (right), lower
     then upper; [p] and [W] are bit indices / window exponents, [k] the same
-    index as the [nat] a scan counts down, [pv] is the place value [2^p],
+    index as the [InBits.t] a scan counts down, [pv] is the place value [2^p],
     [fuel] bounds a scan. A
     "[*_feasible]" predicate tests one scan move: [shared_feasible a b c d bd k pv]
     asks whether bit [p] - set in both upper bounds [b] and [d], i.e. in
@@ -78,8 +78,8 @@ Definition interval_lnot (i : interval) : interval :=
     the bit positions of a window downwards and need the place value [2^p] as a
     mask. [pow2_nat] is one shift, the price of the [Z.div2] that would halve
     a carried place value, so each step recomputes it from the bit index [p].
-    That index also serves the [Z.testbit]s, as [Primitives.testbit_nat] — it
-    is the loop counter, a [nat], which extracts to an [int], so that call
+    That index also serves the [Z.testbit]s, as [ZInBits.testbit] — it
+    is the loop counter, an [InBits.t], which extracts to an [int], so that call
     carries no conversion and no sign guard. Testing the mask instead ([Z.land x pv <> 0]) is faster
     while the operand fits in a native int but 6x slower once zarith boxes it
     at [2^62], which is exactly where these scans do their work. (A shared
@@ -103,12 +103,12 @@ Definition lower_at (v pv : Z) : Z := Z.lor (Z.ldiff v pv) (Z.pred pv).
     [bd] is [Z.land b d], passed in rather than recomputed: it is invariant
     down the scan, so computing it here would cost one bignum [Z.land] per
     bit. [max_lor_aux] supplies it. *)
-Definition shared_feasible (a b c d bd : Z) (k : nat) (pv : Z) : bool :=
-  (bd.[k]
+Definition shared_feasible (a b c d bd : Z) (k : InBits.t) (pv : Z) : bool :=
+  (ZInBits.testbit bd k
    && ((a <=? lower_at b pv) || (c <=? lower_at d pv)))%bool.
 
-Definition lor_step (a b c d bd : Z) (k : nat) : option nat :=
-  if shared_feasible a b c d bd k (pow2_nat k) then Some k else None.
+Definition lor_step (a b c d bd : Z) (k : InBits.t) : option InBits.t :=
+  if shared_feasible a b c d bd k (ZInBits.pow2 k) then Some k else None.
 
 (** Highest feasible shared bit below [fuel], scanning down; [0] when none.
     [0] is a safe default: [Z.ones 0 = 0] collapses the formula to [b|d], i.e.
@@ -123,23 +123,19 @@ Definition lor_step (a b c d bd : Z) (k : nat) : option nat :=
     returns the highest feasible bit index, [max_land_aux] the value itself,
     [max_lxor_aux] a (b, d) pair of adjusted bounds. [Z.ones (N + 1) > b, d] for
     [N = log2 (b|d)], so this fuel covers every bit either bound carries. *)
-Definition max_lor_aux (fuel : nat) (a b c d : Z) : nat :=
-  find_down fuel (lor_step a b c d (Z.land b d)) 0%nat.
+Definition max_lor_aux (fuel : InBits.t) (a b c d : Z) : InBits.t :=
+  InBits.find_down fuel (lor_step a b c d (Z.land b d)) InBits.zero.
 
-(** The test is [Z_lt_le_dec] and not a clamp: [Z.lor b d] can legitimately be
-    [0] (both bounds zero), and [Z.log2] must not be called there, so *some*
-    discrimination is unavoidable — but making it the branch means the [Z.log2]
-    that survives it carries a proof of its own precondition instead of being
-    handed a value some string massaged into range. The [right] branch returns
-    the [1] that [S (Z.to_nat (Z.log2 v))] gives at [v <= 0], so this is the
-    same function ([scan_fuel_E] in [BitwiseTheory.v]). *)
-Definition scan_fuel_of (s : Z) : nat :=
+(** [S (Z.to_nat (Z.log2 s))] as a count ([scan_fuel_E] in
+    [BitwiseTheory.v]): [Z.numbits] above [0], and the [1] that [Z.log2]'s [0]
+    gives at [s <= 0]. *)
+Definition scan_fuel_of (s : Z) : InBits.t :=
   match Z_lt_le_dec 0 s with
-  | left H => S (log2_nat_positive s H)
-  | right _ => 1%nat
+  | left _ => ZInBits.numbits s
+  | right _ => InBits.one
   end.
 
-Definition scan_fuel (b d : Z) : nat := scan_fuel_of (Z.lor b d).
+Definition scan_fuel (b d : Z) : InBits.t := scan_fuel_of (Z.lor b d).
 
 (** The largest [Z.lor] of two non-negative values bounded by [B] and [D], both
     lower bounds being 0 ("free" = both operand lower bounds pinned at 0):
@@ -149,12 +145,12 @@ Definition scan_fuel (b d : Z) : nat := scan_fuel_of (Z.lor b d).
 Definition max_lor_free (B D : Z) : Z :=
   let s := Z.land B D in
   match Z_lt_le_dec 0 s with
-  | left H => Z.lor (Z.lor B D) (ones_nat (log2_nat_positive s H))
+  | left H => Z.lor (Z.lor B D) (ZInBits.ones (ZInBits.log2_positive s H))
   | right _ => Z.lor B D
   end.
 
 (** The dispatch is on [0 < B land D] because that is the branch
-    [log2_nat_positive] needs; [Z.log2] answers [0] on the other side, which is
+    [ZInBits.log2_positive] needs; [Z.log2] answers [0] on the other side, which is
     the [Z.ones 0 = 0] the comment above relies on. [max_lor_free_E] in
     [BitwiseTheory.v] states it in the plain [Z.log2] vocabulary. *)
 
@@ -166,7 +162,7 @@ Definition max_lor_free (B D : Z) : Z :=
 Definition max_lor (a b c d : Z) : Z :=
   if ((a =? 0) && (c =? 0))%bool then max_lor_free b d
   else let s := Z.lor b d in
-       Z.lor s (ones_nat (max_lor_aux (scan_fuel_of s) a b c d)).
+       Z.lor s (ZInBits.ones (max_lor_aux (scan_fuel_of s) a b c d)).
 
 (** Warren's [maxAND]. At a bit where one upper bound carries a 1 and the other
     a 0, the AND is 0 there no matter what, so lowering *that* bound costs
@@ -177,20 +173,22 @@ Definition max_lor (a b c d : Z) : Z :=
     leaves the low bits of [d], and lowering [d] leaves those of [b], which are
     different answers. So this recursion returns the value directly instead of
     just the bit position. *)
-Definition lower_b_feasible (a b d : Z) (k : nat) (pv : Z) : bool :=
-  (b.[k] && negb d.[k] && (a <=? lower_at b pv))%bool.
+Definition lower_b_feasible (a b d : Z) (k : InBits.t) (pv : Z) : bool :=
+  (ZInBits.testbit b k && negb (ZInBits.testbit d k)
+   && (a <=? lower_at b pv))%bool.
 
-Definition lower_d_feasible (b c d : Z) (k : nat) (pv : Z) : bool :=
-  (negb b.[k] && d.[k] && (c <=? lower_at d pv))%bool.
+Definition lower_d_feasible (b c d : Z) (k : InBits.t) (pv : Z) : bool :=
+  (negb (ZInBits.testbit b k) && ZInBits.testbit d k
+   && (c <=? lower_at d pv))%bool.
 
-Definition land_step (a b c d : Z) (k : nat) : option Z :=
-  let pv := pow2_nat k in
+Definition land_step (a b c d : Z) (k : InBits.t) : option Z :=
+  let pv := ZInBits.pow2 k in
   if lower_b_feasible a b d k pv then Some (Z.land (lower_at b pv) d)
   else if lower_d_feasible b c d k pv then Some (Z.land b (lower_at d pv))
   else None.
 
-Definition max_land_aux (fuel : nat) (a b c d : Z) : Z :=
-  find_down fuel (land_step a b c d) (Z.land b d).
+Definition max_land_aux (fuel : InBits.t) (a b c d : Z) : Z :=
+  InBits.find_down fuel (land_step a b c d) (Z.land b d).
 
 (** The both-free closed form, the [max_land] counterpart of [max_lor_free].
     With both operand lower bounds at 0 the two feasibility guards
@@ -204,12 +202,12 @@ Definition max_land_free (B D : Z) : Z :=
   match Z_lt_le_dec 0 s with
   | right _ => Z.land B D
   | left H =>
-      let p := pow2_nat (log2_nat_positive s H) in
+      let p := ZInBits.pow2 (ZInBits.log2_positive s H) in
       if D <? B then Z.land (lower_at B p) D else Z.land B (lower_at D p)
   end.
 
 (** The dispatch is on [0 < B lxor D] rather than on [B =? D] because that is
-    the test [log2_nat_positive] needs; on non-negative bounds the two agree,
+    the test [ZInBits.log2_positive] needs; on non-negative bounds the two agree,
     since [B lxor D] is then non-negative and zero exactly when [B = D].
     Outside that contract nothing is claimed — and nothing is computed there
     either. [max_land_free_E] in [BitwiseTheory.v] relates the two. *)
@@ -253,18 +251,18 @@ Definition min_lor (k : nat) (a b c d : Z) : Z :=
     only ever moves a bound to another point of its own interval — and it is the
     upper bound that does the work. *)
 
-Definition lxor_step (a c : Z) (k : nat) (bd : Z * Z) : Z * Z :=
+Definition lxor_step (a c : Z) (k : InBits.t) (bd : Z * Z) : Z * Z :=
   let '(b, d) := bd in
-  if (b.[k] && d.[k])%bool then
-    let pv := pow2_nat k in
+  if (ZInBits.testbit b k && ZInBits.testbit d k)%bool then
+    let pv := ZInBits.pow2 k in
     let b' := lower_at b pv in
     if a <=? b' then (b', d)
     else let d' := lower_at d pv in
          if c <=? d' then (b, d') else bd
   else bd.
 
-Definition max_lxor_aux (fuel : nat) (a b c d : Z) : Z * Z :=
-  for_down fuel (lxor_step a c) (b, d).
+Definition max_lxor_aux (fuel : InBits.t) (a b c d : Z) : Z * Z :=
+  InBits.for_down fuel (lxor_step a c) (b, d).
 
 Definition max_lxor (a b c d : Z) : Z :=
   let (b', d') := max_lxor_aux (scan_fuel b d) a b c d in

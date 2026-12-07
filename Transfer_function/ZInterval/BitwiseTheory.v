@@ -518,7 +518,7 @@ Section Lor_nonneg.
   Qed.
 
   (** The spec form. [max_lor_free] dispatches on [0 < B land D] because that
-      is the branch [log2_nat_positive] needs; [Z.log2] answers [0] on the
+      is the branch [ZInBits.log2_positive] needs; [Z.log2] answers [0] on the
       other side, which is the [Z.ones 0 = 0] its comment relies on. Unfolding
       leaves that case split open, so this lemma — which discharges it — is
       the way through. *)
@@ -526,8 +526,8 @@ Section Lor_nonneg.
     max_lor_free B D = Z.lor (Z.lor B D) (Z.ones (Z.log2 (Z.land B D))).
   Proof.
     rewrite /max_lor_free. case: (Z_lt_le_dec 0 (Z.land B D)) => H.
-    - rewrite ones_nat_ones /log2_nat_positive Z2Nat.id //.
-      exact: Z.log2_nonneg.
+    - rewrite /ZInBits.ones ones_nat_ones /ZInBits.log2_positive /log2_nat_positive /=.
+      rewrite Z2Nat.id //. exact: Z.log2_nonneg.
     - by rewrite (Z.log2_nonpos _ H) Z.ones_equiv /= Z.lor_0_r.
   Qed.
 
@@ -1153,15 +1153,15 @@ Section Max_lor.
   (** The spec forms of the two definitions this section reasons about.
       [scan_fuel] dispatches on [0 < b lor d] so that a proof-carrying
       primitive can be named instead of a guard, and [max_lor] masks with
-      [ones_nat] at the scan's own [nat] index (see [BitwiseOps.v]); these
+      [ZInBits.ones] at the scan's own [InBits.t] index (see [BitwiseOps.v]); these
       state them in the plain [Z.log2] / [Z.ones] vocabulary everything below
       uses. [scan_fuel] is shared with the [land] and [lxor] scans — it is
       stated here because this is where it is first needed. *)
   Lemma scan_fuel_E (b d : Z) :
-    scan_fuel b d = Z.to_nat (Z.log2 (Z.lor b d) + 1).
+    InBits.to_nat (scan_fuel b d) = Z.to_nat (Z.log2 (Z.lor b d) + 1).
   Proof.
     rewrite /scan_fuel /scan_fuel_of. case: (Z_lt_le_dec 0 (Z.lor b d)) => H.
-    - rewrite /log2_nat_positive Z2Nat.inj_add;
+    - rewrite (ZInBits.numbits_pos _ H) /log2_nat_positive Z2Nat.inj_add;
         [exact: Z.log2_nonneg | done | lia].
     - by rewrite (Z.log2_nonpos _ H).
   Qed.
@@ -1173,7 +1173,7 @@ Section Max_lor.
              (Z.ones (Z.of_nat (max_lor_aux (scan_fuel b d) a b c d))).
   Proof.
     rewrite /max_lor. case: ((a =? 0) && (c =? 0))%bool => //.
-    by rewrite ones_nat_ones.
+    by rewrite /ZInBits.ones ones_nat_ones.
   Qed.
 
   (** ** What the search returns. Everything below uses only these three
@@ -1182,44 +1182,53 @@ Section Max_lor.
       [max_lor_aux_S] is the one place [find_down] is visible: it presents a
       step at the index's own [2 ^ Z.of_nat k]. *)
 
-  (** The scans index bits by the [nat] they count down, so that
-      [Primitives.testbit_nat] extracts to a bare [Z.testbit]; the theory
+  (** The scans index bits by the [InBits.t] they count down, so that
+      [ZInBits.testbit] extracts to a bare [Z.testbit]; the theory
       indexes them by [p : Z], because that is what [le_highest_diff] and
       friends hand it. [Nat2Z.id] / [Z2Nat.id] are the whole difference, and
       these three lemmas are where it is paid. *)
   Lemma shared_feasibleE (a b c d p : Z) : 0 <= p ->
-    shared_feasible a b c d (Z.land b d) (Z.to_nat p) (2^p)
+    shared_feasible a b c d (Z.land b d) (InBits.of_nat (Z.to_nat p)) (2^p)
     = (Z.testbit (Z.land b d) p
        && ((a <=? lower_at b (2^p)) || (c <=? lower_at d (2^p))))%bool.
-  Proof. by move=> Hp; rewrite /shared_feasible /testbit_nat Z2Nat.id. Qed.
+  Proof.
+    by move=> Hp; rewrite /shared_feasible /ZInBits.testbit /testbit_nat /= Z2Nat.id.
+  Qed.
 
   Lemma max_lor_aux_S (k : nat) (a b c d : Z) :
-    max_lor_aux (S k) a b c d
-    = if shared_feasible a b c d (Z.land b d) k (2 ^ Z.of_nat k) then k
-      else max_lor_aux k a b c d.
-  Proof. by rewrite /max_lor_aux find_down_S /lor_step /pow2_nat; case: ifP. Qed.
+    max_lor_aux (InBits.of_nat (S k)) a b c d
+    = if shared_feasible a b c d (Z.land b d) (InBits.of_nat k) (2 ^ Z.of_nat k)
+      then InBits.of_nat k
+      else max_lor_aux (InBits.of_nat k) a b c d.
+  Proof.
+    rewrite /max_lor_aux /InBits.find_down find_down_S /lor_step /ZInBits.pow2 /pow2_nat.
+    by case: ifP.
+  Qed.
 
-  Lemma max_lor_aux_sound (fuel : nat) (a b c d : Z) :
-    max_lor_aux fuel a b c d = 0%nat \/
+  Lemma max_lor_aux_sound (fuel : InBits.t) (a b c d : Z) :
+    InBits.to_nat (max_lor_aux fuel a b c d) = 0%nat \/
     shared_feasible a b c d (Z.land b d) (max_lor_aux fuel a b c d)
                     (2 ^ (Z.of_nat (max_lor_aux fuel a b c d))) = true.
   Proof.
-    elim: fuel => [|k IH]; first by left.
+    case: fuel => fuel; elim: fuel => [|k IH]; first by left.
     rewrite max_lor_aux_S.
-    by case Hcase : (shared_feasible a b c d (Z.land b d) k (2 ^ Z.of_nat k)); [right|].
+    by case Hcase : (shared_feasible a b c d (Z.land b d) (InBits.of_nat k)
+                       (2 ^ Z.of_nat k)); [right|].
   Qed.
 
   (** Nothing feasible below the fuel is missed: the result really is the
       *highest* one, which is what the upper-bound proof needs. *)
-  Lemma max_lor_aux_ge (fuel : nat) (a b c d q : Z) :
-    0 <= q < Z.of_nat fuel -> shared_feasible a b c d (Z.land b d) (Z.to_nat q) (2^q) = true ->
+  Lemma max_lor_aux_ge (fuel : InBits.t) (a b c d q : Z) :
+    0 <= q < Z.of_nat fuel ->
+    shared_feasible a b c d (Z.land b d) (InBits.of_nat (Z.to_nat q)) (2^q) = true ->
     q <= Z.of_nat (max_lor_aux fuel a b c d).
   Proof.
-    elim: fuel => [|k IH].
+    case: fuel => fuel; elim: fuel => [|k IH].
     - move=> Hq Hf. simpl in Hq. lia.
     - move=> Hq Hf. rewrite max_lor_aux_S.
-      case Hcase : (shared_feasible a b c d (Z.land b d) k (2 ^ Z.of_nat k));
-        first lia.
+      case Hcase : (shared_feasible a b c d (Z.land b d) (InBits.of_nat k)
+                      (2 ^ Z.of_nat k));
+        first by cbn [InBits.to_nat]; lia.
       apply: IH; last exact Hf.
       have Hne : q <> Z.of_nat k.
       { move=> Heq. rewrite Heq Nat2Z.id in Hf. by rewrite Hf in Hcase. }
@@ -1245,8 +1254,8 @@ Section Max_lor.
       have Hones0 : Z.ones 0 = 0 by rewrite Z.ones_equiv Z.pow_0_r.
       rewrite Hp Hones0 Z.lor_0_r. repeat split; lia.
     - (* [p] is a feasible shared bit *)
-      have Hfeas : shared_feasible a b c d (Z.land b d) (Z.to_nat p) (2^p).
-      { rewrite /p Nat2Z.id.
+      have Hfeas : shared_feasible a b c d (Z.land b d) (InBits.of_nat (Z.to_nat p)) (2^p).
+      { rewrite /p Nat2Z.id InBits.of_nat_to_nat.
         case: (max_lor_aux_sound (scan_fuel b d) a b c d) => [H|//].
         by exfalso; apply: Hpne; rewrite /p H. }
       move: Hfeas; rewrite (shared_feasibleE a b c d p Hp0) => /andP [Hshare Hlow].
@@ -1272,7 +1281,7 @@ Section Max_lor.
       making it feasible and hence [<= p]. Contradiction. The second case needs
       the same step once more, one level up. *)
 
-  Lemma shared_feasible_comm (a b c d : Z) (k : nat) (pv : Z) :
+  Lemma shared_feasible_comm (a b c d : Z) (k : InBits.t) (pv : Z) :
     shared_feasible c d a b (Z.land d b) k pv = shared_feasible a b c d (Z.land b d) k pv.
   Proof. by rewrite /shared_feasible (Z.land_comm d b) orbC. Qed.
 
@@ -1283,7 +1292,7 @@ Section Max_lor.
     0 <= p -> p <= q -> 0 <= q ->
     Z.testbit b q = false -> Z.testbit d q = false -> Z.testbit x q = true ->
     (forall i, q < i -> Z.testbit (Z.lor x y) i = Z.testbit (Z.lor b d) i) ->
-    (forall s, 0 <= s -> shared_feasible a b c d (Z.land b d) (Z.to_nat s) (2^s) = true -> s <= p) ->
+    (forall s, 0 <= s -> shared_feasible a b c d (Z.land b d) (InBits.of_nat (Z.to_nat s)) (2^s) = true -> s <= p) ->
     False.
   Proof.
     move=> Ha Hax Hxb Hc Hcy Hyd Hp0 Hpq Hq0 Hbq Hdq Hxq Hag Hfeas.
@@ -1298,7 +1307,7 @@ Section Max_lor.
     have Hyr : Z.testbit y r = true by move: Hxyr; rewrite Z.lor_spec Hxr.
     case Hdr : (Z.testbit d r).
     - have Hle := le_lower_at x b r Hr0 Hxnn Hbnn Hxr Hbr Hagr.
-      have Hfr : shared_feasible a b c d (Z.land b d) (Z.to_nat r) (2^r) = true.
+      have Hfr : shared_feasible a b c d (Z.land b d) (InBits.of_nat (Z.to_nat r)) (2^r) = true.
       { rewrite (shared_feasibleE a b c d r Hr0) Z.land_spec Hbr Hdr /=.
         apply/orP; left. apply/Z.leb_le. lia. }
       have := Hfeas r Hr0 Hfr. lia.
@@ -1309,7 +1318,7 @@ Section Max_lor.
       have Hxs : Z.testbit x s = true by move: Hxys; rewrite Z.lor_spec Hys orbF.
       have Hbs : Z.testbit b s = true by rewrite -(Hagr s ltac:(lia)).
       have Hle := le_lower_at y d s Hs0 Hynn Hdnn Hys Hds Hags.
-      have Hfs : shared_feasible a b c d (Z.land b d) (Z.to_nat s) (2^s) = true.
+      have Hfs : shared_feasible a b c d (Z.land b d) (InBits.of_nat (Z.to_nat s)) (2^s) = true.
       { rewrite (shared_feasibleE a b c d s Hs0) Z.land_spec Hbs Hds /=.
         apply/orP; right. apply/Z.leb_le. lia. }
       have := Hfeas s Hs0 Hfs. lia.
@@ -1363,7 +1372,7 @@ Section Max_lor.
       have H7 := Z.log2_nonneg (Z.lor b d).
       rewrite /fuel scan_fuel_E Z2Nat.id; lia. }
     have Hfeas : forall s, 0 <= s ->
-        shared_feasible a b c d (Z.land b d) (Z.to_nat s) (2^s) = true -> s <= p.
+        shared_feasible a b c d (Z.land b d) (InBits.of_nat (Z.to_nat s)) (2^s) = true -> s <= p.
     { move=> s Hs Hfs.
       have Hbit : Z.testbit (Z.land b d) s = true
         by move: Hfs; rewrite (shared_feasibleE a b c d s Hs)
@@ -1392,7 +1401,7 @@ Section Max_lor.
       not a separate result but [max_lor 0 B 0 D]. *)
 
   Lemma shared_feasible_free (B D p : Z) : 0 <= B -> 0 <= p ->
-    shared_feasible 0 B 0 D (Z.land B D) (Z.to_nat p) (2^p) = Z.testbit (Z.land B D) p.
+    shared_feasible 0 B 0 D (Z.land B D) (InBits.of_nat (Z.to_nat p)) (2^p) = Z.testbit (Z.land B D) p.
   Proof.
     move=> HB Hp. rewrite (shared_feasibleE 0 B 0 D p Hp).
     have -> : (0 <=? lower_at B (2^p)) = true
@@ -1400,12 +1409,12 @@ Section Max_lor.
     by rewrite andbT.
   Qed.
 
-  (** The same at the [nat] index the scan returns. *)
-  Lemma shared_feasible_free_nat (B D : Z) (k : nat) : 0 <= B ->
+  (** The same at the [InBits.t] index the scan returns. *)
+  Lemma shared_feasible_free_nat (B D : Z) (k : InBits.t) : 0 <= B ->
     shared_feasible 0 B 0 D (Z.land B D) k (2 ^ Z.of_nat k)
       = Z.testbit (Z.land B D) (Z.of_nat k).
   Proof.
-    move=> HB. rewrite -{1}[k]Nat2Z.id.
+    move=> HB. rewrite -{1}[k]InBits.of_nat_to_nat -{1}[InBits.to_nat k]Nat2Z.id.
     exact: (shared_feasible_free B D _ HB (Nat2Z.is_nonneg k)).
   Qed.
 
@@ -1482,7 +1491,7 @@ End Max_lor.
 Section Max_land.
 
   (** The spec form. [max_land_free] dispatches on [0 < B lxor D] rather than
-      on [B =? D] because that is the test [log2_nat_positive] needs; on
+      on [B =? D] because that is the test [ZInBits.log2_positive] needs; on
       non-negative bounds the two agree, since [B lxor D] is then non-negative
       and zero exactly when [B = D]. Outside that contract nothing is claimed
       — and nothing is computed there either. *)
@@ -1498,7 +1507,7 @@ Section Max_land.
     rewrite /max_land_free. case: (Z_lt_le_dec 0 (Z.lxor B D)) => H.
     - have -> : (B =? D) = false.
       { apply/Z.eqb_neq => E. move: H. by rewrite E Z.lxor_nilpotent. }
-      rewrite /pow2_nat /log2_nat_positive Z2Nat.id //.
+      rewrite /ZInBits.pow2 /pow2_nat /ZInBits.log2_positive /log2_nat_positive /= Z2Nat.id //.
       exact: Z.log2_nonneg.
     - have E : B = D by apply/Z.lxor_eq; lia.
       by rewrite E Z.eqb_refl.
@@ -1509,35 +1518,42 @@ Section Max_land.
       vocabulary, not extracted: [max_land_aux] calls only
       [lower_b_feasible] / [lower_d_feasible]. *)
   Definition and_feasible (a b c d p : Z) : bool :=
-    (lower_b_feasible a b d (Z.to_nat p) (2^p)
-     || lower_d_feasible b c d (Z.to_nat p) (2^p))%bool.
+    (lower_b_feasible a b d (InBits.of_nat (Z.to_nat p)) (2^p)
+     || lower_d_feasible b c d (InBits.of_nat (Z.to_nat p)) (2^p))%bool.
 
   (** The [Z]-indexed view of the two executable predicates, as
       [shared_feasibleE] is for [shared_feasible]. *)
   Lemma lower_b_feasibleE (a b d p : Z) : 0 <= p ->
-    lower_b_feasible a b d (Z.to_nat p) (2^p)
+    lower_b_feasible a b d (InBits.of_nat (Z.to_nat p)) (2^p)
     = (Z.testbit b p && negb (Z.testbit d p) && (a <=? lower_at b (2^p)))%bool.
-  Proof. by move=> Hp; rewrite /lower_b_feasible /testbit_nat Z2Nat.id. Qed.
+  Proof.
+    by move=> Hp; rewrite /lower_b_feasible /ZInBits.testbit /testbit_nat /= Z2Nat.id.
+  Qed.
 
   Lemma lower_d_feasibleE (b c d p : Z) : 0 <= p ->
-    lower_d_feasible b c d (Z.to_nat p) (2^p)
+    lower_d_feasible b c d (InBits.of_nat (Z.to_nat p)) (2^p)
     = (negb (Z.testbit b p) && Z.testbit d p && (c <=? lower_at d (2^p)))%bool.
-  Proof. by move=> Hp; rewrite /lower_d_feasible /testbit_nat Z2Nat.id. Qed.
+  Proof.
+    by move=> Hp; rewrite /lower_d_feasible /ZInBits.testbit /testbit_nat /= Z2Nat.id.
+  Qed.
 
   Lemma max_land_aux_S (k : nat) (a b c d : Z) :
-    max_land_aux (S k) a b c d
-    = if lower_b_feasible a b d k (2 ^ Z.of_nat k)
+    max_land_aux (InBits.of_nat (S k)) a b c d
+    = if lower_b_feasible a b d (InBits.of_nat k) (2 ^ Z.of_nat k)
       then Z.land (lower_at b (2 ^ Z.of_nat k)) d
-      else if lower_d_feasible b c d k (2 ^ Z.of_nat k)
+      else if lower_d_feasible b c d (InBits.of_nat k) (2 ^ Z.of_nat k)
            then Z.land b (lower_at d (2 ^ Z.of_nat k))
-           else max_land_aux k a b c d.
-  Proof. by rewrite /max_land_aux find_down_S /land_step /pow2_nat; do !case: ifP. Qed.
+           else max_land_aux (InBits.of_nat k) a b c d.
+  Proof.
+    rewrite /max_land_aux /InBits.find_down find_down_S /land_step /ZInBits.pow2 /pow2_nat.
+    by do !case: ifP.
+  Qed.
 
   (** ** The shape of the result.
 
       Either no bit could be lowered, or a highest one could — and nothing
       above it. Everything below reads [max_land_aux] only through this. *)
-  Lemma max_land_aux_spec (fuel : nat) (a b c d : Z) :
+  Lemma max_land_aux_spec (fuel : InBits.t) (a b c d : Z) :
     ((forall q, 0 <= q < Z.of_nat fuel -> and_feasible a b c d q = false)
      /\ max_land_aux fuel a b c d = Z.land b d)
     \/ (exists p, 0 <= p < Z.of_nat fuel
@@ -1549,22 +1565,22 @@ Section Max_land.
                   /\ c <= lower_at d (2^p)
                   /\ max_land_aux fuel a b c d = Z.land b (lower_at d (2^p))))).
   Proof.
-    elim: fuel => [|k IH].
+    case: fuel => fuel; cbn [InBits.to_nat]; elim: fuel => [|k IH].
     - left. split; [move=> q Hq; simpl in Hq; lia | done].
     - rewrite max_land_aux_S.
-      case Hb : (lower_b_feasible a b d k (2^Z.of_nat k)).
+      case Hb : (lower_b_feasible a b d (InBits.of_nat k) (2^Z.of_nat k)).
       + right. exists (Z.of_nat k). split; first lia.
         split; first (move=> q Hq; lia).
-        move: (Hb); rewrite /lower_b_feasible /testbit_nat
+        move: (Hb); rewrite /lower_b_feasible /ZInBits.testbit /testbit_nat /=
           => /andP [/andP [Hbp Hdp] Hle].
         left. repeat split.
         * exact Hbp.
         * by move: Hdp; case: (Z.testbit d (Z.of_nat k)).
         * by move: Hle => /Z.leb_le.
-      + case Hd : (lower_d_feasible b c d k (2^Z.of_nat k)).
+      + case Hd : (lower_d_feasible b c d (InBits.of_nat k) (2^Z.of_nat k)).
         * right. exists (Z.of_nat k). split; first lia.
           split; first (move=> q Hq; lia).
-          move: (Hd); rewrite /lower_d_feasible /testbit_nat
+          move: (Hd); rewrite /lower_d_feasible /ZInBits.testbit /testbit_nat /=
             => /andP [/andP [Hbp Hdp] Hle].
           right. repeat split.
           -- by move: Hbp; case: (Z.testbit b (Z.of_nat k)).
@@ -1586,7 +1602,7 @@ Section Max_land.
 
   (** Attainment falls out of the shape: every branch of [max_land_aux] is the
       AND of two points of the two intervals. *)
-  Lemma max_land_aux_attained (fuel : nat) (a b c d : Z) :
+  Lemma max_land_aux_attained (fuel : InBits.t) (a b c d : Z) :
     0 <= a <= b -> 0 <= c <= d ->
     exists x y, a <= x <= b /\ c <= y <= d /\
                 Z.land x y = max_land_aux fuel a b c d.
@@ -4188,26 +4204,29 @@ Section Max_lxor.
       below it (see [BitwiseOps.v]), so every position is visited. The two
       lemmas below present one step at the index's own [2 ^ Z.of_nat k]. *)
 
-  Lemma max_lxor_aux_O (a b c d : Z) : max_lxor_aux O a b c d = (b, d).
+  Lemma max_lxor_aux_O (a b c d : Z) : max_lxor_aux (InBits.of_nat O) a b c d = (b, d).
   Proof. by []. Qed.
 
   Lemma max_lxor_aux_S (k : nat) (a b c d : Z) :
-    max_lxor_aux (S k) a b c d
+    max_lxor_aux (InBits.of_nat (S k)) a b c d
     = (if (Z.testbit b (Z.of_nat k) && Z.testbit d (Z.of_nat k))%bool then
          if a <=? lower_at b (2 ^ Z.of_nat k)
-         then max_lxor_aux k a (lower_at b (2 ^ Z.of_nat k)) c d
+         then max_lxor_aux (InBits.of_nat k) a (lower_at b (2 ^ Z.of_nat k)) c d
          else if c <=? lower_at d (2 ^ Z.of_nat k)
-              then max_lxor_aux k a b c (lower_at d (2 ^ Z.of_nat k))
-              else max_lxor_aux k a b c d
-       else max_lxor_aux k a b c d).
-  Proof. by rewrite /max_lxor_aux for_down_S /lxor_step /pow2_nat; do !case: ifP. Qed.
+              then max_lxor_aux (InBits.of_nat k) a b c (lower_at d (2 ^ Z.of_nat k))
+              else max_lxor_aux (InBits.of_nat k) a b c d
+       else max_lxor_aux (InBits.of_nat k) a b c d).
+  Proof.
+    rewrite /max_lxor_aux /InBits.for_down for_down_S /lxor_step.
+    by rewrite /ZInBits.testbit /ZInBits.pow2 /pow2_nat; do !case: ifP.
+  Qed.
 
-  Lemma max_lxor_aux_range (fuel : nat) (a c : Z) : 0 <= a -> 0 <= c ->
+  Lemma max_lxor_aux_range (fuel : InBits.t) (a c : Z) : 0 <= a -> 0 <= c ->
     forall b d, a <= b -> c <= d ->
       a <= fst (max_lxor_aux fuel a b c d) <= b
       /\ c <= snd (max_lxor_aux fuel a b c d) <= d.
   Proof.
-    move=> Ha Hc. elim: fuel => [|k IH] b d Hab Hcd;
+    move=> Ha Hc. case: fuel => fuel. elim: fuel => [|k IH] b d Hab Hcd;
       first by rewrite max_lxor_aux_O /=; lia.
     have Hp : 0 <= Z.of_nat k by lia.
     rewrite max_lxor_aux_S.
@@ -4224,14 +4243,15 @@ Section Max_lxor.
       have := IH b (lower_at d (2^Z.of_nat k)) Hab ltac:(lia). lia.
   Qed.
 
-  Lemma max_lxor_aux_bound (fuel : nat) (a c : Z) : 0 <= a -> 0 <= c ->
+  Lemma max_lxor_aux_bound (fuel : InBits.t) (a c : Z) : 0 <= a -> 0 <= c ->
     forall b d x y, a <= x <= b -> c <= y <= d ->
       x / 2^(Z.of_nat fuel) = b / 2^(Z.of_nat fuel) ->
       y / 2^(Z.of_nat fuel) = d / 2^(Z.of_nat fuel) ->
       Z.lxor x y <= Z.lxor (fst (max_lxor_aux fuel a b c d))
                            (snd (max_lxor_aux fuel a b c d)).
   Proof.
-    move=> Ha Hc. elim: fuel => [|k IH] b d x y Hx Hy Hdx Hdy.
+    move=> Ha Hc. case: fuel => fuel; cbn [InBits.to_nat].
+    elim: fuel => [|k IH] b d x y Hx Hy Hdx Hdy.
     - have Hxb : x = b by move: Hdx; rewrite /= !Z.div_1_r.
       have Hyd : y = d by move: Hdy; rewrite /= !Z.div_1_r.
       rewrite max_lxor_aux_O /= Hxb Hyd. lia.
@@ -4249,8 +4269,8 @@ Section Max_lxor.
           Z.testbit x' (Z.of_nat k) = Z.testbit b' (Z.of_nat k) ->
           Z.testbit y' (Z.of_nat k) = Z.testbit d' (Z.of_nat k) ->
           Z.lxor x y <= Z.lxor x' y' ->
-          Z.lxor x y <= Z.lxor (fst (max_lxor_aux k a b' c d'))
-                               (snd (max_lxor_aux k a b' c d')).
+          Z.lxor x y <= Z.lxor (fst (max_lxor_aux (InBits.of_nat k) a b' c d'))
+                               (snd (max_lxor_aux (InBits.of_nat k) a b' c d')).
       { move=> x' y' b' d' Hx' Hy' Hax Hay Hbx Hby Hle.
         have H1 := div_pow2_eq_of_agree (Z.of_nat k) x' b' Hp Hax Hbx.
         have H2 := div_pow2_eq_of_agree (Z.of_nat k) y' d' Hp Hay Hby.

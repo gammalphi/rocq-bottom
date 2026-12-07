@@ -528,6 +528,9 @@ Proof. exact: Nat.leb_spec0. Qed.
 Lemma ltP (a b : t) : reflect (to_nat a < to_nat b)%nat (ltb a b).
 Proof. exact: Nat.ltb_spec0. Qed.
 
+Lemma of_nat_to_nat (a : t) : of_nat (to_nat a) = a.
+Proof. by case: a. Qed.
+
 Lemma add_checked_E (a b c : t) H : add_checked a b c H = add a b.
 Proof. reflexivity. Qed.
 
