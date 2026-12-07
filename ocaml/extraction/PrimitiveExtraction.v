@@ -85,10 +85,11 @@ Extract Inductive Z => "Z.t"
  "(fun f0 fp fn z -> let s = Z.sign z in
   if s = 0 then f0 () else if s > 0 then fp z else fn (Z.neg z))".
 
-(* [nat] is extracted as [int]. Fuel is not a [nat]: it has its own type,
-   [Fuel.t], below. *)
-Extract Inductive nat => "int" [ "0" "succ" ]
- "(fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))".
+(** [nat] is proof-only: every name below is unbound, so a [nat] computed at
+    run time fails the OCaml build. A count of bits is an [InBits.t], fuel a
+    [Fuel.t]; both are [int]s. *)
+Extract Inductive nat => "nat_is_proof_only"
+  [ "nat_is_proof_only" "nat_is_proof_only" ] "nat_is_proof_only".
 
 (** [Fuel.t] only counts down: [More] is left unbound, so code that builds fuel
     at run time fails to compile, and a count down from a constant cannot
@@ -100,18 +101,6 @@ Extract Inlined Constant Fuel.of_N => "fuel_constant_must_be_pinned".
 (** [of_N_unchecked] is proof-only. Should run-time fuel be needed, check it
     against [max_int] instead, as [InBits.add] does. *)
 Extract Inlined Constant Fuel.of_N_unchecked => "fuel_of_N_unchecked_is_proof_only".
-
-(** Avoid polymorphic comparison *)
-Extract Inlined Constant Nat.eqb => "(fun (x:int) (y:int) -> x = y)".
-Extract Inlined Constant Nat.leb => "(fun (x:int) (y:int) -> x <= y)".
-
-(** Spelled [Init.Nat.add] and not [Nat.add]: with [ZArith] imported (as the
-    transfer-function sources do), the [+] notation elaborates to [Init.Nat.add].
-    Note: to avoid introducing overflow on it, reserve it to the form x + constant. *)
-Extract Inlined Constant Init.Nat.add => "(+)".
-
-Extract Inlined Constant Nat.max => "Int.max".
-Extract Inlined Constant Nat.min => "Int.min".
 
 (** * [Z] operations
 
@@ -199,10 +188,6 @@ Extract Inlined Constant Z.lor => "Z.logor".
 Extract Inlined Constant Z.lxor => "Z.logxor".
 Extract Inlined Constant Z.lnot => "Z.lognot".
 Extract Inlined Constant Z.ldiff => "(fun a b -> Z.logand a (Z.lognot b))".
-(** [Z.testbit] is realized only at a [nat] index, through
-    [Primitives.testbit_nat]: this makes it efficient, and guarantees that the
-    right argument is positive, which ZArith requires. *)
-Extract Inlined Constant testbit_nat => "Z.testbit".
 (** This assertions generate literate values but keeps OCaml and Rocq in sync.  *)
 Remark two_pinned : two = 2.
 Proof. reflexivity. Qed.
@@ -215,20 +200,9 @@ Extract Inlined Constant shiftl_alloc_limit => "(Z.of_int 65536)".
 Extract Inlined Constant z_to_int_limit => "(Z.of_int max_int)".
 Extract Inlined Constant shiftl_positive_or_zero => "(fun x n -> Z.shift_left x (Z.to_int n))".
 Extract Inlined Constant shiftr_positive_or_zero => "(fun x n -> Z.shift_right x (Z.to_int n))".
-(** [shiftr_nat] is the [nat]-count right shift: the count is an [int] by
-    construction and non-negative, so it maps straight to zarith's
-    [Z.shift_right]. *)
-Extract Inlined Constant shiftr_nat => "(fun x k -> Z.shift_right x k)".
 (** [Z.div2] is the arithmetic shift, i.e. floor: [div2 (-1) = -1]. *)
 Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)".
 Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
-Extract Inlined Constant log2_nat_positive => "Z.log2".
-(** [Z.trailing_zeros] is [max_int] at [0], which is why the argument carries
-    [0 < m]; the count is an [int] on both sides. *)
-Extract Inlined Constant trailing_zeros_positive => "Z.trailing_zeros".
-Extract Inlined Constant trailing_zeros_nonzero => "Z.trailing_zeros".
-(** [sub_le x y] carries [y <= x], where native [-] agrees with [Nat.sub]. *)
-Extract Inlined Constant sub_le => "(fun (x:int) (y:int) -> x - y)".
 (** [InBits.t] is an [int]. Its constructor is proof-only, as
     [Fuel.of_N_unchecked] is. [InBits.add] raises where the sum leaves the
     [int]s, the finite resource behind them, instead of returning a sum
@@ -236,7 +210,6 @@ Extract Inlined Constant sub_le => "(fun (x:int) (y:int) -> x - y)".
     that it cannot overflow itself. *)
 Extract Inductive InBits.t => "int" [ "inbits_of_nat_is_proof_only" ]
  "(fun f w -> f w)".
-Extract Inlined Constant InBits.to_nat => "(fun (w:int) -> w)".
 Extract Inlined Constant InBits.add =>
   "(fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith ""InBits.add: overflow"")".
 (** [InBits.add_checked]'s sum is at most its third argument, an [int]:
@@ -259,8 +232,11 @@ Extract Inlined Constant InBits.two => "2".
 Extract Inlined Constant InBits.six => "6".
 Extract Inlined Constant InBits.succ =>
   "(fun (a:int) -> if a < max_int then a + 1 else failwith ""InBits.succ: overflow"")".
-(** The [InBits] loops are the [nat] loops below, the index being an [int]
-    either way. *)
+(** The loops, as native [for] loops. The [ref] does not escape, so
+    [ocamlopt] keeps it in a register: no heap cell, no write barrier.
+    [find_down] and [for_down_until] are a [while], not a local [let rec]:
+    that one allocates its closure on every call. Stopping sets [i] to [-1];
+    nothing is allocated per step. *)
 Extract Inlined Constant InBits.for_up =>
   "(fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i !r done; !r)".
 Extract Inlined Constant InBits.for_down =>
@@ -273,9 +249,13 @@ Extract Inlined Constant InBits.for_down_until =>
   "(fun n stop f a -> let r = ref a and i = ref (n - 1) in while !i >= 0 && not (stop !r) do r := f !i !r; i := !i - 1 done; !r)".
 Extract Inlined Constant InBits.find_down =>
   "(fun n f dflt -> let i = ref (n - 1) and r = ref dflt in while !i >= 0 do (match f !i with Some b -> r := b; i := -1 | None -> i := !i - 1) done; !r)".
-(** [ZInBits] is realized as the [_nat] primitives it stands for. zarith's
-    [Z.numbits] is [ZInBits.size], and its [Z.log2] is [log2_nat_positive]
-    on a positive argument: both exact, on any [Z] in memory. *)
+(** [Z.testbit] is realized only at an [InBits.t] index, through
+    [ZInBits.testbit]: this makes it efficient, and guarantees that the
+    right argument is positive, which ZArith requires. zarith's [Z.numbits]
+    is [ZInBits.size], and its [Z.log2] is [log2_nat_positive] on a positive
+    argument: both exact, on any [Z] in memory. [Z.trailing_zeros] is
+    [max_int] at [0], which is why the argument carries [0 < m] or [m <> 0];
+    [Z.popcount] carries zarith's own precondition [0 <= x]. *)
 Extract Inlined Constant ZInBits.testbit => "Z.testbit".
 Extract Inlined Constant ZInBits.popcount => "Z.popcount".
 Extract Inlined Constant ZInBits.shiftr => "(fun x k -> Z.shift_right x k)".
@@ -296,40 +276,18 @@ Extract Inlined Constant ZInBits.numbits => "Z.numbits".
 Extract Inlined Constant ZInBits.log2_positive => "Z.log2".
 Extract Inlined Constant ZInBits.trailing_zeros_positive => "Z.trailing_zeros".
 Extract Inlined Constant ZInBits.trailing_zeros_nonzero => "Z.trailing_zeros".
-(** [popcount_nonneg] carries zarith's own precondition [0 <= x]. *)
-Extract Inlined Constant popcount_nonneg => "Z.popcount".
-(** The loops, as native [for] loops. The [ref] does not escape, so
-    [ocamlopt] keeps it in a register: no heap cell, no write barrier. *)
-Extract Inlined Constant for_up =>
-  "(fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i !r done; !r)".
-Extract Inlined Constant for_down =>
-  "(fun n f a -> let r = ref a in for i = n - 1 downto 0 do r := f i !r done; !r)".
-Extract Inlined Constant for_up_down =>
-  "(fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i (n - 1 - i) !r done; !r)".
-(** A [while], not a local [let rec]: that one allocates its closure on
-    every call. Stopping sets [i] to [-1]; nothing is allocated per step. *)
-Extract Inlined Constant find_down =>
-  "(fun n f dflt -> let i = ref (n - 1) and r = ref dflt in while !i >= 0 do (match f !i with Some b -> r := b; i := -1 | None -> i := !i - 1) done; !r)".
-
-Remark pow2_nat_shiftl (k : nat) : pow2_nat k = Z.shiftl 1 (Z.of_nat k).
+Remark zinbits_pow2_shiftl (k : InBits.t) : ZInBits.pow2 k = Z.shiftl 1 (Z.of_nat k).
 Proof.
-  unfold pow2_nat.
+  unfold ZInBits.pow2, pow2_nat.
   rewrite Z.shiftl_mul_pow2 by apply Nat2Z.is_nonneg.
   symmetry. apply Z.mul_1_l.
 Qed.
-Extract Inlined Constant pow2_nat => "(fun k -> Z.shift_left Z.one k)".
 
 (** On the closure of [Z.compare]; same caveat about unqualified
     [Eq]/[Lt]/[Gt] as there. *)
 (* Extract Inlined Constant CompOpp =>
  "(function Eq -> Eq | Lt -> Gt | Gt -> Lt)". *)
 
-
-(** ** Conversions
-
-    We don't implement [Z.to_nat], to avoid any overflow.  Only the [nat]-to-[Z]
-    direction, which is total, is realized. *)
-Extract Inlined Constant Z.of_nat => "Z.of_int".
 
 (** * Booleans. Without these, [negb]/[andb]/[orb] stay Rocq definitions
     rather than OCaml's native ones. The laziness of [&&]/[||] is
