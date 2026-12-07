@@ -41,8 +41,8 @@ val step_entry :
 val step_ftable :
   (bool -> bool -> bool) -> coq_FDigits -> Z.t -> coq_FTable -> coq_FTable
 
-val fdp_scan :
-  (bool -> bool -> bool) -> int -> coq_FWin -> Z.t -> coq_FTable -> coq_FTable
+val fdp_step :
+  (bool -> bool -> bool) -> coq_FWin -> int -> coq_FTable -> coq_FTable
 
 val fdp_init : coq_FTable
 

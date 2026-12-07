@@ -45,6 +45,8 @@ Require Import Transfer_function.ZInterval.BitAutomatonTheory.
 Require Import Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps.
 Open Scope Z_scope.
 
+#[local] Coercion InBits.of_nat : nat >-> InBits.t.
+
 (** * Reachability of result prefixes.
 
    [FReaches op w W n s v]: the window has width [W]; [n] high bits have been
@@ -56,7 +58,7 @@ Inductive FReaches (op : bool -> bool -> bool) (w : FWin) (W : nat)
 | FReaches0 : FReaches op w W O fflags_init 0
 | FReachesS (n : nat) (s s' : FFlags) (v v' : Z) (b2 b1 : bool) :
     FReaches op w W n s v ->
-    two_step s (fwdigits w (W - 1 - n)) b2 b1 = Some s' ->
+    two_step s (fwdigits w (W - 1 - n)%nat) b2 b1 = Some s' ->
     v' = v + (if op b2 b1 then 2 ^ Z.of_nat (W - 1 - n) else 0) ->
     FReaches op w W (S n) s' v'.
 
@@ -69,7 +71,7 @@ Lemma FReaches_inv (op : bool -> bool -> bool) (w : FWin) (W n : nat)
     (s' : FFlags) (v' : Z) :
   FReaches op w W (S n) s' v' ->
   exists s v b2 b1, FReaches op w W n s v
-     /\ two_step s (fwdigits w (W - 1 - n)) b2 b1 = Some s'
+     /\ two_step s (fwdigits w (W - 1 - n)%nat) b2 b1 = Some s'
      /\ v' = v + (if op b2 b1 then 2^Z.of_nat (W - 1 - n) else 0).
 Proof.
   move=> H. inversion H. subst.
@@ -464,10 +466,9 @@ Qed.
 (** * The fold over the [W] digits, high to low.
 
    [ffold op m w t] consumes bits [m-1 .. 0]; [fdp_fold] is it at [m = nbits]
-   on [fdp_init]. The place value is threaded, so the step is presented at the
-   index's own [2 ^ Z.of_nat k]. *)
+   on [fdp_init]. The step is presented at the index's own [2 ^ Z.of_nat k]. *)
 Definition ffold (op : bool -> bool -> bool) (m : nat) (w : FWin) (t : FTable)
-  : FTable := fdp_scan op m w (pow2_nat m) t.
+  : FTable := InBits.for_down m (fdp_step op w) t.
 
 Lemma ffold_S (op : bool -> bool -> bool) (k : nat) (w : FWin) (t : FTable) :
   ffold op (S k) w t
@@ -475,11 +476,14 @@ Lemma ffold_S (op : bool -> bool -> bool) (k : nat) (w : FWin) (t : FTable) :
     | nil => nil
     | _ :: _ => ffold op k w (step_ftable op (fwdigits w k) (2 ^ Z.of_nat k) t)
     end.
-Proof. by rewrite /ffold /pow2_nat -[2 ^ Z.of_nat k]pow2_of_nat_div2. Qed.
+Proof.
+  rewrite /ffold /InBits.for_down /=. case: t => [| e tl] //.
+  by elim: k => [| k IH] //=.
+Qed.
 
-Lemma fdp_foldE (op : bool -> bool -> bool) (nbits : nat) (w : FWin) :
+Lemma fdp_foldE (op : bool -> bool -> bool) (nbits : InBits.t) (w : FWin) :
   fdp_fold op nbits w = ffold op nbits w fdp_init.
-Proof. by []. Qed.
+Proof. by case: nbits. Qed.
 
 Lemma ffold_ok (op : bool -> bool -> bool) (w : FWin) (W : nat) :
   forall m t, (m <= W)%nat ->
@@ -543,7 +547,7 @@ Qed.
    reachable at depth [W], and then [lo] and [hi] are reachable and bracket
    every reachable value. *)
 Theorem bitop_forward_extremes
-  (op : bool -> bool -> bool) (W : nat) (w : FWin) (lo hi : Z) :
+  (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) (lo hi : Z) :
   bitop_forward op W w = Some (lo, hi) ->
   (exists s, FReaches op w W W s lo) /\ (exists s, FReaches op w W W s hi)
   /\ (forall s v, FReaches op w W W s v -> lo <= v <= hi).
@@ -562,7 +566,7 @@ Proof.
 Qed.
 
 Theorem bitop_forward_none
-  (op : bool -> bool -> bool) (W : nat) (w : FWin) :
+  (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) :
   bitop_forward op W w = None -> forall s v, ~ FReaches op w W W s v.
 Proof.
   rewrite /bitop_forward fdp_foldE.
@@ -612,7 +616,7 @@ Definition fwin_fits (w : FWin) (W : nat) : Prop :=
   0 <= fw_lo2 w < 2 ^ Z.of_nat W /\ 0 <= fw_hi2 w < 2 ^ Z.of_nat W /\
   0 <= fw_lo1 w < 2 ^ Z.of_nat W /\ 0 <= fw_hi1 w < 2 ^ Z.of_nat W.
 
-Lemma fwin_kb_split (W : nat) (w : FWin) (x2 x1 : Z) :
+Lemma fwin_kb_split (W : InBits.t) (w : FWin) (x2 x1 : Z) :
   fwin_kb W w x2 x1
   <-> kb_val W (fw_may2 w) (fw_mst2 w) x2 /\ kb_val W (fw_may1 w) (fw_mst1 w) x1.
 Proof.
@@ -676,7 +680,7 @@ Qed.
    presented as a third number [c0] pinned by the digit constraint rather than
    as [opZ c2 c1], so that the DP layer never mentions a concrete operation;
    [bits_determine] identifies the two at the end. *)
-Theorem FReaches_of_window (op : bool -> bool -> bool) (w : FWin) (W : nat)
+Theorem FReaches_of_window (op : bool -> bool -> bool) (w : FWin) (W : InBits.t)
   (c2 c1 c0 : Z) :
   fwin_fits w W ->
   in_fwin w c2 c1 ->
@@ -717,7 +721,7 @@ Qed.
    whose bottom [n] digits are the operation of theirs and are legal against
    the masks. The value's *range* is proved here rather than assumed: unlike
    the operands it has no bound pair in the window to inherit it from. *)
-Theorem FReaches_witness (op : bool -> bool -> bool) (w : FWin) (W : nat) :
+Theorem FReaches_witness (op : bool -> bool -> bool) (w : FWin) (W : InBits.t) :
   fwin_fits w W ->
   forall n s v, (n <= W)%nat -> FReaches op w W n s v ->
   exists p2 p1 p0 : Z,
@@ -775,7 +779,7 @@ Qed.
 (** * The two directions, together.
 
    At depth [W] the level is [0], where a prefix *is* the number ([prefix_0]). *)
-Theorem FReaches_full_iff (op : bool -> bool -> bool) (w : FWin) (W : nat) (v : Z) :
+Theorem FReaches_full_iff (op : bool -> bool -> bool) (w : FWin) (W : InBits.t) (v : Z) :
   fwin_fits w W ->
   ((exists s, FReaches op w W W s v)
    <-> (exists c2 c1, in_fwin w c2 c1 /\ fwin_kb W w c2 c1
@@ -815,7 +819,7 @@ Qed.
    concrete tables satisfy. This is the fact the *forward* direction needs and
    the backward one did not: there the result's range came from its own
    window. *)
-Lemma bitop_fits (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
+Lemma bitop_fits (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t)
   (x y : Z) :
   bitop_agree opZ op -> op false false = false ->
   0 <= x < 2 ^ Z.of_nat W -> 0 <= y < 2 ^ Z.of_nat W ->
@@ -848,7 +852,7 @@ Definition fwin_solutions (opZ : Z -> Z -> Z) (W : nat) (w : FWin) (v : Z)
     /\ v = opZ c2 c1.
 
 Lemma FReaches_fwin_solutions
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin) (v : Z) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) (v : Z) :
   bitop_agree opZ op -> op false false = false -> fwin_fits w W ->
   ((exists s, FReaches op w W W s v) <-> fwin_solutions opZ W w v).
 Proof.
@@ -869,7 +873,7 @@ Proof.
 Qed.
 
 Theorem bitop_forward_spec
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin)
   (lo hi : Z) :
   bitop_agree opZ op -> op false false = false ->
   fwin_fits w W ->
@@ -887,7 +891,7 @@ Proof.
 Qed.
 
 Theorem bitop_forward_spec_none
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) :
   bitop_agree opZ op -> op false false = false ->
   fwin_fits w W ->
   bitop_forward op W w = None ->
@@ -914,7 +918,7 @@ Definition fwin_operand2 (W : nat) (w : FWin) : ℘ Z :=
 Definition fwin_operand1 (W : nat) (w : FWin) : ℘ Z :=
   {[ c | fw_lo1 w <= c <= fw_hi1 w /\ kb_val W (fw_may1 w) (fw_mst1 w) c ]}.
 
-Lemma fwin_solutions_collectingE (opZ : Z -> Z -> Z) (W : nat) (w : FWin) (v : Z) :
+Lemma fwin_solutions_collectingE (opZ : Z -> Z -> Z) (W : InBits.t) (w : FWin) (v : Z) :
   fwin_solutions opZ W w v
   <-> v ∈ collecting_binary_forward opZ (fwin_operand2 W w) (fwin_operand1 W w).
 Proof.
@@ -928,7 +932,7 @@ Qed.
    bracket every attainable value, which is [is_alpha_itv_attained]'s
    hypothesis exactly. *)
 Theorem bitop_forward_itv_is_alpha
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin)
   (lo hi : Z) :
   bitop_agree opZ op -> op false false = false ->
   fwin_fits w W ->
@@ -945,7 +949,7 @@ Proof.
 Qed.
 
 Corollary bitop_forward_itv_best
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin)
   (lo hi : Z) :
   bitop_agree opZ op -> op false false = false ->
   fwin_fits w W ->
@@ -961,7 +965,7 @@ Qed.
    as an interval: [itv] has no best abstraction of the empty set, so there is
    nothing to say at the abstract level here — the caller's bottom does it. *)
 Theorem bitop_forward_itv_empty
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) :
   bitop_agree opZ op -> op false false = false ->
   fwin_fits w W ->
   bitop_forward op W w = None ->
@@ -980,40 +984,40 @@ Qed.
    [Z.lor] and [Z.land] do. No De Morgan transport — that trick belongs to the
    closed-form scans, which have no [lxor] analogue. *)
 
-Corollary lor_forward_itv_best (W : nat) (w : FWin) (lo hi : Z) :
+Corollary lor_forward_itv_best (W : InBits.t) (w : FWin) (lo hi : Z) :
   fwin_fits w W ->
   lor_forward W w = Some (lo, hi) ->
   BestAbstraction (A:=itv) (WithTop.NotTop lo, WithTop.NotTop hi)
     (collecting_binary_forward Z.lor (fwin_operand2 W w) (fwin_operand1 W w)).
 Proof. exact: (bitop_forward_itv_best _ _ _ _ _ _ orb_agree orb_ff). Qed.
 
-Corollary land_forward_itv_best (W : nat) (w : FWin) (lo hi : Z) :
+Corollary land_forward_itv_best (W : InBits.t) (w : FWin) (lo hi : Z) :
   fwin_fits w W ->
   land_forward W w = Some (lo, hi) ->
   BestAbstraction (A:=itv) (WithTop.NotTop lo, WithTop.NotTop hi)
     (collecting_binary_forward Z.land (fwin_operand2 W w) (fwin_operand1 W w)).
 Proof. exact: (bitop_forward_itv_best _ _ _ _ _ _ andb_agree andb_ff). Qed.
 
-Corollary lxor_forward_itv_best (W : nat) (w : FWin) (lo hi : Z) :
+Corollary lxor_forward_itv_best (W : InBits.t) (w : FWin) (lo hi : Z) :
   fwin_fits w W ->
   lxor_forward W w = Some (lo, hi) ->
   BestAbstraction (A:=itv) (WithTop.NotTop lo, WithTop.NotTop hi)
     (collecting_binary_forward Z.lxor (fwin_operand2 W w) (fwin_operand1 W w)).
 Proof. exact: (bitop_forward_itv_best _ _ _ _ _ _ xorb_agree xorb_ff). Qed.
 
-Corollary lor_forward_itv_empty (W : nat) (w : FWin) :
+Corollary lor_forward_itv_empty (W : InBits.t) (w : FWin) :
   fwin_fits w W -> lor_forward W w = None ->
   forall c, ~ (c ∈ collecting_binary_forward Z.lor
                  (fwin_operand2 W w) (fwin_operand1 W w)).
 Proof. exact: (bitop_forward_itv_empty _ _ _ _ orb_agree orb_ff). Qed.
 
-Corollary land_forward_itv_empty (W : nat) (w : FWin) :
+Corollary land_forward_itv_empty (W : InBits.t) (w : FWin) :
   fwin_fits w W -> land_forward W w = None ->
   forall c, ~ (c ∈ collecting_binary_forward Z.land
                  (fwin_operand2 W w) (fwin_operand1 W w)).
 Proof. exact: (bitop_forward_itv_empty _ _ _ _ andb_agree andb_ff). Qed.
 
-Corollary lxor_forward_itv_empty (W : nat) (w : FWin) :
+Corollary lxor_forward_itv_empty (W : InBits.t) (w : FWin) :
   fwin_fits w W -> lxor_forward W w = None ->
   forall c, ~ (c ∈ collecting_binary_forward Z.lxor
                  (fwin_operand2 W w) (fwin_operand1 W w)).
@@ -1030,7 +1034,7 @@ Definition mkfwin_itv (lo2 hi2 lo1 hi1 : Z) : FWin :=
 
 (** The mask-free window is the pure-interval problem: [mkfwin_itv] is
    [kb_top] on both operands, which constrains nothing ([kb_val_top]). *)
-Lemma fwin_operand2_itv (W : nat) (lo2 hi2 lo1 hi1 : Z) :
+Lemma fwin_operand2_itv (W : InBits.t) (lo2 hi2 lo1 hi1 : Z) :
   fwin_operand2 W (mkfwin_itv lo2 hi2 lo1 hi1) ⊆⊇ {[ c | lo2 <= c <= hi2 ]}.
 Proof.
   rewrite /fwin_operand2 /mkfwin_itv. unfold_set_equiv => c; unfold_set; split.
@@ -1038,7 +1042,7 @@ Proof.
   - move=> H. by split; [| exact: kb_val_top].
 Qed.
 
-Lemma fwin_operand1_itv (W : nat) (lo2 hi2 lo1 hi1 : Z) :
+Lemma fwin_operand1_itv (W : InBits.t) (lo2 hi2 lo1 hi1 : Z) :
   fwin_operand1 W (mkfwin_itv lo2 hi2 lo1 hi1) ⊆⊇ {[ c | lo1 <= c <= hi1 ]}.
 Proof.
   rewrite /fwin_operand1 /mkfwin_itv. unfold_set_equiv => c; unfold_set; split.
@@ -1091,15 +1095,15 @@ Definition fhigh_forced (nbits k : nat) (w : FWin) : Prop :=
 
 (** ** The DP reads only the bits it scans.
 
-   [fdp_scan] touches the window solely through [fwdigits w j] for [j < m], so
+   [ffold] touches the window solely through [fwdigits w j] for [j < m], so
    masking the bounds above [m] changes nothing. This is what lets the narrow
    run be given the *original* window — no masking step at run time. *)
-Lemma fdp_scan_ext (op : bool -> bool -> bool) (m : nat) (w w' : FWin) :
+Lemma ffold_ext (op : bool -> bool -> bool) (m : nat) (w w' : FWin) :
   (forall j, (j < m)%nat -> fwdigits w j = fwdigits w' j) ->
-  forall pv t, fdp_scan op m w pv t = fdp_scan op m w' pv t.
+  forall t, ffold op m w t = ffold op m w' t.
 Proof.
-  elim: m => [| m IH] Hd pv t //=.
-  case: t => [| e tl] //.
+  elim: m => [| m IH] Hd t //.
+  rewrite !ffold_S. case: t => [| e tl] //.
   rewrite (Hd m (ltac:(lia) : (m < S m)%nat)).
   apply: IH => j Hj. apply: Hd. lia.
 Qed.
@@ -1107,14 +1111,14 @@ Qed.
 Lemma fwdigits_wlow (k : nat) (w : FWin) (j : nat) :
   (j < k)%nat -> fwdigits (wlow k w) j = fwdigits w j.
 Proof.
-  move=> Hj. by rewrite /fwdigits /wlow /= !ZBitSeq.low_bits_lt.
+  move=> Hj. by rewrite /fwdigits /wlow /ZInBits.testbit /= !ZBitSeq.low_bits_lt.
 Qed.
 
-Lemma bitop_forward_wlow (op : bool -> bool -> bool) (k : nat) (w : FWin) :
+Lemma bitop_forward_wlow (op : bool -> bool -> bool) (k : InBits.t) (w : FWin) :
   bitop_forward op k (wlow k w) = bitop_forward op k w.
 Proof.
-  rewrite /bitop_forward /fdp_fold. congr freach_extremes.
-  apply: fdp_scan_ext => j Hj. exact: fwdigits_wlow.
+  rewrite /bitop_forward !fdp_foldE. congr freach_extremes.
+  apply: ffold_ext => j Hj. exact: fwdigits_wlow.
 Qed.
 
 (** ** Splitting a number, and a bitwise operation, at bit [k]. *)
@@ -1277,7 +1281,7 @@ Qed.
    narrow one reads only the bits it scans ([bitop_forward_wlow]), so no
    masking step is needed at run time. *)
 Theorem bitop_forward_early_start
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (nbits k : nat) (w : FWin) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (nbits k : InBits.t) (w : FWin) :
   bitop_agree opZ op -> op false false = false ->
   fwin_fits w nbits -> (k <= nbits)%nat -> fhigh_forced nbits k w ->
   bitop_forward op nbits w
@@ -1358,7 +1362,7 @@ Proof.
   by case: (Z.testbit l (Z.of_nat j)); case: (Z.testbit h (Z.of_nat j)).
 Qed.
 
-Lemma span_width_le (nbits : nat) (l h : Z) (H : 0 <= Z.lxor l h) :
+Lemma span_width_le (nbits : InBits.t) (l h : Z) (H : 0 <= Z.lxor l h) :
   0 <= l < 2 ^ Z.of_nat nbits -> 0 <= h < 2 ^ Z.of_nat nbits ->
   (span_width l h H <= nbits)%nat.
 Proof.
@@ -1371,9 +1375,9 @@ Proof.
   have := Z.log2_nonneg (Z.lxor l h). lia.
 Qed.
 
-Lemma fwin_weffE (nbits : nat) (w : FWin) :
+Lemma fwin_weffE (nbits : InBits.t) (w : FWin) :
   fwin_weff nbits w
-  = Nat.max
+  = InBits.max
       (span_width (lo_part nbits (fw_lo2 w)) (lo_part nbits (fw_hi2 w))
          (lo_part_lxor_nonneg nbits (fw_lo2 w) (fw_hi2 w)))
       (span_width (lo_part nbits (fw_lo1 w)) (lo_part nbits (fw_hi1 w))
@@ -1381,14 +1385,14 @@ Lemma fwin_weffE (nbits : nat) (w : FWin) :
 Proof. reflexivity. Qed.
 
 (** On a fitting window the truncation is the identity. *)
-Lemma lo_part_id (k : nat) (x : Z) :
+Lemma lo_part_id (k : InBits.t) (x : Z) :
   0 <= x < 2 ^ Z.of_nat k -> lo_part k x = x.
 Proof.
-  move=> Hx. rewrite /lo_part ones_nat_ones Z.land_ones; first lia.
+  move=> Hx. rewrite /lo_part /ZInBits.ones ones_nat_ones Z.land_ones; first lia.
   exact: Z.mod_small.
 Qed.
 
-Lemma fwin_weff_fits (nbits : nat) (w : FWin) (Hfit : fwin_fits w nbits) :
+Lemma fwin_weff_fits (nbits : InBits.t) (w : FWin) (Hfit : fwin_fits w nbits) :
   exists H2 H1,
     fwin_weff nbits w
     = Nat.max (span_width (fw_lo2 w) (fw_hi2 w) H2) (span_width (fw_lo1 w) (fw_hi1 w) H1).
@@ -1401,7 +1405,7 @@ Proof.
              (span_width_ext _ _ (fw_lo1 w) (fw_hi1 w) _ H1 (lo_part_id _ _ F3) (lo_part_id _ _ F4)).
 Qed.
 
-Lemma fwin_weff_pre (nbits : nat) (w : FWin) :
+Lemma fwin_weff_pre (nbits : InBits.t) (w : FWin) :
   fwin_fits w nbits ->
   prefix (fwin_weff nbits w) (fw_lo2 w) = prefix (fwin_weff nbits w) (fw_hi2 w)
   /\ prefix (fwin_weff nbits w) (fw_lo1 w) = prefix (fwin_weff nbits w) (fw_hi1 w).
@@ -1413,15 +1417,15 @@ Proof.
     exact: span_width_pre.
 Qed.
 
-Lemma lo_part_bound (k : nat) (x : Z) : 0 <= lo_part k x < 2 ^ Z.of_nat k.
+Lemma lo_part_bound (k : InBits.t) (x : Z) : 0 <= lo_part k x < 2 ^ Z.of_nat k.
 Proof.
-  rewrite /lo_part ones_nat_ones Z.land_ones; first lia.
+  rewrite /lo_part /ZInBits.ones ones_nat_ones Z.land_ones; first lia.
   apply: Z.mod_pos_bound. apply: Z.pow_pos_nonneg; lia.
 Qed.
 
 (** Unconditional: the truncated bounds fit by construction, so the cut never
    exceeds the scan and needs no [Nat.min]. *)
-Lemma fwin_weff_le (nbits : nat) (w : FWin) : (fwin_weff nbits w <= nbits)%nat.
+Lemma fwin_weff_le (nbits : InBits.t) (w : FWin) : (fwin_weff nbits w <= nbits)%nat.
 Proof.
   rewrite fwin_weffE.
   have A := span_width_le nbits _ _ (lo_part_lxor_nonneg nbits (fw_lo2 w) (fw_hi2 w))
@@ -1431,10 +1435,10 @@ Proof.
   lia.
 Qed.
 
-Lemma hi_partE (k : nat) (x : Z) : hi_part k x = 2 ^ Z.of_nat k * prefix k x.
+Lemma hi_partE (k : InBits.t) (x : Z) : hi_part k x = 2 ^ Z.of_nat k * prefix k x.
 Proof.
   have Hk : 0 <= Z.of_nat k by lia.
-  rewrite /hi_part ones_nat_ones (Z.ldiff_ones_r x _ Hk).
+  rewrite /hi_part /ZInBits.ones ones_nat_ones (Z.ldiff_ones_r x _ Hk).
   rewrite (Z.shiftr_div_pow2 x _ Hk) (Z.shiftl_mul_pow2 _ _ Hk) /prefix. ring.
 Qed.
 
@@ -1445,7 +1449,7 @@ Qed.
    not. A derived mask satisfies it by construction — it is read off the very
    bounds whose constant prefix it must accept. *)
 Theorem bitop_forward_early_E
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (nbits : nat) (w : FWin) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (nbits : InBits.t) (w : FWin) :
   bitop_agree opZ op -> op false false = false ->
   fwin_fits w nbits ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
@@ -1467,7 +1471,7 @@ Proof.
   by case: (bitop_forward op (fwin_weff nbits w) w) => [[lo hi] |].
 Qed.
 
-Corollary lor_forward_early_E (nbits : nat) (w : FWin) :
+Corollary lor_forward_early_E (nbits : InBits.t) (w : FWin) :
   fwin_fits w nbits ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (fw_may2 w).[j] (fw_mst2 w).[j]
@@ -1478,7 +1482,7 @@ Corollary lor_forward_early_E (nbits : nat) (w : FWin) :
   lor_forward_early nbits w = lor_forward nbits w.
 Proof. exact: (bitop_forward_early_E _ _ _ _ orb_agree orb_ff). Qed.
 
-Corollary land_forward_early_E (nbits : nat) (w : FWin) :
+Corollary land_forward_early_E (nbits : InBits.t) (w : FWin) :
   fwin_fits w nbits ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (fw_may2 w).[j] (fw_mst2 w).[j]
@@ -1489,7 +1493,7 @@ Corollary land_forward_early_E (nbits : nat) (w : FWin) :
   land_forward_early nbits w = land_forward nbits w.
 Proof. exact: (bitop_forward_early_E _ _ _ _ andb_agree andb_ff). Qed.
 
-Corollary lxor_forward_early_E (nbits : nat) (w : FWin) :
+Corollary lxor_forward_early_E (nbits : InBits.t) (w : FWin) :
   fwin_fits w nbits ->
   (forall j, (fwin_weff nbits w <= j < nbits)%nat ->
      digit_ok (fw_may2 w).[j] (fw_mst2 w).[j]
@@ -1503,7 +1507,7 @@ Proof. exact: (bitop_forward_early_E _ _ _ _ xorb_agree xorb_ff). Qed.
 (** A mask-free window discharges both obligations outright ([kb_top] rejects
    no digit), so there the early start is unconditional. *)
 Corollary bitop_forward_early_E_itv
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (nbits : nat)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (nbits : InBits.t)
   (lo2 hi2 lo1 hi1 : Z) :
   bitop_agree opZ op -> op false false = false ->
   fwin_fits (mkfwin_itv lo2 hi2 lo1 hi1) nbits ->
@@ -1524,34 +1528,34 @@ Qed.
     The nine kept here are a sample of that run; the generator is throwaway.
     They predate [UnsignedBitwiseForwardTheory.v] and are kept as a check on the
     *statement* — a bestness theorem about the wrong set would not notice. *)
-Example dp_0 : bitop_forward orb 5 {| fw_lo2 := 14; fw_hi2 := 28; fw_may2 := 28; fw_mst2 := 20; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 21; fw_mst1 := 0 |} = Some (20, 29).
+Example dp_0 : bitop_forward orb 5%nat {| fw_lo2 := 14; fw_hi2 := 28; fw_may2 := 28; fw_mst2 := 20; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 21; fw_mst1 := 0 |} = Some (20, 29).
 Proof. vm_compute. reflexivity. Qed.
-Example dp_1 : bitop_forward andb 5 {| fw_lo2 := 14; fw_hi2 := 28; fw_may2 := 28; fw_mst2 := 20; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 21; fw_mst1 := 0 |} = Some (16, 20).
+Example dp_1 : bitop_forward andb 5%nat {| fw_lo2 := 14; fw_hi2 := 28; fw_may2 := 28; fw_mst2 := 20; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 21; fw_mst1 := 0 |} = Some (16, 20).
 Proof. vm_compute. reflexivity. Qed.
-Example dp_2 : bitop_forward xorb 5 {| fw_lo2 := 14; fw_hi2 := 28; fw_may2 := 28; fw_mst2 := 20; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 21; fw_mst1 := 0 |} = Some (0, 13).
+Example dp_2 : bitop_forward xorb 5%nat {| fw_lo2 := 14; fw_hi2 := 28; fw_may2 := 28; fw_mst2 := 20; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 21; fw_mst1 := 0 |} = Some (0, 13).
 Proof. vm_compute. reflexivity. Qed.
-Example dp_3 : bitop_forward orb 5 {| fw_lo2 := 2; fw_hi2 := 13; fw_may2 := 9; fw_mst2 := 0; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 31; fw_mst1 := 6 |} = Some (30, 31).
+Example dp_3 : bitop_forward orb 5%nat {| fw_lo2 := 2; fw_hi2 := 13; fw_may2 := 9; fw_mst2 := 0; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 31; fw_mst1 := 6 |} = Some (30, 31).
 Proof. vm_compute. reflexivity. Qed.
-Example dp_4 : bitop_forward andb 5 {| fw_lo2 := 2; fw_hi2 := 13; fw_may2 := 9; fw_mst2 := 0; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 31; fw_mst1 := 6 |} = Some (0, 8).
+Example dp_4 : bitop_forward andb 5%nat {| fw_lo2 := 2; fw_hi2 := 13; fw_may2 := 9; fw_mst2 := 0; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 31; fw_mst1 := 6 |} = Some (0, 8).
 Proof. vm_compute. reflexivity. Qed.
-Example dp_5 : bitop_forward xorb 5 {| fw_lo2 := 2; fw_hi2 := 13; fw_may2 := 9; fw_mst2 := 0; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 31; fw_mst1 := 6 |} = Some (22, 31).
+Example dp_5 : bitop_forward xorb 5%nat {| fw_lo2 := 2; fw_hi2 := 13; fw_may2 := 9; fw_mst2 := 0; fw_lo1 := 17; fw_hi1 := 30; fw_may1 := 31; fw_mst1 := 6 |} = Some (22, 31).
 Proof. vm_compute. reflexivity. Qed.
-Example dp_empty_0 : bitop_forward orb 5 {| fw_lo2 := 17; fw_hi2 := 18; fw_may2 := 20; fw_mst2 := 20; fw_lo1 := 6; fw_hi1 := 31; fw_may1 := 14; fw_mst1 := 2 |} = None.
+Example dp_empty_0 : bitop_forward orb 5%nat {| fw_lo2 := 17; fw_hi2 := 18; fw_may2 := 20; fw_mst2 := 20; fw_lo1 := 6; fw_hi1 := 31; fw_may1 := 14; fw_mst1 := 2 |} = None.
 Proof. vm_compute. reflexivity. Qed.
-Example dp_empty_1 : bitop_forward andb 5 {| fw_lo2 := 17; fw_hi2 := 18; fw_may2 := 20; fw_mst2 := 20; fw_lo1 := 6; fw_hi1 := 31; fw_may1 := 14; fw_mst1 := 2 |} = None.
+Example dp_empty_1 : bitop_forward andb 5%nat {| fw_lo2 := 17; fw_hi2 := 18; fw_may2 := 20; fw_mst2 := 20; fw_lo1 := 6; fw_hi1 := 31; fw_may1 := 14; fw_mst1 := 2 |} = None.
 Proof. vm_compute. reflexivity. Qed.
-Example dp_empty_2 : bitop_forward xorb 5 {| fw_lo2 := 17; fw_hi2 := 18; fw_may2 := 20; fw_mst2 := 20; fw_lo1 := 6; fw_hi1 := 31; fw_may1 := 14; fw_mst1 := 2 |} = None.
+Example dp_empty_2 : bitop_forward xorb 5%nat {| fw_lo2 := 17; fw_hi2 := 18; fw_may2 := 20; fw_mst2 := 20; fw_lo1 := 6; fw_hi1 := 31; fw_may1 := 14; fw_mst1 := 2 |} = None.
 Proof. vm_compute. reflexivity. Qed.
 
 (** The early start, on a window narrow in a wide word — the case it exists
     for: three bits scanned of eight, same answer. *)
-Example dp_early_lor : lor_forward_early 8 (mkfwin_itv 40 47 200 203) = lor_forward 8 (mkfwin_itv 40 47 200 203).
+Example dp_early_lor : lor_forward_early 8%nat (mkfwin_itv 40 47 200 203) = lor_forward 8%nat (mkfwin_itv 40 47 200 203).
 Proof. vm_compute. reflexivity. Qed.
-Example dp_early_land : land_forward_early 8 (mkfwin_itv 40 47 200 203) = land_forward 8 (mkfwin_itv 40 47 200 203).
+Example dp_early_land : land_forward_early 8%nat (mkfwin_itv 40 47 200 203) = land_forward 8%nat (mkfwin_itv 40 47 200 203).
 Proof. vm_compute. reflexivity. Qed.
-Example dp_early_lxor : lxor_forward_early 8 (mkfwin_itv 40 47 200 203) = lxor_forward 8 (mkfwin_itv 40 47 200 203).
+Example dp_early_lxor : lxor_forward_early 8%nat (mkfwin_itv 40 47 200 203) = lxor_forward 8%nat (mkfwin_itv 40 47 200 203).
 Proof. vm_compute. reflexivity. Qed.
-Example dp_early_weff : fwin_weff 8 (mkfwin_itv 40 47 200 203) = 3%nat.
+Example dp_early_weff : InBits.to_nat (fwin_weff 8%nat (mkfwin_itv 40 47 200 203)) = 3%nat.
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** The run of the header of [UnsignedBitwiseForwardOps.v], checked.
@@ -1569,10 +1573,10 @@ Definition dp_run_w : FWin :=
   {| fw_lo2 := 3; fw_hi2 := 12; fw_may2 := -1; fw_mst2 := 2;
      fw_lo1 := 5; fw_hi1 := 5; fw_may1 := -1; fw_mst1 := 0 |}.
 
-Definition dp_run_t1 := step_ftable orb (fwdigits dp_run_w 3) 8 fdp_init.
-Definition dp_run_t2 := step_ftable orb (fwdigits dp_run_w 2) 4 dp_run_t1.
-Definition dp_run_t3 := step_ftable orb (fwdigits dp_run_w 1) 2 dp_run_t2.
-Definition dp_run_t4 := step_ftable orb (fwdigits dp_run_w 0) 1 dp_run_t3.
+Definition dp_run_t1 := step_ftable orb (fwdigits dp_run_w 3%nat) 8 fdp_init.
+Definition dp_run_t2 := step_ftable orb (fwdigits dp_run_w 2%nat) 4 dp_run_t1.
+Definition dp_run_t3 := step_ftable orb (fwdigits dp_run_w 1%nat) 2 dp_run_t2.
+Definition dp_run_t4 := step_ftable orb (fwdigits dp_run_w 0%nat) 1 dp_run_t3.
 
 Example dp_run_tables :
   dp_run_t1 = (dp_run_ff true false true true, dp_run_fr 0 0)
@@ -1587,6 +1591,6 @@ Example dp_run_tables :
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
 Example dp_run_answer :
-  bitop_forward orb 4 dp_run_w = Some (7, 15)
-  /\ bitop_forward orb 4 (mkfwin_itv 3 12 5 5) = Some (5, 15).
+  bitop_forward orb 4%nat dp_run_w = Some (7, 15)
+  /\ bitop_forward orb 4%nat (mkfwin_itv 3 12 5 5) = Some (5, 15).
 Proof. vm_compute. repeat split; reflexivity. Qed.

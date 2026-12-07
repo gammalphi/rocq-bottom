@@ -169,7 +169,7 @@ Definition zikb_piece_ok (W : nat) (kb : must0_must1) (p : Z * Z) : Prop :=
   /\ (0 <= fst p \/ snd p < 0).
 
 Lemma zikb_cell_is_alpha
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t)
   (kb2 kb1 : must0_must1) (p2 p1 : Z * Z) :
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
   zikb_piece_ok W kb2 p2 -> zikb_piece_ok W kb1 p1 ->
@@ -216,7 +216,7 @@ Qed.
     operand's own split, joined. Stated apart because it is what the left
     split's per-piece obligation asks for. *)
 Lemma zikb_quadrants_is_alpha
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t)
   (kb2 : must0_must1) (l1 h1 : Z) (kb1 : must0_must1) (p2 : Z * Z) :
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l1, WithTop.NotTop h1), kb1) ->

@@ -2094,18 +2094,18 @@ End Lor_notions.
 
 Section Windowed_complement.
 
-  (** [BitwiseOps.wcompl] takes a [nat] window, because that is what lets it
-      reach [ones_nat] and so extract without converting or sign-testing a
+  (** [BitwiseOps.wcompl] takes an [InBits.t] window, because that is what lets it
+      reach [ZInBits.ones] and so extract without converting or sign-testing a
       count (see [Primitives.ones_nat]). Every lemma below is about the same
       function at a [Z] index — the window meets [Z.testbit] indices and [2^n]
       throughout, and carrying [Z.of_nat] into all of that buys nothing.
       [wcompl_z] is that spelling, and [wcompl_zE] the bridge. *)
   Definition wcompl_z (n x : Z) : Z := Z.lxor x (Z.ones n).
 
-  Lemma wcompl_zE (k : nat) (x : Z) : wcompl k x = wcompl_z (Z.of_nat k) x.
-  Proof. by rewrite /wcompl /wcompl_z ones_nat_ones. Qed.
+  Lemma wcompl_zE (k : InBits.t) (x : Z) : wcompl k x = wcompl_z (Z.of_nat k) x.
+  Proof. by rewrite /wcompl /wcompl_z /ZInBits.ones ones_nat_ones. Qed.
 
-  (** Likewise for the three minima built on it: [BitwiseOps]' take the [nat]
+  (** Likewise for the three minima built on it: [BitwiseOps]' take the [InBits.t]
       window, these are the same functions read at [Z.of_nat] of it. *)
   Definition min_lor_z (n a b c d : Z) : Z :=
     wcompl_z n (max_land (wcompl_z n b) (wcompl_z n a) (wcompl_z n d) (wcompl_z n c)).
@@ -2113,11 +2113,11 @@ Section Windowed_complement.
   Definition min_lxor_z (n a b c d : Z) : Z :=
     wcompl_z n (max_lxor (wcompl_z n b) (wcompl_z n a) c d).
 
-  Lemma min_lorE (k : nat) (a b c d : Z) :
+  Lemma min_lorE (k : InBits.t) (a b c d : Z) :
     min_lor k a b c d = min_lor_z (Z.of_nat k) a b c d.
   Proof. by rewrite /min_lor /min_lor_z !wcompl_zE. Qed.
 
-  Lemma min_lxorE (k : nat) (a b c d : Z) :
+  Lemma min_lxorE (k : InBits.t) (a b c d : Z) :
     min_lxor k a b c d = min_lxor_z (Z.of_nat k) a b c d.
   Proof. by rewrite /min_lxor /min_lxor_z !wcompl_zE. Qed.
 
@@ -2281,7 +2281,7 @@ End Interval_bitwise_nonneg.
     four quadrants becomes an ordinary non-negative windowed problem. Theory
     vocabulary — the extracted code manipulates offsets through [qoff], never
     through [encb]. *)
-Definition encb (W : nat) (v : Z) : Z := if 0 <=? v then v else v + pow2_nat W.
+Definition encb (W : InBits.t) (v : Z) : Z := if 0 <=? v then v else v + pow2_nat W.
 
 Section Signed_bridge.
 
@@ -2300,7 +2300,7 @@ Section Signed_bridge.
   Qed.
 
   (** On the representable range the encoding is the residue. *)
-  Lemma encb_mod (W : nat) (v : Z) : (0 < W)%nat ->
+  Lemma encb_mod (W : InBits.t) (v : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= v < pow2_nat (W - 1) ->
     encb W v = low_bits W v.
   Proof.
@@ -2313,7 +2313,7 @@ Section Signed_bridge.
       rewrite ZBitSeq.low_bits_small //. lia.
   Qed.
 
-  Lemma encb_range (W : nat) (v : Z) : (0 < W)%nat ->
+  Lemma encb_range (W : InBits.t) (v : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= v < pow2_nat (W - 1) ->
     0 <= encb W v < pow2_nat W.
   Proof.
@@ -2324,7 +2324,7 @@ Section Signed_bridge.
   Qed.
 
   (** The results stay representable, so the encoding can be undone. *)
-  Lemma lor_signed_range (W : nat) (x y : Z) : (0 < W)%nat ->
+  Lemma lor_signed_range (W : InBits.t) (x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= x < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= y < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= Z.lor x y < pow2_nat (W - 1).
@@ -2351,7 +2351,7 @@ Section Signed_bridge.
       move: Hln. rewrite Zlnot_alt. lia.
   Qed.
 
-  Lemma land_signed_range (W : nat) (x y : Z) : (0 < W)%nat ->
+  Lemma land_signed_range (W : InBits.t) (x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= x < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= y < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= Z.land x y < pow2_nat (W - 1).
@@ -2380,7 +2380,7 @@ Section Signed_bridge.
   Qed.
 
   (** The bridge: encoding commutes with the operation. *)
-  Lemma lor_encb (W : nat) (x y : Z) : (0 < W)%nat ->
+  Lemma lor_encb (W : InBits.t) (x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= x < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= y < pow2_nat (W - 1) ->
     Z.lor (encb W x) (encb W y) = encb W (Z.lor x y).
@@ -2391,7 +2391,7 @@ Section Signed_bridge.
     by rewrite !ZBitSeq.low_bits_mod (lor_mod_pow2 (Z.of_nat W) x y ltac:(lia)).
   Qed.
 
-  Lemma land_encb (W : nat) (x y : Z) : (0 < W)%nat ->
+  Lemma land_encb (W : InBits.t) (x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= x < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= y < pow2_nat (W - 1) ->
     Z.land (encb W x) (encb W y) = encb W (Z.land x y).
@@ -2408,10 +2408,10 @@ End Signed_bridge.
 
 Section Quadrant.
 
-  Lemma encb_shift (W : nat) (a b x : Z) :
+  Lemma encb_shift (W : InBits.t) (a b x : Z) :
     (0 <= a \/ b < 0) -> a <= x <= b -> encb W x = x + qoff W a.
   Proof.
-    move=> Hsign Hx. rewrite /encb /qoff. case: Hsign => Hs.
+    move=> Hsign Hx. rewrite /encb /qoff /ZInBits.pow2. case: Hsign => Hs.
     - have -> : (0 <=? a) = true by apply/Z.leb_le; lia.
       have -> : (0 <=? x) = true by apply/Z.leb_le; lia. lia.
     - have -> : (0 <=? a) = false by apply/Z.leb_gt; lia.
@@ -2419,21 +2419,21 @@ Section Quadrant.
   Qed.
 
   (** The encoded quadrant is a legal non-negative windowed interval. *)
-  Lemma qoff_interval (W : nat) (a b : Z) : (0 < W)%nat ->
+  Lemma qoff_interval (W : InBits.t) (a b : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= a <= b -> b < pow2_nat (W - 1) -> (0 <= a \/ b < 0) ->
     0 <= a + qoff W a <= b + qoff W a /\ b + qoff W a < pow2_nat W.
   Proof.
     move=> HW Hab Hb Hsign.
     have Hp1 : 0 < pow2_nat (W - 1) := pow2_nat_pos (W - 1).
     have Hpow : pow2_nat W = 2 * pow2_nat (W - 1) := pow2_nat_pred W HW.
-    rewrite /qoff. case: Hsign => Hs.
+    rewrite /qoff /ZInBits.pow2. case: Hsign => Hs.
     - have -> : (0 <=? a) = true by apply/Z.leb_le; lia. lia.
     - have -> : (0 <=? a) = false by apply/Z.leb_gt; lia. lia.
   Qed.
 
   (** The transport identity: within a quadrant, encoding both operands shifts
       the result by a constant determined by the quadrant alone. *)
-  Lemma lor_shift_quadrant (W : nat) (a b c d x y : Z) : (0 < W)%nat ->
+  Lemma lor_shift_quadrant (W : InBits.t) (a b c d x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= a -> b < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= c -> d < pow2_nat (W - 1) ->
     (0 <= a \/ b < 0) -> (0 <= c \/ d < 0) ->
@@ -2446,7 +2446,7 @@ Section Quadrant.
     have Hyr : - pow2_nat (W - 1) <= y < pow2_nat (W - 1) by lia.
     have Hpw : 0 < pow2_nat W := pow2_nat_pos W.
     rewrite -(encb_shift W a b x Ha Hx) -(encb_shift W c d y Hc Hy)
-            (lor_encb W x y HW Hxr Hyr) /encb /qoff.
+            (lor_encb W x y HW Hxr Hyr) /encb /qoff /ZInBits.pow2.
     case: (Z.leb_spec 0 (Z.lor x y)) => Hs.
     - have [Hx0 Hy0] : 0 <= x /\ 0 <= y by move: Hs; rewrite Z.lor_nonneg.
       have -> : (0 <=? a) = true by apply/Z.leb_le; lia.
@@ -2458,7 +2458,7 @@ Section Quadrant.
       case: (Z.leb_spec 0 a) => Ha0; case: (Z.leb_spec 0 c) => Hc0; lia.
   Qed.
 
-  Lemma land_shift_quadrant (W : nat) (a b c d x y : Z) : (0 < W)%nat ->
+  Lemma land_shift_quadrant (W : InBits.t) (a b c d x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= a -> b < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= c -> d < pow2_nat (W - 1) ->
     (0 <= a \/ b < 0) -> (0 <= c \/ d < 0) ->
@@ -2471,7 +2471,7 @@ Section Quadrant.
     have Hyr : - pow2_nat (W - 1) <= y < pow2_nat (W - 1) by lia.
     have Hpw : 0 < pow2_nat W := pow2_nat_pos W.
     rewrite -(encb_shift W a b x Ha Hx) -(encb_shift W c d y Hc Hy)
-            (land_encb W x y HW Hxr Hyr) /encb /qoff.
+            (land_encb W x y HW Hxr Hyr) /encb /qoff /ZInBits.pow2.
     case: (Z.leb_spec 0 (Z.land x y)) => Hs.
     - have Hor : 0 <= x \/ 0 <= y by move: Hs; rewrite Z.land_nonneg.
       case: (Z.leb_spec 0 a) => Ha0; case: (Z.leb_spec 0 c) => Hc0; lia.
@@ -2612,7 +2612,7 @@ End Covers.
 
 Section Interval_bitwise_quadrant.
 
-  Lemma covers_lor_quadrant (W : nat) (a b c d : Z) :
+  Lemma covers_lor_quadrant (W : InBits.t) (a b c d : Z) :
     (0 < W)%nat -> - pow2_nat (W - 1) <= a <= b -> b < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= c <= d -> d < pow2_nat (W - 1) ->
     (0 <= a \/ b < 0) -> (0 <= c \/ d < 0) ->
@@ -2702,7 +2702,7 @@ Section Split_at_zero.
   Qed.
 
   (** Right operand split; the left is already of constant sign. *)
-  Lemma covers_lor_r (W : nat) (a b c d : Z) :
+  Lemma covers_lor_r (W : InBits.t) (a b c d : Z) :
     (0 < W)%nat -> - pow2_nat (W - 1) <= a <= b -> b < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= c <= d -> d < pow2_nat (W - 1) -> (0 <= a \/ b < 0) ->
     covers (min_lor_r W a b c d) (max_lor_r W a b c d)
@@ -2721,7 +2721,7 @@ Section Split_at_zero.
   Qed.
 
   (** Left operand split: the finite signed case, complete. *)
-  Lemma covers_lor_fin (W : nat) (a b c d : Z) :
+  Lemma covers_lor_fin (W : InBits.t) (a b c d : Z) :
     (0 < W)%nat -> - pow2_nat (W - 1) <= a <= b -> b < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= c <= d -> d < pow2_nat (W - 1) ->
     covers (min_lor_fin W a b c d) (max_lor_fin W a b c d)
@@ -3133,11 +3133,11 @@ End Boundedness_flags.
     finite bound is already strictly inside the *half* window [2^p]; that extra
     bit of slack is what the attainment witnesses below spend. *)
 
-Definition bounds_fit (p : nat) (i : interval) : Prop :=
+Definition bounds_fit (p : InBits.t) (i : interval) : Prop :=
   (forall v, fst i = WithTop.NotTop v -> Z.abs v < pow2_nat p)
   /\ (forall v, snd i = WithTop.NotTop v -> Z.abs v < pow2_nat p).
 
-Definition trunc_itv (p : nat) (i : interval) : interval :=
+Definition trunc_itv (p : InBits.t) (i : interval) : interval :=
   (WithTop.NotTop (trunc_lo p (fst i)), WithTop.NotTop (trunc_hi p (snd i))).
 
 Section Trunc.
@@ -3145,57 +3145,62 @@ Section Trunc.
   Lemma pow2_pos (p : Z) : 0 <= p -> 0 < 2^p.
   Proof. move=> Hp. apply: Z.pow_pos_nonneg; lia. Qed.
 
-  Lemma trunc_lo_top (p : nat) (i : interval) :
+  (** The truncation edge, as the theory spells it. *)
+  Lemma trunc_pow2E (p : InBits.t) :
+    ZInBits.pow2_succ p = pow2_nat (p + 1).
+  Proof. by []. Qed.
+
+  Lemma trunc_lo_top (p : InBits.t) (i : interval) :
     bound_topb (fst i) -> trunc_lo p (fst i) = - pow2_nat (p + 1).
   Proof. by case: (fst i) => [|u]. Qed.
 
-  Lemma trunc_hi_top (p : nat) (i : interval) :
+  Lemma trunc_hi_top (p : InBits.t) (i : interval) :
     bound_topb (snd i) -> trunc_hi p (snd i) = pow2_nat (p + 1) - 1.
   Proof. by case: (snd i) => [|v]. Qed.
 
-  Lemma trunc_lo_fit (p : nat) (i : interval) :
+  Lemma trunc_lo_fit (p : InBits.t) (i : interval) :
     bounds_fit p i -> bound_topb (fst i) = false ->
     Z.abs (trunc_lo p (fst i)) < pow2_nat p.
   Proof. move=> [Hl _]. case E: (fst i) => [|u] //= _. exact: Hl. Qed.
 
-  Lemma trunc_hi_fit (p : nat) (i : interval) :
+  Lemma trunc_hi_fit (p : InBits.t) (i : interval) :
     bounds_fit p i -> bound_topb (snd i) = false ->
     Z.abs (trunc_hi p (snd i)) < pow2_nat p.
   Proof. move=> [_ Hh]. case E: (snd i) => [|v] //= _. exact: Hh. Qed.
 
-  Lemma mem_ge_trunc_lo (p : nat) (i : interval) (x : Z) :
+  Lemma mem_ge_trunc_lo (p : InBits.t) (i : interval) (x : Z) :
     bound_topb (fst i) = false -> x ∈ γ[itv] i -> trunc_lo p (fst i) <= x.
   Proof.
     case: i => [[|u] h] //= _ Hx. exact: (gamma_itv_low u h).
   Qed.
 
-  Lemma mem_le_trunc_hi (p : nat) (i : interval) (x : Z) :
+  Lemma mem_le_trunc_hi (p : InBits.t) (i : interval) (x : Z) :
     bound_topb (snd i) = false -> x ∈ γ[itv] i -> x <= trunc_hi p (snd i).
   Proof.
     case: i => [l [|v]] //= _ Hx. exact: (gamma_itv_high l v).
   Qed.
 
   (** The truncation is inside the doubled window, and non-bottom. *)
-  Lemma trunc_facts (p : nat) (i : interval) :
+  Lemma trunc_facts (p : InBits.t) (i : interval) :
     non_bottom i -> bounds_fit p i ->
     - pow2_nat (p + 1) <= trunc_lo p (fst i) <= trunc_hi p (snd i)
     /\ trunc_hi p (snd i) < pow2_nat (p + 1).
   Proof.
     move=> Hnb [Hl Hh].
     have Hpp := pow2_nat_pos p. have Hps := pow2_nat_succ p.
-    move: Hnb Hl Hh. case: i => [[|u] [|v]] /= Hnb Hl Hh.
+    move: Hnb Hl Hh. case: i => [[|u] [|v]] /= Hnb Hl Hh; rewrite ?trunc_pow2E.
     - lia.
     - have := Hh v erefl. lia.
     - have := Hl u erefl. lia.
     - have := Hl u erefl. have := Hh v erefl. lia.
   Qed.
 
-  Lemma mem_trunc (p : nat) (i : interval) (x : Z) :
+  Lemma mem_trunc (p : InBits.t) (i : interval) (x : Z) :
     trunc_lo p (fst i) <= x -> x <= trunc_hi p (snd i) ->
     x ∈ γ[itv] (trunc_itv p i).
   Proof. move=> H1 H2. rewrite /trunc_itv. unfold_set; simpl; lia. Qed.
 
-  Lemma trunc_subset (p : nat) (i : interval) : γ[itv] (trunc_itv p i) ⊆ γ[itv] i.
+  Lemma trunc_subset (p : InBits.t) (i : interval) : γ[itv] (trunc_itv p i) ⊆ γ[itv] i.
   Proof.
     rewrite /trunc_itv. case: i => [[|u] [|v]] x Hx;
       move: Hx; unfold_set; simpl; lia.
@@ -3232,21 +3237,21 @@ Section Lor_max_cofinal.
   Lemma bound_topb_hi_nnb (i : interval) : bound_topb (snd i) -> itv_nnb i.
   Proof. rewrite /itv_nnb /bound_topb. by case: (snd i). Qed.
 
-  Lemma itv_nnb_false_hi (p : nat) (i : interval) :
+  Lemma itv_nnb_false_hi (p : InBits.t) (i : interval) :
     itv_nnb i = false -> bound_topb (snd i) = false /\ trunc_hi p (snd i) < 0.
   Proof.
     rewrite /itv_nnb /bound_topb /trunc_hi.
     case: (snd i) => [|v] //= /Z.leb_gt Hv. by split.
   Qed.
 
-  Lemma neg_le_trunc_hi (p : nat) (i : interval) (x : Z) :
+  Lemma neg_le_trunc_hi (p : InBits.t) (i : interval) (x : Z) :
     x ∈ γ[itv] i -> x < 0 -> x <= trunc_hi p (snd i).
   Proof.
     move=> Hx Hx0. case E: (bound_topb (snd i)); last exact: mem_le_trunc_hi.
     rewrite (trunc_hi_top p i E). have := pow2_nat_pos (p + 1). lia.
   Qed.
 
-  Lemma nonneg_ge_trunc_lo (p : nat) (i : interval) (x : Z) :
+  Lemma nonneg_ge_trunc_lo (p : InBits.t) (i : interval) (x : Z) :
     x ∈ γ[itv] i -> 0 <= x -> trunc_lo p (fst i) <= x.
   Proof.
     move=> Hx Hx0. case E: (bound_topb (fst i)); last exact: mem_ge_trunc_lo.
@@ -3257,7 +3262,7 @@ Section Lor_max_cofinal.
       bound [-1] is attained inside the truncation. [-2^p - 1] is the witness of
       [lor_neg_attains_m1], and it fits because the truncation reaches to
       [-2^(p+1)] while every finite bound stops short of [2^p]. *)
-  Lemma lor_max_m1_witness (p : nat) (i2 i1 : interval) (y : Z) :
+  Lemma lor_max_m1_witness (p : InBits.t) (i2 i1 : interval) (y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     bound_topb (fst i2) -> y ∈ γ[itv] i1 -> y < 0 ->
@@ -3290,7 +3295,7 @@ Section Lor_max_cofinal.
       past the truncation — and then the other interval is entirely negative,
       so [-1] is reached at the corner — or the negative one does, and the
       truncated lower bound already dominates it. *)
-  Lemma lor_max_cofinal_mixed (p : nat) (i2 i1 : interval) (x y : Z) :
+  Lemma lor_max_cofinal_mixed (p : InBits.t) (i2 i1 : interval) (x y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     (bound_topb (snd i1) -> itv_nnb i2 = false) ->
@@ -3335,7 +3340,7 @@ Section Lor_max_cofinal.
         lia.
   Qed.
 
-  Lemma lor_max_cofinal (p : nat) (i2 i1 : interval) (x y : Z) :
+  Lemma lor_max_cofinal (p : InBits.t) (i2 i1 : interval) (x y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     lor_high_top i2 i1 = false ->
@@ -3415,7 +3420,7 @@ End Lor_max_cofinal.
 
 Section Lor_min_cofinal.
 
-  Lemma trunc_lo_nonneg_lt (p : nat) (i : interval) :
+  Lemma trunc_lo_nonneg_lt (p : InBits.t) (i : interval) :
     bounds_fit p i -> 0 <= trunc_lo p (fst i) -> trunc_lo p (fst i) < pow2_nat p.
   Proof.
     move=> Hf Hnn.
@@ -3427,7 +3432,7 @@ Section Lor_min_cofinal.
 
   (** [y - 2^p] has [y]'s complement plus one bit above it, so OR-ing the two
       gives [y] back — the smallest value the pair can reach at all. *)
-  Lemma lor_min_deep (p : nat) (i2 i1 : interval) (y : Z) :
+  Lemma lor_min_deep (p : InBits.t) (i2 i1 : interval) (y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     bound_topb (fst i2) -> bound_topb (fst i1) = false ->
@@ -3456,7 +3461,7 @@ Section Lor_min_cofinal.
   (** Dually, [2^p] is a bit a negative [y] already has, so it is absorbed —
       and it lives at the top of the truncation, where an unbounded upper
       bound gets cut. *)
-  Lemma lor_min_absorb_hi (p : nat) (i2 i1 : interval) (y : Z) :
+  Lemma lor_min_absorb_hi (p : InBits.t) (i2 i1 : interval) (y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     bound_topb (snd i2) -> bound_topb (fst i1) = false ->
@@ -3484,7 +3489,7 @@ Section Lor_min_cofinal.
 
   (** The pair of truncated lower bounds: never large, so it beats anything an
       operand running past the top of the window can produce. *)
-  Lemma lor_min_corner (p : nat) (i2 i1 : interval) :
+  Lemma lor_min_corner (p : InBits.t) (i2 i1 : interval) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     exists xw yw, xw ∈ γ[itv] (trunc_itv p i2) /\ yw ∈ γ[itv] (trunc_itv p i1)
@@ -3510,7 +3515,7 @@ Section Lor_min_cofinal.
         lia.
   Qed.
 
-  Lemma lor_min_cofinal (p : nat) (i2 i1 : interval) (x y : Z) :
+  Lemma lor_min_cofinal (p : InBits.t) (i2 i1 : interval) (x y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     lor_low_top i2 i1 = false ->
@@ -3615,23 +3620,35 @@ Section Interval_lor.
     by case: lo Hlo => Hlo; case: hi Hhi => Hhi; apply/is_alpha_itv_split.
   Qed.
 
-  Lemma bitw_exp_pos (i2 i1 : interval) : (0 < bitw_exp i2 i1)%nat.
+  Lemma bound_absmax_nonneg (x : WithTop.with_top Z) : 0 <= bound_absmax x.
+  Proof. by case: x => [|v] /=; [lia | apply Z.abs_nonneg]. Qed.
+
+  Lemma bound_absmax_sum_pos (i2 i1 : interval) :
+    0 < bound_absmax (fst i2) + bound_absmax (snd i2)
+        + bound_absmax (fst i1) + bound_absmax (snd i1) + 1.
   Proof.
-    rewrite /bitw_exp /log2_nat_positive.
-    have := Z.log2_nonneg (bound_absmax (fst i2) + bound_absmax (snd i2)
-                           + bound_absmax (fst i1) + bound_absmax (snd i1) + 1). lia.
+    have := bound_absmax_nonneg (fst i2). have := bound_absmax_nonneg (snd i2).
+    have := bound_absmax_nonneg (fst i1). have := bound_absmax_nonneg (snd i1).
+    lia.
   Qed.
+
+  Lemma bitw_exp_E (i2 i1 : interval) :
+    InBits.to_nat (bitw_exp i2 i1)
+    = S (log2_nat_positive _ (bound_absmax_sum_pos i2 i1)).
+  Proof. exact: ZInBits.numbits_pos. Qed.
+
+  Lemma bitw_exp_pos (i2 i1 : interval) : (0 < bitw_exp i2 i1)%nat.
+  Proof. rewrite bitw_exp_E. lia. Qed.
 
   Lemma bitw_exp_bound (i2 i1 : interval) (m : Z) :
     0 <= m -> m <= bound_absmax (fst i2) + bound_absmax (snd i2)
                    + bound_absmax (fst i1) + bound_absmax (snd i1) ->
     m < pow2_nat (bitw_exp i2 i1).
   Proof.
-    move=> Hm Hle. rewrite /bitw_exp /pow2_nat /log2_nat_positive.
+    move=> Hm Hle. rewrite /pow2_nat bitw_exp_E /log2_nat_positive.
     have H1 := bound_absmax_nonneg (fst i2). have H2 := bound_absmax_nonneg (snd i2).
     have H3 := bound_absmax_nonneg (fst i1). have H4 := bound_absmax_nonneg (snd i1).
-    rewrite Nat2Z.inj_add Z2Nat.id; first exact: Z.log2_nonneg.
-    have -> : Z.of_nat 1 = 1 by [].
+    rewrite Nat2Z.inj_succ -Z.add_1_r Z2Nat.id; first exact: Z.log2_nonneg.
     have := lt_pow2_log2_succ
               (bound_absmax (fst i2) + bound_absmax (snd i2)
                + bound_absmax (fst i1) + bound_absmax (snd i1) + 1) ltac:(lia).
@@ -3672,11 +3689,11 @@ Section Interval_lor.
     set p := bitw_exp i2 i1 in Hf2 Hf1 *.
     have [[Ha2l Hab2] Hb2] := trunc_facts p i2 Hnb2 Hf2.
     have [[Hc1l Hcd1] Hd1] := trunc_facts p i1 Hnb1 Hf1.
-    have Hw : (p + 2 - 1 = p + 1)%nat by lia.
+    have Hw : (InBits.add p InBits.two - 1 = p + 1)%nat by lia.
     have Hfin : covers
-        (min_lor_fin (p+2) (trunc_lo p (fst i2)) (trunc_hi p (snd i2))
+        (min_lor_fin (InBits.add p InBits.two) (trunc_lo p (fst i2)) (trunc_hi p (snd i2))
                            (trunc_lo p (fst i1)) (trunc_hi p (snd i1)))
-        (max_lor_fin (p+2) (trunc_lo p (fst i2)) (trunc_hi p (snd i2))
+        (max_lor_fin (InBits.add p InBits.two) (trunc_lo p (fst i2)) (trunc_hi p (snd i2))
                            (trunc_lo p (fst i1)) (trunc_hi p (snd i1)))
         (collecting_binary_forward Z.lor
            (γ[itv] (trunc_itv p i2)) (γ[itv] (trunc_itv p i1)))
@@ -4687,7 +4704,7 @@ End Min_lxor.
 
 Section Signed_lxor.
 
-  Lemma lxor_signed_range (W : nat) (x y : Z) : (0 < W)%nat ->
+  Lemma lxor_signed_range (W : InBits.t) (x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= x < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= y < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= Z.lxor x y < pow2_nat (W - 1).
@@ -4713,7 +4730,7 @@ Section Signed_lxor.
     - have := lxor_lt_pow2 (Z.of_nat (W - 1)) x y HW1 ltac:(lia) ltac:(lia). lia.
   Qed.
 
-  Lemma lxor_encb (W : nat) (x y : Z) : (0 < W)%nat ->
+  Lemma lxor_encb (W : InBits.t) (x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= x < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= y < pow2_nat (W - 1) ->
     Z.lxor (encb W x) (encb W y) = encb W (Z.lxor x y).
@@ -4726,7 +4743,7 @@ Section Signed_lxor.
 
   (** The transport identity. The result's offset is the [Z.lxor] of the
       operands' — on [{0, pow2_nat W}] that is exactly "the signs differ". *)
-  Lemma lxor_shift_quadrant (W : nat) (a b c d x y : Z) : (0 < W)%nat ->
+  Lemma lxor_shift_quadrant (W : InBits.t) (a b c d x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= a -> b < pow2_nat (W - 1) -> - pow2_nat (W - 1) <= c -> d < pow2_nat (W - 1) ->
     (0 <= a \/ b < 0) -> (0 <= c \/ d < 0) ->
     a <= x <= b -> c <= y <= d ->
@@ -4737,7 +4754,7 @@ Section Signed_lxor.
     have Hyr : - pow2_nat (W - 1) <= y < pow2_nat (W - 1) by lia.
     have Hpw : 0 < pow2_nat W := pow2_nat_pos W.
     rewrite -(encb_shift W a b x Ha Hx) -(encb_shift W c d y Hc Hy)
-            (lxor_encb W x y HW Hxr Hyr) /encb /xoff /qoff.
+            (lxor_encb W x y HW Hxr Hyr) /encb /xoff /qoff /ZInBits.pow2.
     case: (Z.leb_spec 0 a) => Ha0; case: (Z.leb_spec 0 c) => Hc0.
     - have Hs : 0 <= Z.lxor x y by rewrite Z.lxor_nonneg; lia.
       have -> : (0 <=? Z.lxor x y) = true by apply/Z.leb_le; lia.
@@ -4755,7 +4772,7 @@ Section Signed_lxor.
   Qed.
 
   (** One quadrant: encode, use [interval_lxor_nonneg_is_alpha], decode. *)
-  Lemma covers_lxor_quadrant (W : nat) (a b c d : Z) :
+  Lemma covers_lxor_quadrant (W : InBits.t) (a b c d : Z) :
     (0 < W)%nat -> - pow2_nat (W - 1) <= a <= b -> b < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= c <= d -> d < pow2_nat (W - 1) ->
     (0 <= a \/ b < 0) -> (0 <= c \/ d < 0) ->
@@ -4805,7 +4822,7 @@ Section Signed_lxor.
   Qed.
 
   (** Right operand split, then left: 3+3 branches, joined by [covers_split]. *)
-  Lemma covers_lxor_r (W : nat) (a b c d : Z) :
+  Lemma covers_lxor_r (W : InBits.t) (a b c d : Z) :
     (0 < W)%nat -> - pow2_nat (W - 1) <= a <= b -> b < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= c <= d -> d < pow2_nat (W - 1) -> (0 <= a \/ b < 0) ->
     covers (min_lxor_r W a b c d) (max_lxor_r W a b c d)
@@ -4823,7 +4840,7 @@ Section Signed_lxor.
       apply: covers_lxor_quadrant; lia.
   Qed.
 
-  Lemma covers_lxor_fin (W : nat) (a b c d : Z) :
+  Lemma covers_lxor_fin (W : InBits.t) (a b c d : Z) :
     (0 < W)%nat -> - pow2_nat (W - 1) <= a <= b -> b < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= c <= d -> d < pow2_nat (W - 1) ->
     covers (min_lxor_fin W a b c d) (max_lxor_fin W a b c d)
@@ -5055,7 +5072,7 @@ End Lxor_unbounded.
 
 Section Lxor_cofinal.
 
-  Lemma itv_negb_false_lo (p : nat) (i : interval) :
+  Lemma itv_negb_false_lo (p : InBits.t) (i : interval) :
     itv_negb i = false ->
     bound_topb (fst i) = false /\ 0 <= trunc_lo p (fst i).
   Proof.
@@ -5075,7 +5092,7 @@ Section Lxor_cofinal.
   (** ** Above: the mixed-sign witnesses. No flag hypothesis is needed — the
       result is negative, and whichever operand escapes the window, the
       corresponding corner of the truncation dominates it. *)
-  Lemma lxor_max_cofinal_mixed (p : nat) (i2 i1 : interval) (x y : Z) :
+  Lemma lxor_max_cofinal_mixed (p : InBits.t) (i2 i1 : interval) (x y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     x ∈ γ[itv] i2 -> y ∈ γ[itv] i1 -> x < 0 -> 0 <= y ->
@@ -5135,7 +5152,7 @@ Section Lxor_cofinal.
         lia.
   Qed.
 
-  Lemma lxor_max_cofinal (p : nat) (i2 i1 : interval) (x y : Z) :
+  Lemma lxor_max_cofinal (p : InBits.t) (i2 i1 : interval) (x y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     lxor_high_top i2 i1 = false ->
@@ -5196,7 +5213,7 @@ Section Lxor_cofinal.
       and an operand running away only pushes it *up*. Anything inside the
       window beats it — and when both run away, a value paired with itself
       gives [0]. *)
-  Lemma lxor_min_cofinal_nonneg (p : nat) (i2 i1 : interval) (x y : Z) :
+  Lemma lxor_min_cofinal_nonneg (p : InBits.t) (i2 i1 : interval) (x y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     (bound_topb (fst i2) -> itv_nnb i1 = false) ->
@@ -5272,7 +5289,7 @@ Section Lxor_cofinal.
         lia.
   Qed.
 
-  Lemma lxor_min_cofinal_neg (p : nat) (i2 i1 : interval) (x y : Z) :
+  Lemma lxor_min_cofinal_neg (p : InBits.t) (i2 i1 : interval) (x y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     (bound_topb (snd i2) -> itv_negb i1 = false) ->
@@ -5346,7 +5363,7 @@ Section Lxor_cofinal.
         lia.
   Qed.
 
-  Lemma lxor_min_cofinal (p : nat) (i2 i1 : interval) (x y : Z) :
+  Lemma lxor_min_cofinal (p : InBits.t) (i2 i1 : interval) (x y : Z) :
     non_bottom i2 -> non_bottom i1 ->
     bounds_fit p i2 -> bounds_fit p i1 ->
     lxor_low_top i2 i1 = false ->
@@ -5429,11 +5446,11 @@ Section Interval_lxor.
     set p := bitw_exp i2 i1 in Hf2 Hf1 *.
     have [[Ha2l Hab2] Hb2] := trunc_facts p i2 Hnb2 Hf2.
     have [[Hc1l Hcd1] Hd1] := trunc_facts p i1 Hnb1 Hf1.
-    have Hw : (p + 2 - 1 = p + 1)%nat by lia.
+    have Hw : (InBits.add p InBits.two - 1 = p + 1)%nat by lia.
     have Hfin : covers
-        (min_lxor_fin (p+2) (trunc_lo p (fst i2)) (trunc_hi p (snd i2))
+        (min_lxor_fin (InBits.add p InBits.two) (trunc_lo p (fst i2)) (trunc_hi p (snd i2))
                             (trunc_lo p (fst i1)) (trunc_hi p (snd i1)))
-        (max_lxor_fin (p+2) (trunc_lo p (fst i2)) (trunc_hi p (snd i2))
+        (max_lxor_fin (InBits.add p InBits.two) (trunc_lo p (fst i2)) (trunc_hi p (snd i2))
                             (trunc_lo p (fst i1)) (trunc_hi p (snd i1)))
         (collecting_binary_forward Z.lxor
            (γ[itv] (trunc_itv p i2)) (γ[itv] (trunc_itv p i1)))

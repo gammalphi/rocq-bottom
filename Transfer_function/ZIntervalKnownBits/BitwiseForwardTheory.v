@@ -81,7 +81,7 @@ Section Bitop_sign.
       [land_signed_range] argue by De Morgan and [land_le_l], this reads the
       bits: above [W - 1] both operands are their own sign, so the result is
       constant there, and that is exactly what fits. *)
-  Lemma bitop_signed_range (W : nat) (x y : Z) : (0 < W)%nat ->
+  Lemma bitop_signed_range (W : InBits.t) (x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= x < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= y < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= opZ x y < pow2_nat (W - 1).
@@ -95,7 +95,7 @@ Section Bitop_sign.
 
   (** The sign rule, which is the whole novelty: the result is negative
       exactly when the table says so of the two operand signs. *)
-  Lemma bitop_sign (W : nat) (x y : Z) : (0 < W)%nat ->
+  Lemma bitop_sign (W : InBits.t) (x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= x < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= y < pow2_nat (W - 1) ->
     (opZ x y <? 0) = op (x <? 0) (y <? 0).
@@ -113,7 +113,7 @@ Section Bitop_sign.
   Qed.
 
   (** The transport identity, the generic [lor_shift_quadrant]. *)
-  Lemma bitop_shift_quadrant (W : nat) (a b c d x y : Z) : (0 < W)%nat ->
+  Lemma bitop_shift_quadrant (W : InBits.t) (a b c d x y : Z) : (0 < W)%nat ->
     - pow2_nat (W - 1) <= a -> b < pow2_nat (W - 1) ->
     - pow2_nat (W - 1) <= c -> d < pow2_nat (W - 1) ->
     (0 <= a \/ b < 0) -> (0 <= c \/ d < 0) ->
@@ -140,7 +140,7 @@ Section Bitop_sign.
       by rewrite -Esx -Esy (bitop_sign W x y HW Hxr Hyr).
     rewrite -(encb_shift W a b x Ha Hx) -(encb_shift W c d y Hc Hy).
     rewrite (encb_mod W x HW Hxr) (encb_mod W y HW Hyr).
-    rewrite -(bitop_mod opZ op W x y Hag Hff) -(encb_mod W _ HW Hrr) /ooff /encb Hsign.
+    rewrite -(bitop_mod opZ op W x y Hag Hff) -(encb_mod W _ HW Hrr) /ooff /encb /ZInBits.pow2 Hsign.
     case: (Z.leb_spec 0 (opZ x y)) => H0.
     - have -> : (opZ x y <? 0) = false by apply/Z.ltb_ge; lia.
       lia.
@@ -195,7 +195,7 @@ Qed.
     them rather than shifting them, and it is the reason the sign layer costs
     the known-bits component nothing. *)
 
-Lemma testbit_nat_add_pow2 (W : nat) (c : Z) (k : nat) : (k < W)%nat ->
+Lemma testbit_nat_add_pow2 (W : InBits.t) (c : Z) (k : nat) : (k < W)%nat ->
   (c + pow2_nat W).[k] = c.[k].
 Proof.
   move=> Hk.
@@ -204,7 +204,7 @@ Proof.
   by rewrite -(ZBitSeq.low_bits_lt W _ _ Hk) HM ZBitSeq.low_bits_lt.
 Qed.
 
-Lemma kb_val_qoff (W : nat) (may mst c q : Z) :
+Lemma kb_val_qoff (W : InBits.t) (may mst c q : Z) :
   (q = 0 \/ q = pow2_nat W) ->
   (kb_val W may mst (c + q) <-> kb_val W may mst c).
 Proof.
@@ -214,17 +214,17 @@ Proof.
       by rewrite (testbit_nat_add_pow2 W c k Hk).
 Qed.
 
-Definition fwin_sfits (W : nat) (w : FWin) : Prop :=
+Definition fwin_sfits (W : InBits.t) (w : FWin) : Prop :=
   - pow2_nat (W - 1) <= fw_lo2 w <= fw_hi2 w /\ fw_hi2 w < pow2_nat (W - 1) /\
   - pow2_nat (W - 1) <= fw_lo1 w <= fw_hi1 w /\ fw_hi1 w < pow2_nat (W - 1).
 
 Definition fwin_quadrant (w : FWin) : Prop :=
   (0 <= fw_lo2 w \/ fw_hi2 w < 0) /\ (0 <= fw_lo1 w \/ fw_hi1 w < 0).
 
-Lemma qoff_cases (W : nat) (a : Z) : qoff W a = 0 \/ qoff W a = pow2_nat W.
-Proof. rewrite /qoff. by case: (Z.leb_spec 0 a) => _; [left | right]. Qed.
+Lemma qoff_cases (W : InBits.t) (a : Z) : qoff W a = 0 \/ qoff W a = pow2_nat W.
+Proof. rewrite /qoff /ZInBits.pow2. by case: (Z.leb_spec 0 a) => _; [left | right]. Qed.
 
-Lemma fwin_enc_fits (W : nat) (w : FWin) : (0 < W)%nat ->
+Lemma fwin_enc_fits (W : InBits.t) (w : FWin) : (0 < W)%nat ->
   fwin_sfits W w -> fwin_quadrant w -> fwin_fits (fwin_enc W w) W.
 Proof.
   move=> HW [S2 [S2' [S1 S1']]] [Q2 Q1].
@@ -236,7 +236,7 @@ Qed.
 (** The bridge: the encoded window's solutions are the original's, translated
     by the one offset. *)
 Lemma fwin_solutions_enc (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
-  (W : nat) (w : FWin) (v : Z) :
+  (W : InBits.t) (w : FWin) (v : Z) :
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
   fwin_sfits W w -> fwin_quadrant w ->
   (fwin_solutions opZ W (fwin_enc W w) v
@@ -279,7 +279,7 @@ Qed.
 
 (** One quadrant: the DP's answer, decoded, brackets the signed image. *)
 Theorem bitop_forward_q_ocovers
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) :
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
   fwin_sfits W w -> fwin_quadrant w ->
   ocovers (bitop_forward_q op W w)
@@ -318,7 +318,7 @@ Qed.
     The masked counterpart of [collecting_split0_l] / [_r]: the masks are
     untouched by the split, so only the bounds move. *)
 
-Lemma fwin_collecting_split0_1 (opZ : Z -> Z -> Z) (W : nat) (w : FWin) :
+Lemma fwin_collecting_split0_1 (opZ : Z -> Z -> Z) (W : InBits.t) (w : FWin) :
   fw_lo1 w < 0 -> 0 <= fw_hi1 w ->
   collecting_binary_forward opZ (fwin_operand2 W w) (fwin_operand1 W w)
   ⊆⊇ {[ z | z ∈ collecting_binary_forward opZ (fwin_operand2 W w)
@@ -335,7 +335,7 @@ Proof.
       exists c2, c1; repeat split; solve [lia | assumption].
 Qed.
 
-Lemma fwin_collecting_split0_2 (opZ : Z -> Z -> Z) (W : nat) (w : FWin) :
+Lemma fwin_collecting_split0_2 (opZ : Z -> Z -> Z) (W : InBits.t) (w : FWin) :
   fw_lo2 w < 0 -> 0 <= fw_hi2 w ->
   collecting_binary_forward opZ (fwin_operand2 W w) (fwin_operand1 W w)
   ⊆⊇ {[ z | z ∈ collecting_binary_forward opZ
@@ -354,7 +354,7 @@ Proof.
       exists c2, c1; repeat split; solve [lia | assumption].
 Qed.
 
-Lemma fwin_sfits_seg1 (W : nat) (w : FWin) (lo hi : Z) :
+Lemma fwin_sfits_seg1 (W : InBits.t) (w : FWin) (lo hi : Z) :
   fwin_sfits W w -> - pow2_nat (W - 1) <= lo <= hi -> hi < pow2_nat (W - 1) ->
   fwin_sfits W (fwin_seg1 lo hi w).
 Proof.
@@ -362,7 +362,7 @@ Proof.
   by repeat split; lia.
 Qed.
 
-Lemma fwin_sfits_seg2 (W : nat) (w : FWin) (lo hi : Z) :
+Lemma fwin_sfits_seg2 (W : InBits.t) (w : FWin) (lo hi : Z) :
   fwin_sfits W w -> - pow2_nat (W - 1) <= lo <= hi -> hi < pow2_nat (W - 1) ->
   fwin_sfits W (fwin_seg2 lo hi w).
 Proof.
@@ -372,7 +372,7 @@ Qed.
 
 (** Right operand split; the left is already of constant sign. *)
 Theorem fsplit_r_ocovers
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) :
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
   fwin_sfits W w -> (0 <= fw_lo2 w \/ fw_hi2 w < 0) ->
   ocovers (fsplit_r (bitop_forward_q op) W w)
@@ -404,7 +404,7 @@ Qed.
 
 (** Left operand split: the finite signed case, complete. *)
 Theorem bitop_forward_fin_ocovers
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) :
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
   fwin_sfits W w ->
   ocovers (bitop_forward_fin op W w)
@@ -459,7 +459,7 @@ Qed.
     [BitopSplitOps.v]'s note, where an early run reports [{0}] for an empty
     window. *)
 Lemma bitop_forward_q_earlyE
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) :
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
   fwin_sfits W w -> fwin_quadrant w ->
   kb_val W (fw_may2 w) (fw_mst2 w) (fw_lo2 w) ->
@@ -485,7 +485,7 @@ Qed.
     that run this DP cut themselves at zero first ([Split.v]), so every window
     reaching it is sign-uniform. *)
 Lemma bitop_forward_fin_earlyE
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : FWin) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) :
   bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
   fwin_sfits W w -> fwin_quadrant w ->
   kb_val W (fw_may2 w) (fw_mst2 w) (fw_lo2 w) ->

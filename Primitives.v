@@ -502,6 +502,7 @@ Definition const (z : Z) (H : 0 <= z) : t := of_nat (Z.to_nat z).
 
 Definition zero : t := of_nat 0.
 Definition one : t := of_nat 1.
+Definition two : t := of_nat 2.
 
 (** Kept folded by [simpl]: numbers of bits appear in types, where an
     unfolded sum is noise. Proofs go through [lia], by the [Zify] instances
@@ -563,6 +564,13 @@ Add Zify BinOp Op_add.
   { TBOp := Z.max; TBOpInj := fun a b => Nat2Z.inj_max (to_nat a) (to_nat b) }.
 Add Zify BinOp Op_max.
 
+#[global] Instance Op_zero : ZifyClasses.CstOp zero := { TCst := 0%Z; TCstInj := eq_refl }.
+Add Zify CstOp Op_zero.
+#[global] Instance Op_one : ZifyClasses.CstOp one := { TCst := 1%Z; TCstInj := eq_refl }.
+Add Zify CstOp Op_one.
+#[global] Instance Op_two : ZifyClasses.CstOp two := { TCst := 2%Z; TCstInj := eq_refl }.
+Add Zify CstOp Op_two.
+
 (** * Loops over numbers of bits
 
     The [nat] loops, with an index that is a number of bits. Realized as the
@@ -598,6 +606,11 @@ Definition shiftr (x : Z) (k : InBits.t) : Z := shiftr_nat x k.
 Definition pow2 (k : InBits.t) : Z := pow2_nat k.
 Definition ones (k : InBits.t) : Z := ones_nat k.
 
+(** [2 ^ (k + 1)] in one shift: spares the [k + 1] the overflow check of
+    [InBits.add]. *)
+Definition pow2_succ (k : InBits.t) : Z := pow2_nat (k + 1).
+
+
 (** The number of significant bits of [|x|], [0] at [0], as zarith's
     [Z.numbits]. *)
 Definition size (x : Z) : nat :=
@@ -630,6 +643,7 @@ Arguments testbit : simpl never.
 Arguments shiftr : simpl never.
 Arguments pow2 : simpl never.
 Arguments ones : simpl never.
+Arguments pow2_succ : simpl never.
 Arguments numbits : simpl never.
 Arguments log2_positive : simpl never.
 Arguments trailing_zeros_positive : simpl never.

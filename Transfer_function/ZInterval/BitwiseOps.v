@@ -76,7 +76,7 @@ Definition interval_lnot (i : interval) : interval :=
 
     The three scans of this file, and [BitOpBackwardOps.v]'s [dp_fold], walk
     the bit positions of a window downwards and need the place value [2^p] as a
-    mask. [pow2_nat] is one shift, the price of the [Z.div2] that would halve
+    mask. [ZInBits.pow2] is one shift, the price of the [Z.div2] that would halve
     a carried place value, so each step recomputes it from the bit index [p].
     That index also serves the [Z.testbit]s, as [ZInBits.testbit] — it
     is the loop counter, an [InBits.t], which extracts to an [int], so that call
@@ -222,16 +222,16 @@ Definition max_land (a b c d : Z) : Z :=
     be derived from the [max] ones without leaving the non-negative development
     — [Z.lnot] of a non-negative interval is negative, which the [max_*] lemmas
     do not accept. *)
-Definition wcompl (k : nat) (x : Z) : Z := Z.lxor x (ones_nat k).
+Definition wcompl (k : InBits.t) (x : Z) : Z := Z.lxor x (ZInBits.ones k).
 
-(** The window is a [nat] so that [ones_nat] applies: [Z.ones] must not be
+(** The window is an [InBits.t] so that [ZInBits.ones] applies: [Z.ones] must not be
     realized (see [Primitives.ones_nat]), and a [Z] width would have to be
     converted and sign-tested on every call. [BitwiseTheory.v]'s [wcompl_zE]
     reads it back at a [Z] index, which is the vocabulary its lemmas use. *)
 
 (** [minOR], by De Morgan inside the window. The operand bounds both swap and
     complement, since [wcompl] reverses the order. *)
-Definition min_lor (k : nat) (a b c d : Z) : Z :=
+Definition min_lor (k : InBits.t) (a b c d : Z) : Z :=
   wcompl k (max_land (wcompl k b) (wcompl k a) (wcompl k d) (wcompl k c)).
 
 (** * Z.lxor on non-negatives. See [BitwiseTheory.v].
@@ -273,22 +273,22 @@ Definition max_lxor (a b c d : Z) : Z :=
     [wcompl n (x ^ y) = (wcompl n x) ^ y] — instead of swapping [lor] and
     [land] the way De Morgan does, so there is no second search to write. Only
     the left operand's interval is complemented, bounds swapped. *)
-Definition min_lxor (k : nat) (a b c d : Z) : Z :=
+Definition min_lxor (k : InBits.t) (a b c d : Z) : Z :=
   wcompl k (max_lxor (wcompl k b) (wcompl k a) c d).
 
 (** The offset [qoff] applies across an interval of constant sign — the whole
     interval shifts by the same amount, which is what makes a quadrant an
     ordinary non-negative windowed problem. *)
-Definition qoff (W : nat) (a : Z) : Z := if 0 <=? a then 0 else pow2_nat W.
+Definition qoff (W : InBits.t) (a : Z) : Z := if 0 <=? a then 0 else ZInBits.pow2 W.
 
 (** The transfer functions on a single quadrant: encode, run the non-negative
     version, decode. The result's own offset is [Z.max] for [lor] (negative iff
     *either* operand is). *)
-Definition max_lor_q (W : nat) (a b c d : Z) : Z :=
+Definition max_lor_q (W : InBits.t) (a b c d : Z) : Z :=
   max_lor (a + qoff W a) (b + qoff W a) (c + qoff W c) (d + qoff W c)
   - Z.max (qoff W a) (qoff W c).
 
-Definition min_lor_q (W : nat) (a b c d : Z) : Z :=
+Definition min_lor_q (W : InBits.t) (a b c d : Z) : Z :=
   min_lor W (a + qoff W a) (b + qoff W a) (c + qoff W c) (d + qoff W c)
   - Z.max (qoff W a) (qoff W c).
 
@@ -296,13 +296,13 @@ Definition min_lor_q (W : nat) (a b c d : Z) : Z :=
     offset is neither the [Z.max] of [lor] nor the [Z.min] of [land] but the
     [Z.lxor] of the two — which on the two-element set [{0, 2^W}] is exactly
     "differ or not". This is the only structural novelty in the sign handling. *)
-Definition xoff (W : nat) (a c : Z) : Z := Z.lxor (qoff W a) (qoff W c).
+Definition xoff (W : InBits.t) (a c : Z) : Z := Z.lxor (qoff W a) (qoff W c).
 
-Definition max_lxor_q (W : nat) (a b c d : Z) : Z :=
+Definition max_lxor_q (W : InBits.t) (a b c d : Z) : Z :=
   max_lxor (a + qoff W a) (b + qoff W a) (c + qoff W c) (d + qoff W c)
   - xoff W a c.
 
-Definition min_lxor_q (W : nat) (a b c d : Z) : Z :=
+Definition min_lxor_q (W : InBits.t) (a b c d : Z) : Z :=
   min_lxor W (a + qoff W a) (b + qoff W a) (c + qoff W c) (d + qoff W c)
   - xoff W a c.
 
@@ -315,33 +315,33 @@ Definition min_lxor_q (W : nat) (a b c d : Z) : Z :=
     answer are never computed together, and [bitw_interval] can skip the one it
     is about to replace by [Top]. *)
 Definition split_quadrant {A : Type} (join : A -> A -> A)
-           (q : nat -> Z -> Z -> Z -> Z -> A) (W : nat) (a b c d : Z) : A :=
+           (q : InBits.t -> Z -> Z -> Z -> Z -> A) (W : InBits.t) (a b c d : Z) : A :=
   if d <? 0 then q W a b c d
   else if 0 <=? c then q W a b c d
   else join (q W a b c (-1)) (q W a b 0 d).
 
 Definition split_fin {A : Type} (join : A -> A -> A)
-           (r : nat -> Z -> Z -> Z -> Z -> A) (W : nat) (a b c d : Z) : A :=
+           (r : InBits.t -> Z -> Z -> Z -> Z -> A) (W : InBits.t) (a b c d : Z) : A :=
   if b <? 0 then r W a b c d
   else if 0 <=? a then r W a b c d
   else join (r W a (-1) c d) (r W 0 b c d).
 
-Definition min_lor_r (W : nat) (a b c d : Z) : Z :=
+Definition min_lor_r (W : InBits.t) (a b c d : Z) : Z :=
   split_quadrant Z.min min_lor_q W a b c d.
-Definition max_lor_r (W : nat) (a b c d : Z) : Z :=
+Definition max_lor_r (W : InBits.t) (a b c d : Z) : Z :=
   split_quadrant Z.max max_lor_q W a b c d.
-Definition min_lor_fin (W : nat) (a b c d : Z) : Z :=
+Definition min_lor_fin (W : InBits.t) (a b c d : Z) : Z :=
   split_fin Z.min min_lor_r W a b c d.
-Definition max_lor_fin (W : nat) (a b c d : Z) : Z :=
+Definition max_lor_fin (W : InBits.t) (a b c d : Z) : Z :=
   split_fin Z.max max_lor_r W a b c d.
 
-Definition min_lxor_r (W : nat) (a b c d : Z) : Z :=
+Definition min_lxor_r (W : InBits.t) (a b c d : Z) : Z :=
   split_quadrant Z.min min_lxor_q W a b c d.
-Definition max_lxor_r (W : nat) (a b c d : Z) : Z :=
+Definition max_lxor_r (W : InBits.t) (a b c d : Z) : Z :=
   split_quadrant Z.max max_lxor_q W a b c d.
-Definition min_lxor_fin (W : nat) (a b c d : Z) : Z :=
+Definition min_lxor_fin (W : InBits.t) (a b c d : Z) : Z :=
   split_fin Z.min min_lxor_r W a b c d.
-Definition max_lxor_fin (W : nat) (a b c d : Z) : Z :=
+Definition max_lxor_fin (W : InBits.t) (a b c d : Z) : Z :=
   split_fin Z.max max_lxor_r W a b c d.
 
 (** ** Infinite bounds.
@@ -364,34 +364,23 @@ Definition max_lxor_fin (W : nat) (a b c d : Z) : Z :=
 Definition bound_absmax (x : WithTop.with_top Z) : Z :=
   match x with WithTop.Top => 0 | WithTop.NotTop z => Z.abs z end.
 
-(** Both lemmas below are load-bearing: [bound_absmax_sum_pos] is the proof
-    argument [bitw_exp] hands to [log2_nat_positive], so it has to live here
-    rather than in [BitwiseTheory.v]. Its content is only that a sum of
-    magnitudes plus one is positive — which is exactly why the sign test zarith
-    would otherwise perform is dead code. *)
-Lemma bound_absmax_nonneg (x : WithTop.with_top Z) : 0 <= bound_absmax x.
-Proof. destruct x as [|v]; simpl; [lia | apply Z.abs_nonneg]. Qed.
-
-Lemma bound_absmax_sum_pos (i2 i1 : interval) :
-  0 < bound_absmax (fst i2) + bound_absmax (snd i2)
-      + bound_absmax (fst i1) + bound_absmax (snd i1) + 1.
-Proof.
-  pose proof (bound_absmax_nonneg (fst i2)). pose proof (bound_absmax_nonneg (snd i2)).
-  pose proof (bound_absmax_nonneg (fst i1)). pose proof (bound_absmax_nonneg (snd i1)).
-  lia.
-Qed.
-
-Definition bitw_exp (i2 i1 : interval) : nat :=
-  log2_nat_positive
+(** [Z.log2 s + 1] of the positive sum [s] of the magnitudes plus one. *)
+Definition bitw_exp (i2 i1 : interval) : InBits.t :=
+  ZInBits.numbits
     (bound_absmax (fst i2) + bound_absmax (snd i2)
-     + bound_absmax (fst i1) + bound_absmax (snd i1) + 1)
-    (bound_absmax_sum_pos i2 i1) + 1.
+     + bound_absmax (fst i1) + bound_absmax (snd i1) + 1).
 
-Definition trunc_lo (p : nat) (x : WithTop.with_top Z) : Z :=
-  match x with WithTop.Top => - pow2_nat (p + 1) | WithTop.NotTop z => z end.
+Definition trunc_lo (p : InBits.t) (x : WithTop.with_top Z) : Z :=
+  match x with
+  | WithTop.Top => - ZInBits.pow2_succ p
+  | WithTop.NotTop z => z
+  end.
 
-Definition trunc_hi (p : nat) (x : WithTop.with_top Z) : Z :=
-  match x with WithTop.Top => pow2_nat (p + 1) - 1 | WithTop.NotTop z => z end.
+Definition trunc_hi (p : InBits.t) (x : WithTop.with_top Z) : Z :=
+  match x with
+  | WithTop.Top => ZInBits.pow2_succ p - 1
+  | WithTop.NotTop z => z
+  end.
 
 (** The assembly, shared by [Z.lor] and [Z.lxor]: [Top] for a component the
     flags call unbounded, the one-sided finite answer on the truncation
@@ -402,7 +391,7 @@ Definition trunc_hi (p : nat) (x : WithTop.with_top Z) : Z :=
     γ-emptiness test would be dead code, since [API]'s operands are
     [nb_interval] and soundness on a γ-empty operand is vacuous anyway. *)
 Definition bitw_interval
-           (min_fin max_fin : nat -> Z -> Z -> Z -> Z -> Z)
+           (min_fin max_fin : InBits.t -> Z -> Z -> Z -> Z -> Z)
            (low_top high_top : interval -> interval -> bool)
            (i2 i1 : interval) : interval :=
   let lo := low_top i2 i1 in
@@ -410,7 +399,7 @@ Definition bitw_interval
   if (lo && hi)%bool then ZInterval.itv_top
   else
     let p := bitw_exp i2 i1 in
-    let W := (p + 2)%nat in
+    let W := InBits.add p InBits.two in
     let a := trunc_lo p (fst i2) in
     let b := trunc_hi p (snd i2) in
     let c := trunc_lo p (fst i1) in

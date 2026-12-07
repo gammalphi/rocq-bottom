@@ -253,6 +253,7 @@ Extract Inlined Constant InBits.ltb => "(fun (a:int) (b:int) -> a < b)".
 Extract Inlined Constant InBits.const => "Z.to_int".
 Extract Inlined Constant InBits.zero => "0".
 Extract Inlined Constant InBits.one => "1".
+Extract Inlined Constant InBits.two => "2".
 (** The [InBits] loops are the [nat] loops below, the index being an [int]
     either way. *)
 Extract Inlined Constant InBits.for_up =>
@@ -271,6 +272,14 @@ Extract Inlined Constant ZInBits.shiftr => "(fun x k -> Z.shift_right x k)".
 Extract Inlined Constant ZInBits.pow2 => "(fun k -> Z.shift_left Z.one k)".
 Remark zinbits_ones_pow2 (k : InBits.t) : ZInBits.ones k = Z.pred (ZInBits.pow2 k).
 Proof. reflexivity. Qed.
+Remark zinbits_pow2_succ_two (k : InBits.t) :
+  ZInBits.pow2_succ k = Z.shiftl 2 (Z.of_nat k).
+Proof.
+  unfold ZInBits.pow2_succ, pow2_nat.
+  rewrite Z.shiftl_mul_pow2, Nat2Z.inj_add, Z.pow_add_r by apply Nat2Z.is_nonneg.
+  rewrite Z.mul_comm. reflexivity.
+Qed.
+Extract Inlined Constant ZInBits.pow2_succ => "(fun k -> Z.shift_left (Z.of_int 2) k)".
 Extract Inlined Constant ZInBits.ones => "(fun k -> Z.pred (Z.shift_left Z.one k))".
 Extract Inlined Constant ZInBits.size => "zinbits_size_is_proof_only".
 Extract Inlined Constant ZInBits.numbits => "Z.numbits".

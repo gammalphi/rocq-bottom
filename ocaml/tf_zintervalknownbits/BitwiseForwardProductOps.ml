@@ -17,7 +17,8 @@ let fwin_of_zikb l2 h2 kb2 l1 h1 kb1 =
 (** val zikb_dp_width : interval -> interval -> int **)
 
 let zikb_dp_width i2 i1 =
-  (+) (bitw_exp i2 i1) (succ (succ 0))
+  (fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
+    (bitw_exp i2 i1) 2
 
 (** val zikb_cell :
     (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> int -> must0_must1 ->

@@ -104,20 +104,13 @@ let rec step_ftable op d pv = function
 | [] -> []
 | e :: tl -> step_entry op d pv e (step_ftable op d pv tl)
 
-(** val fdp_scan :
-    (bool -> bool -> bool) -> int -> coq_FWin -> Z.t -> coq_FTable ->
-    coq_FTable **)
+(** val fdp_step :
+    (bool -> bool -> bool) -> coq_FWin -> int -> coq_FTable -> coq_FTable **)
 
-let rec fdp_scan op nbits w pv t =
-  (fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
-    (fun _ -> t)
-    (fun k ->
-    match t with
-    | [] -> []
-    | _ :: _ ->
-      let pv0 = (fun x -> Z.shift_right x 1) pv in
-      fdp_scan op k w pv0 (step_ftable op (fwdigits w k) pv0 t))
-    nbits
+let fdp_step op w k t = match t with
+| [] -> []
+| _ :: _ ->
+  step_ftable op (fwdigits w k) ((fun k -> Z.shift_left Z.one k) k) t
 
 (** val fdp_init : coq_FTable **)
 
@@ -127,7 +120,8 @@ let fdp_init =
 (** val fdp_fold : (bool -> bool -> bool) -> int -> coq_FWin -> coq_FTable **)
 
 let fdp_fold op nbits w =
-  fdp_scan op nbits w ((fun k -> Z.shift_left Z.one k) nbits) fdp_init
+  (fun n f a -> let r = ref a in for i = n - 1 downto 0 do r := f i !r done; !r)
+    nbits (fdp_step op w) fdp_init
 
 (** val freach_extremes : coq_FTable -> (Z.t * Z.t) option **)
 
@@ -149,18 +143,15 @@ let bitop_forward op nbits w =
 (** val fwin_weff : int -> coq_FWin -> int **)
 
 let fwin_weff nbits w =
-  let m = Z.pred ((fun k -> Z.shift_left Z.one k) nbits) in
-  Int.max
-    ((fun (w:int) -> w)
-      (span_width (Z.logand w.fw_lo2 m) (Z.logand w.fw_hi2 m)))
-    ((fun (w:int) -> w)
-      (span_width (Z.logand w.fw_lo1 m) (Z.logand w.fw_hi1 m)))
+  let m = (fun k -> Z.pred (Z.shift_left Z.one k)) nbits in
+  Int.max (span_width (Z.logand w.fw_lo2 m) (Z.logand w.fw_hi2 m))
+    (span_width (Z.logand w.fw_lo1 m) (Z.logand w.fw_hi1 m))
 
 (** val hi_part : int -> Z.t -> Z.t **)
 
 let hi_part k x =
   (fun a b -> Z.logand a (Z.lognot b)) x
-    (Z.pred ((fun k -> Z.shift_left Z.one k) k))
+    ((fun k -> Z.pred (Z.shift_left Z.one k)) k)
 
 (** val bitop_forward_early :
     (Z.t -> Z.t -> Z.t) -> (bool -> bool -> bool) -> int -> coq_FWin ->

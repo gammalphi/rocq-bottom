@@ -113,7 +113,7 @@ let max_land a b c d =
 (** val wcompl : int -> Z.t -> Z.t **)
 
 let wcompl k x =
-  Z.logxor x (Z.pred ((fun k -> Z.shift_left Z.one k) k))
+  Z.logxor x ((fun k -> Z.pred (Z.shift_left Z.one k)) k)
 
 (** val min_lor : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t **)
 
@@ -261,27 +261,24 @@ let bound_absmax = function
 (** val bitw_exp : interval -> interval -> int **)
 
 let bitw_exp i2 i1 =
-  (+)
-    (Z.log2
+  Z.numbits
+    (Z.add
       (Z.add
-        (Z.add
-          (Z.add (Z.add (bound_absmax (fst i2)) (bound_absmax (snd i2)))
-            (bound_absmax (fst i1)))
-          (bound_absmax (snd i1)))
-        Z.one))
-    (succ 0)
+        (Z.add (Z.add (bound_absmax (fst i2)) (bound_absmax (snd i2)))
+          (bound_absmax (fst i1)))
+        (bound_absmax (snd i1)))
+      Z.one)
 
 (** val trunc_lo : int -> Z.t WithTop.with_top -> Z.t **)
 
 let trunc_lo p = function
-| WithTop.Top -> Z.neg ((fun k -> Z.shift_left Z.one k) ((+) p (succ 0)))
+| WithTop.Top -> Z.neg ((fun k -> Z.shift_left (Z.of_int 2) k) p)
 | WithTop.NotTop z -> z
 
 (** val trunc_hi : int -> Z.t WithTop.with_top -> Z.t **)
 
 let trunc_hi p = function
-| WithTop.Top ->
-  Z.sub ((fun k -> Z.shift_left Z.one k) ((+) p (succ 0))) Z.one
+| WithTop.Top -> Z.sub ((fun k -> Z.shift_left (Z.of_int 2) k) p) Z.one
 | WithTop.NotTop z -> z
 
 (** val bitw_interval :
@@ -295,7 +292,10 @@ let bitw_interval min_fin max_fin low_top high_top i2 i1 =
   if (&&) lo hi
   then itv_top
   else let p = bitw_exp i2 i1 in
-       let w = (+) p (succ (succ 0)) in
+       let w =
+         (fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
+           p 2
+       in
        let a = trunc_lo p (fst i2) in
        let b = trunc_hi p (snd i2) in
        let c = trunc_lo p (fst i1) in

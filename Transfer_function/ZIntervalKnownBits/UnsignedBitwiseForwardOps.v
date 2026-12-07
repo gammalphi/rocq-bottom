@@ -163,11 +163,11 @@ Record FDigits := {
   fd_lo1 : bool; fd_hi1 : bool; fd_may1 : bool; fd_mst1 : bool;
 }.
 
-Definition fwdigits (w : FWin) (k : nat) : FDigits :=
-  {| fd_lo2 := (fw_lo2 w).[k]; fd_hi2 := (fw_hi2 w).[k];
-     fd_may2 := (fw_may2 w).[k]; fd_mst2 := (fw_mst2 w).[k];
-     fd_lo1 := (fw_lo1 w).[k]; fd_hi1 := (fw_hi1 w).[k];
-     fd_may1 := (fw_may1 w).[k]; fd_mst1 := (fw_mst1 w).[k] |}.
+Definition fwdigits (w : FWin) (k : InBits.t) : FDigits :=
+  {| fd_lo2 := ZInBits.testbit (fw_lo2 w) k; fd_hi2 := ZInBits.testbit (fw_hi2 w) k;
+     fd_may2 := ZInBits.testbit (fw_may2 w) k; fd_mst2 := ZInBits.testbit (fw_mst2 w) k;
+     fd_lo1 := ZInBits.testbit (fw_lo1 w) k; fd_hi1 := ZInBits.testbit (fw_hi1 w) k;
+     fd_may1 := ZInBits.testbit (fw_may1 w) k; fd_mst1 := ZInBits.testbit (fw_mst1 w) k |}.
 
 (** ** State: one tight-prefix pair per operand.
 
@@ -267,30 +267,24 @@ Fixpoint step_ftable (op : bool -> bool -> bool) (d : FDigits) (pv : Z)
 
 (** ** The scan.
 
-    The place value is threaded down rather than recomputed as [2 ^ Z.of_nat k]
-    at each position — halving is one shift, [Z.pow] a square-and-multiply on a
-    growing bignum. An empty table is absorbing and means the window is
-    unsatisfiable; the fold stops there, and [freach_extremes nil = None]
-    reports it. *)
-Fixpoint fdp_scan (op : bool -> bool -> bool) (nbits : nat) (w : FWin)
-  (pv : Z) (t : FTable) : FTable :=
-  match nbits with
-  | O => t
-  | S k => match t with
-           | nil => nil
-           | _ :: _ => let pv := Z.div2 pv in
-                       fdp_scan op k w pv (step_ftable op (fwdigits w k) pv t)
-           end
+    Position [k] contributes [2 ^ k], [ZInBits.pow2 k]: one shift, as in
+    [BitwiseOps.v]'s scans. An empty table is absorbing and means the window
+    is unsatisfiable; the step leaves it alone, and
+    [freach_extremes nil = None] reports it. *)
+Definition fdp_step (op : bool -> bool -> bool) (w : FWin) (k : InBits.t)
+  (t : FTable) : FTable :=
+  match t with
+  | nil => nil
+  | _ :: _ => step_ftable op (fwdigits w k) (ZInBits.pow2 k) t
   end.
 
 Definition fdp_init : FTable := (fflags_init, freach_zero) :: nil.
 
-(** The scan from scratch: the empty prefix, all flags tight, and place value
-    [2 ^ nbits] — [fdp_scan] halves it before use, so position [k] contributes
-    [2 ^ k]. *)
-Definition fdp_fold (op : bool -> bool -> bool) (nbits : nat) (w : FWin)
+(** The scan from scratch: the empty prefix, all flags tight, positions
+    [nbits - 1] down to [0]. *)
+Definition fdp_fold (op : bool -> bool -> bool) (nbits : InBits.t) (w : FWin)
   : FTable :=
-  fdp_scan op nbits w (pow2_nat nbits) fdp_init.
+  InBits.for_down nbits (fdp_step op w) fdp_init.
 
 (** The extremes over every live state; [None] exactly when the table is
     empty. *)
@@ -306,17 +300,17 @@ Fixpoint freach_extremes (t : FTable) : option (Z * Z) :=
 
 (** The extremes of [op] over the window: [Some (lo, hi)], or [None] when no
     digit assignment satisfies it. *)
-Definition bitop_forward (op : bool -> bool -> bool) (nbits : nat) (w : FWin)
+Definition bitop_forward (op : bool -> bool -> bool) (nbits : InBits.t) (w : FWin)
   : option (Z * Z) :=
   freach_extremes (fdp_fold op nbits w).
 
-Definition lor_forward (nbits : nat) (w : FWin) : option (Z * Z) :=
+Definition lor_forward (nbits : InBits.t) (w : FWin) : option (Z * Z) :=
   bitop_forward orb nbits w.
 
-Definition land_forward (nbits : nat) (w : FWin) : option (Z * Z) :=
+Definition land_forward (nbits : InBits.t) (w : FWin) : option (Z * Z) :=
   bitop_forward andb nbits w.
 
-Definition lxor_forward (nbits : nat) (w : FWin) : option (Z * Z) :=
+Definition lxor_forward (nbits : InBits.t) (w : FWin) : option (Z * Z) :=
   bitop_forward xorb nbits w.
 
 (** ** The early start.
@@ -336,14 +330,14 @@ Definition lxor_forward (nbits : nat) (w : FWin) : option (Z * Z) :=
     mask-free window and not on a derived one. *)
 
 (** A value's bits below [k]. *)
-Definition lo_part (k : nat) (x : Z) : Z := Z.land x (ones_nat k).
+Definition lo_part (k : InBits.t) (x : Z) : Z := Z.land x (ZInBits.ones k).
 
 (** [span_width]'s obligation, met by construction: the scan reads only the
     bits below [nbits], and those are a non-negative pair. *)
-Lemma lo_part_lxor_nonneg (k : nat) (l h : Z) :
+Lemma lo_part_lxor_nonneg (k : InBits.t) (l h : Z) :
   0 <= Z.lxor (lo_part k l) (lo_part k h).
 Proof.
-  unfold lo_part, ones_nat, pow2_nat.
+  unfold lo_part, ZInBits.ones, ones_nat, pow2_nat.
   assert (Hm : 0 <= Z.pred (2 ^ Z.of_nat k)).
   { assert (0 < 2 ^ Z.of_nat k) by (apply Z.pow_pos_nonneg; lia). lia. }
   apply Z.lxor_nonneg. split; intros _; apply Z.land_nonneg; right; exact Hm.
@@ -354,27 +348,27 @@ Qed.
     than on the whole bounds does two things: truncated bounds are
     non-negative, so [span_width]'s one-sign condition holds by construction
     ([lo_part_lxor_nonneg]); and the count cannot exceed [nbits], so the
-    caller needs no [Nat.min]. On a window that fits in [nbits] bits the
+    caller needs no [min]. On a window that fits in [nbits] bits the
     truncation changes nothing ([fwin_weff_fits]).
 
     The mask is bound once, since extraction shares no subexpression;
     [fwin_weffE] is the unshared form the proofs read. *)
-Definition fwin_weff (nbits : nat) (w : FWin) : nat :=
-  let m := ones_nat nbits in
-  Nat.max
+Definition fwin_weff (nbits : InBits.t) (w : FWin) : InBits.t :=
+  let m := ZInBits.ones nbits in
+  InBits.max
     (span_width (Z.land (fw_lo2 w) m) (Z.land (fw_hi2 w) m)
        (lo_part_lxor_nonneg nbits (fw_lo2 w) (fw_hi2 w)))
     (span_width (Z.land (fw_lo1 w) m) (Z.land (fw_hi1 w) m)
        (lo_part_lxor_nonneg nbits (fw_lo1 w) (fw_hi1 w))).
 
 (** A value's bits at [k] and above, left in place. *)
-Definition hi_part (k : nat) (x : Z) : Z := Z.ldiff x (ones_nat k).
+Definition hi_part (k : InBits.t) (x : Z) : Z := Z.ldiff x (ZInBits.ones k).
 
 (** The concrete operation is an argument as well as its truth table: the
     skipped prefix is [op] of the two bounds' prefixes, and computing it from
     the table one bit at a time would re-scan exactly the bits being skipped. *)
 Definition bitop_forward_early (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
-  (nbits : nat) (w : FWin) : option (Z * Z) :=
+  (nbits : InBits.t) (w : FWin) : option (Z * Z) :=
   let k := fwin_weff nbits w in
   match bitop_forward op k w with
   | None => None
@@ -383,13 +377,13 @@ Definition bitop_forward_early (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
       Some (c + lo, c + hi)
   end.
 
-Definition lor_forward_early (nbits : nat) (w : FWin) : option (Z * Z) :=
+Definition lor_forward_early (nbits : InBits.t) (w : FWin) : option (Z * Z) :=
   bitop_forward_early Z.lor orb nbits w.
 
-Definition land_forward_early (nbits : nat) (w : FWin) : option (Z * Z) :=
+Definition land_forward_early (nbits : InBits.t) (w : FWin) : option (Z * Z) :=
   bitop_forward_early Z.land andb nbits w.
 
-Definition lxor_forward_early (nbits : nat) (w : FWin) : option (Z * Z) :=
+Definition lxor_forward_early (nbits : InBits.t) (w : FWin) : option (Z * Z) :=
   bitop_forward_early Z.lxor xorb nbits w.
 
 (** * Sign, quadrants, and [Top].
@@ -406,12 +400,12 @@ Definition lxor_forward_early (nbits : nat) (w : FWin) : option (Z * Z) :=
     the two signs, and the three shipped offsets are that read at three truth
     tables. The DP takes the table as an argument, so it gets the sign rule
     for free where the closed forms each needed their own. *)
-Definition ooff (op : bool -> bool -> bool) (W : nat) (a c : Z) : Z :=
-  if op (a <? 0) (c <? 0) then pow2_nat W else 0.
+Definition ooff (op : bool -> bool -> bool) (W : InBits.t) (a c : Z) : Z :=
+  if op (a <? 0) (c <? 0) then ZInBits.pow2 W else 0.
 
 (** Encoding shifts the bounds and leaves the masks alone: adding [2 ^ W]
     changes no bit below [W], and [kb_val W] reads no other. *)
-Definition fwin_enc (W : nat) (w : FWin) : FWin :=
+Definition fwin_enc (W : InBits.t) (w : FWin) : FWin :=
   {| fw_lo2 := fw_lo2 w + qoff W (fw_lo2 w);
      fw_hi2 := fw_hi2 w + qoff W (fw_lo2 w);
      fw_may2 := fw_may2 w; fw_mst2 := fw_mst2 w;
@@ -450,43 +444,43 @@ Definition fopt_join (o2 o1 : option (Z * Z)) : option (Z * Z) :=
 
     Encode and decode are the same for both, so they are taken once, over the
     core — the parameter [fsplit_r] and [fsplit_fin] already take. *)
-Definition bitop_forward_decode (core : nat -> FWin -> option (Z * Z))
-  (op : bool -> bool -> bool) (W : nat) (w : FWin) : option (Z * Z) :=
+Definition bitop_forward_decode (core : InBits.t -> FWin -> option (Z * Z))
+  (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) : option (Z * Z) :=
   match core W (fwin_enc W w) with
   | None => None
   | Some (lo, hi) =>
       let o := ooff op W (fw_lo2 w) (fw_lo1 w) in Some (lo - o, hi - o)
   end.
 
-Definition bitop_forward_q (op : bool -> bool -> bool) (W : nat) (w : FWin)
+Definition bitop_forward_q (op : bool -> bool -> bool) (W : InBits.t) (w : FWin)
   : option (Z * Z) :=
   bitop_forward_decode (bitop_forward op) op W w.
 
 Definition bitop_forward_q_early (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
-  (W : nat) (w : FWin) : option (Z * Z) :=
+  (W : InBits.t) (w : FWin) : option (Z * Z) :=
   bitop_forward_decode (bitop_forward_early opZ op) op W w.
 
 (** Splitting an operand at zero, right first then left — the shape of
     [BitwiseOps.split_quadrant] / [split_fin], over a window instead of four
     bounds. *)
-Definition fsplit_r (core : nat -> FWin -> option (Z * Z))
-    (W : nat) (w : FWin) : option (Z * Z) :=
+Definition fsplit_r (core : InBits.t -> FWin -> option (Z * Z))
+    (W : InBits.t) (w : FWin) : option (Z * Z) :=
   if fw_hi1 w <? 0 then core W w
   else if 0 <=? fw_lo1 w then core W w
   else fopt_join (core W (fwin_seg1 (fw_lo1 w) (-1) w))
                  (core W (fwin_seg1 0 (fw_hi1 w) w)).
 
-Definition fsplit_fin (core : nat -> FWin -> option (Z * Z))
-    (W : nat) (w : FWin) : option (Z * Z) :=
+Definition fsplit_fin (core : InBits.t -> FWin -> option (Z * Z))
+    (W : InBits.t) (w : FWin) : option (Z * Z) :=
   if fw_hi2 w <? 0 then fsplit_r core W w
   else if 0 <=? fw_lo2 w then fsplit_r core W w
   else fopt_join (fsplit_r core W (fwin_seg2 (fw_lo2 w) (-1) w))
                  (fsplit_r core W (fwin_seg2 0 (fw_hi2 w) w)).
 
-Definition bitop_forward_fin (op : bool -> bool -> bool) (W : nat) (w : FWin)
+Definition bitop_forward_fin (op : bool -> bool -> bool) (W : InBits.t) (w : FWin)
   : option (Z * Z) := fsplit_fin (bitop_forward_q op) W w.
 
 Definition bitop_forward_fin_early (opZ : Z -> Z -> Z)
-  (op : bool -> bool -> bool) (W : nat) (w : FWin) : option (Z * Z) :=
+  (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) : option (Z * Z) :=
   fsplit_fin (bitop_forward_q_early opZ op) W w.
 

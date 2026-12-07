@@ -5,7 +5,7 @@
     Extracted 1:1, so nothing here goes through the [abstraction] coercion. *)
 
 From Stdlib Require Import ZArith.
-Require Import AbstractionCombination Split
+Require Import Primitives AbstractionCombination Split
   ZInterval KnownBits ZIntervalKnownBits
   Transfer_function.KnownBits.KnownBitsOps
   Transfer_function.ZInterval.BitwiseOps
@@ -36,7 +36,8 @@ Definition fwin_of_zikb (l2 h2 : Z) (kb2 : must0_must1)
 
 (** [BitwiseOps.bitw_exp]'s choice, one bit for the sign and one for the
     quadrant encoding. *)
-Definition zikb_dp_width (i2 i1 : interval) : nat := (bitw_exp i2 i1 + 2)%nat.
+Definition zikb_dp_width (i2 i1 : interval) : InBits.t :=
+  InBits.add (bitw_exp i2 i1) InBits.two.
 
 (** One cell of the quadrant grid: the DP over one piece of each operand.
 
@@ -50,7 +51,7 @@ Definition zikb_dp_width (i2 i1 : interval) : nat := (bitw_exp i2 i1 + 2)%nat.
 
     [None] cannot happen on a piece of a reduced pair — the piece's low bound
     is in its γ — and the [⊤] fallback is there only for totality. *)
-Definition zikb_cell (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat)
+Definition zikb_cell (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t)
     (kb2 kb1 : must0_must1) (p2 p1 : Z * Z) : interval :=
   match bitop_forward_fin_early opZ op W
           (fwin_of_zikb (fst p2) (snd p2) kb2 (fst p1) (snd p1) kb1) with
