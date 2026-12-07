@@ -1364,7 +1364,7 @@ Lemma span_width_le (nbits : nat) (l h : Z) (H : 0 <= Z.lxor l h) :
 Proof.
   move=> Hl Hh.
   have Hfit := bitop_fits Z.lxor xorb nbits l h xorb_agree xorb_ff Hl Hh.
-  rewrite /span_width. case: (Z_lt_le_dec 0 (Z.lxor l h)) => [Hd | _]; last lia.
+  rewrite span_width_E. case: (Z_lt_le_dec 0 (Z.lxor l h)) => [Hd | _]; last lia.
   rewrite /log2_nat_positive.
   have Hlog : Z.log2 (Z.lxor l h) < Z.of_nat nbits
     by apply/Z.log2_lt_pow2; lia.

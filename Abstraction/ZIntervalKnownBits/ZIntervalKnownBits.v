@@ -64,14 +64,10 @@ Definition zikb_split (l h : Z) (kb : must0_must1) : sign_split (Z * Z) (Z * Z) 
     sign, which is what [0 <= Z.lxor l h] says: across zero the members differ
     in every bit, and there is no count to give.
 
-    Computed as the length of [Z.lxor l h] in binary: [Z.log2] plus one, [0]
-    when [l = h]. [Z.log2] is unrealized, on the [Z.log2] rule: the [left]
-    branch supplies its positivity. *)
-Definition span_width (l h : Z) (H : 0 <= Z.lxor l h) : nat :=
-  match Z_lt_le_dec 0 (Z.lxor l h) with
-  | left Hd => S (log2_nat_positive (Z.lxor l h) Hd)
-  | right _ => O
-  end.
+    Computed as the length of [Z.lxor l h] in binary, [ZInBits.numbits]: [0]
+    when [l = h]. *)
+Definition span_width (l h : Z) (H : 0 <= Z.lxor l h) : InBits.t :=
+  ZInBits.numbits (Z.lxor l h).
 
 (** The bits every member of [i] shares. Above [span_width] each member has
     [l]'s bits, so they are known; below it each bit takes both values, so
@@ -82,7 +78,7 @@ Definition kb_of_itv (i : interval) : must0_must1 :=
   | (WithTop.NotTop l, WithTop.NotTop h) =>
       match Z_le_dec 0 (Z.lxor l h) with
       | left H =>
-          let m := ones_nat (span_width l h H) in
+          let m := ZInBits.ones (span_width l h H) in
           {| must0 := Z.lor l m; must1 := Z.ldiff l m |}
       | right _ => kb_top
       end
@@ -101,9 +97,9 @@ Definition kb_violations (kb : must0_must1) (z : Z) : Z :=
     [i = p], and bit [i] of [must1] for [i < p]. It is the least value that
     agrees with [l] on the bits above [p], has a [1] at [p], and has [must1]'s
     [1]s below [p]. *)
-Definition kb_raise_at (kb : must0_must1) (l : Z) (p : nat) : Z :=
-  Z.lor (Z.ldiff l (ones_nat p))
-        (Z.lor (pow2_nat p) (Z.land kb.(must1) (ones_nat p))).
+Definition kb_raise_at (kb : must0_must1) (l : Z) (p : InBits.t) : Z :=
+  Z.lor (Z.ldiff l (ZInBits.ones p))
+        (Z.lor (ZInBits.pow2 p) (Z.land kb.(must1) (ZInBits.ones p))).
 
 (** The answer when no member at or above [l] has [l]'s sign. If [l] is
     negative, the members above it are the non-negative ones. They exist iff
@@ -137,10 +133,10 @@ Definition kb_snap_up_ne (kb : must0_must1) (l : Z) : WithBottom.with_bottom Z :
   | right _ => if viol =? 0 then WithBottom.NotBot l else kb_snap_escape kb l
   | left Hv =>
       let cand := Z.ldiff (Z.ldiff kb.(must0) l)
-                          (ones_nat (log2_nat_positive viol Hv)) in
+                          (ZInBits.ones (ZInBits.log2_positive viol Hv)) in
       match Z.eq_dec cand 0 with
       | left _ => kb_snap_escape kb l
-      | right Hc => WithBottom.NotBot (kb_raise_at kb l (trailing_zeros_nonzero cand Hc))
+      | right Hc => WithBottom.NotBot (kb_raise_at kb l (ZInBits.trailing_zeros_nonzero cand Hc))
       end
   end.
 

@@ -447,10 +447,22 @@ Proof. exact: singleton_gamma_eq k. Qed.
 
 (** * [span_width]. *)
 
+(** [log2] plus one, [0] when [l = h]: the form the proofs read. *)
+Lemma span_width_E (l h : Z) (H : 0 <= Z.lxor l h) :
+  InBits.to_nat (span_width l h H)
+  = match Z_lt_le_dec 0 (Z.lxor l h) with
+    | left Hd => S (log2_nat_positive (Z.lxor l h) Hd)
+    | right _ => O
+    end.
+Proof.
+  rewrite /span_width. case: Z_lt_le_dec => Hd; first exact: ZInBits.numbits_pos.
+  have -> : Z.lxor l h = 0 by lia. exact: ZInBits.numbits_0.
+Qed.
+
 Lemma lxor_lt_span (l h : Z) (H : 0 <= Z.lxor l h) :
   Z.lxor l h < 2 ^ Z.of_nat (span_width l h H).
 Proof.
-  rewrite /span_width. case: (Z_lt_le_dec 0 (Z.lxor l h)) => [Hd | Hd].
+  rewrite span_width_E. case: (Z_lt_le_dec 0 (Z.lxor l h)) => [Hd | Hd].
   - have Hnneg : 0 <= Z.log2 (Z.lxor l h) := Z.log2_nonneg _.
     have HE : Z.of_nat (S (log2_nat_positive (Z.lxor l h) Hd))
               = Z.succ (Z.log2 (Z.lxor l h)).
@@ -508,7 +520,7 @@ Proof.
     move: Hxq; rewrite Z.lxor_spec.
     by case: (Z.testbit l (q + Z.of_nat n)); case: (Z.testbit h (q + Z.of_nat n)). }
   apply/kb_gammaE => j. apply/kb_testbit_gamma_iff. cbn [must0 must1].
-  rewrite /testbit_nat Z.lor_spec Z.ldiff_spec ones_nat_ones.
+  rewrite /ZInBits.ones /testbit_nat Z.lor_spec Z.ldiff_spec ones_nat_ones.
   case: (Nat.lt_ge_cases j n) => Hj.
   - have -> : Z.testbit (Z.ones (Z.of_nat n)) (Z.of_nat j) = true
       by apply: Z.ones_spec_low; lia.
@@ -527,9 +539,9 @@ Qed.
 
 (** The bit below [span_width] is where the bounds part. *)
 Lemma span_width_top_bit (l h : Z) (H : 0 <= Z.lxor l h) (p : nat) :
-  span_width l h H = S p -> l.[p] <> h.[p].
+  InBits.to_nat (span_width l h H) = S p -> l.[p] <> h.[p].
 Proof.
-  rewrite /span_width. case: (Z_lt_le_dec 0 (Z.lxor l h)) => [Hd|_] // [Ep].
+  rewrite span_width_E. case: (Z_lt_le_dec 0 (Z.lxor l h)) => [Hd|_] // [Ep].
   have Hlog : Z.of_nat p = Z.log2 (Z.lxor l h).
   { rewrite -Ep /log2_nat_positive Z2Nat.id //. exact: Z.log2_nonneg. }
   have := Z.bit_log2 _ Hd. rewrite -Hlog Z.lxor_spec /testbit_nat.
@@ -552,7 +564,7 @@ Qed.
 (** At the top differing bit [p], [l] and [h] part: their quotients by
     [2^p] differ, and in order. *)
 Lemma span_width_div (l h : Z) (H : 0 <= Z.lxor l h) (p : nat) :
-  l <= h -> span_width l h H = S p ->
+  l <= h -> InBits.to_nat (span_width l h H) = S p ->
   l / 2 ^ Z.of_nat p < h / 2 ^ Z.of_nat p.
 Proof.
   move=> Hle Hnp. have Hlh := span_width_top_bit l h H p Hnp.
@@ -625,7 +637,7 @@ Proof.
     by split; [apply: Hmem; lia | split; [|split; [apply: Hmem; lia|]]]. }
   have Hjn := span_width_unknown_lt l h H j Htop.
   move: Htop Hjn. set n := span_width l h H => Htop Hjn.
-  have [p Hnp] : exists p, n = S p by case: n Hjn {Htop} => [|p]; [lia | exists p].
+  have [p Hnp] : exists p, InBits.to_nat n = S p by exists (Nat.pred n); lia.
   have Hlh := span_width_top_bit l h H p Hnp.
   have Hlh_mem : l ∈ γ[itv] (WithTop.NotTop l, WithTop.NotTop h) /\
                  h ∈ γ[itv] (WithTop.NotTop l, WithTop.NotTop h)
@@ -714,7 +726,8 @@ Theorem kb_snap_upP : kb_least_above kb l (kb_snap_up kb l).
 Proof.
   rewrite /kb_snap_up. case: (kb_non_bottomP kb) => Hnb /=; last first.
   { move=> c Hc. exfalso. apply: Hnb. apply/kb_non_bottom_non_empty. by exists c. }
-  rewrite /kb_snap_up_ne. set viol := kb_violations kb l.
+  rewrite /kb_snap_up_ne /ZInBits.ones /ZInBits.log2_positive /ZInBits.trailing_zeros_nonzero.
+  cbn [InBits.to_nat]. set viol := kb_violations kb l.
   case: (Z_lt_le_dec 0 viol) => Hv; last first.
   { case: (Z.eqb_spec viol 0) => Hv0.
     - split; last by split; [lia | done].
@@ -769,7 +782,7 @@ Proof.
   have [Hm0p [Hlp Htp]] := Hcand p (trailing_zeros_nonzero_bit cand Hc0).
   have Hbelow : forall q, (q < p)%nat -> cand.[q] = false
     by move=> q Hq; exact: trailing_zeros_nonzero_bits_low.
-  rewrite /kb_raise_at.
+  rewrite /kb_raise_at /ZInBits.ones /ZInBits.pow2. cbn [InBits.to_nat].
   set P := pow2_nat p. set M := Z.land kb.(must1) (ones_nat p).
   set A := Z.ldiff l (ones_nat p).
   have HP : 0 < P by exact: pow2_nat_pos.
@@ -1151,7 +1164,7 @@ Qed.
     (γ[knownbits] kb ∩ γ[itv] (WithTop.NotTop l, WithTop.NotTop h)) j.
 Proof.
   move=> Hkj Hl Hh Hlh. set n := span_width l h H => Hjn.
-  have [p Hnp] : exists p, n = S p by case: n Hjn => [|p]; [lia | exists p].
+  have [p Hnp] : exists p, InBits.to_nat n = S p by exists (Nat.pred n); lia.
   have Hdiv := span_width_div l h H p Hlh Hnp.
   have Htopb := span_width_top_bit l h H p Hnp.
   have Hpp : 0 < 2 ^ Z.of_nat p by apply: Z.pow_pos_nonneg; lia.

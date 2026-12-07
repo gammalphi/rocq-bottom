@@ -604,6 +604,18 @@ Definition trailing_zeros_positive (m : Z) (Hm : 0 < m) : InBits.t :=
 Definition trailing_zeros_nonzero (m : Z) (Hm : m <> 0) : InBits.t :=
   InBits.of_nat (trailing_zeros_nonzero m Hm).
 
+(** On a positive [x], one more than its [log2]. *)
+Lemma numbits_pos (x : Z) (Hx : 0 < x) :
+  InBits.to_nat (numbits x) = S (log2_nat_positive x Hx).
+Proof.
+  rewrite /numbits /size /log2_nat_positive /=.
+  have -> : (x =? 0) = false by apply/Z.eqb_neq; lia.
+  by have -> : Z.abs x = x by lia.
+Qed.
+
+Lemma numbits_0 : InBits.to_nat (numbits 0) = O.
+Proof. reflexivity. Qed.
+
 Arguments testbit : simpl never.
 Arguments shiftr : simpl never.
 Arguments pow2 : simpl never.

@@ -150,8 +150,11 @@ let bitop_forward op nbits w =
 
 let fwin_weff nbits w =
   let m = Z.pred ((fun k -> Z.shift_left Z.one k) nbits) in
-  Int.max (span_width (Z.logand w.fw_lo2 m) (Z.logand w.fw_hi2 m))
-    (span_width (Z.logand w.fw_lo1 m) (Z.logand w.fw_hi1 m))
+  Int.max
+    ((fun (w:int) -> w)
+      (span_width (Z.logand w.fw_lo2 m) (Z.logand w.fw_hi2 m)))
+    ((fun (w:int) -> w)
+      (span_width (Z.logand w.fw_lo1 m) (Z.logand w.fw_hi1 m)))
 
 (** val hi_part : int -> Z.t -> Z.t **)
 

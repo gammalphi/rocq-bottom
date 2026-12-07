@@ -47,7 +47,7 @@ let zikb_split l h kb =
 (** val span_width : Z.t -> Z.t -> int **)
 
 let span_width l h =
-  if Z.lt Z.zero (Z.logxor l h) then succ (Z.log2 (Z.logxor l h)) else 0
+  Z.numbits (Z.logxor l h)
 
 (** val kb_of_itv : interval -> must0_must1 **)
 
@@ -60,7 +60,7 @@ let kb_of_itv = function
       | WithTop.Top -> kb_top
       | WithTop.NotTop h ->
         if Z.leq Z.zero (Z.logxor l h)
-        then let m = Z.pred ((fun k -> Z.shift_left Z.one k) (span_width l h))
+        then let m = (fun k -> Z.pred (Z.shift_left Z.one k)) (span_width l h)
              in
              { must0 = (Z.logor l m); must1 =
              ((fun a b -> Z.logand a (Z.lognot b)) l m) }
@@ -77,9 +77,9 @@ let kb_violations kb z =
 let kb_raise_at kb l p =
   Z.logor
     ((fun a b -> Z.logand a (Z.lognot b)) l
-      (Z.pred ((fun k -> Z.shift_left Z.one k) p)))
+      ((fun k -> Z.pred (Z.shift_left Z.one k)) p))
     (Z.logor ((fun k -> Z.shift_left Z.one k) p)
-      (Z.logand kb.must1 (Z.pred ((fun k -> Z.shift_left Z.one k) p))))
+      (Z.logand kb.must1 ((fun k -> Z.pred (Z.shift_left Z.one k)) p)))
 
 (** val kb_snap_escape : must0_must1 -> Z.t -> Z.t WithBottom.with_bottom **)
 
@@ -96,7 +96,7 @@ let kb_snap_up_ne kb l =
   then let cand =
          (fun a b -> Z.logand a (Z.lognot b))
            ((fun a b -> Z.logand a (Z.lognot b)) kb.must0 l)
-           (Z.pred ((fun k -> Z.shift_left Z.one k) (Z.log2 viol)))
+           ((fun k -> Z.pred (Z.shift_left Z.one k)) (Z.log2 viol))
        in
        if Z.equal cand Z.zero
        then kb_snap_escape kb l
