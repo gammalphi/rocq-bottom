@@ -26,6 +26,8 @@ Require Import Transfer_function.KnownBits.MulKernelTheory.
 
 Open Scope Z_scope.
 
+#[local] Coercion InBits.of_nat : nat >-> InBits.t.
+
 (** * The kernel's bits *)
 
 Lemma kb_testbit_or_mask_out (kb : must0_must1) (m : Z) (q : quadrivalent) (p : nat) :
@@ -49,19 +51,19 @@ Definition clear_from (kb : must0_must1) (k : nat) : Prop :=
 
 (** The first [m] columns of the kernel. *)
 #[local] Definition kb_mul_upto (w : nat) (o2 o1 : mul_operand) (m : nat) : must0_must1 :=
-  for_up m (fun k acc => kb_or_mask acc (pow2_nat k) (kb_mul_bit (mul_width_of w) o2 o1 k (w - 1 - k)))
+  for_up m (fun k acc => kb_or_mask acc (pow2_nat k) (kb_mul_bit (mul_width_of w) o2 o1 k (w - 1 - k)%nat))
     {| must0 := 0; must1 := 0 |}.
 
 Lemma kb_mul_upto_bits (w : nat) (o2 o1 : mul_operand) (m : nat) :
   clear_from (kb_mul_upto w o2 o1 m) m /\
   forall p, kb_testbit (kb_mul_upto w o2 o1 m) p
-            = if (p <? m)%nat then kb_mul_bit (mul_width_of w) o2 o1 p (w - 1 - p) else QFalse.
+            = if (p <? m)%nat then kb_mul_bit (mul_width_of w) o2 o1 p (w - 1 - p)%nat else QFalse.
 Proof.
   rewrite /kb_mul_upto. elim: m => [| k [Hacc Hb]].
   - split => p; first by rewrite !testbit_0.
     by rewrite /kb_testbit /qv_of_bits !testbit_0.
   - rewrite for_up_S. set acc := for_up k _ _ in Hacc Hb *.
-    set acc' := kb_or_mask acc (pow2_nat k) (kb_mul_bit (mul_width_of w) o2 o1 k (w - 1 - k)).
+    set acc' := kb_or_mask acc (pow2_nat k) (kb_mul_bit (mul_width_of w) o2 o1 k (w - 1 - k)%nat).
     have Hpk p : (pow2_nat k).[p] = Nat.eqb p k by rewrite pow2_nat_pow2 testbit_pow2.
     split.
     { move=> p Hp. have [H0 H1] := Hacc p ltac:(lia).
@@ -84,7 +86,7 @@ Lemma kb_mul_w_bits (w : nat) (a2 a1 : must0_must1) :
   clear_from (kb_mul_w w a2 a1) w /\
   forall p, kb_testbit (kb_mul_w w a2 a1) p
             = if (p <? w)%nat
-              then kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) p (w - 1 - p)
+              then kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) p (w - 1 - p)%nat
               else QFalse.
 Proof.
   have [Hc Hb] := kb_mul_upto_bits w (mul_operand_of w a2) (mul_operand_of w a1) w.
@@ -98,7 +100,8 @@ Lemma mask_start_bits (m : Z) (i : nat) :
 Proof.
   set M := Z.max (Z.abs m) (Z.abs (Z.lnot m)).
   have HM : 0 <= M by rewrite /M; lia.
-  have -> : mask_start m = S (Z.to_nat (Z.log2 (M + 1))) by [].
+  have -> : InBits.to_nat (mask_start m) = S (Z.to_nat (Z.log2 (M + 1)))
+    by apply: (ZInBits.numbits_pos (M + 1)); lia.
   move=> Hi.
   have Hl : Z.log2 (M + 1) < Z.of_nat i.
   { have := Z.log2_nonneg (M + 1). lia. }

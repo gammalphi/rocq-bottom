@@ -27,73 +27,77 @@ Open Scope Z_scope.
     tails of the two masks and sign-extends the kernel result; see
     [MulTheory.v]. *)
 
-Definition kb_unknown_w (w : nat) (kb : must0_must1) : Z :=
-  Z.land (unknown_bits kb) (ones_nat w).
+Definition kb_unknown_w (w : InBits.t) (kb : must0_must1) : Z :=
+  Z.land (unknown_bits kb) (ZInBits.ones w).
 
-Definition kb_value_w (w : nat) (kb : must0_must1) : Z :=
-  Z.land kb.(must1) (ones_nat w).
+Definition kb_value_w (w : InBits.t) (kb : must0_must1) : Z :=
+  Z.land kb.(must1) (ZInBits.ones w).
 
 (** [mul_depth w] is [ceil(log2 w)], the number of lower columns the popcount
     block reads: [floor(log2 (2w - 1))], clamped to zero for [w <= 1]. *)
-Definition mul_depth (w : nat) : nat :=
-  log2_nat_positive (Z.max 1 (Z.pred (Z.double (Z.of_nat w)))) ltac:(lia).
+Definition mul_depth (w : InBits.t) : InBits.t :=
+  ZInBits.log2_positive (Z.max 1 (Z.pred (Z.double (InBits.to_Z w)))) ltac:(lia).
 
 (** Reverse the low [w] bits of [x], leaving all higher bits zero. The
     multiplication popcount kernel reverses its operand once and reads the
     diagonal through shifts. Horner form: each step doubles [acc] and moves
     bit [i] of [x] into it, so no bit index is ever subtracted. A
     fixed-width version can reverse in [log2 w] SWAR stages instead. *)
-Definition reverse_bits (w : nat) (x : Z) : Z :=
-  for_up w (fun i acc => if x.[i] then Z.succ (Z.double acc) else Z.double acc) 0.
+Definition reverse_bits (w : InBits.t) (x : Z) : Z :=
+  InBits.for_up w (fun i acc =>
+    if ZInBits.testbit x i then Z.succ (Z.double acc) else Z.double acc) 0.
 
 (** Column indices are carried as [shift = w - 1 - j]: with [rx] the [w]-bit
-    reversal of [x], bit [i] of [shiftr_nat rx shift] is [x_{j-i}], so the
+    reversal of [x], bit [i] of [ZInBits.shiftr rx shift] is [x_{j-i}], so the
     diagonal of column [j] is one shift away and no index is subtracted. *)
 
 (** The kernel width with what every column reads from it, computed once
     per multiplication: the [w]-bit mask and [mul_depth w]. *)
 Record mul_width := {
-  width : nat;
+  width : InBits.t;
   ones : Z;
-  depth : nat;
+  depth : InBits.t;
   ones_nonneg : 0 <= ones
 }.
 
-Definition mul_width_of (w : nat) : mul_width :=
-  {| width := w; ones := ones_nat w; depth := mul_depth w;
-     ones_nonneg := ltac:(unfold ones_nat, pow2_nat;
+Definition mul_width_of (w : InBits.t) : mul_width :=
+  {| width := w; ones := ZInBits.ones w; depth := mul_depth w;
+     ones_nonneg := ltac:(unfold ZInBits.ones, ones_nat, pow2_nat;
                           pose proof (Z.pow_pos_nonneg 2 (Z.of_nat w) ltac:(lia) ltac:(lia));
                           lia) |}.
 
 (** One packed diagonal column: bit [i] of the column is [x_{j-i} y_i]. The
     result is counted with popcount, hence the [w]-bit mask also makes it
-    non-negative, as [popcount_nonneg] needs. *)
-Definition packed_col (kw : mul_width) (rx y : Z) (shift : nat) : nat :=
-  let bits := Z.land (Z.land (shiftr_nat rx shift) y) kw.(ones) in
-  popcount_nonneg bits (proj2 (Z.land_nonneg _ _) (or_intror kw.(ones_nonneg))).
+    non-negative, as [ZInBits.popcount] needs. *)
+Definition packed_col (kw : mul_width) (rx y : Z) (shift : InBits.t) : InBits.t :=
+  let bits := Z.land (Z.land (ZInBits.shiftr rx shift) y) kw.(ones) in
+  ZInBits.popcount bits (proj2 (Z.land_nonneg _ _) (or_intror kw.(ones_nonneg))).
 
 (** The [d] columns below the one at [shift], packed from weight [2^(d-1)]
     at the column just below to weight [1] at the [d]-th one below, in
-    Horner form. *)
-Definition recent_columns (kw : mul_width) (rx y : Z) (shift d : nat) : Z :=
-  for_up d (fun i acc => Z.double acc + Z.of_nat (packed_col kw rx y (S (shift + i)))) 0.
+    Horner form. The loop runs over the columns' own shifts, so it adds
+    nothing per column. *)
+Definition recent_columns (kw : mul_width) (rx y : Z) (shift d : InBits.t) : Z :=
+  let lo := InBits.succ shift in
+  InBits.for_range lo (InBits.add lo d) (fun j acc =>
+    Z.double acc + InBits.to_Z (packed_col kw rx y j)) 0.
 
 (** Signed block at output bit [k], reconstructed from popcounts. The
     comparison of the low [d] residue bits detects the one possible wrap
     from the omitted lower columns. [rx] is the [w]-bit reversal of [x]. *)
-Definition fast_block (kw : mul_width) (x rx y : Z) (k shift : nat) : Z :=
-  let d := Nat.min k kw.(depth) in
+Definition fast_block (kw : mul_width) (x rx y : Z) (k shift : InBits.t) : Z :=
+  let d := InBits.min k kw.(depth) in
   let recent := recent_columns kw rx y shift d in
-  let mask := ones_nat d in
+  let mask := ZInBits.ones d in
   let residue :=
-    Z.land (shiftr_nat (Z.mul x y) (sub_le k d (Nat.le_min_l k kw.(depth)))) mask in
+    Z.land (ZInBits.shiftr (Z.mul x y) (InBits.sub k d (Nat.le_min_l _ _))) mask in
   let wrapped := Z.ltb residue (Z.land recent mask) in
-  shiftr_nat recent d + (if wrapped then 1 else 0)
-    - Z.of_nat (packed_col kw rx y shift).
+  ZInBits.shiftr recent d + (if wrapped then 1 else 0)
+    - InBits.to_Z (packed_col kw rx y shift).
 
 (** An operand truncated to the kernel width, with the [w]-bit reversals
-    that every column reads, and its masks moved up by [w]: shifted right
-    by [S k], they are the reversals of the diagonal of column [k]. None
+    that every column reads, and its masks moved up by [w], halved: shifted
+    right by [k], they are the reversals of the diagonal of column [k]. None
     depends on the column, so they are computed once per multiplication. *)
 Record mul_operand := {
   unknown : Z;
@@ -104,13 +108,13 @@ Record mul_operand := {
   known1_hi : Z
 }.
 
-Definition mul_operand_of (w : nat) (kb : must0_must1) : mul_operand :=
+Definition mul_operand_of (w : InBits.t) (kb : must0_must1) : mul_operand :=
   let m := kb_unknown_w w kb in
   let v := kb_value_w w kb in
   {| unknown := m; known1 := v;
      unknown_rev := reverse_bits w m; known1_rev := reverse_bits w v;
-     unknown_hi := Z.mul m (pow2_nat w);
-     known1_hi := Z.mul v (pow2_nat w) |}.
+     unknown_hi := Z.div2 (Z.mul m (ZInBits.pow2 w));
+     known1_hi := Z.div2 (Z.mul v (ZInBits.pow2 w)) |}.
 
 (** The operand pairs that minimise and maximise the block of a column,
     with the reversals of the left operands that [fast_block] reads. *)
@@ -137,25 +141,25 @@ Definition fill_rev (a : mul_operand) (pm target : Z) : Z :=
     unknown. [None] means at least two such pairs, hence an unknown output
     bit; with exactly one, [da = 2^i] and [db = 2^(k-i)] are its two
     positions as masks, so neither index is ever computed. *)
-Definition kb_mul_config (a2 a1 : mul_operand) (k shift : nat)
+Definition kb_mul_config (a2 a1 : mul_operand) (k shift : InBits.t)
   : option mul_extremes :=
-  let bms := shiftr_nat a1.(unknown_rev) shift in
+  let bms := ZInBits.shiftr a1.(unknown_rev) shift in
   let da := Z.land a2.(unknown) bms in
   if da =? 0 then
-    let avs := shiftr_nat a2.(known1_rev) shift in
-    let ams := shiftr_nat a2.(unknown_rev) shift in
-    let bvs := shiftr_nat a1.(known1_rev) shift in
-    let rbms := shiftr_nat a1.(unknown_hi) (S k) in
-    let rbvs := shiftr_nat a1.(known1_hi) (S k) in
+    let avs := ZInBits.shiftr a2.(known1_rev) shift in
+    let ams := ZInBits.shiftr a2.(unknown_rev) shift in
+    let bvs := ZInBits.shiftr a1.(known1_rev) shift in
+    let rbms := ZInBits.shiftr a1.(unknown_hi) k in
+    let rbvs := ZInBits.shiftr a1.(known1_hi) k in
     Some {| min2 := fill a2 bms bvs; min1 := fill a1 ams avs;
             max2 := fill a2 bms (Z.lnot bvs); max1 := fill a1 ams (Z.lnot avs);
             min2_rev := fill_rev a2 rbms rbvs; max2_rev := fill_rev a2 rbms (Z.lnot rbvs) |}
   else if Z.land da (Z.pred da) =? 0 then
-    let avs := shiftr_nat a2.(known1_rev) shift in
-    let ams := shiftr_nat a2.(unknown_rev) shift in
-    let bvs := shiftr_nat a1.(known1_rev) shift in
-    let rbms := shiftr_nat a1.(unknown_hi) (S k) in
-    let rbvs := shiftr_nat a1.(known1_hi) (S k) in
+    let avs := ZInBits.shiftr a2.(known1_rev) shift in
+    let ams := ZInBits.shiftr a2.(unknown_rev) shift in
+    let bvs := ZInBits.shiftr a1.(known1_rev) shift in
+    let rbms := ZInBits.shiftr a1.(unknown_hi) k in
+    let rbvs := ZInBits.shiftr a1.(known1_hi) k in
     let amin0 := fill a2 bms bvs in
     let amax0 := fill a2 bms (Z.lnot bvs) in
     let bmin0 := fill a1 ams avs in
@@ -163,11 +167,11 @@ Definition kb_mul_config (a2 a1 : mul_operand) (k shift : nat)
     let db := Z.land a1.(unknown) ams in
     (* setting the pair's [x_i] adds [alpha], its [y_(k-i)] adds [beta],
        and setting both also subtracts [2^k] *)
-    let alpha_min := Z.land (Z.mul bmin0 da) (ones_nat k) in
-    let beta_min := Z.land (Z.mul amin0 db) (ones_nat k) in
-    let le_min := Z.leb (alpha_min + beta_min) (pow2_nat k) in
-    let alpha_max := Z.land (Z.mul bmax0 da) (ones_nat k) in
-    let beta_max := Z.land (Z.mul amax0 db) (ones_nat k) in
+    let alpha_min := Z.land (Z.mul bmin0 da) (ZInBits.ones k) in
+    let beta_min := Z.land (Z.mul amin0 db) (ZInBits.ones k) in
+    let le_min := Z.leb (alpha_min + beta_min) (ZInBits.pow2 k) in
+    let alpha_max := Z.land (Z.mul bmax0 da) (ZInBits.ones k) in
+    let beta_max := Z.land (Z.mul amax0 db) (ZInBits.ones k) in
     let le_max := Z.leb beta_max alpha_max in
     let ramin0 := fill_rev a2 rbms rbvs in
     let ramax0 := fill_rev a2 rbms (Z.lnot rbvs) in
@@ -181,14 +185,14 @@ Definition kb_mul_config (a2 a1 : mul_operand) (k shift : nat)
   else None.
 
 (** Output bit [k]: known exactly when the two extreme blocks agree. *)
-Definition kb_mul_bit (kw : mul_width) (a2 a1 : mul_operand) (k shift : nat)
+Definition kb_mul_bit (kw : mul_width) (a2 a1 : mul_operand) (k shift : InBits.t)
   : quadrivalent :=
   match kb_mul_config a2 a1 k shift with
   | None => QTop
   | Some e =>
       let zmin := fast_block kw e.(min2) e.(min2_rev) e.(min1) k shift in
       let zmax := fast_block kw e.(max2) e.(max2_rev) e.(max1) k shift in
-      if Z.eqb zmin zmax then Quadrivalent.singleton zmin.[0]
+      if Z.eqb zmin zmax then Quadrivalent.singleton (ZInBits.testbit zmin InBits.zero)
       else QTop
   end.
 
@@ -204,11 +208,12 @@ Definition kb_or_mask (kb : must0_must1) (m : Z) (q : quadrivalent)
 
 (** The unsigned [w]-bit wrapping kernel: bits above [w] are known zero.
     Column [k] reads its diagonal at [shift = w - 1 - k]. *)
-Definition kb_mul_w (w : nat) (a2 a1 : must0_must1) : must0_must1 :=
+Definition kb_mul_w (w : InBits.t) (a2 a1 : must0_must1) : must0_must1 :=
   let o2 := mul_operand_of w a2 in
   let o1 := mul_operand_of w a1 in
   let kw := mul_width_of w in
-  for_up_down w (fun k shift acc => kb_or_mask acc (pow2_nat k) (kb_mul_bit kw o2 o1 k shift))
+  InBits.for_up_down w (fun k shift acc =>
+    kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit kw o2 o1 k shift))
     {| must0 := 0; must1 := 0 |}.
 
 (** * Tail classification for the unbounded public statement *)
@@ -222,15 +227,11 @@ Definition tail (kb : must0_must1) : quadrivalent :=
     [0 <= m] and [true] when [m < 0]. It is deliberately an upper bound:
     using [abs] avoids a sign case in extracted code, and a wider window is
     harmless everywhere it is used. *)
-Definition bit_length_nonneg (x : Z) (Hx : 0 <= x) : nat :=
-  S (log2_nat_positive (x + 1) ltac:(lia)).
+Definition mask_start (m : Z) : InBits.t :=
+  ZInBits.numbits (Z.max (Z.abs m) (Z.abs (Z.lnot m)) + 1).
 
-Definition mask_start (m : Z) : nat :=
-  bit_length_nonneg (Z.max (Z.abs m) (Z.abs (Z.lnot m)))
-    ltac:(lia).
-
-Definition tail_start (kb : must0_must1) : nat :=
-  Nat.max (mask_start kb.(must0)) (mask_start kb.(must1)).
+Definition tail_start (kb : must0_must1) : InBits.t :=
+  InBits.max (mask_start kb.(must0)) (mask_start kb.(must1)).
 
 (** The mixed-sign tail: zero allowed and a positive value allowed gives
     both 0 and negative products, hence unknown; otherwise the product is
@@ -255,5 +256,5 @@ Definition is_zero (kb : must0_must1) : bool := kb.(must0) =? 0.
 Definition kb_mul (a2 a1 : must0_must1) : must0_must1 :=
   if orb (is_zero a2) (is_zero a1) then KnownBits.singleton 0
   else
-    let w := (tail_start a2 + tail_start a1 + 2)%nat in
-    kb_or_mask (kb_mul_w w a2 a1) (Z.lnot (ones_nat w)) (mul_tail a2 a1).
+    let w := InBits.add (InBits.add (tail_start a2) (tail_start a1)) InBits.two in
+    kb_or_mask (kb_mul_w w a2 a1) (Z.lnot (ZInBits.ones w)) (mul_tail a2 a1).

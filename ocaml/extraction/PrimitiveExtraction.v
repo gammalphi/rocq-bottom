@@ -245,6 +245,8 @@ Extract Inlined Constant InBits.add_checked => "(fun (a:int) (b:int) _ -> a + b)
 (** [InBits.sub a b] carries [b <= a], where native [-] agrees with [Nat.sub]. *)
 Extract Inlined Constant InBits.sub => "(fun (a:int) (b:int) -> a - b)".
 Extract Inlined Constant InBits.max => "Int.max".
+Extract Inlined Constant InBits.min => "Int.min".
+Extract Inlined Constant InBits.to_Z => "Z.of_int".
 Extract Inlined Constant InBits.eqb => "(fun (a:int) (b:int) -> a = b)".
 Extract Inlined Constant InBits.leb => "(fun (a:int) (b:int) -> a <= b)".
 Extract Inlined Constant InBits.ltb => "(fun (a:int) (b:int) -> a < b)".
@@ -254,6 +256,8 @@ Extract Inlined Constant InBits.const => "Z.to_int".
 Extract Inlined Constant InBits.zero => "0".
 Extract Inlined Constant InBits.one => "1".
 Extract Inlined Constant InBits.two => "2".
+Extract Inlined Constant InBits.succ =>
+  "(fun (a:int) -> if a < max_int then a + 1 else failwith ""InBits.succ: overflow"")".
 (** The [InBits] loops are the [nat] loops below, the index being an [int]
     either way. *)
 Extract Inlined Constant InBits.for_up =>
@@ -262,12 +266,15 @@ Extract Inlined Constant InBits.for_down =>
   "(fun n f a -> let r = ref a in for i = n - 1 downto 0 do r := f i !r done; !r)".
 Extract Inlined Constant InBits.for_up_down =>
   "(fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i (n - 1 - i) !r done; !r)".
+Extract Inlined Constant InBits.for_range =>
+  "(fun lo hi f a -> let r = ref a in for i = lo to hi - 1 do r := f i !r done; !r)".
 Extract Inlined Constant InBits.find_down =>
   "(fun n f dflt -> let i = ref (n - 1) and r = ref dflt in while !i >= 0 do (match f !i with Some b -> r := b; i := -1 | None -> i := !i - 1) done; !r)".
 (** [ZInBits] is realized as the [_nat] primitives it stands for. zarith's
     [Z.numbits] is [ZInBits.size], and its [Z.log2] is [log2_nat_positive]
     on a positive argument: both exact, on any [Z] in memory. *)
 Extract Inlined Constant ZInBits.testbit => "Z.testbit".
+Extract Inlined Constant ZInBits.popcount => "Z.popcount".
 Extract Inlined Constant ZInBits.shiftr => "(fun x k -> Z.shift_right x k)".
 Extract Inlined Constant ZInBits.pow2 => "(fun k -> Z.shift_left Z.one k)".
 Remark zinbits_ones_pow2 (k : InBits.t) : ZInBits.ones k = Z.pred (ZInBits.pow2 k).

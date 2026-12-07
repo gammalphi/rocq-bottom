@@ -44,8 +44,6 @@ val kb_mul_w : int -> must0_must1 -> must0_must1 -> must0_must1
 
 val tail : must0_must1 -> quadrivalent
 
-val bit_length_nonneg : Z.t -> int
-
 val mask_start : Z.t -> int
 
 val tail_start : must0_must1 -> int

@@ -4,12 +4,12 @@ open Quadrivalent
 (** val kb_unknown_w : int -> must0_must1 -> Z.t **)
 
 let kb_unknown_w w kb =
-  Z.logand (unknown_bits kb) (Z.pred ((fun k -> Z.shift_left Z.one k) w))
+  Z.logand (unknown_bits kb) ((fun k -> Z.pred (Z.shift_left Z.one k)) w)
 
 (** val kb_value_w : int -> must0_must1 -> Z.t **)
 
 let kb_value_w w kb =
-  Z.logand kb.must1 (Z.pred ((fun k -> Z.shift_left Z.one k) w))
+  Z.logand kb.must1 ((fun k -> Z.pred (Z.shift_left Z.one k)) w)
 
 (** val mul_depth : int -> int **)
 
@@ -30,7 +30,7 @@ type mul_width = { width : int; ones : Z.t; depth : int }
 (** val mul_width_of : int -> mul_width **)
 
 let mul_width_of w =
-  { width = w; ones = (Z.pred ((fun k -> Z.shift_left Z.one k) w)); depth =
+  { width = w; ones = ((fun k -> Z.pred (Z.shift_left Z.one k)) w); depth =
     (mul_depth w) }
 
 (** val packed_col : mul_width -> Z.t -> Z.t -> int -> int **)
@@ -44,10 +44,16 @@ let packed_col kw rx y shift =
 (** val recent_columns : mul_width -> Z.t -> Z.t -> int -> int -> Z.t **)
 
 let recent_columns kw rx y shift d =
-  (fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i !r done; !r)
-    d (fun i acc ->
-    Z.add ((fun x -> Z.shift_left x 1) acc)
-      (Z.of_int (packed_col kw rx y (succ ((+) shift i)))))
+  let lo =
+    (fun (a:int) -> if a < max_int then a + 1 else failwith "InBits.succ: overflow")
+      shift
+  in
+  (fun lo hi f a -> let r = ref a in for i = lo to hi - 1 do r := f i !r done; !r)
+    lo
+    ((fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
+      lo d)
+    (fun j acc ->
+    Z.add ((fun x -> Z.shift_left x 1) acc) (Z.of_int (packed_col kw rx y j)))
     Z.zero
 
 (** val fast_block : mul_width -> Z.t -> Z.t -> Z.t -> int -> int -> Z.t **)
@@ -55,11 +61,11 @@ let recent_columns kw rx y shift d =
 let fast_block kw x rx y k shift =
   let d = Int.min k kw.depth in
   let recent = recent_columns kw rx y shift d in
-  let mask = Z.pred ((fun k -> Z.shift_left Z.one k) d) in
+  let mask = (fun k -> Z.pred (Z.shift_left Z.one k)) d in
   let residue =
     Z.logand
       ((fun x k -> Z.shift_right x k) (Z.mul x y)
-        ((fun (x:int) (y:int) -> x - y) k d))
+        ((fun (a:int) (b:int) -> a - b) k d))
       mask
   in
   let wrapped = Z.lt residue (Z.logand recent mask) in
@@ -79,8 +85,9 @@ let mul_operand_of w kb =
   let v = kb_value_w w kb in
   { unknown = m; known1 = v; unknown_rev = (reverse_bits w m); known1_rev =
   (reverse_bits w v); unknown_hi =
-  (Z.mul m ((fun k -> Z.shift_left Z.one k) w)); known1_hi =
-  (Z.mul v ((fun k -> Z.shift_left Z.one k) w)) }
+  ((fun x -> Z.shift_right x 1) (Z.mul m ((fun k -> Z.shift_left Z.one k) w)));
+  known1_hi =
+  ((fun x -> Z.shift_right x 1) (Z.mul v ((fun k -> Z.shift_left Z.one k) w))) }
 
 type mul_extremes = { min2 : Z.t; min1 : Z.t; max2 : Z.t; max1 : Z.t;
                       min2_rev : Z.t; max2_rev : Z.t }
@@ -106,8 +113,8 @@ let kb_mul_config a2 a1 k shift =
   then let avs = (fun x k -> Z.shift_right x k) a2.known1_rev shift in
        let ams = (fun x k -> Z.shift_right x k) a2.unknown_rev shift in
        let bvs = (fun x k -> Z.shift_right x k) a1.known1_rev shift in
-       let rbms = (fun x k -> Z.shift_right x k) a1.unknown_hi (succ k) in
-       let rbvs = (fun x k -> Z.shift_right x k) a1.known1_hi (succ k) in
+       let rbms = (fun x k -> Z.shift_right x k) a1.unknown_hi k in
+       let rbvs = (fun x k -> Z.shift_right x k) a1.known1_hi k in
        Some { min2 = (fill a2 bms bvs); min1 = (fill a1 ams avs); max2 =
        (fill a2 bms (Z.lognot bvs)); max1 = (fill a1 ams (Z.lognot avs));
        min2_rev = (fill_rev a2 rbms rbvs); max2_rev =
@@ -116,9 +123,8 @@ let kb_mul_config a2 a1 k shift =
        then let avs = (fun x k -> Z.shift_right x k) a2.known1_rev shift in
             let ams = (fun x k -> Z.shift_right x k) a2.unknown_rev shift in
             let bvs = (fun x k -> Z.shift_right x k) a1.known1_rev shift in
-            let rbms = (fun x k -> Z.shift_right x k) a1.unknown_hi (succ k)
-            in
-            let rbvs = (fun x k -> Z.shift_right x k) a1.known1_hi (succ k) in
+            let rbms = (fun x k -> Z.shift_right x k) a1.unknown_hi k in
+            let rbvs = (fun x k -> Z.shift_right x k) a1.known1_hi k in
             let amin0 = fill a2 bms bvs in
             let amax0 = fill a2 bms (Z.lognot bvs) in
             let bmin0 = fill a1 ams avs in
@@ -126,11 +132,11 @@ let kb_mul_config a2 a1 k shift =
             let db = Z.logand a1.unknown ams in
             let alpha_min =
               Z.logand (Z.mul bmin0 da)
-                (Z.pred ((fun k -> Z.shift_left Z.one k) k))
+                ((fun k -> Z.pred (Z.shift_left Z.one k)) k)
             in
             let beta_min =
               Z.logand (Z.mul amin0 db)
-                (Z.pred ((fun k -> Z.shift_left Z.one k) k))
+                ((fun k -> Z.pred (Z.shift_left Z.one k)) k)
             in
             let le_min =
               Z.leq (Z.add alpha_min beta_min)
@@ -138,11 +144,11 @@ let kb_mul_config a2 a1 k shift =
             in
             let alpha_max =
               Z.logand (Z.mul bmax0 da)
-                (Z.pred ((fun k -> Z.shift_left Z.one k) k))
+                ((fun k -> Z.pred (Z.shift_left Z.one k)) k)
             in
             let beta_max =
               Z.logand (Z.mul amax0 db)
-                (Z.pred ((fun k -> Z.shift_left Z.one k) k))
+                ((fun k -> Z.pred (Z.shift_left Z.one k)) k)
             in
             let le_max = Z.leq beta_max alpha_max in
             let ramin0 = fill_rev a2 rbms rbvs in
@@ -192,15 +198,10 @@ let kb_mul_w w a2 a1 =
 let tail kb =
   to_quadrivalent (Z.lt kb.must0 Z.zero) (Z.leq Z.zero kb.must1)
 
-(** val bit_length_nonneg : Z.t -> int **)
-
-let bit_length_nonneg x =
-  succ (Z.log2 (Z.add x Z.one))
-
 (** val mask_start : Z.t -> int **)
 
 let mask_start m =
-  bit_length_nonneg (Z.max (Z.abs m) (Z.abs (Z.lognot m)))
+  Z.numbits (Z.add (Z.max (Z.abs m) (Z.abs (Z.lognot m))) Z.one)
 
 (** val tail_start : must0_must1 -> int **)
 
@@ -238,7 +239,12 @@ let is_zero kb =
 let kb_mul a2 a1 =
   if (||) (is_zero a2) (is_zero a1)
   then KnownBits.singleton Z.zero
-  else let w = (+) ((+) (tail_start a2) (tail_start a1)) (succ (succ 0)) in
+  else let w =
+         (fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
+           ((fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
+             (tail_start a2) (tail_start a1))
+           2
+       in
        kb_or_mask (kb_mul_w w a2 a1)
-         (Z.lognot (Z.pred ((fun k -> Z.shift_left Z.one k) w)))
+         (Z.lognot ((fun k -> Z.pred (Z.shift_left Z.one k)) w))
          (mul_tail a2 a1)

@@ -492,6 +492,10 @@ Definition sub (a b : t) (H : (to_nat b <= to_nat a)%nat) : t :=
   of_nat (to_nat a - to_nat b).
 
 Definition max (a b : t) : t := of_nat (Nat.max (to_nat a) (to_nat b)).
+Definition min (a b : t) : t := of_nat (Nat.min (to_nat a) (to_nat b)).
+
+(** A number of bits as an integer. *)
+Definition to_Z (a : t) : Z := Z.of_nat (to_nat a).
 
 Definition eqb (a b : t) : bool := Nat.eqb (to_nat a) (to_nat b).
 Definition leb (a b : t) : bool := Nat.leb (to_nat a) (to_nat b).
@@ -504,6 +508,8 @@ Definition zero : t := of_nat 0.
 Definition one : t := of_nat 1.
 Definition two : t := of_nat 2.
 
+Definition succ (a : t) : t := of_nat (S (to_nat a)).
+
 (** Kept folded by [simpl]: numbers of bits appear in types, where an
     unfolded sum is noise. Proofs go through [lia], by the [Zify] instances
     below, and the [_E] lemmas. *)
@@ -512,6 +518,9 @@ Arguments add_checked : simpl never.
 Arguments const : simpl never.
 Arguments sub : simpl never.
 Arguments max : simpl never.
+Arguments succ : simpl never.
+Arguments min : simpl never.
+Arguments to_Z : simpl never.
 Arguments eqb : simpl never.
 Arguments leb : simpl never.
 Arguments ltb : simpl never.
@@ -531,6 +540,9 @@ Proof. exact: Nat.ltb_spec0. Qed.
 
 Lemma of_nat_to_nat (a : t) : of_nat (to_nat a) = a.
 Proof. by case: a. Qed.
+
+Lemma to_nat_inj (a b : t) : to_nat a = to_nat b -> a = b.
+Proof. by case: a; case: b => ? ? /= ->. Qed.
 
 Lemma add_checked_E (a b c : t) H : add_checked a b c H = add a b.
 Proof. reflexivity. Qed.
@@ -564,6 +576,14 @@ Add Zify BinOp Op_add.
   { TBOp := Z.max; TBOpInj := fun a b => Nat2Z.inj_max (to_nat a) (to_nat b) }.
 Add Zify BinOp Op_max.
 
+#[global] Instance Op_min : ZifyClasses.BinOp min :=
+  { TBOp := Z.min; TBOpInj := fun a b => Nat2Z.inj_min (to_nat a) (to_nat b) }.
+Add Zify BinOp Op_min.
+
+#[global] Instance Op_to_Z : ZifyClasses.UnOp to_Z :=
+  { TUOp := fun z => z; TUOpInj := fun _ => eq_refl }.
+Add Zify UnOp Op_to_Z.
+
 #[global] Instance Op_zero : ZifyClasses.CstOp zero := { TCst := 0%Z; TCstInj := eq_refl }.
 Add Zify CstOp Op_zero.
 #[global] Instance Op_one : ZifyClasses.CstOp one := { TCst := 1%Z; TCstInj := eq_refl }.
@@ -571,10 +591,19 @@ Add Zify CstOp Op_one.
 #[global] Instance Op_two : ZifyClasses.CstOp two := { TCst := 2%Z; TCstInj := eq_refl }.
 Add Zify CstOp Op_two.
 
+#[global] Instance Op_succ : ZifyClasses.UnOp succ :=
+  { TUOp := Z.succ; TUOpInj := fun a => Nat2Z.inj_succ (to_nat a) }.
+Add Zify UnOp Op_succ.
+
 (** * Loops over numbers of bits
 
     The [nat] loops, with an index that is a number of bits. Realized as the
     [nat] loops are. *)
+
+(** [f lo] first, [f (hi-1)] last: a loop over an index range, which
+    computes no index. *)
+Definition for_range {A} (lo hi : t) (f : t -> A -> A) (a : A) : A :=
+  for_up (to_nat hi - to_nat lo)%nat (fun i => f (of_nat (to_nat lo + i)%nat)) a.
 
 Definition for_up {A} (n : t) (f : t -> A -> A) (a : A) : A :=
   for_up (to_nat n) (fun i => f (of_nat i)) a.
@@ -621,6 +650,10 @@ Definition numbits (x : Z) : InBits.t := InBits.of_nat (size x).
 Definition log2_positive (x : Z) (Hx : 0 < x) : InBits.t :=
   InBits.of_nat (log2_nat_positive x Hx).
 
+(** The number of set bits of a non-negative [x]. *)
+Definition popcount (x : Z) (Hx : 0 <= x) : InBits.t :=
+  InBits.of_nat (popcount_nonneg x Hx).
+
 Definition trailing_zeros_positive (m : Z) (Hm : 0 < m) : InBits.t :=
   InBits.of_nat (trailing_zeros_positive m Hm).
 
@@ -646,6 +679,7 @@ Arguments ones : simpl never.
 Arguments pow2_succ : simpl never.
 Arguments numbits : simpl never.
 Arguments log2_positive : simpl never.
+Arguments popcount : simpl never.
 Arguments trailing_zeros_positive : simpl never.
 Arguments trailing_zeros_nonzero : simpl never.
 

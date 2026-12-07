@@ -20,6 +20,8 @@ Require Import Transfer_function.KnownBits.MulOps Transfer_function.KnownBits.Mu
 
 Open Scope Z_scope.
 
+#[local] Coercion InBits.of_nat : nat >-> InBits.t.
+
 (** * Bit toolkit *)
 
 Lemma pow2_nat_pow2 (n : nat) : pow2_nat n = 2 ^ Z.of_nat n.
@@ -28,7 +30,8 @@ Proof. by []. Qed.
 Lemma testbit_reverse_bits (w : nat) (x : Z) (p : nat) :
   (reverse_bits w x).[p] = (p <? w)%nat && x.[w - 1 - p].
 Proof.
-  rewrite /reverse_bits. elim: w p => [| n IH] p; first by rewrite testbit_0.
+  rewrite /reverse_bits /InBits.for_up; cbn [InBits.to_nat].
+  elim: w p => [| n IH] p; first by rewrite testbit_0.
   rewrite for_up_S. set R := for_up n _ 0.
   have E : (if x.[n] then Z.succ (Z.double R) else Z.double R) = 2 * R + Z.b2z x.[n]
     by case: (x.[n]); rewrite Z.double_spec /=; lia.
@@ -43,14 +46,14 @@ Qed.
 (** The reversal shifted by [w - 1 - k] reads bit [k - i] at [i]. *)
 Lemma testbit_diagonal (w k : nat) (m : Z) (i : nat) :
   (k < w)%nat ->
-  (shiftr_nat (reverse_bits w m) (w - 1 - k)).[i]
+  (shiftr_nat (reverse_bits w m) (w - 1 - k)%nat).[i]
   = (i <=? k)%nat && m.[k - i].
 Proof.
   move=> Hk. rewrite ZBitSeq.shiftr testbit_reverse_bits.
   case: (Nat.leb_spec i k) => Hi.
-  - have -> : (i + (w - 1 - k) <? w)%nat = true by apply/Nat.ltb_lt; lia.
-    by have -> : (w - 1 - (i + (w - 1 - k)) = k - i)%nat by lia.
-  - by have -> : (i + (w - 1 - k) <? w)%nat = false by apply/Nat.ltb_ge; lia.
+  - have -> : (i + (w - 1 - k)%nat <? w)%nat = true by apply/Nat.ltb_lt; lia.
+    by have -> : (w - 1 - (i + (w - 1 - k)%nat) = k - i)%nat by lia.
+  - by have -> : (i + (w - 1 - k)%nat <? w)%nat = false by apply/Nat.ltb_ge; lia.
 Qed.
 
 Lemma popcount_nonneg_zsum (n : nat) {x : Z} {H : 0 <= x} :
@@ -82,9 +85,10 @@ Qed.
 
 Lemma packed_col_col (w j : nat) (x y : Z) :
   (j < w)%nat ->
-  Z.of_nat (packed_col (mul_width_of w) (reverse_bits w x) y (w - 1 - j)) = col j x y.
+  InBits.to_Z (packed_col (mul_width_of w) (reverse_bits w x) y (w - 1 - j)%nat) = col j x y.
 Proof.
-  move=> Hj. rewrite /packed_col (popcount_nonneg_zsum w (ZBitSeq.low_bits_bounds w).2).
+  move=> Hj. rewrite /packed_col /InBits.to_Z /ZInBits.popcount /ZInBits.shiftr; cbn [InBits.to_nat].
+  rewrite (popcount_nonneg_zsum w (ZBitSeq.low_bits_bounds w).2).
   have -> : w = (S j + (w - S j))%nat by lia.
   rewrite ZSum.split.
   rewrite (ZSum.zero (w - S j)).
@@ -108,9 +112,11 @@ Lemma recent_columns_col (w : nat) (x y : Z) (s d : nat) :
   recent_columns (mul_width_of w) (reverse_bits w x) y s d
   = Σ_(u < d) col (w - 1 - s - d + u) x y * 2 ^ Z.of_nat u.
 Proof.
-  rewrite /recent_columns. elim: d => [| d IH] Hds //.
+  rewrite /recent_columns /InBits.for_range /InBits.add /InBits.succ.
+  cbn [InBits.to_nat]. rewrite (_ : (S s + d - S s = d)%nat); first lia.
+  elim: d => [| d IH] Hds //.
   rewrite for_up_S IH; first lia.
-  have -> : S (s + d) = (w - 1 - (w - 1 - S (s + d)))%nat by lia.
+  have -> : (S s + d = w - 1 - (w - 1 - S (s + d)))%nat by lia.
   rewrite packed_col_col; first lia.
   rewrite ZSum.shift (ZSum.ext d (fun u => col (w - 1 - s - S d + S u) x y * 2 ^ Z.of_nat (S u))
                                 (fun u => 2 * (col (w - 1 - s - d + u) x y * 2 ^ Z.of_nat u))).
@@ -130,7 +136,7 @@ Qed.
 
 Lemma mul_depth_bound (w : nat) : Z.of_nat w <= 2 ^ Z.of_nat (mul_depth w).
 Proof.
-  rewrite /mul_depth /log2_nat_positive Z.double_spec.
+  rewrite /mul_depth /ZInBits.log2_positive /log2_nat_positive /InBits.to_Z /= Z.double_spec.
   set v := Z.max 1 _. have Hv : 0 < v by rewrite /v; lia.
   have Ev : 2 * Z.of_nat w - 1 <= v by rewrite /v; lia.
   have Hl := Z.log2_nonneg v. have [_ H] := Z.log2_spec v Hv.
@@ -157,14 +163,16 @@ Qed.
 (** The popcount block is the block of [h*_k]. *)
 Theorem fast_block_hstar (w k : nat) (x y : Z) :
   (k < w)%nat ->
-  fast_block (mul_width_of w) x (reverse_bits w x) y k (w - 1 - k) = hstar k x y / 2 ^ Z.of_nat k.
+  fast_block (mul_width_of w) x (reverse_bits w x) y k (w - 1 - k)%nat = hstar k x y / 2 ^ Z.of_nat k.
 Proof.
-  move=> Hk. rewrite /fast_block /sub_le; cbn [depth mul_width_of].
+  move=> Hk.
+  rewrite /fast_block /InBits.sub /InBits.min /ZInBits.shiftr /ZInBits.ones.
+  cbn [InBits.to_nat depth mul_width_of].
   set d := Nat.min k (mul_depth w).
   have Hdk : (d <= k)%nat by rewrite /d; lia.
   set m := (k - d)%nat.
   rewrite recent_columns_col; first lia.
-  have -> : (w - 1 - (w - 1 - k) - d = m)%nat by rewrite /m; lia.
+  have -> : (w - 1 - (w - 1 - k)%nat - d = m)%nat by rewrite /m; lia.
   rewrite packed_col_col //.
   set recent := zsum d _.
   set Lo := Σ_(c < m) 2 ^ Z.of_nat c * col c x y.
@@ -314,7 +322,7 @@ Proof. by rewrite /mul_operand_of /kb_value_w /= ZBitSeq.low_bits_spec. Qed.
 
 Lemma unknown_diag (kb : must0_must1) (i : nat) :
   (k < w)%nat -> kb_non_bottom kb ->
-  (shiftr_nat (mul_operand_of w kb).(unknown_rev) (w - 1 - k)).[i]
+  (shiftr_nat (mul_operand_of w kb).(unknown_rev) (w - 1 - k)%nat).[i]
   = (i <=? k)%nat && free (kb_testbit kb (k - i)).
 Proof.
   move=> Hk Hnb. rewrite /mul_operand_of /= testbit_diagonal //.
@@ -326,7 +334,7 @@ Qed.
 
 Lemma known1_diag (kb : must0_must1) (i : nat) :
   (k < w)%nat ->
-  (shiftr_nat (mul_operand_of w kb).(known1_rev) (w - 1 - k)).[i]
+  (shiftr_nat (mul_operand_of w kb).(known1_rev) (w - 1 - k)%nat).[i]
   = (i <=? k)%nat && kb.(must1).[k - i].
 Proof.
   move=> Hk. rewrite /mul_operand_of /= testbit_diagonal //.
@@ -396,12 +404,12 @@ Definition extremes (e : mul_extremes) : Prop :=
   (forall i, (i <= k)%nat -> double a2 a1 k i -> double_choice k true e.(max2) e.(max1) i).
 
 Theorem config_cases :
-  match kb_mul_config (mul_operand_of w a2) (mul_operand_of w a1) k (w - 1 - k) with
+  match kb_mul_config (mul_operand_of w a2) (mul_operand_of w a1) k (w - 1 - k)%nat with
   | None => exists i i', (i < i')%nat /\ (i' <= k)%nat /\ double a2 a1 k i /\ double a2 a1 k i'
   | Some e => extremes e
   end.
 Proof using Hnb2 Hnb1 Hk.
-  rewrite /kb_mul_config.
+  rewrite /kb_mul_config /ZInBits.shiftr /ZInBits.ones /ZInBits.pow2.
   set o2 := mul_operand_of w a2. set o1 := mul_operand_of w a1.
   set ams := shiftr_nat o2.(unknown_rev) _. set avs := shiftr_nat o2.(known1_rev) _.
   set bms := shiftr_nat o1.(unknown_rev) _. set bvs := shiftr_nat o1.(known1_rev) _.
@@ -479,7 +487,8 @@ Proof using Hnb2 Hnb1 Hk.
       by clear Hx Hy; case: up; case: (a2.(must1).[k - q]). }
   have Hda_nonneg : 0 <= da.
   { apply/Z.land_nonneg. left. rewrite /o2 /mul_operand_of /kb_unknown_w /=.
-    apply/Z.land_nonneg. right. rewrite /ones_nat /pow2_nat. have := pow2_pos w. lia. }
+    apply/Z.land_nonneg. right. rewrite /ZInBits.ones /ones_nat /pow2_nat; cbn [InBits.to_nat].
+    have := pow2_pos w. lia. }
   case: (Z.eqb_spec da 0) => Hda0.
   - (* no double-unknown pair *)
     have Hnod p : (p <= k)%nat -> ~~ double a2 a1 k p.
@@ -605,10 +614,10 @@ Proof. by rewrite (ZBitSeq.odd_div k h) /testbit_nat Z.bit0_odd. Qed.
     [k] from the top: the reversal of [testbit_diagonal]. *)
 Lemma testbit_hi (w k : nat) (u : Z) (p : nat) :
   (k < w)%nat -> (p < w)%nat ->
-  (shiftr_nat (u * pow2_nat w) (S k)).[p] = (w - 1 - p <=? k)%nat && u.[k - (w - 1 - p)].
+  (shiftr_nat (u * pow2_nat w) (S k)).[p] = (w - 1 - p <=? k)%nat && u.[k - (w - 1 - p)%nat].
 Proof.
   move=> Hk Hp. rewrite ZBitSeq.shiftr /(_.[_]) /pow2_nat Z.mul_pow2_bits; first lia.
-  case: (Nat.leb_spec (w - 1 - p) k) => H /=.
+  case: (Nat.leb_spec (w - 1 - p)%nat k) => H /=.
   - congr Z.testbit. lia.
   - apply: Z.testbit_neg_r. lia.
 Qed.
@@ -617,23 +626,31 @@ Lemma reverse_bits_mirror (w : nat) (x r : Z) :
   (forall p, r.[p] = (p <? w)%nat && x.[w - 1 - p]) -> reverse_bits w x = r.
 Proof. move=> H. apply: Z_testbit_ext => p. by rewrite testbit_reverse_bits H. Qed.
 
+#[local] Lemma shiftr_nat_div2 (x : Z) (k : nat) :
+  shiftr_nat (Z.div2 x) k = shiftr_nat x (S k).
+Proof.
+  rewrite /shiftr_nat Z.div2_spec Z.shiftr_shiftr; first lia.
+  congr Z.shiftr. lia.
+Qed.
+
 (** [kb_mul_config] builds the reversals of its left operands bitwise. *)
 Lemma config_rev (a2 a1 : must0_must1) (w k : nat) (e : mul_extremes) :
   (k < w)%nat ->
-  kb_mul_config (mul_operand_of w a2) (mul_operand_of w a1) k (w - 1 - k) = Some e ->
+  kb_mul_config (mul_operand_of w a2) (mul_operand_of w a1) k (w - 1 - k)%nat = Some e ->
   reverse_bits w e.(min2) = e.(min2_rev) /\ reverse_bits w e.(max2) = e.(max2_rev).
 Proof.
-  move=> Hk. rewrite /kb_mul_config.
+  move=> Hk.
+  rewrite /kb_mul_config /ZInBits.shiftr /ZInBits.ones /ZInBits.pow2.
   set o2 := mul_operand_of w a2. set o1 := mul_operand_of w a1.
   have Hd u p : (p < w)%nat ->
-    (shiftr_nat (u * pow2_nat w) (S k)).[p]
-    = (shiftr_nat (reverse_bits w u) (w - 1 - k)).[w - 1 - p].
-  { move=> Hp. by rewrite testbit_hi // testbit_diagonal. }
+    (shiftr_nat (Z.div2 (u * pow2_nat w)) k).[p]
+    = (shiftr_nat (reverse_bits w u) (w - 1 - k)%nat).[w - 1 - p].
+  { move=> Hp. by rewrite shiftr_nat_div2 testbit_hi // testbit_diagonal. }
   have Hbms p : (p < w)%nat ->
-    (shiftr_nat o1.(unknown_hi) (S k)).[p] = (shiftr_nat o1.(unknown_rev) (w - 1 - k)).[w - 1 - p]
+    (shiftr_nat o1.(unknown_hi) k).[p] = (shiftr_nat o1.(unknown_rev) (w - 1 - k)%nat).[w - 1 - p]
     by exact: Hd.
   have Hbvs p : (p < w)%nat ->
-    (shiftr_nat o1.(known1_hi) (S k)).[p] = (shiftr_nat o1.(known1_rev) (w - 1 - k)).[w - 1 - p]
+    (shiftr_nat o1.(known1_hi) k).[p] = (shiftr_nat o1.(known1_rev) (w - 1 - k)%nat).[w - 1 - p]
     by exact: Hd.
   have Hfill pm t pm' t' :
     (forall p, (p < w)%nat -> pm'.[p] = pm.[w - 1 - p]) ->
@@ -655,8 +672,8 @@ Proof.
   { move=> <- <-. apply: reverse_bits_mirror => p.
     rewrite !testbit_lor !testbit_reverse_bits. by case: (p <? w)%nat. }
   have Hnot p : (p < w)%nat ->
-    (Z.lnot (shiftr_nat o1.(known1_hi) (S k))).[p]
-    = (Z.lnot (shiftr_nat o1.(known1_rev) (w - 1 - k))).[w - 1 - p].
+    (Z.lnot (shiftr_nat o1.(known1_hi) k)).[p]
+    = (Z.lnot (shiftr_nat o1.(known1_rev) (w - 1 - k)%nat)).[w - 1 - p].
   { move=> Hp. by rewrite !testbit_lnot Hbvs. }
   case: ifP => _.
   - move=> [<-] /=. split; exact: Hfill.
@@ -673,7 +690,7 @@ Qed.
 Theorem kb_mul_bit_exact (a2 a1 : must0_must1) (w k : nat) :
   kb_non_bottom a2 -> kb_non_bottom a1 -> (k < w)%nat ->
   ExactlyRepresents (A := qv)
-    (kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) k (w - 1 - k))
+    (kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) k (w - 1 - k)%nat)
     (column k (γ[knownbits] a2) (γ[knownbits] a1)).
 Proof.
   move=> Hnb2 Hnb1 Hk.
@@ -697,10 +714,10 @@ Proof.
     have Hhi := hstar_extreme a2 a1 k true x1 y1 Hx1 Hy1 Huniq
       (singles_follow_ext a2 a1 k true _ _ _ _ Ex1 Ey1 Hsmax)
       (fun i Hi Hd => double_choice_ext k true _ _ _ _ i Hi Ex1 Ey1 (Hdmax i Hi Hd)).
-    have -> : (if fast_block (mul_width_of w) e.(min2) (reverse_bits w e.(min2)) e.(min1) k (w - 1 - k)
-                  =? fast_block (mul_width_of w) e.(max2) (reverse_bits w e.(max2)) e.(max1) k (w - 1 - k)
+    have -> : (if fast_block (mul_width_of w) e.(min2) (reverse_bits w e.(min2)) e.(min1) k (w - 1 - k)%nat
+                  =? fast_block (mul_width_of w) e.(max2) (reverse_bits w e.(max2)) e.(max1) k (w - 1 - k)%nat
                then Quadrivalent.singleton
-                      ((fast_block (mul_width_of w) e.(min2) (reverse_bits w e.(min2)) e.(min1) k (w - 1 - k)).[0])
+                      ((fast_block (mul_width_of w) e.(min2) (reverse_bits w e.(min2)) e.(min1) k (w - 1 - k)%nat).[0])
                else QTop)
               = block_qv k (hstar k x0 y0) (hstar k x1 y1).
     { rewrite !fast_block_hstar // testbit_nat_block /block_qv.
