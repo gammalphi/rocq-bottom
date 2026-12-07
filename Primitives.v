@@ -49,6 +49,15 @@ Fixpoint find_down {B} (n : nat) (f : nat -> option B) (dflt : B) : B :=
   | S n' => match f n' with Some b => b | None => find_down n' f dflt end
   end.
 
+(** [f (n-1)], ..., [f 0] in turn, stopping before the first step at which
+    [stop] holds of the accumulator. *)
+Fixpoint for_down_until {A} (n : nat) (stop : A -> bool) (f : nat -> A -> A)
+  (a : A) : A :=
+  match n with
+  | O => a
+  | S n' => if stop a then a else for_down_until n' stop f (f n' a)
+  end.
+
 Lemma for_up_S {A} (n : nat) (f : nat -> A -> A) (a : A) :
   for_up (S n) f a = f n (for_up n f a).
 Proof. reflexivity. Qed.
@@ -507,6 +516,7 @@ Definition const (z : Z) (H : 0 <= z) : t := of_nat (Z.to_nat z).
 Definition zero : t := of_nat 0.
 Definition one : t := of_nat 1.
 Definition two : t := of_nat 2.
+Definition six : t := of_nat 6.
 
 Definition succ (a : t) : t := of_nat (S (to_nat a)).
 
@@ -590,6 +600,8 @@ Add Zify CstOp Op_zero.
 Add Zify CstOp Op_one.
 #[global] Instance Op_two : ZifyClasses.CstOp two := { TCst := 2%Z; TCstInj := eq_refl }.
 Add Zify CstOp Op_two.
+#[global] Instance Op_six : ZifyClasses.CstOp six := { TCst := 6%Z; TCstInj := eq_refl }.
+Add Zify CstOp Op_six.
 
 #[global] Instance Op_succ : ZifyClasses.UnOp succ :=
   { TUOp := Z.succ; TUOpInj := fun a => Nat2Z.inj_succ (to_nat a) }.
@@ -616,6 +628,10 @@ Definition for_up_down {A} (n : t) (f : t -> t -> A -> A) (a : A) : A :=
 
 Definition find_down {B} (n : t) (f : t -> option B) (dflt : B) : B :=
   find_down (to_nat n) (fun i => f (of_nat i)) dflt.
+
+Definition for_down_until {A} (n : t) (stop : A -> bool) (f : t -> A -> A)
+  (a : A) : A :=
+  for_down_until (to_nat n) stop (fun i => f (of_nat i)) a.
 
 End InBits.
 

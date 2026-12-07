@@ -11,8 +11,8 @@ let dual_op op b2 b1 =
 (** val signed_table :
     (bool -> bool -> bool) -> int -> int -> bool -> bool -> bool **)
 
-let signed_table op nbits k =
-  if (fun (x:int) (y:int) -> x = y) (succ k) nbits then dual_op op else op
+let signed_table op m k =
+  if (fun (a:int) (b:int) -> a = b) k m then dual_op op else op
 
 type coq_BitWin = { w_lo2 : Z.t; w_hi2 : Z.t; w_may2 : Z.t; w_mst2 : 
                     Z.t; w_lo1 : Z.t; w_hi1 : Z.t; w_may1 : Z.t;
@@ -144,27 +144,20 @@ let rec step_dp op d pv = function
 | [] -> []
 | p :: tl -> let (s, r) = p in trans_digits op d s r pv (step_dp op d pv tl)
 
-(** val dp_scan :
-    (int -> bool -> bool -> bool) -> int -> coq_BitWin -> Z.t -> coq_Table ->
-    coq_Table **)
+(** val table_nil : coq_Table -> bool **)
 
-let rec dp_scan op nbits win pv t =
-  (fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))
-    (fun _ -> t)
-    (fun k ->
-    match t with
-    | [] -> []
-    | _ :: _ ->
-      let pv0 = (fun x -> Z.shift_right x 1) pv in
-      dp_scan op k win pv0 (step_dp (op k) (wdigits win k) pv0 t))
-    nbits
+let table_nil = function
+| [] -> true
+| _ :: _ -> false
 
 (** val dp_fold :
     (int -> bool -> bool -> bool) -> int -> coq_BitWin -> coq_Table ->
     coq_Table **)
 
 let dp_fold op nbits win t =
-  dp_scan op nbits win ((fun k -> Z.shift_left Z.one k) nbits) t
+  (fun n stop f a -> let r = ref a and i = ref (n - 1) in while !i >= 0 && not (stop !r) do r := f !i !r; i := !i - 1 done; !r)
+    nbits table_nil (fun k t0 ->
+    step_dp (op k) (wdigits win k) ((fun k -> Z.shift_left Z.one k) k) t0) t
 
 type coq_Result = { res2_lo : Z.t; res2_hi : Z.t; res2_or : Z.t;
                     res2_and : Z.t; res1_lo : Z.t; res1_hi : Z.t;
@@ -252,10 +245,9 @@ let itv_absmax i =
 (** val bitop_width : interval -> interval -> interval -> int **)
 
 let bitop_width i2 i1 i0 =
-  succ
-    (Z.log2
-      (Z.add (Z.max (itv_absmax i2) (Z.max (itv_absmax i1) (itv_absmax i0)))
-        Z.one))
+  Z.numbits
+    (Z.add (Z.max (itv_absmax i2) (Z.max (itv_absmax i1) (itv_absmax i0)))
+      Z.one)
 
 (** val trunc_lo_pow : int -> Z.t WithTop.with_top -> Z.t **)
 
@@ -274,47 +266,31 @@ let trunc_hi_pow p = function
     ((Z.t * Z.t) * (Z.t * Z.t)) option **)
 
 let bitop_pack op n i2 i1 i0 =
-  bitop_backward_pair
-    (signed_table op (succ
-      ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))
-    (succ ((+) n (succ (succ (succ (succ (succ (succ 0))))))))
-    (signed_win ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
-      (trunc_lo_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
-        (fst i2))
-      (trunc_hi_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
-        (snd i2))
-      (trunc_lo_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
-        (fst i1))
-      (trunc_hi_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
-        (snd i1))
-      (trunc_lo_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
-        (fst i0))
-      (trunc_hi_pow ((+) n (succ (succ (succ (succ (succ (succ 0)))))))
-        (snd i0)))
+  let m =
+    (fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
+      n 6
+  in
+  bitop_backward_pair (signed_table op m)
+    ((fun (a:int) -> if a < max_int then a + 1 else failwith "InBits.succ: overflow")
+      m)
+    (signed_win m (trunc_lo_pow m (fst i2)) (trunc_hi_pow m (snd i2))
+      (trunc_lo_pow m (fst i1)) (trunc_hi_pow m (snd i1))
+      (trunc_lo_pow m (fst i0)) (trunc_hi_pow m (snd i0)))
 
 (** val bitop_unpack : int -> (Z.t * Z.t) -> interval **)
 
 let bitop_unpack n = function
 | (lo, hi) ->
-  ((if Z.lt
-         (Z.sub lo
-           ((fun k -> Z.shift_left Z.one k)
-             ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))
-         (Z.neg ((fun k -> Z.shift_left Z.one k) n))
-    then WithTop.Top
-    else WithTop.NotTop
-           (Z.sub lo
-             ((fun k -> Z.shift_left Z.one k)
-               ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))),
-    (if Z.leq ((fun k -> Z.shift_left Z.one k) n)
-          (Z.sub hi
-            ((fun k -> Z.shift_left Z.one k)
-              ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))
-     then WithTop.Top
-     else WithTop.NotTop
-            (Z.sub hi
-              ((fun k -> Z.shift_left Z.one k)
-                ((+) n (succ (succ (succ (succ (succ (succ 0)))))))))))
+  let e = (fun k -> Z.shift_left Z.one k) n in
+  let off =
+    (fun k -> Z.shift_left Z.one k)
+      ((fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
+        n 6)
+  in
+  let lo0 = Z.sub lo off in
+  let hi0 = Z.sub hi off in
+  ((if Z.lt lo0 (Z.neg e) then WithTop.Top else WithTop.NotTop lo0),
+  (if Z.leq e hi0 then WithTop.Top else WithTop.NotTop hi0))
 
 (** val itv_bitop_backward_pair :
     (bool -> bool -> bool) -> interval -> interval -> interval ->

@@ -53,9 +53,7 @@ val trans_digits :
 val step_dp :
   (bool -> bool -> bool) -> coq_BitDigits -> Z.t -> coq_Table -> coq_Table
 
-val dp_scan :
-  (int -> bool -> bool -> bool) -> int -> coq_BitWin -> Z.t -> coq_Table ->
-  coq_Table
+val table_nil : coq_Table -> bool
 
 val dp_fold :
   (int -> bool -> bool -> bool) -> int -> coq_BitWin -> coq_Table -> coq_Table

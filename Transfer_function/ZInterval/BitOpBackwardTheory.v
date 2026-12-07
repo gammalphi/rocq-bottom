@@ -92,6 +92,8 @@ Require Import Transfer_function.ZInterval.BackwardInterface.
 Require Import Transfer_function.ZInterval.BackwardInterfaceTheory.
 Open Scope Z_scope.
 
+#[local] Coercion InBits.of_nat : nat >-> InBits.t.
+
 (** * One side of the DP, twice.
 
    The scan carries two aggregate quadruples per state, one per input operand,
@@ -193,7 +195,7 @@ Lemma rproj_zero :
 Proof. rewrite /rproj /reach_zero. by case: side. Qed.
 
 (** The bounds pair this side reads off the eight-field answer. *)
-Definition bitop_backward (op : nat -> bool -> bool -> bool)
+Definition bitop_backward (op : InBits.t -> bool -> bool -> bool)
   (nbits : nat) (win : BitWin) : option (Z * Z) :=
   match bitop_backward_full op nbits win with
   | Some q => Some (a_lo (qproj q), a_hi (qproj q))
@@ -210,25 +212,25 @@ Definition bitop_backward (op : nat -> bool -> bool -> bool)
    The automaton is the same for both sides — the transition is [three_step],
    which reads both digits — and only which digit is accumulated differs, so
    the relation takes it from [sel]. *)
-Inductive Reaches (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat) : nat -> BitFlags -> Z -> Prop :=
+Inductive Reaches (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) : nat -> BitFlags -> Z -> Prop :=
 | Reaches0 : Reaches op w W O bitflags_init 0
 | ReachesS (n : nat) (s s' : BitFlags) (v v' : Z) (b2 b1 : bool) :
     Reaches op w W n s v ->
-    three_step (op (W - 1 - n)%nat) s (wdigits w (W - 1 - n)) b2 b1 = Some s' ->
+    three_step (op (W - 1 - n)%nat) s (wdigits w (W - 1 - n)%nat) b2 b1 = Some s' ->
     v' = v + (if sel b2 b1 then 2 ^ Z.of_nat (W - 1 - n) else 0) ->
     Reaches op w W (S n) s' v'.
 
 (** The only reachable value at depth [O] is [0] at the initial state. *)
-Lemma Reaches_O (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat) (s : BitFlags) (v : Z) :
+Lemma Reaches_O (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) (s : BitFlags) (v : Z) :
   Reaches op w W O s v -> s = bitflags_init /\ v = 0.
 Proof. by move=> H; inversion H; subst. Qed.
 
 (** A reachable value at depth [S n] has a predecessor at depth [n]. *)
-Lemma Reaches_inv (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Lemma Reaches_inv (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
     (s' : BitFlags) (v' : Z) :
   Reaches op w W (S n) s' v' ->
   exists s v b2 b1, Reaches op w W n s v
-     /\ three_step (op (W - 1 - n)%nat) s (wdigits w (W - 1 - n)) b2 b1 = Some s'
+     /\ three_step (op (W - 1 - n)%nat) s (wdigits w (W - 1 - n)%nat) b2 b1 = Some s'
      /\ v' = v + (if sel b2 b1 then 2^Z.of_nat (W - 1 - n) else 0).
 Proof.
   move=> H. inversion H. subst.
@@ -237,7 +239,7 @@ Qed.
 
 (** The digit extension of a reached value is reached: this is [ReachesS] with the
    bit index supplied as an equation, which is how every caller has it. *)
-Lemma Reaches_digit (op : nat -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma Reaches_digit (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
   (s s' : BitFlags) (v : Z) (b2 b1 : bool) :
   k = (W - 1 - n)%nat ->
   Reaches op w W n s v -> three_step (op k) s (wdigits w k) b2 b1 = Some s' ->
@@ -248,7 +250,7 @@ Proof. move=> Hk H H1. subst k. by apply: (ReachesS op w W n s s' v _ b2 b1 H H1
    reaches every shallower depth — a derivation at [m] contains one at [n].
    This is what turns "the DP table is empty at depth [n]" into "it is empty at
    depth [W]", which is why [dp_fold] may stop as soon as it empties. *)
-Lemma Reaches_prefix (op : nat -> bool -> bool -> bool) (w : BitWin) (W m n : nat)
+Lemma Reaches_prefix (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W m n : nat)
   (s : BitFlags) (v : Z) :
   (n <= m)%nat -> Reaches op w W m s v -> exists s' v', Reaches op w W n s' v'.
 Proof.
@@ -261,7 +263,7 @@ Proof.
 Qed.
 
 (** The digit extension of a *reach interval* is reached at both endpoints. *)
-Lemma Reaches_ext_of (op : nat -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma Reaches_ext_of (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
   (s s' : BitFlags) (r : Reach) (b2 b1 : bool) :
   k = (W - 1 - n)%nat ->
   three_step (op k) s (wdigits w k) b2 b1 = Some s' ->
@@ -285,7 +287,7 @@ Qed.
    the bounds do not: with the low bits zero, appending a digit is a *disjoint*
    [Z.lor] rather than an addition ([ext_disjoint]), which is what makes the
    aggregates distribute over the union defining the reachable set. *)
-Lemma Reaches_low_bits_zero (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat) :
+Lemma Reaches_low_bits_zero (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
   forall n s v, (n <= W)%nat -> Reaches op w W n s v ->
     exists m, 0 <= m /\ v = m * 2 ^ Z.of_nat (W - n).
 Proof.
@@ -305,7 +307,7 @@ Qed.
    a state may have holes, but it is closed under choosing between two of its
    own elements. This is what makes the merge in [table_add] keep exact
    endpoints. *)
-Lemma min_lo_of (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Lemma min_lo_of (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
   (s : BitFlags) (v1 v2 : Z) :
   Reaches op w W n s v1 -> Reaches op w W n s v2 -> Reaches op w W n s (Z.min v1 v2).
 Proof.
@@ -313,7 +315,7 @@ Proof.
   by have [-> | ->] : Z.min v1 v2 = v1 \/ Z.min v1 v2 = v2 by lia.
 Qed.
 
-Lemma max_hi_of (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Lemma max_hi_of (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
   (s : BitFlags) (v1 v2 : Z) :
   Reaches op w W n s v1 -> Reaches op w W n s v2 -> Reaches op w W n s (Z.max v1 v2).
 Proof.
@@ -328,16 +330,16 @@ Qed.
 
    Together they say the table's endpoints are exactly the extremes, without
    ever claiming the recorded interval has no holes — which it does have. *)
-Definition attained (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
   (t : Table) : Prop :=
   forall s r, In (s, r) t -> Reaches op w W n s (a_lo (rproj r)) /\ Reaches op w W n s (a_hi (rproj r)).
 
-Definition covered (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
   (t : Table) : Prop :=
   forall s v, Reaches op w W n s v ->
     exists r, In (s, r) t /\ a_lo (rproj r) <= v <= a_hi (rproj r).
 
-Definition table_ok (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition table_ok (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
   (t : Table) : Prop :=
   attained op w W n t /\ covered op w W n t.
 
@@ -444,7 +446,7 @@ Qed.
    a reachable value back to the entry that recorded it. Stating the
    completeness half universally would additionally demand that the table hold
    at most one entry per state, which nothing else here needs. *)
-Definition agg_attained (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
   (t : Table) : Prop :=
   forall s r, In (s, r) t ->
     (forall k, Z.testbit (a_or (rproj r)) k = true ->
@@ -452,17 +454,17 @@ Definition agg_attained (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : n
     /\ (forall k, Z.testbit (a_and (rproj r)) k = false ->
        exists v, Reaches op w W n s v /\ Z.testbit v k = false).
 
-Definition agg_covered (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition agg_covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
   (t : Table) : Prop :=
   forall s v, Reaches op w W n s v ->
     exists r, In (s, r) t /\ submask v (a_or (rproj r)) /\ submask (a_and (rproj r)) v.
 
-Definition table_ok4 (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition table_ok4 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
   (t : Table) : Prop :=
   table_ok op w W n t /\ agg_attained op w W n t /\ agg_covered op w W n t.
 
 (** The initial table records exactly {0} at the initial state. *)
-Lemma table_ok_init (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat) :
+Lemma table_ok_init (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
   table_ok op w W O dp_init.
 Proof.
   split.
@@ -477,7 +479,7 @@ Qed.
     [{0}], so [0] witnesses both aggregates — the [OR] of [{0}] is [0] with no
     set bits to witness (the bit clause is vacuous, [Z.bits_0]), the [AND] of
     [{0}] is [0] with every bit witnessed clear by [0] itself. *)
-Lemma table_ok4_init (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat) :
+Lemma table_ok4_init (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
   table_ok4 op w W O dp_init.
 Proof.
   split; first exact: table_ok_init.
@@ -594,7 +596,7 @@ Qed.
 (** The merge keeps every endpoint attained, at every state — the merged one
    because [min]/[max] of two reachable values is reachable, the others because
    they are untouched. *)
-Lemma table_add_attained (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Lemma table_add_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
   (s : BitFlags) (r : Reach) (t : Table) :
   attained op w W n t ->
   Reaches op w W n s (a_lo (rproj r)) -> Reaches op w W n s (a_hi (rproj r)) ->
@@ -614,7 +616,7 @@ Qed.
    [AND] is clear in one of them, and either part's witness still serves. Only
    this half of the aggregate invariant survives a merge in isolation; the
    covering half is recovered at [step_dp]. *)
-Lemma table_add_agg_attained (op : nat -> bool -> bool -> bool) (w : BitWin)
+Lemma table_add_agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin)
   (W n : nat) (s : BitFlags) (r : Reach) (t : Table) :
   agg_attained op w W n t ->
   (forall k, Z.testbit (a_or (rproj r)) k = true ->
@@ -680,7 +682,7 @@ Proof.
 Qed.
 
 (** It keeps every endpoint attained. *)
-Lemma trans_pair_attained (op : nat -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma trans_pair_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
   (s : BitFlags) (r : Reach) (b2 b1 : bool) (acc : Table) :
   k = (W - 1 - n)%nat ->
   attained op w W (S n) acc ->
@@ -699,7 +701,7 @@ Qed.
    [n], and extending it cannot clear a bit. The [AND] side is the mirror: a
    bit clear in the extension is clear in [a_and (rproj r)] and is not the digit's, so
    the witness for it at depth [n] extends with that bit still clear. *)
-Lemma trans_pair_agg_attained (op : nat -> bool -> bool -> bool) (w : BitWin)
+Lemma trans_pair_agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin)
   (W n k : nat) (s : BitFlags) (r : Reach) (b2 b1 : bool) (acc : Table) :
   k = (W - 1 - n)%nat -> (S n <= W)%nat ->
   agg_attained op w W (S n) acc ->
@@ -776,7 +778,7 @@ Proof.
   exact: reach_le_trans (reach_le_trans (reach_le_trans K1 K2) K3) K4.
 Qed.
 
-Lemma trans_digits_attained (op : nat -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma trans_digits_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
   (s : BitFlags) (r : Reach) (acc : Table) :
   k = (W - 1 - n)%nat ->
   attained op w W (S n) acc ->
@@ -787,7 +789,7 @@ Proof.
   by do 4! (apply: (trans_pair_attained op w W n k s r _ _ _ Hk _ Hlo Hhi)).
 Qed.
 
-Lemma trans_digits_agg_attained (op : nat -> bool -> bool -> bool) (w : BitWin)
+Lemma trans_digits_agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin)
   (W n k : nat) (s : BitFlags) (r : Reach) (acc : Table) :
   k = (W - 1 - n)%nat -> (S n <= W)%nat ->
   agg_attained op w W (S n) acc ->
@@ -844,7 +846,7 @@ Qed.
 
 (** * [step_dp]: one DP transition over the whole table. *)
 
-Lemma step_dp_attained (op : nat -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma step_dp_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
   (t : Table) :
   k = (W - 1 - n)%nat ->
   attained op w W n t -> attained op w W (S n) (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t).
@@ -856,7 +858,7 @@ Proof.
   apply: IH => s' r' Hin. by apply: Hall; right.
 Qed.
 
-Lemma step_dp_agg_attained (op : nat -> bool -> bool -> bool) (w : BitWin)
+Lemma step_dp_agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin)
   (W n k : nat) (t : Table) :
   k = (W - 1 - n)%nat -> (S n <= W)%nat ->
   attained op w W n t -> agg_attained op w W n t ->
@@ -874,7 +876,7 @@ Qed.
 
 (** Every entry of the source table contributes, through every feasible pair,
    an entry at the successor state that contains its digit-extension. *)
-Lemma step_dp_has (op : nat -> bool -> bool -> bool) (w : BitWin) (W k : nat)
+Lemma step_dp_has (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : nat)
   (t : Table) (s s1 : BitFlags) (r : Reach) (b2 b1 : bool) :
   In (s, r) t ->
   three_step (op k) s (wdigits w k) b2 b1 = Some s1 ->
@@ -902,7 +904,7 @@ Lemma ext_between (pv v : Z) (b2 b1 : bool) (r : Reach) :
   /\ v + (if sel b2 b1 then pv else 0) <= a_hi (rproj (ext_of pv b2 b1 r)).
 Proof. rewrite rproj_ext /agg_ext /=. case: (sel b2 b1); lia. Qed.
 
-Lemma step_dp_covered (op : nat -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma step_dp_covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
   (t : Table) :
   k = (W - 1 - n)%nat ->
   covered op w W n t -> covered op w W (S n) (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t).
@@ -918,7 +920,7 @@ Proof.
   by split; [exact: Z.le_trans Hl' Hb1 | exact: Z.le_trans Hb2 Hh'].
 Qed.
 
-Lemma step_dp_ok (op : nat -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma step_dp_ok (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
   (t : Table) :
   k = (W - 1 - n)%nat ->
   table_ok op w W n t -> table_ok op w W (S n) (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t).
@@ -933,7 +935,7 @@ Qed.
    the predecessor, and follow the entry the step records for it. Both masks
    then travel by [reach_le], since the digit joins into [v] and into both
    aggregates alike — which is what [ext_disjoint] makes true. *)
-Lemma step_dp_agg_covered (op : nat -> bool -> bool -> bool) (w : BitWin)
+Lemma step_dp_agg_covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin)
   (W n k : nat) (t : Table) :
   k = (W - 1 - n)%nat -> (S n <= W)%nat ->
   agg_covered op w W n t ->
@@ -962,7 +964,7 @@ Proof.
 Qed.
 
 (** One DP step preserves the four-component invariant. *)
-Lemma step_dp_ok4 (op : nat -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma step_dp_ok4 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
   (t : Table) :
   k = (W - 1 - n)%nat -> (S n <= W)%nat ->
   table_ok4 op w W n t ->
@@ -982,18 +984,18 @@ Qed.
    induction runs on [m] with the depth [W - m], which is exactly the bit index
    bookkeeping [Reaches] uses: the step at [dp_fold op (S m)] consumes bit [m], and
    [m = W - 1 - (W - S m)] whenever [S m <= W]. *)
-(** One step of the DP, with the threaded place value presented at the index's
-   own [2 ^ Z.of_nat k]. This is what [/=] did before [dp_scan] carried it. *)
-Lemma dp_fold_S (op : nat -> bool -> bool -> bool) (k : nat) (w : BitWin)
+(** One step of the DP, with the place value presented at the index's own
+   [2 ^ Z.of_nat k]. *)
+Lemma dp_fold_S (op : InBits.t -> bool -> bool -> bool) (k : nat) (w : BitWin)
   (t : Table) :
   dp_fold op (S k) w t
   = match t with
     | nil => nil
     | _ :: _ => dp_fold op k w (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t)
     end.
-Proof. by rewrite /dp_fold /pow2_nat -[2 ^ Z.of_nat k]pow2_of_nat_div2. Qed.
+Proof. by rewrite /dp_fold /InBits.for_down_until; cbn [InBits.to_nat]; case: t. Qed.
 
-Lemma dp_fold_ok (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat) :
+Lemma dp_fold_ok (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
   forall m t, (m <= W)%nat ->
   table_ok op w W (W - m) t -> table_ok op w W W (dp_fold op m w t).
 Proof.
@@ -1017,7 +1019,7 @@ Qed.
    same argument twice over: nothing reaches the depth the table has emptied
    at, so nothing reaches [W], and every clause quantified over reachable
    values is vacuous. *)
-Lemma dp_fold_ok4 (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat) :
+Lemma dp_fold_ok4 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
   forall m t, (m <= W)%nat ->
   table_ok4 op w W (W - m) t -> table_ok4 op w W W (dp_fold op m w t).
 Proof.
@@ -1118,7 +1120,7 @@ Qed.
    which is the hull of the set of feasible values of that operand once the
    bridge from [Reaches] to integers (below) is in place. *)
 Theorem bitop_backward_extremes
-  (op : nat -> bool -> bool -> bool) (W : nat) (w : BitWin) (lo hi : Z) :
+  (op : InBits.t -> bool -> bool -> bool) (W : nat) (w : BitWin) (lo hi : Z) :
   bitop_backward op W w = Some (lo, hi) ->
   (exists s, Reaches op w W W s lo) /\ (exists s, Reaches op w W W s hi)
   /\ (forall s v, Reaches op w W W s v -> lo <= v <= hi).
@@ -1142,7 +1144,7 @@ Qed.
 
 (** And [None] means nothing is reachable at all. *)
 Theorem bitop_backward_none
-  (op : nat -> bool -> bool -> bool) (W : nat) (w : BitWin) :
+  (op : InBits.t -> bool -> bool -> bool) (W : nat) (w : BitWin) :
   bitop_backward op W w = None -> forall s v, ~ Reaches op w W W s v.
 Proof.
   rewrite /bitop_backward /bitop_backward_full.
@@ -1165,7 +1167,7 @@ Qed.
    [reach_extremes_ok], the witness half goes [reach_extremes_ok] then
    [agg_attained]. *)
 Theorem bitop_backward_full_aggregates
-  (op : nat -> bool -> bool -> bool) (W : nat) (w : BitWin) (q : Result) :
+  (op : InBits.t -> bool -> bool -> bool) (W : nat) (w : BitWin) (q : Result) :
   bitop_backward_full op W w = Some q ->
   masks_of (fun v => exists s, Reaches op w W W s v) (qproj q).
 Proof.
@@ -1191,7 +1193,7 @@ Qed.
 
 (** The two entry points read the same table: the bounds pair is the
    projection of the eight-field result. *)
-Lemma bitop_backward_fullE (op : nat -> bool -> bool -> bool) (W : nat)
+Lemma bitop_backward_fullE (op : InBits.t -> bool -> bool -> bool) (W : nat)
   (w : BitWin) (q : Result) :
   bitop_backward_full op W w = Some q ->
   bitop_backward op W w = Some (a_lo (qproj q), a_hi (qproj q)).
@@ -1272,7 +1274,7 @@ Definition win_fits (w : BitWin) (W : nat) : Prop :=
 (** One transition of the automaton, on a triple that really satisfies the
    constraint at this bit: it always succeeds, and lands on the triple's own
    flag state one level down. *)
-Lemma three_step_in (op : nat -> bool -> bool -> bool) (w : BitWin) (k : nat)
+Lemma three_step_in (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (k : nat)
   (x2 x1 x0 : Z) :
   in_win w x2 x1 x0 ->
   kb_at w k x2 x1 x0 = true ->
@@ -1288,7 +1290,7 @@ Proof.
 Qed.
 
 (** A prefix is non-negative, which the place value gives at once. *)
-Corollary Reaches_ge0 (op : nat -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Corollary Reaches_ge0 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
   (s : BitFlags) (v : Z) : (n <= W)%nat -> Reaches op w W n s v -> 0 <= v.
 Proof.
   move=> Hle HR. have [m [Hm0 ->]] := Reaches_low_bits_zero op w W n s v Hle HR.
@@ -1299,7 +1301,7 @@ Qed.
 
    The prefix of this side's operand at level [k], scaled back to its place, is
    exactly the value the DP accumulates after consuming [W - k] bits. *)
-Theorem Reaches_of_window (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat)
+Theorem Reaches_of_window (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat)
   (c2 c1 c0 : Z) :
   win_fits w W ->
   in_win w c2 c1 c0 ->
@@ -1341,7 +1343,7 @@ Qed.
 
    Read backwards, one transition says: the extended prefixes are still inside
    the bounds' prefixes, and the successor state is their flag state. *)
-Lemma three_step_inv (op : nat -> bool -> bool -> bool) (w : BitWin) (k : nat)
+Lemma three_step_inv (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (k : nat)
   (p2 p1 p0 : Z) (b2 b1 : bool) (s' : BitFlags) :
   prefix (S k) (w_lo2 w) <= p2 <= prefix (S k) (w_hi2 w) ->
   prefix (S k) (w_lo1 w) <= p1 <= prefix (S k) (w_hi1 w) ->
@@ -1386,7 +1388,7 @@ Qed.
 
    Bit [j] of a level-[k] prefix is bit [k + j] of the number, which is why the
    mask conjunct is read at [W - n + j]. *)
-Theorem Reaches_witness (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat) :
+Theorem Reaches_witness (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
   win_fits w W ->
   forall n s v, (n <= W)%nat -> Reaches op w W n s v ->
   exists p2 p1 p0 : Z,
@@ -1451,7 +1453,7 @@ Qed.
    side's operand. The triple is existentially quantified in full — the side
    reads its own component off it with [selZ] — which is what makes the
    statement, and everything above it, symmetric in the two operands. *)
-Theorem Reaches_full_iff (op : nat -> bool -> bool -> bool) (w : BitWin) (W : nat) (v : Z) :
+Theorem Reaches_full_iff (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) (v : Z) :
   win_fits w W ->
   ((exists s, Reaches op w W W s v)
    <-> (exists c2 c1 c0, in_win w c2 c1 c0 /\ win_kb W w c2 c1 c0
@@ -1746,18 +1748,17 @@ Lemma signed_digits (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (m : nat)
   z = opZ x y ->
   forall k, (k < S m)%nat ->
     (bias m z).[k]
-    = signed_table op (S m) k (bias m x).[k] (bias m y).[k].
+    = signed_table op m k (bias m x).[k] (bias m y).[k].
 Proof.
   move=> Hag Hx Hy Hz Heq k Hk.
   have Hbits : forall j, z.[j] = op x.[j] y.[j]
     by move=> j; rewrite /testbit_nat Heq Hag.
   rewrite /signed_table /bias.
-  case E: (Nat.eqb (S k) (S m)).
-  - have Hkm : k = m by move: E => /Nat.eqb_eq [].
-    subst k.
+  case: (InBits.eqP k m) => /= E.
+  - subst k.
     rewrite (bias_bit_sign m x Hx) (bias_bit_sign m y Hy) (bias_bit_sign m z Hz).
     by rewrite /dual_op !Bool.negb_involutive Hbits.
-  - have Hkm : (k < m)%nat by move: E => /Nat.eqb_neq E; lia.
+  - have Hkm : (k < m)%nat by lia.
     by rewrite !bias_bit_low // Hbits.
 Qed.
 
@@ -1772,20 +1773,19 @@ Lemma bits_determine_signed (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   - 2 ^ Z.of_nat m <= z < 2 ^ Z.of_nat m ->
   (forall k, (k < S m)%nat ->
      (bias m z).[k]
-     = signed_table op (S m) k (bias m x).[k] (bias m y).[k]) ->
+     = signed_table op m k (bias m x).[k] (bias m y).[k]) ->
   z = opZ x y.
 Proof.
   move=> Hag Hx Hy Hz Hd.
   (* First, the unbiased digits agree at every position of the window. *)
   have Hlow : forall k, (k < S m)%nat -> z.[k] = op x.[k] y.[k].
   { move=> k Hk. move: (Hd k Hk). rewrite /signed_table /bias.
-    case E: (Nat.eqb (S k) (S m)).
-    - have Hkm : k = m by move: E => /Nat.eqb_eq [].
-      subst k.
+    case: (InBits.eqP k m) => /= E.
+    - subst k.
       rewrite (bias_bit_sign m x Hx) (bias_bit_sign m y Hy) (bias_bit_sign m z Hz).
       rewrite /dual_op !Bool.negb_involutive => H.
       by move: H => /(f_equal negb); rewrite !Bool.negb_involutive.
-    - have Hkm : (k < m)%nat by move: E => /Nat.eqb_neq E; lia.
+    - have Hkm : (k < m)%nat by lia.
       by rewrite !bias_bit_low. }
   (* Above the window they are all sign-extensions, so agreement persists. *)
   have Hall : forall k : nat, z.[k] = op x.[k] y.[k].
@@ -1825,7 +1825,7 @@ Lemma signed_win_fits (m : nat) (a2 b2 a1 b1 a0 b0 : Z) :
 Proof.
   move=> [A2 [B2 [A1 [B1 [A0 B0]]]]].
   have HS : 2 ^ Z.of_nat (S m) = 2 * 2 ^ Z.of_nat m := pow2_S m.
-  rewrite /win_fits /signed_win /mkwin /bias.
+  rewrite /win_fits /signed_win /mkwin /bias /ZInBits.pow2; cbn [InBits.to_nat].
   cbn [w_lo2 w_hi2 w_lo1 w_hi1 w_lo0 w_hi0].
   rewrite /pow2_nat HS. by repeat split; lia.
 Qed.
@@ -1837,7 +1837,7 @@ Lemma Reaches_signed_solutions
   (a2 b2 a1 b1 a0 b0 v : Z) :
   bitop_agree opZ op ->
   win_signed_fits m a2 b2 a1 b1 a0 b0 ->
-  ((exists s, Reaches (signed_table op (S m)) (signed_win m a2 b2 a1 b1 a0 b0)
+  ((exists s, Reaches (signed_table op m) (signed_win m a2 b2 a1 b1 a0 b0)
                 (S m) (S m) s v)
    <-> signed_solutions opZ a2 b2 a1 b1 a0 b0 (v - 2 ^ Z.of_nat m)).
 Proof.
@@ -1847,7 +1847,7 @@ Proof.
   have Hfit : win_fits w (S m) := signed_win_fits m _ _ _ _ _ _ Hsf.
   move: (Hsf) => [A2 [B2 [A1 [B1 [A0 B0]]]]].
   rewrite (Reaches_full_iff _ w (S m) v Hfit) /signed_solutions.
-  rewrite /w /signed_win /in_win /mkwin /bias /=.
+  rewrite /w /signed_win /in_win /mkwin /bias /ZInBits.pow2 /=.
   split.
   - move=> [c2 [c1 [c0 [[[L2 H2] [[L1 H1] [L0 H0]]] [_ [Hbits Hv]]]]]].
     rewrite /pow2_nat in L2 H2 L1 H1 L0 H0.
@@ -1878,7 +1878,7 @@ Theorem bitop_backward_signed
   (a2 b2 a1 b1 a0 b0 lo hi : Z) :
   bitop_agree opZ op ->
   win_signed_fits m a2 b2 a1 b1 a0 b0 ->
-  bitop_backward (signed_table op (S m)) (S m)
+  bitop_backward (signed_table op m) (S m)
       (signed_win m a2 b2 a1 b1 a0 b0) = Some (lo, hi) ->
   signed_solutions opZ a2 b2 a1 b1 a0 b0 (lo - 2 ^ Z.of_nat m)
   /\ signed_solutions opZ a2 b2 a1 b1 a0 b0 (hi - 2 ^ Z.of_nat m)
@@ -1889,12 +1889,12 @@ Proof.
   set T := 2 ^ Z.of_nat m.
   have Key := fun v => Reaches_signed_solutions opZ op m a2 b2 a1 b1 a0 b0 v Hag Hsf.
   have [Hlo [Hhi Hbd]] :=
-    bitop_backward_extremes (signed_table op (S m)) (S m)
+    bitop_backward_extremes (signed_table op m) (S m)
       (signed_win m a2 b2 a1 b1 a0 b0) lo hi Hres.
   split; first by apply: (proj1 (Key lo)).
   split; first by apply: (proj1 (Key hi)).
   move=> c Hc.
-  have [s Hs] : exists s, Reaches (signed_table op (S m))
+  have [s Hs] : exists s, Reaches (signed_table op m)
                             (signed_win m a2 b2 a1 b1 a0 b0) (S m) (S m) s (c + T).
   { apply: (proj2 (Key (c + T))). by rewrite Z.add_simpl_r. }
   have := Hbd s (c + T) Hs. rewrite -/T. lia.
@@ -1906,14 +1906,14 @@ Theorem bitop_backward_signed_none
   (a2 b2 a1 b1 a0 b0 : Z) :
   bitop_agree opZ op ->
   win_signed_fits m a2 b2 a1 b1 a0 b0 ->
-  bitop_backward (signed_table op (S m)) (S m)
+  bitop_backward (signed_table op m) (S m)
       (signed_win m a2 b2 a1 b1 a0 b0) = None ->
   forall c, ~ signed_solutions opZ a2 b2 a1 b1 a0 b0 c.
 Proof.
   move=> Hag Hsf Hres c Hc.
-  have Hnone := bitop_backward_none (signed_table op (S m)) (S m)
+  have Hnone := bitop_backward_none (signed_table op m) (S m)
                   (signed_win m a2 b2 a1 b1 a0 b0) Hres.
-  have [s Hs] : exists s, Reaches (signed_table op (S m))
+  have [s Hs] : exists s, Reaches (signed_table op m)
                             (signed_win m a2 b2 a1 b1 a0 b0) (S m) (S m) s
                             (c + 2 ^ Z.of_nat m).
   { apply: (proj2 (Reaches_signed_solutions opZ op m a2 b2 a1 b1 a0 b0 _ Hag Hsf)).
@@ -2638,13 +2638,20 @@ Proof.
   by case: (fst i) => [|z]; case: (snd i) => [|z']; lia.
 Qed.
 
+Lemma itv_absmax_nonneg (i : interval) : 0 <= itv_absmax i.
+Proof. rewrite /itv_absmax /bound_absmax. by case: (fst i); case: (snd i); lia. Qed.
+
 (** The spec form: one named step to the shape the proofs below work in,
-    where unfolding reaches it only through the [log2_nat_positive] chain. *)
+    where unfolding reaches it only through [Z.numbits]. *)
 Lemma bitop_width_E (i2 i1 i0 : interval) :
-  bitop_width i2 i1 i0
+  InBits.to_nat (bitop_width i2 i1 i0)
   = S (Z.to_nat (Z.log2 (Z.max (itv_absmax i2)
                            (Z.max (itv_absmax i1) (itv_absmax i0)) + 1))).
-Proof. by []. Qed.
+Proof.
+  apply: ZInBits.numbits_pos.
+  have := itv_absmax_nonneg i2. have := itv_absmax_nonneg i1.
+  have := itv_absmax_nonneg i0. lia.
+Qed.
 
 Lemma bitop_width_spec (i2 i1 i0 : interval) :
   Z.max (itv_absmax i2) (Z.max (itv_absmax i1) (itv_absmax i0))
@@ -2670,7 +2677,7 @@ Lemma trunc_lo_fits (p q : nat) (b : WithTop.with_top Z) :
 Proof.
   move=> Hb Hq. have Hp : 0 < 2 ^ Z.of_nat p := pow2_pos p.
   have Hle : 2 ^ Z.of_nat q <= 2 ^ Z.of_nat p by apply: Z.pow_le_mono_r; lia.
-  rewrite /trunc_lo_pow /pow2_nat.
+  rewrite /trunc_lo_pow /ZInBits.pow2 /pow2_nat; cbn [InBits.to_nat].
   by move: Hb; case: b => [|z] /=; lia.
 Qed.
 
@@ -2680,7 +2687,7 @@ Lemma trunc_hi_fits (p q : nat) (b : WithTop.with_top Z) :
 Proof.
   move=> Hb Hq. have Hp : 0 < 2 ^ Z.of_nat p := pow2_pos p.
   have Hle : 2 ^ Z.of_nat q <= 2 ^ Z.of_nat p by apply: Z.pow_le_mono_r; lia.
-  rewrite /trunc_hi_pow /pow2_nat.
+  rewrite /trunc_hi_pow /ZInBits.pow2 /pow2_nat; cbn [InBits.to_nat].
   by move: Hb; case: b => [|z] /=; lia.
 Qed.
 
@@ -2696,7 +2703,7 @@ Lemma gamma_trunc (p : nat) (i : interval) (c : Z) :
   c ∈ γ[itv] i -> - 2 ^ Z.of_nat p <= c < 2 ^ Z.of_nat p ->
   trunc_lo_pow p (fst i) <= c <= trunc_hi_pow p (snd i).
 Proof.
-  rewrite /trunc_lo_pow /trunc_hi_pow /pow2_nat.
+  rewrite /trunc_lo_pow /trunc_hi_pow /ZInBits.pow2 /pow2_nat; cbn [InBits.to_nat].
   by case: i => [l h]; case: l => [|l]; case: h => [|h]; unfold_set; simpl; lia.
 Qed.
 
@@ -2724,14 +2731,14 @@ Definition itv_bitop_backward (op : bool -> bool -> bool) (i2 i1 i0 : interval)
    [bitop_backward_pair] come from one [bitop_backward_full], so projecting the
    pair and projecting the eight-field answer are the same thing. *)
 Lemma itv_bitop_backward_E (op : bool -> bool -> bool) (i2 i1 i0 : interval)
-  (n : nat) :
+  (n : InBits.t) :
   n = bitop_width i2 i1 i0 ->
   itv_bitop_backward op i2 i1 i0
-  = match bitop_backward (signed_table op (S (n + 6))) (S (n + 6))
-            (signed_win (n + 6)
-               (trunc_lo_pow (n + 6) (fst i2)) (trunc_hi_pow (n + 6) (snd i2))
-               (trunc_lo_pow (n + 6) (fst i1)) (trunc_hi_pow (n + 6) (snd i1))
-               (trunc_lo_pow (n + 6) (fst i0)) (trunc_hi_pow (n + 6) (snd i0))) with
+  = match bitop_backward (signed_table op (n + 6)%nat) (S (n + 6))
+            (signed_win (n + 6)%nat
+               (trunc_lo_pow (n + 6)%nat (fst i2)) (trunc_hi_pow (n + 6)%nat (snd i2))
+               (trunc_lo_pow (n + 6)%nat (fst i1)) (trunc_hi_pow (n + 6)%nat (snd i1))
+               (trunc_lo_pow (n + 6)%nat (fst i0)) (trunc_hi_pow (n + 6)%nat (snd i0))) with
     | None => ZInterval.bottom
     | Some p => bitop_unpack n p
     end.
@@ -2877,7 +2884,7 @@ Proof.
     split; first by apply: (gamma_trunc m); [exact K1 | lia].
     split; first by apply: (gamma_trunc m); [exact K0 | lia].
     exact: Keq. }
-  case Hres: (bitop_backward (signed_table op (S m)) (S m)
+  case Hres: (bitop_backward (signed_table op m) (S m)
                 (signed_win m a2 b2 a1 b1 a0 b0)) => [[lo hi]|]; last first.
   { (* Unsatisfiable: no representative, so no solution at all. *)
     apply: most_precise_bottom => c Hc.

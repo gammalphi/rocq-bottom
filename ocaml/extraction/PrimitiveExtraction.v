@@ -256,6 +256,7 @@ Extract Inlined Constant InBits.const => "Z.to_int".
 Extract Inlined Constant InBits.zero => "0".
 Extract Inlined Constant InBits.one => "1".
 Extract Inlined Constant InBits.two => "2".
+Extract Inlined Constant InBits.six => "6".
 Extract Inlined Constant InBits.succ =>
   "(fun (a:int) -> if a < max_int then a + 1 else failwith ""InBits.succ: overflow"")".
 (** The [InBits] loops are the [nat] loops below, the index being an [int]
@@ -268,6 +269,8 @@ Extract Inlined Constant InBits.for_up_down =>
   "(fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i (n - 1 - i) !r done; !r)".
 Extract Inlined Constant InBits.for_range =>
   "(fun lo hi f a -> let r = ref a in for i = lo to hi - 1 do r := f i !r done; !r)".
+Extract Inlined Constant InBits.for_down_until =>
+  "(fun n stop f a -> let r = ref a and i = ref (n - 1) in while !i >= 0 && not (stop !r) do r := f !i !r; i := !i - 1 done; !r)".
 Extract Inlined Constant InBits.find_down =>
   "(fun n f dflt -> let i = ref (n - 1) and r = ref dflt in while !i >= 0 do (match f !i with Some b -> r := b; i := -1 | None -> i := !i - 1) done; !r)".
 (** [ZInBits] is realized as the [_nat] primitives it stands for. zarith's

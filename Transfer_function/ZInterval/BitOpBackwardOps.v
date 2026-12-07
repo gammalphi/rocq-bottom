@@ -69,7 +69,7 @@ Require Import Transfer_function.ZInterval.BitAutomatonOps.
 Open Scope Z_scope.
 
 (** The same table at every position: an unsigned window. *)
-Definition const_table (op : bool -> bool -> bool) : nat -> bool -> bool -> bool :=
+Definition const_table (op : bool -> bool -> bool) : InBits.t -> bool -> bool -> bool :=
   fun _ => op.
 
 (** The De Morgan dual, which is what the operation looks like once all three
@@ -78,12 +78,12 @@ Definition const_table (op : bool -> bool -> bool) : nat -> bool -> bool -> bool
 Definition dual_op (op : bool -> bool -> bool) (b2 b1 : bool) : bool :=
   negb (op (negb b2) (negb b1)).
 
-(** The table for a window whose operands are biased by [2^(nbits-1)], so that
+(** The table for a window whose operands are biased by [2^m], so that
    signed intervals map to intervals: every position keeps [op] except the sign
-   bit, where the bias complements all three operands. *)
-Definition signed_table (op : bool -> bool -> bool) (nbits : nat)
-  : nat -> bool -> bool -> bool :=
-  fun k => if Nat.eqb (S k) nbits then dual_op op else op.
+   bit [m], where the bias complements all three operands. *)
+Definition signed_table (op : bool -> bool -> bool) (m : InBits.t)
+  : InBits.t -> bool -> bool -> bool :=
+  fun k => if InBits.eqb k m then dual_op op else op.
 
 (** The window: per operand, an interval bound and a known-bits mask pair.
 
@@ -117,13 +117,13 @@ Record BitDigits := {
   d_lo0 : bool; d_hi0 : bool; d_may0 : bool; d_mst0 : bool;
 }.
 
-Definition wdigits (w : BitWin) (k : nat) : BitDigits :=
-  {| d_lo2 := (w_lo2 w).[k]; d_hi2 := (w_hi2 w).[k];
-     d_may2 := (w_may2 w).[k]; d_mst2 := (w_mst2 w).[k];
-     d_lo1 := (w_lo1 w).[k]; d_hi1 := (w_hi1 w).[k];
-     d_may1 := (w_may1 w).[k]; d_mst1 := (w_mst1 w).[k];
-     d_lo0 := (w_lo0 w).[k]; d_hi0 := (w_hi0 w).[k];
-     d_may0 := (w_may0 w).[k]; d_mst0 := (w_mst0 w).[k] |}.
+Definition wdigits (w : BitWin) (k : InBits.t) : BitDigits :=
+  {| d_lo2 := ZInBits.testbit (w_lo2 w) k; d_hi2 := ZInBits.testbit (w_hi2 w) k;
+     d_may2 := ZInBits.testbit (w_may2 w) k; d_mst2 := ZInBits.testbit (w_mst2 w) k;
+     d_lo1 := ZInBits.testbit (w_lo1 w) k; d_hi1 := ZInBits.testbit (w_hi1 w) k;
+     d_may1 := ZInBits.testbit (w_may1 w) k; d_mst1 := ZInBits.testbit (w_mst1 w) k;
+     d_lo0 := ZInBits.testbit (w_lo0 w) k; d_hi0 := ZInBits.testbit (w_hi0 w) k;
+     d_may0 := ZInBits.testbit (w_may0 w) k; d_mst0 := ZInBits.testbit (w_mst0 w) k |}.
 
 (** Tight-prefix flags, one pair per operand, numbered like everything else in
    the window: [2] is the left operand, [1] the right, [0] the result.
@@ -280,10 +280,8 @@ Fixpoint step_dp (op : bool -> bool -> bool) (d : BitDigits) (pv : Z)
    table there is the De Morgan dual ([signed_table] below). Position-indexing
    is what buys a single DP run instead of a split into sign quadrants.
 
-   The place value is *threaded* down the recursion rather than recomputed as
-   [2 ^ Z.of_nat k] at each position: halving is one shift, [Z.pow] is a
-   square-and-multiply on a growing bignum. [dp_scan] carries it; [dp_fold]
-   starts it at [2^nbits].
+   The place value of position [k] is [ZInBits.pow2 k]: one shift, as in
+   [BitwiseOps.v]'s scans.
 
    The fold stops as soon as the table is empty. An empty table is absorbing
    ([step_dp op d pv nil = nil]) and means the constraint is unsatisfiable,
@@ -294,20 +292,13 @@ Fixpoint step_dp (op : bool -> bool -> bool) (d : BitDigits) (pv : Z)
    the result shows up in the *high* bits, so this skips essentially the whole
    fold rather than a tail of it. Testing the *input* table rather than the
    result of the step also skips the [step_dp] call itself. *)
-Fixpoint dp_scan (op : nat -> bool -> bool -> bool) (nbits : nat)
-  (win : BitWin) (pv : Z) (t : Table) : Table :=
-  match nbits with
-  | O => t
-  | S k => match t with
-           | nil => nil
-           | _ :: _ => let pv := Z.div2 pv in
-                       dp_scan op k win pv (step_dp (op k) (wdigits win k) pv t)
-           end
-  end.
+Definition table_nil (t : Table) : bool :=
+  match t with nil => true | _ :: _ => false end.
 
-Definition dp_fold (op : nat -> bool -> bool -> bool) (nbits : nat)
+Definition dp_fold (op : InBits.t -> bool -> bool -> bool) (nbits : InBits.t)
   (win : BitWin) (t : Table) : Table :=
-  dp_scan op nbits win (pow2_nat nbits) t.
+  InBits.for_down_until nbits table_nil
+    (fun k t => step_dp (op k) (wdigits win k) (ZInBits.pow2 k) t) t.
 
 (** The aggregates the DP returns: per input operand, the exact least/greatest
     value and the OR/AND of the whole reachable set. A record, not a nested
@@ -365,9 +356,9 @@ Definition mkwin_itv (lo2 hi2 lo1 hi1 lo0 hi0 : Z) : BitWin :=
    quadrants and only one DP run. The masks are left all-unknown ([kb_top]),
    which is invariant under the shift's complement of the sign bit; a product
    client that has real masks must complement that one bit itself. *)
-Definition bias (m : nat) (x : Z) : Z := x + pow2_nat m.
+Definition bias (m : InBits.t) (x : Z) : Z := x + ZInBits.pow2 m.
 
-Definition signed_win (m : nat) (a2 b2 a1 b1 a0 b0 : Z) : BitWin :=
+Definition signed_win (m : InBits.t) (a2 b2 a1 b1 a0 b0 : Z) : BitWin :=
   mkwin (bias m a2) (bias m b2) (-1) 0
         (bias m a1) (bias m b1) (-1) 0
         (bias m a0) (bias m b0) (-1) 0.
@@ -382,8 +373,8 @@ Definition dp_init : Table := (bitflags_init, reach_zero) :: nil.
 
 (** The eight aggregates of the two refinements: the bounds pairs the interface
     consumes, plus the OR/AND of each solution set — the product-answer half. *)
-Definition bitop_backward_full (op : nat -> bool -> bool -> bool)
-  (nbits : nat) (win : BitWin) : option Result :=
+Definition bitop_backward_full (op : InBits.t -> bool -> bool -> bool)
+  (nbits : InBits.t) (win : BitWin) : option Result :=
   reach_extremes (dp_fold op nbits win dp_init).
 
 (** The backward result for both input operands, from one scan: [Some (p2, p1)]
@@ -395,8 +386,8 @@ Definition bitop_backward_full (op : nat -> bool -> bool -> bool)
     automaton already has both digits in hand, so the second traversal the
     earlier "run the left one on the swapped window" formulation needed bought
     nothing but a second pass over the table. Measured at 1.5x. *)
-Definition bitop_backward_pair (op : nat -> bool -> bool -> bool)
-  (nbits : nat) (win : BitWin) : option ((Z * Z) * (Z * Z)) :=
+Definition bitop_backward_pair (op : InBits.t -> bool -> bool -> bool)
+  (nbits : InBits.t) (win : BitWin) : option ((Z * Z) * (Z * Z)) :=
   match bitop_backward_full op nbits win with
   | Some q => Some ((res2_lo q, res2_hi q), (res1_lo q, res1_hi q))
   | None => None
@@ -429,37 +420,19 @@ Definition bitop_backward_pair (op : nat -> bool -> bool -> bool)
 Definition itv_absmax (i : interval) : Z :=
   Z.max (bound_absmax (fst i)) (bound_absmax (snd i)).
 
-(** Load-bearing, not spec: [bitop_width]'s argument has to be *proved*
-    positive so that [log2_nat_positive] applies and no sign test survives into
-    the extracted code. [bound_absmax] is [Z.abs]-valued, so the magnitude is
-    non-negative and the [+ 1] does the rest. *)
-Lemma itv_absmax_nonneg (i : interval) : 0 <= itv_absmax i.
-Proof.
-  unfold itv_absmax, bound_absmax.
-  destruct (fst i); destruct (snd i); lia.
-Qed.
-
-Lemma bitop_width_arg_positive (i2 i1 i0 : interval) :
-  0 < Z.max (itv_absmax i2) (Z.max (itv_absmax i1) (itv_absmax i0)) + 1.
-Proof.
-  pose proof (itv_absmax_nonneg i2). pose proof (itv_absmax_nonneg i1).
-  pose proof (itv_absmax_nonneg i0).
-  repeat (apply Z.max_case_strong; intros); lia.
-Qed.
-
-Definition bitop_width (i2 i1 i0 : interval) : nat :=
-  S (log2_nat_positive
-       (Z.max (itv_absmax i2) (Z.max (itv_absmax i1) (itv_absmax i0)) + 1)
-       (bitop_width_arg_positive i2 i1 i0)).
+(** [Z.log2 s + 1] of the positive [s], the largest magnitude plus one. *)
+Definition bitop_width (i2 i1 i0 : interval) : InBits.t :=
+  ZInBits.numbits
+    (Z.max (itv_absmax i2) (Z.max (itv_absmax i1) (itv_absmax i0)) + 1).
 
 
 (** Truncation of a [Top] bound to the edge of a [p]-bit signed window; a
    finite bound is already inside and is kept. *)
-Definition trunc_lo_pow (p : nat) (b : WithTop.with_top Z) : Z :=
-  match b with WithTop.Top => - pow2_nat p | WithTop.NotTop z => z end.
+Definition trunc_lo_pow (p : InBits.t) (b : WithTop.with_top Z) : Z :=
+  match b with WithTop.Top => - ZInBits.pow2 p | WithTop.NotTop z => z end.
 
-Definition trunc_hi_pow (p : nat) (b : WithTop.with_top Z) : Z :=
-  match b with WithTop.Top => pow2_nat p - 1 | WithTop.NotTop z => z end.
+Definition trunc_hi_pow (p : InBits.t) (b : WithTop.with_top Z) : Z :=
+  match b with WithTop.Top => ZInBits.pow2 p - 1 | WithTop.NotTop z => z end.
 
 (** The refinement of *both* input operands of [op] against the three
    intervals, with [Top] handled.
@@ -483,21 +456,24 @@ Definition trunc_hi_pow (p : nat) (b : WithTop.with_top Z) : Z :=
    the range in which a solution is its own witness, and the endpoint the
    tighter truncation used to supply is supplied instead by the contracted
    representative, which lands inside [±2^(n+3)] anyway. *)
-Definition bitop_pack (op : bool -> bool -> bool) (n : nat)
+Definition bitop_pack (op : bool -> bool -> bool) (n : InBits.t)
   (i2 i1 i0 : interval) : option ((Z * Z) * (Z * Z)) :=
-  bitop_backward_pair (signed_table op (S (n + 6))) (S (n + 6))
-    (signed_win (n + 6)
-       (trunc_lo_pow (n + 6) (fst i2)) (trunc_hi_pow (n + 6) (snd i2))
-       (trunc_lo_pow (n + 6) (fst i1)) (trunc_hi_pow (n + 6) (snd i1))
-       (trunc_lo_pow (n + 6) (fst i0)) (trunc_hi_pow (n + 6) (snd i0))).
+  let m := InBits.add n InBits.six in
+  bitop_backward_pair (signed_table op m) (InBits.succ m)
+    (signed_win m
+       (trunc_lo_pow m (fst i2)) (trunc_hi_pow m (snd i2))
+       (trunc_lo_pow m (fst i1)) (trunc_hi_pow m (snd i1))
+       (trunc_lo_pow m (fst i0)) (trunc_hi_pow m (snd i0))).
 
-Definition bitop_unpack (n : nat) (r : Z * Z) : interval :=
+Definition bitop_unpack (n : InBits.t) (r : Z * Z) : interval :=
   match r with
   | (lo, hi) =>
-      (if lo - pow2_nat (n + 6) <? - pow2_nat n
-       then WithTop.Top else WithTop.NotTop (lo - pow2_nat (n + 6)),
-       if pow2_nat n <=? hi - pow2_nat (n + 6)
-       then WithTop.Top else WithTop.NotTop (hi - pow2_nat (n + 6)))
+      let e := ZInBits.pow2 n in
+      let off := ZInBits.pow2 (InBits.add n InBits.six) in
+      let lo := lo - off in
+      let hi := hi - off in
+      (if lo <? - e then WithTop.Top else WithTop.NotTop lo,
+       if e <=? hi then WithTop.Top else WithTop.NotTop hi)
   end.
 
 (** Both refinements, from one scan. The pair is what the interface consumes:
