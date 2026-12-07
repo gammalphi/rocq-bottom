@@ -553,7 +553,64 @@ Add Zify UnOp Op_of_nat.
   { TBOp := Z.add; TBOpInj := fun a b => Nat2Z.inj_add (to_nat a) (to_nat b) }.
 Add Zify BinOp Op_add.
 
+(** * Loops over numbers of bits
+
+    The [nat] loops, with an index that is a number of bits. Realized as the
+    [nat] loops are. *)
+
+Definition for_up {A} (n : t) (f : t -> A -> A) (a : A) : A :=
+  for_up (to_nat n) (fun i => f (of_nat i)) a.
+
+Definition for_down {A} (n : t) (f : t -> A -> A) (a : A) : A :=
+  for_down (to_nat n) (fun i => f (of_nat i)) a.
+
+Definition for_up_down {A} (n : t) (f : t -> t -> A -> A) (a : A) : A :=
+  for_up_down (to_nat n) (fun i j => f (of_nat i) (of_nat j)) a.
+
+Definition find_down {B} (n : t) (f : t -> option B) (dflt : B) : B :=
+  find_down (to_nat n) (fun i => f (of_nat i)) dflt.
+
 End InBits.
 
 (** Outside [InBits], so that importing [Primitives] activates it. *)
 Coercion InBits.to_nat : InBits.t >-> nat.
+
+(** * [Z] operations at a number of bits
+
+    The [_nat] primitives above, at an [InBits.t] count: each is the [_nat]
+    one at [to_nat], so the [_nat] lemmas apply as they stand. They are
+    realized on their own, so that [nat] need not be. [numbits] and
+    [log2_positive] read a count off a [Z]. *)
+Module ZInBits.
+
+Definition testbit (x : Z) (k : InBits.t) : bool := testbit_nat x k.
+Definition shiftr (x : Z) (k : InBits.t) : Z := shiftr_nat x k.
+Definition pow2 (k : InBits.t) : Z := pow2_nat k.
+Definition ones (k : InBits.t) : Z := ones_nat k.
+
+(** The number of significant bits of [|x|], [0] at [0], as zarith's
+    [Z.numbits]. *)
+Definition size (x : Z) : nat :=
+  if x =? 0 then O else S (Z.to_nat (Z.log2 (Z.abs x))).
+
+Definition numbits (x : Z) : InBits.t := InBits.of_nat (size x).
+
+Definition log2_positive (x : Z) (Hx : 0 < x) : InBits.t :=
+  InBits.of_nat (log2_nat_positive x Hx).
+
+Definition trailing_zeros_positive (m : Z) (Hm : 0 < m) : InBits.t :=
+  InBits.of_nat (trailing_zeros_positive m Hm).
+
+Definition trailing_zeros_nonzero (m : Z) (Hm : m <> 0) : InBits.t :=
+  InBits.of_nat (trailing_zeros_nonzero m Hm).
+
+Arguments testbit : simpl never.
+Arguments shiftr : simpl never.
+Arguments pow2 : simpl never.
+Arguments ones : simpl never.
+Arguments numbits : simpl never.
+Arguments log2_positive : simpl never.
+Arguments trailing_zeros_positive : simpl never.
+Arguments trailing_zeros_nonzero : simpl never.
+
+End ZInBits.

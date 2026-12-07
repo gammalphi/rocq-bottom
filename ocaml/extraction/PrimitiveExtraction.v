@@ -252,6 +252,30 @@ Extract Inlined Constant InBits.ltb => "(fun (a:int) (b:int) -> a < b)".
 Extract Inlined Constant InBits.const => "Z.to_int".
 Extract Inlined Constant InBits.zero => "0".
 Extract Inlined Constant InBits.one => "1".
+(** The [InBits] loops are the [nat] loops below, the index being an [int]
+    either way. *)
+Extract Inlined Constant InBits.for_up =>
+  "(fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i !r done; !r)".
+Extract Inlined Constant InBits.for_down =>
+  "(fun n f a -> let r = ref a in for i = n - 1 downto 0 do r := f i !r done; !r)".
+Extract Inlined Constant InBits.for_up_down =>
+  "(fun n f a -> let r = ref a in for i = 0 to n - 1 do r := f i (n - 1 - i) !r done; !r)".
+Extract Inlined Constant InBits.find_down =>
+  "(fun n f dflt -> let i = ref (n - 1) and r = ref dflt in while !i >= 0 do (match f !i with Some b -> r := b; i := -1 | None -> i := !i - 1) done; !r)".
+(** [ZInBits] is realized as the [_nat] primitives it stands for. zarith's
+    [Z.numbits] is [ZInBits.size], and its [Z.log2] is [log2_nat_positive]
+    on a positive argument: both exact, on any [Z] in memory. *)
+Extract Inlined Constant ZInBits.testbit => "Z.testbit".
+Extract Inlined Constant ZInBits.shiftr => "(fun x k -> Z.shift_right x k)".
+Extract Inlined Constant ZInBits.pow2 => "(fun k -> Z.shift_left Z.one k)".
+Remark zinbits_ones_pow2 (k : InBits.t) : ZInBits.ones k = Z.pred (ZInBits.pow2 k).
+Proof. reflexivity. Qed.
+Extract Inlined Constant ZInBits.ones => "(fun k -> Z.pred (Z.shift_left Z.one k))".
+Extract Inlined Constant ZInBits.size => "zinbits_size_is_proof_only".
+Extract Inlined Constant ZInBits.numbits => "Z.numbits".
+Extract Inlined Constant ZInBits.log2_positive => "Z.log2".
+Extract Inlined Constant ZInBits.trailing_zeros_positive => "Z.trailing_zeros".
+Extract Inlined Constant ZInBits.trailing_zeros_nonzero => "Z.trailing_zeros".
 (** [popcount_nonneg] carries zarith's own precondition [0 <= x]. *)
 Extract Inlined Constant popcount_nonneg => "Z.popcount".
 (** The loops, as native [for] loops. The [ref] does not escape, so
