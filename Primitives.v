@@ -559,13 +559,13 @@ Proof. by case: a. Qed.
 Lemma to_nat_inj (a b : t) : to_nat a = to_nat b -> a = b.
 Proof. by case: a; case: b => ? ? /= ->. Qed.
 
-Lemma add_checked_E (a b c : t) H : add_checked a b c H = add a b.
+Lemma add_checkedE (a b c : t) H : add_checked a b c H = add a b.
 Proof. reflexivity. Qed.
 
-Lemma sub_E (a b : t) H : to_nat (sub a b H) = (to_nat a - to_nat b)%nat.
+Lemma subE (a b : t) H : to_nat (sub a b H) = (to_nat a - to_nat b)%nat.
 Proof. reflexivity. Qed.
 
-Lemma const_E (z : Z) H : Z.of_nat (to_nat (const z H)) = z.
+Lemma constE (z : Z) H : Z.of_nat (to_nat (const z H)) = z.
 Proof. rewrite /const /=; lia. Qed.
 
 (** [lia] reads a number of bits as its [nat]: [to_nat] and [of_nat] are the
@@ -692,6 +692,63 @@ Qed.
 
 Lemma numbits_0 : InBits.to_nat (numbits 0) = O.
 Proof. reflexivity. Qed.
+
+(** The plain [Z] reading of each operation: proofs go through these, not
+    by unfolding. *)
+Lemma testbitE (x : Z) (k : InBits.t) : testbit x k = Z.testbit x (InBits.to_Z k).
+Proof. reflexivity. Qed.
+
+Lemma shiftrE (x : Z) (k : InBits.t) : shiftr x k = Z.shiftr x (InBits.to_Z k).
+Proof. reflexivity. Qed.
+
+Lemma pow2E (k : InBits.t) : pow2 k = 2 ^ InBits.to_Z k.
+Proof. reflexivity. Qed.
+
+Lemma onesE (k : InBits.t) : ones k = Z.ones (InBits.to_Z k).
+Proof. by rewrite /ones /ones_nat /pow2_nat Z.ones_equiv. Qed.
+
+Lemma pow2_pos (k : InBits.t) : 0 < pow2 k.
+Proof. rewrite pow2E. apply: Z.pow_pos_nonneg; lia. Qed.
+
+Lemma ones_nonneg (k : InBits.t) : 0 <= ones k.
+Proof. rewrite onesE Z.ones_equiv -pow2E. have := pow2_pos k. lia. Qed.
+
+Lemma pow2_succE (k : InBits.t) : pow2_succ k = 2 * pow2 k.
+Proof.
+  rewrite /pow2_succ /pow2 /pow2_nat /InBits.to_Z Nat2Z.inj_add -Z.pow_succ_r //.
+  lia.
+Qed.
+
+Lemma shiftr_div (x : Z) (k : InBits.t) : shiftr x k = x / pow2 k.
+Proof. rewrite shiftrE pow2E. apply: Z.shiftr_div_pow2. lia. Qed.
+
+Lemma numbitsE (x : Z) :
+  InBits.to_Z (numbits x) = if x =? 0 then 0 else Z.log2 (Z.abs x) + 1.
+Proof.
+  rewrite /numbits /size /InBits.to_Z /=.
+  case: (x =? 0) => //. have := Z.log2_nonneg (Z.abs x). lia.
+Qed.
+
+Lemma log2_positiveE (x : Z) (Hx : 0 < x) :
+  InBits.to_Z (log2_positive x Hx) = Z.log2 x.
+Proof.
+  rewrite /log2_positive /log2_nat_positive /InBits.to_Z /=.
+  have := Z.log2_nonneg x. lia.
+Qed.
+
+Lemma trailing_zeros_positiveE (m : Z) (Hm : 0 < m) :
+  InBits.to_Z (trailing_zeros_positive m Hm) = Z.log2 (low_mask m).
+Proof.
+  rewrite /trailing_zeros_positive /Primitives.trailing_zeros_positive /InBits.to_Z /=.
+  have := Z.log2_nonneg (low_mask m). lia.
+Qed.
+
+Lemma trailing_zeros_nonzeroE (m : Z) (Hm : m <> 0) :
+  InBits.to_Z (trailing_zeros_nonzero m Hm) = Z.log2 (low_mask m).
+Proof.
+  rewrite /trailing_zeros_nonzero /Primitives.trailing_zeros_nonzero /InBits.to_Z /=.
+  have := Z.log2_nonneg (low_mask m). lia.
+Qed.
 
 Arguments testbit : simpl never.
 Arguments shiftr : simpl never.
