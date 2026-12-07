@@ -183,7 +183,7 @@ Section Split_tools.
     = 2^k * Z.lxor (x / 2^k) (y / 2^k) + Z.lxor (x mod 2^k) (y mod 2^k).
   Proof. exact: (op_split_shift Z.lxor lxor_div_pow2 lxor_mod_pow2). Qed.
 
-  Lemma itv_shiftr_sound (k : nat) (i : interval) (x : Z) :
+  Lemma itv_shiftr_sound (k : InBits.t) (i : interval) (x : Z) :
     x ∈ γ[itv] i -> x / pow2_nat k ∈ γ[itv] (itv_shiftr k i).
   Proof.
     move=> Hx. rewrite /itv_shiftr /bound_shiftr.
@@ -191,16 +191,16 @@ Section Split_tools.
     - by unfold_set.
     - have Hh := gamma_itv_high WithTop.Top h x Hx.
       have Hp : 0 < pow2_nat k := pow2_nat_pos k.
-      rewrite !shiftr_nat_div.
+      rewrite /ZInBits.shiftr !shiftr_nat_div.
       have := Z.div_le_mono _ _ _ Hp Hh. unfold_set; simpl; lia.
     - have Hl := gamma_itv_low l WithTop.Top x Hx.
       have Hp : 0 < pow2_nat k := pow2_nat_pos k.
-      rewrite !shiftr_nat_div.
+      rewrite /ZInBits.shiftr !shiftr_nat_div.
       have := Z.div_le_mono _ _ _ Hp Hl. unfold_set; simpl; lia.
     - have Hl := gamma_itv_low l (WithTop.NotTop h) x Hx.
       have Hh := gamma_itv_high (WithTop.NotTop l) h x Hx.
       have Hp : 0 < pow2_nat k := pow2_nat_pos k.
-      rewrite !shiftr_nat_div.
+      rewrite /ZInBits.shiftr !shiftr_nat_div.
       have := Z.div_le_mono _ _ _ Hp Hl.
       have := Z.div_le_mono _ _ _ Hp Hh. unfold_set; simpl; lia.
   Qed.
@@ -453,7 +453,8 @@ End Affine.
 
 Section Aligned.
 
-  Lemma lor_shift_pow2 (k : Z) : 0 <= k -> lor_shift (2^k) (2^k) = Z.to_nat k.
+  Lemma lor_shift_pow2 (k : Z) : 0 <= k ->
+    lor_shift (2^k) (2^k) = InBits.of_nat (Z.to_nat k).
   Proof.
     move=> Hk.
     have Hpk : 2^k = pow2_nat (Z.to_nat k) by rewrite pow2_nat_to_nat.
@@ -462,6 +463,7 @@ Section Aligned.
     rewrite /lor_shift Hg.
     case: (Z_lt_le_dec 0 (pow2_nat (Z.to_nat k))) => H;
       last by have := pow2_nat_pos (Z.to_nat k); lia.
+    rewrite /ZInBits.trailing_zeros_positive. congr InBits.of_nat.
     exact: trailing_zeros_positive_pow2.
   Qed.
 
@@ -479,7 +481,7 @@ Section Aligned.
       [reduce] delivers — the operand *is* the affine image of the shifted
       interval. Both inclusions matter: [⊆] is soundness, [⊇] is what makes the
       abstraction of the shifted problem tight rather than merely sound. *)
-  Lemma gamma_aligned (i : interval) (r : Z) (k : nat) :
+  Lemma gamma_aligned (i : interval) (r : Z) (k : InBits.t) :
     bound_reduced r (pow2_nat k) (fst i) -> bound_reduced r (pow2_nat k) (snd i) ->
     γ[rawzic] (i, mk_cong r (pow2_nat k) (pow2_nat_nonneg k))
       ⊆⊇ scale_set (pow2_nat k) (r mod pow2_nat k) (γ[itv] (itv_shiftr k i)).
@@ -503,21 +505,21 @@ Section Aligned.
       case: i => [[|l] [|h]] /= Hlo Hhi Hw.
       + by unfold_set.
       + have Hhm := Hmodof h Hhi. have := Z.div_mod h M ltac:(lia).
-        move: Hw; rewrite !shiftr_nat_div -/M; unfold_set; simpl => -[_ Hwh].
+        move: Hw; rewrite /ZInBits.shiftr !shiftr_nat_div -/M; unfold_set; simpl => -[_ Hwh].
         unfold_set; simpl; nia.
       + have Hlm := Hmodof l Hlo. have := Z.div_mod l M ltac:(lia).
-        move: Hw; rewrite !shiftr_nat_div -/M; unfold_set; simpl => -[Hwl _].
+        move: Hw; rewrite /ZInBits.shiftr !shiftr_nat_div -/M; unfold_set; simpl => -[Hwl _].
         unfold_set; simpl; nia.
       + have Hlm := Hmodof l Hlo. have Hhm := Hmodof h Hhi.
         have := Z.div_mod l M ltac:(lia). have := Z.div_mod h M ltac:(lia).
-        move: Hw; rewrite !shiftr_nat_div -/M; unfold_set; simpl => -[Hwl Hwh].
+        move: Hw; rewrite /ZInBits.shiftr !shiftr_nat_div -/M; unfold_set; simpl => -[Hwl Hwh].
         unfold_set; simpl; nia.
   Qed.
 
   Lemma collecting_aligned_gen (op : Z -> Z -> Z)
     (Hdiv : forall n x y, 0 <= n -> (op x y) / 2^n = op (x / 2^n) (y / 2^n))
     (Hmod : forall n x y, 0 <= n -> (op x y) mod 2^n = op (x mod 2^n) (y mod 2^n))
-    (i2 i1 : interval) (r2 r1 : Z) (k : nat) :
+    (i2 i1 : interval) (r2 r1 : Z) (k : InBits.t) :
     bound_reduced r2 (pow2_nat k) (fst i2) -> bound_reduced r2 (pow2_nat k) (snd i2) ->
     bound_reduced r1 (pow2_nat k) (fst i1) -> bound_reduced r1 (pow2_nat k) (snd i1) ->
     collecting_binary_forward op
@@ -555,7 +557,7 @@ Section Aligned.
       rewrite Hxd Hxm Hyd Hym Hw -Hz. lia.
   Qed.
 
-  Lemma collecting_aligned (i2 i1 : interval) (r2 r1 : Z) (k : nat) :
+  Lemma collecting_aligned (i2 i1 : interval) (r2 r1 : Z) (k : InBits.t) :
     bound_reduced r2 (pow2_nat k) (fst i2) -> bound_reduced r2 (pow2_nat k) (snd i2) ->
     bound_reduced r1 (pow2_nat k) (fst i1) -> bound_reduced r1 (pow2_nat k) (snd i1) ->
     collecting_binary_forward Z.lor
@@ -566,11 +568,11 @@ Section Aligned.
             (γ[itv] (itv_shiftr k i2)) (γ[itv] (itv_shiftr k i1))).
   Proof. exact: (collecting_aligned_gen Z.lor lor_div_pow2 lor_mod_pow2). Qed.
 
-  Lemma nb_itv_shiftr (k : nat) (i : interval) :
+  Lemma nb_itv_shiftr (k : InBits.t) (i : interval) :
     non_bottom i -> non_bottom (itv_shiftr k i).
   Proof.
     rewrite /itv_shiftr /bound_shiftr. case: i => [[|l] [|h]] //= Hnb.
-    rewrite !shiftr_nat_div. exact: (Z.div_le_mono _ _ _ (pow2_nat_pos k)).
+    rewrite /ZInBits.shiftr !shiftr_nat_div. exact: (Z.div_le_mono _ _ _ (pow2_nat_pos k)).
   Qed.
 
   Lemma bound_reduced_divide (r m t : Z) (b : WithTop.with_top Z) :

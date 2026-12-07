@@ -51,7 +51,7 @@ let ltb_raw a2 a1 =
 (** val lor_shift : Z.t -> Z.t -> int **)
 
 let lor_shift m2 m1 =
-  let g = Z.gcd m2 m1 in if Z.lt Z.zero g then Z.trailing_zeros g else succ 0
+  let g = Z.gcd m2 m1 in if Z.lt Z.zero g then Z.trailing_zeros g else 1
 
 (** val bound_shiftr : int -> Z.t WithTop.with_top -> Z.t WithTop.with_top **)
 

@@ -117,18 +117,18 @@ Definition ltb_raw (a2 a1 : ZIntervalCongruence.t) : quadrivalent :=
     exactly best whenever the two high halves are again plain intervals — see
     [BitwiseTheory.lor_raw_best_itv]. *)
 
-Definition lor_shift (m2 m1 : Z) : nat :=
+Definition lor_shift (m2 m1 : Z) : InBits.t :=
   let g := Z.gcd m2 m1 in
   match Z_lt_le_dec 0 g with
-  | left H => trailing_zeros_positive g H
-  | right _ => 1%nat               (** Every result is best here, so 1 is OK. *)
+  | left H => ZInBits.trailing_zeros_positive g H
+  | right _ => InBits.one          (** Every result is best here, so 1 is OK. *)
   end.
 
 
-Definition bound_shiftr (k : nat) (b : WithTop.with_top Z) : WithTop.with_top Z :=
+Definition bound_shiftr (k : InBits.t) (b : WithTop.with_top Z) : WithTop.with_top Z :=
   match b with
   | WithTop.Top => WithTop.Top
-  | WithTop.NotTop z => WithTop.NotTop (shiftr_nat z k)
+  | WithTop.NotTop z => WithTop.NotTop (ZInBits.shiftr z k)
   end.
 
 Definition bound_scale (t c : Z) (b : WithTop.with_top Z) : WithTop.with_top Z :=
@@ -137,14 +137,14 @@ Definition bound_scale (t c : Z) (b : WithTop.with_top Z) : WithTop.with_top Z :
   | WithTop.NotTop z => WithTop.NotTop (t * z + c)
   end.
 
-Definition itv_shiftr (k : nat) (i : interval) : interval :=
+Definition itv_shiftr (k : InBits.t) (i : interval) : interval :=
   (bound_shiftr k (fst i), bound_shiftr k (snd i)).
 
 Definition itv_scale (t c : Z) (i : interval) : interval :=
   (bound_scale t c (fst i), bound_scale t c (snd i)).
 
 (** The result modulus is a power of two, so the carrier invariant costs
-    nothing: [pow2_nat] is positive for every [nat] exponent. *)
+    nothing: [ZInBits.pow2] is positive at every count. *)
 Lemma pow2_nonneg (e : Z) : 0 <= 2 ^ e.
 Proof. apply Z.pow_nonneg. easy. Qed.
 
@@ -153,7 +153,7 @@ Definition lor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i1, c1) := a1 in
   let (r2, m2) := `c2 in
   let (r1, m1) := `c1 in
-  let t := pow2_nat (lor_shift m2 m1) in
+  let t := ZInBits.pow2 (lor_shift m2 m1) in
   let c := Z.lor (mod_positive r2 t (pow2_nat_pos (lor_shift m2 m1)))
                  (mod_positive r1 t (pow2_nat_pos (lor_shift m2 m1))) in
   (itv_scale t c (interval_lor (itv_shiftr (lor_shift m2 m1) i2)
@@ -181,7 +181,7 @@ Definition lxor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i1, c1) := a1 in
   let (r2, m2) := `c2 in
   let (r1, m1) := `c1 in
-  let t := pow2_nat (lor_shift m2 m1) in
+  let t := ZInBits.pow2 (lor_shift m2 m1) in
   let c := Z.lxor (mod_positive r2 t (pow2_nat_pos (lor_shift m2 m1)))
                   (mod_positive r1 t (pow2_nat_pos (lor_shift m2 m1))) in
   (itv_scale t c (interval_lxor (itv_shiftr (lor_shift m2 m1) i2)
