@@ -459,3 +459,101 @@ End Fuel.
 
 (** Outside [Fuel], so that importing [Primitives] activates it. *)
 Coercion Fuel.to_nat : Fuel.t >-> nat.
+
+(** * Numbers of bits
+
+    A quantity in bits, as Codex's [In_bits.t]: a bitvector's size
+    ([~size]), a bit index, a shift count, a loop counter. Its own type, a
+    [nat] in a record, so that it is never confused with another count; it
+    extracts to [int]. The constructor is proof-only, as [Fuel]'s
+    [of_N_unchecked] is: a number of bits is built by [const], an addition,
+    or read off a [Z] ([ZInBits]).
+
+    The math is total and unbounded; an [int] is finite, a resource limit
+    rather than a partiality of the operation. So the check is in the
+    extraction, not in the math: a count read off a [Z] in memory fits an
+    [int], exactly, and [add] raises where the sum would not. *)
+Module InBits.
+
+Record t := of_nat { to_nat : nat }.
+
+Definition add (a b : t) : t := of_nat (to_nat a + to_nat b).
+
+(** [add] checked statically: the sum is bounded by a number of bits [c].
+    [c] is an argument, not an existential: it is computed at run time, so
+    it is an [int], and so is any sum below it ([of_nat] does not compile).
+    Realized without a test, which in a tight loop also spares the stack
+    frame the test's [failwith] costs. *)
+Definition add_checked (a b c : t) (H : (to_nat a + to_nat b <= to_nat c)%nat) : t :=
+  add a b.
+
+(** Subtraction where it does not truncate: the result is a number of bits again. *)
+Definition sub (a b : t) (H : (to_nat b <= to_nat a)%nat) : t :=
+  of_nat (to_nat a - to_nat b).
+
+Definition eqb (a b : t) : bool := Nat.eqb (to_nat a) (to_nat b).
+Definition leb (a b : t) : bool := Nat.leb (to_nat a) (to_nat b).
+Definition ltb (a b : t) : bool := Nat.ltb (to_nat a) (to_nat b).
+
+(** A number of bits from an integer. *)
+Definition const (z : Z) (H : 0 <= z) : t := of_nat (Z.to_nat z).
+
+Definition zero : t := of_nat 0.
+Definition one : t := of_nat 1.
+
+(** Kept folded by [simpl]: numbers of bits appear in types, where an
+    unfolded sum is noise. Proofs go through [lia], by the [Zify] instances
+    below, and the [_E] lemmas. *)
+Arguments add : simpl never.
+Arguments add_checked : simpl never.
+Arguments const : simpl never.
+Arguments sub : simpl never.
+Arguments eqb : simpl never.
+Arguments leb : simpl never.
+Arguments ltb : simpl never.
+
+(** The comparisons are read by [case:] on these, not by [lia]: a [Zify]
+    instance would need [ZifyBool], which, once loaded, makes every [lia]
+    downstream case-split on boolean hypotheses: a full build went from 15 s
+    to over 200 s. They reflect the [nat]s, which [lia] reads. *)
+Lemma eqP (a b : t) : reflect (to_nat a = to_nat b) (eqb a b).
+Proof. exact: Nat.eqb_spec. Qed.
+
+Lemma leP (a b : t) : reflect (to_nat a <= to_nat b)%nat (leb a b).
+Proof. exact: Nat.leb_spec0. Qed.
+
+Lemma ltP (a b : t) : reflect (to_nat a < to_nat b)%nat (ltb a b).
+Proof. exact: Nat.ltb_spec0. Qed.
+
+Lemma add_checked_E (a b c : t) H : add_checked a b c H = add a b.
+Proof. reflexivity. Qed.
+
+Lemma sub_E (a b : t) H : to_nat (sub a b H) = (to_nat a - to_nat b)%nat.
+Proof. reflexivity. Qed.
+
+Lemma const_E (z : Z) H : Z.of_nat (to_nat (const z H)) = z.
+Proof. rewrite /const /=; lia. Qed.
+
+(** [lia] reads a number of bits as its [nat]: [to_nat] and [of_nat] are the
+    identity, [add] is [+]. *)
+#[global] Instance Inj_inbits : ZifyClasses.InjTyp t Z :=
+  ZifyClasses.mkinj _ _ (fun w => Z.of_nat (to_nat w)) (fun z => 0 <= z)
+    (fun w => Nat2Z.is_nonneg _).
+Add Zify InjTyp Inj_inbits.
+
+#[global] Instance Op_to_nat : ZifyClasses.UnOp to_nat :=
+  { TUOp := fun z => z; TUOpInj := fun _ => eq_refl }.
+Add Zify UnOp Op_to_nat.
+
+#[global] Instance Op_of_nat : ZifyClasses.UnOp of_nat :=
+  { TUOp := fun z => z; TUOpInj := fun _ => eq_refl }.
+Add Zify UnOp Op_of_nat.
+
+#[global] Instance Op_add : ZifyClasses.BinOp add :=
+  { TBOp := Z.add; TBOpInj := fun a b => Nat2Z.inj_add (to_nat a) (to_nat b) }.
+Add Zify BinOp Op_add.
+
+End InBits.
+
+(** Outside [InBits], so that importing [Primitives] activates it. *)
+Coercion InBits.to_nat : InBits.t >-> nat.
