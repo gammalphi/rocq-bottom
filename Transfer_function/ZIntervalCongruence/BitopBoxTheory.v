@@ -212,7 +212,7 @@ Qed.
 
 Lemma zic_box_pair_is_alpha
   (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : nat) (b2 b1 : zic_box) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : InBits.t) (b2 b1 : zic_box) :
   bitop_agree opZ op -> op false false = false -> raw_best_unneeded opZ raw ->
   box_ok K b2 -> box_ok K b1 ->
   zic_valuations_differ (snd (snd b2)) (snd (snd b1)) = false ->
@@ -256,7 +256,7 @@ Qed.
 
 Lemma zic_box_cell_is_alpha
   (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : nat) (bs2 bs1 : list zic_box) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : InBits.t) (bs2 bs1 : list zic_box) :
   bitop_agree opZ op -> op false false = false -> raw_best_unneeded opZ raw ->
   bs2 <> [] -> bs1 <> [] ->
   (forall b, In b bs2 -> box_ok K b) -> (forall b, In b bs1 -> box_ok K b) ->
@@ -299,7 +299,7 @@ Proof.
   - rewrite trailing_zeros_nonzero_E. apply: low_mask_divides_nonzero. exact/Z.eqb_neq.
 Qed.
 
-Lemma zic_val_zero (r : Z) (Hm : 0 <= 0) : zic_val (mk_cong r 0 Hm) = 0%nat.
+Lemma zic_val_zero (r : Z) (Hm : 0 <= 0) : InBits.to_nat (zic_val (mk_cong r 0 Hm)) = 0%nat.
 Proof. by rewrite /zic_val; case: Sumbool.sumbool_of_bool. Qed.
 
 (** Coordinates at bit [K] are unique, and ordered lexicographically. *)
@@ -351,7 +351,7 @@ Proof.
     exact: E.
 Qed.
 
-Lemma zic_cut_gamma (K : nat) (r m : Z) (Hm : 0 <= m) (l h : Z) :
+Lemma zic_cut_gamma (K : InBits.t) (r m : Z) (Hm : 0 <= m) (l h : Z) :
   l <= h -> (m | l - r) -> (m | h - r) ->
   (zic_val (mk_cong r m Hm) <= K)%nat ->
   zic_relaxed (zic_val (mk_cong r m Hm)) (l, h)
@@ -361,7 +361,8 @@ Lemma zic_cut_gamma (K : nat) (r m : Z) (Hm : 0 <= m) (l h : Z) :
 Proof.
   move=> Hlh Hl Hh HvK.
   have Hq := zic_val_dvd r m Hm.
-  rewrite /zic_cut. cbn [fst snd proj1_sig mk_cong].
+  rewrite /zic_cut /ZInBits.shiftr /ZInBits.ones /ZInBits.pow2. cbv zeta.
+  cbn [fst snd proj1_sig mk_cong].
   move: Hq HvK. set v := zic_val (mk_cong r m Hm) => Hq HvK.
   have HqP : (pow2_nat v | pow2_nat K) by apply/pow2_nat_dvd_iff_le.
   have HP := pow2_nat_pos K. have Hq0 := pow2_nat_pos v.
@@ -387,10 +388,10 @@ Proof.
   case: ifP => Hs.
   - (* one box *)
     have Hll : h mod P = l mod P.
-    { move/orP: Hs => [/Z.eqb_eq Hm0 | /Nat.leb_le HKv].
+    { move/orP: Hs => [/Z.eqb_eq Hm0 | /InBits.leP HKv].
       - subst m. have [k1 Hk1] := Hl. have [k2 Hk2] := Hh.
         have -> : h = l by lia. reflexivity.
-      - have Ev : v = K by lia.
+      - have Ev : InBits.to_nat v = InBits.to_nat K by lia.
         have HPd : (P | h - l) by rewrite /P -Ev.
         have [t Ht] := HPd. have -> : h = l + t * P by lia.
         rewrite Z_mod_plus_full. reflexivity. }
@@ -399,10 +400,10 @@ Proof.
       cbn [fst snd]. split.
       * move=> [Hz Hd].
         have Hzm : z mod P = l mod P.
-        { move/orP: Hs => [/Z.eqb_eq Hm0 | /Nat.leb_le HKv].
+        { move/orP: Hs => [/Z.eqb_eq Hm0 | /InBits.leP HKv].
           - subst m. have [k1 Hk1] := Hl. have [k2 Hk2] := Hh.
             have -> : z = l by lia. reflexivity.
-          - have Ev : v = K by lia.
+          - have Ev : InBits.to_nat v = InBits.to_nat K by lia.
             have HPd : (P | z - l) by rewrite /P -Ev.
             have [t Ht] := HPd. have -> : z = l + t * P by lia.
             rewrite Z_mod_plus_full. reflexivity. }
@@ -540,13 +541,13 @@ Qed.
 
 (** A side with at least [K] known bits is one box with a singleton low part,
     so against it [raw] sees modulus [0] on the low halves. *)
-Lemma zic_cut_single_low (K : nat) (r m : Z) (Hm : 0 <= m) (p : Z * Z) :
+Lemma zic_cut_single_low (K : InBits.t) (r m : Z) (Hm : 0 <= m) (p : Z * Z) :
   (m = 0 \/ (K <= zic_val (mk_cong r m Hm))%nat) ->
   forall b, In b (zic_cut K (mk_cong r m Hm) p) -> snd (` (snd (snd b))) = 0.
 Proof.
   move=> Hs b. rewrite /zic_cut. cbn [proj1_sig snd mk_cong].
-  have -> : ((m =? 0) || (K <=? zic_val (mk_cong r m Hm))%nat) = true.
-  { case: Hs => [Hm0 | /Nat.leb_le ->]; last by rewrite orbT.
+  have -> : ((m =? 0) || InBits.leb K (zic_val (mk_cong r m Hm))) = true.
+  { case: Hs => [Hm0 | /InBits.leP ->]; last by rewrite orbT.
     by rewrite (proj2 (Z.eqb_eq m 0) Hm0). }
   by move=> [<- | []].
 Qed.
@@ -564,7 +565,7 @@ Theorem zic_cut_cell_is_alpha
   bitop_agree opZ op -> op false false = false -> raw_best_unneeded opZ raw ->
   l2 <= h2 -> (m2 | l2 - r2) -> (m2 | h2 - r2) ->
   l1 <= h1 -> (m1 | l1 - r1) -> (m1 | h1 - r1) ->
-  let K := Nat.max (zic_val (mk_cong r2 m2 Hm2)) (zic_val (mk_cong r1 m1 Hm1)) in
+  let K := InBits.max (zic_val (mk_cong r2 m2 Hm2)) (zic_val (mk_cong r1 m1 Hm1)) in
   IsAlpha (A:=itv)
     (zic_box_cell raw K (zic_cut K (mk_cong r2 m2 Hm2) (l2, h2))
                         (zic_cut K (mk_cong r1 m1 Hm1) (l1, h1)))

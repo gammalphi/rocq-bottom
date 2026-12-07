@@ -61,10 +61,10 @@ Definition zic_piece_cong (c : zcongruence) (p : Z * Z) : zcongruence :=
 
 (** The 2-adic valuation of the modulus; [0] for a singleton, which
     [zic_cut] keeps whole. *)
-Definition zic_val (c : zcongruence) : nat :=
+Definition zic_val (c : zcongruence) : InBits.t :=
   match Sumbool.sumbool_of_bool (Z.eqb (snd (`c)) 0) with
-  | left _ => O
-  | right Hnz => trailing_zeros_nonzero (snd (`c)) (proj1 (Z.eqb_neq _ _) Hnz)
+  | left _ => InBits.zero
+  | right Hnz => ZInBits.trailing_zeros_nonzero (snd (`c)) (proj1 (Z.eqb_neq _ _) Hnz)
   end.
 
 (** A box: the high part's interval, and the low part as a pair. *)
@@ -73,19 +73,20 @@ Definition zic_box : Type := interval * ZIntervalCongruence.t.
 (** A piece cut at bit [K]. A singleton, or a class with at least [K] known
     bits, is one box with a constant low part. Otherwise the low parts are the
     class's members below [2^K], from [bot] to [top]. *)
-Definition zic_cut (K : nat) (c : zcongruence) (p : Z * Z) : list zic_box :=
-  let lh := shiftr_nat (fst p) K in
-  let hh := shiftr_nat (snd p) K in
-  let ll := Z.land (fst p) (ones_nat K) in
-  let hl := Z.land (snd p) (ones_nat K) in
-  if Z.eqb (snd (`c)) 0 || Nat.leb K (zic_val c) then
+Definition zic_cut (K : InBits.t) (c : zcongruence) (p : Z * Z) : list zic_box :=
+  let lh := ZInBits.shiftr (fst p) K in
+  let hh := ZInBits.shiftr (snd p) K in
+  let mK := ZInBits.ones K in
+  let ll := Z.land (fst p) mK in
+  let hl := Z.land (snd p) mK in
+  if Z.eqb (snd (`c)) 0 || InBits.leb K (zic_val c) then
     [((WithTop.NotTop lh, WithTop.NotTop hh),
       ((WithTop.NotTop ll, WithTop.NotTop ll), ZCongruence.singleton ll))]
   else
     let k := zic_val c in
-    let bot := Z.land (fst p) (ones_nat k) in
-    let top := bot + (pow2_nat K - pow2_nat k) in
-    let cls := mk_cong bot (pow2_nat k) (pow2_nat_nonneg k) in
+    let bot := Z.land (fst p) (ZInBits.ones k) in
+    let top := bot + (ZInBits.pow2 K - ZInBits.pow2 k) in
+    let cls := mk_cong bot (ZInBits.pow2 k) (pow2_nat_nonneg k) in
     let box hlo hhi llo lhi : zic_box :=
       ((WithTop.NotTop hlo, WithTop.NotTop hhi),
        ((WithTop.NotTop llo, WithTop.NotTop lhi), cls)) in
@@ -97,10 +98,10 @@ Definition zic_cut (K : nat) (c : zcongruence) (p : Z * Z) : list zic_box :=
     both arguments, so the bounds combine bound by bound. *)
 Definition zic_box_pair
     (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
-    (K : nat) (b2 b1 : zic_box) : interval :=
+    (K : InBits.t) (b2 b1 : zic_box) : interval :=
   let ih := fst (raw (fst b2, top_cong) (fst b1, top_cong)) in
   let il := fst (raw (snd b2) (snd b1)) in
-  let f h l := pow2_nat K * h + l in
+  let f h l := ZInBits.pow2 K * h + l in
   (WithTop.lift2 f (fst ih) (fst il), WithTop.lift2 f (snd ih) (snd il)).
 
 (** The join of every pair of boxes, folded to the right with no list built.
@@ -111,7 +112,7 @@ Definition zic_join_opt (x : interval) (o : option interval) : interval :=
 
 Fixpoint zic_box_row
     (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
-    (K : nat) (b2 : zic_box) (bs1 : list zic_box) (rest : option interval)
+    (K : InBits.t) (b2 : zic_box) (bs1 : list zic_box) (rest : option interval)
   : option interval :=
   match bs1 with
   | nil => rest
@@ -120,7 +121,7 @@ Fixpoint zic_box_row
 
 Fixpoint zic_box_grid
     (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
-    (K : nat) (bs2 bs1 : list zic_box) : option interval :=
+    (K : InBits.t) (bs2 bs1 : list zic_box) : option interval :=
   match bs2 with
   | nil => None
   | b2 :: bs2' => zic_box_row raw K b2 bs1 (zic_box_grid raw K bs2' bs1)
@@ -128,7 +129,7 @@ Fixpoint zic_box_grid
 
 Definition zic_box_cell
     (raw : ZIntervalCongruence.t -> ZIntervalCongruence.t -> ZIntervalCongruence.t)
-    (K : nat) (bs2 bs1 : list zic_box) : interval :=
+    (K : InBits.t) (bs2 bs1 : list zic_box) : interval :=
   match zic_box_grid raw K bs2 bs1 with
   | None => ZInterval.bottom
   | Some i => i
@@ -142,7 +143,7 @@ Definition zic_cell
   let c2' := zic_piece_cong c2 p2 in
   let c1' := zic_piece_cong c1 p1 in
   if zic_valuations_differ c2' c1' then
-    let K := Nat.max (zic_val c2') (zic_val c1') in
+    let K := InBits.max (zic_val c2') (zic_val c1') in
     zic_box_cell raw K (zic_cut K c2' p2) (zic_cut K c1' p1)
   else fst (raw ((WithTop.NotTop (fst p2), WithTop.NotTop (snd p2)), c2')
                 ((WithTop.NotTop (fst p1), WithTop.NotTop (snd p1)), c1')).

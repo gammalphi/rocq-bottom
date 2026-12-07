@@ -244,6 +244,7 @@ Extract Inlined Constant InBits.add =>
 Extract Inlined Constant InBits.add_checked => "(fun (a:int) (b:int) _ -> a + b)".
 (** [InBits.sub a b] carries [b <= a], where native [-] agrees with [Nat.sub]. *)
 Extract Inlined Constant InBits.sub => "(fun (a:int) (b:int) -> a - b)".
+Extract Inlined Constant InBits.max => "Int.max".
 Extract Inlined Constant InBits.eqb => "(fun (a:int) (b:int) -> a = b)".
 Extract Inlined Constant InBits.leb => "(fun (a:int) (b:int) -> a <= b)".
 Extract Inlined Constant InBits.ltb => "(fun (a:int) (b:int) -> a < b)".

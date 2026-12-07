@@ -491,6 +491,8 @@ Definition add_checked (a b c : t) (H : (to_nat a + to_nat b <= to_nat c)%nat) :
 Definition sub (a b : t) (H : (to_nat b <= to_nat a)%nat) : t :=
   of_nat (to_nat a - to_nat b).
 
+Definition max (a b : t) : t := of_nat (Nat.max (to_nat a) (to_nat b)).
+
 Definition eqb (a b : t) : bool := Nat.eqb (to_nat a) (to_nat b).
 Definition leb (a b : t) : bool := Nat.leb (to_nat a) (to_nat b).
 Definition ltb (a b : t) : bool := Nat.ltb (to_nat a) (to_nat b).
@@ -508,6 +510,7 @@ Arguments add : simpl never.
 Arguments add_checked : simpl never.
 Arguments const : simpl never.
 Arguments sub : simpl never.
+Arguments max : simpl never.
 Arguments eqb : simpl never.
 Arguments leb : simpl never.
 Arguments ltb : simpl never.
@@ -552,6 +555,10 @@ Add Zify UnOp Op_of_nat.
 #[global] Instance Op_add : ZifyClasses.BinOp add :=
   { TBOp := Z.add; TBOpInj := fun a b => Nat2Z.inj_add (to_nat a) (to_nat b) }.
 Add Zify BinOp Op_add.
+
+#[global] Instance Op_max : ZifyClasses.BinOp max :=
+  { TBOp := Z.max; TBOpInj := fun a b => Nat2Z.inj_max (to_nat a) (to_nat b) }.
+Add Zify BinOp Op_max.
 
 (** * Loops over numbers of bits
 

@@ -34,15 +34,16 @@ type zic_box = interval * ZIntervalCongruence.t
 let zic_cut k c p =
   let lh = (fun x k -> Z.shift_right x k) (fst p) k in
   let hh = (fun x k -> Z.shift_right x k) (snd p) k in
-  let ll = Z.logand (fst p) (Z.pred ((fun k -> Z.shift_left Z.one k) k)) in
-  let hl = Z.logand (snd p) (Z.pred ((fun k -> Z.shift_left Z.one k) k)) in
+  let mK = (fun k -> Z.pred (Z.shift_left Z.one k)) k in
+  let ll = Z.logand (fst p) mK in
+  let hl = Z.logand (snd p) mK in
   if (||) (Z.equal (snd c) Z.zero)
-       ((fun (x:int) (y:int) -> x <= y) k (zic_val c))
+       ((fun (a:int) (b:int) -> a <= b) k (zic_val c))
   then (((WithTop.NotTop lh), (WithTop.NotTop hh)), (((WithTop.NotTop ll),
          (WithTop.NotTop ll)), (ZCongruence.singleton ll))) :: []
   else let k0 = zic_val c in
        let bot =
-         Z.logand (fst p) (Z.pred ((fun k -> Z.shift_left Z.one k) k0))
+         Z.logand (fst p) ((fun k -> Z.pred (Z.shift_left Z.one k)) k0)
        in
        let top =
          Z.add bot
