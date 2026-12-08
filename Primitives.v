@@ -11,7 +11,7 @@
     TODO: bitvector types corresponding to [int], [Int64.t] etc.; and make sure
     we check all overflows. *)
 
-From Stdlib Require Import ZArith NArith Lia Znumtheory ssreflect.
+From Stdlib Require Import ZArith NArith Lia Znumtheory ssreflect ssrbool.
 
 Open Scope Z_scope.
 
@@ -441,6 +441,10 @@ Definition eqb (a b : t) : bool := N.eqb (to_N a) (to_N b).
 Definition leb (a b : t) : bool := N.leb (to_N a) (to_N b).
 Definition ltb (a b : t) : bool := N.ltb (to_N a) (to_N b).
 
+(** The orders, for statements; [lia] reads them. *)
+Definition le (a b : t) : Prop := (to_N a <= to_N b)%N.
+Definition lt (a b : t) : Prop := (to_N a < to_N b)%N.
+
 (** A number of bits from an integer. *)
 Definition const (z : Z) (H : 0 <= z) : t := of_N (Z.to_N z).
 
@@ -487,6 +491,9 @@ Proof. apply: Bool.iff_reflect. rewrite N.leb_le /to_nat. lia. Qed.
 Lemma ltP (a b : t) : reflect (to_nat a < to_nat b)%nat (ltb a b).
 Proof. apply: Bool.iff_reflect. rewrite N.ltb_lt /to_nat. lia. Qed.
 
+Lemma eqb_refl (a : t) : eqb a a = true.
+Proof. case: (eqP a a) => // H; lia. Qed.
+
 Lemma of_nat_to_nat (a : t) : of_nat (to_nat a) = a.
 Proof. by case: a => n; rewrite /of_nat /to_nat /= N2Nat.id. Qed.
 
@@ -517,12 +524,26 @@ Proof. by rewrite /to_Z /to_nat N_nat_Z. Qed.
 Lemma to_Z_nonneg (a : t) : 0 <= to_Z a.
 Proof. exact: N2Z.is_nonneg. Qed.
 
+Lemma to_Z_zero : to_Z zero = 0.
+Proof. reflexivity. Qed.
+
+Lemma to_Z_succ (a : t) : to_Z (succ a) = to_Z a + 1.
+Proof. exact: N2Z.inj_succ. Qed.
+
+Lemma add_two (a : t) : add a two = succ (succ a).
+Proof. apply: to_N_inj => /=. lia. Qed.
+
 Lemma pred_case_zero {A} (z : unit -> A) (s : t -> A) : pred_case zero z s = z tt.
 Proof. reflexivity. Qed.
 
 Lemma pred_case_succ {A} (k : t) (z : unit -> A) (s : t -> A) :
   pred_case (succ k) z s = s k.
 Proof. by case: k => [[|p]] //=; rewrite /pred_case /= Pos.pred_N_succ. Qed.
+
+(** Induction on a number of bits, as on a [nat]: [elim/InBits.ind]. *)
+Lemma ind (P : t -> Prop) :
+  P zero -> (forall k, P k -> P (succ k)) -> forall k, P k.
+Proof. move=> H0 HS [n]. by elim/N.peano_ind: n => // n /HS. Qed.
 
 (** [lia] reads a number of bits as its [N]: [to_N] and [of_N] are the
     identity, [add] is [+]. *)
@@ -582,6 +603,20 @@ Add Zify UnOp Op_succ.
                                   (iff_sym (N2Z.inj_iff _ _)) }.
 Add Zify BinRel Op_eq.
 
+#[global] Instance Op_le : ZifyClasses.BinRel le :=
+  { TR := Z.le; TRInj := fun a b => N2Z.inj_le (to_N a) (to_N b) }.
+Add Zify BinRel Op_le.
+
+#[global] Instance Op_lt : ZifyClasses.BinRel lt :=
+  { TR := Z.lt; TRInj := fun a b => N2Z.inj_lt (to_N a) (to_N b) }.
+Add Zify BinRel Op_lt.
+
+Lemma lt_exists_succ (n j : t) : lt j n -> exists p, n = succ p.
+Proof.
+  move=> Hj. have H : 0 <= to_Z n - 1 by have := to_Z_nonneg j; lia.
+  exists (const _ H). have := constE _ H. lia.
+Qed.
+
 Lemma of_nat_S (p : nat) : of_nat (S p) = succ (of_nat p).
 Proof. apply: to_N_inj. exact: Nat2N.inj_succ. Qed.
 
@@ -614,6 +649,65 @@ Definition find_down {B} (n : t) (f : t -> option B) (dflt : B) : B :=
 Definition for_down_until {A} (n : t) (stop : A -> bool) (f : t -> A -> A)
   (a : A) : A :=
   for_down_until (to_nat n) stop (fun i => f (of_nat i)) a.
+
+(** The loops unfold as the [nat] ones do, on [zero] and [succ]. *)
+Lemma to_nat_succ (k : t) : to_nat (succ k) = S (to_nat k).
+Proof. exact: N2Nat.inj_succ. Qed.
+
+Lemma for_up_zero {A} (f : t -> A -> A) (a : A) : for_up zero f a = a.
+Proof. reflexivity. Qed.
+
+Lemma for_up_succ {A} (n : t) (f : t -> A -> A) (a : A) :
+  for_up (succ n) f a = f n (for_up n f a).
+Proof. by rewrite /for_up to_nat_succ /= of_nat_to_nat. Qed.
+
+Lemma for_down_zero {A} (f : t -> A -> A) (a : A) : for_down zero f a = a.
+Proof. reflexivity. Qed.
+
+Lemma for_down_succ {A} (n : t) (f : t -> A -> A) (a : A) :
+  for_down (succ n) f a = for_down n f (f n a).
+Proof. by rewrite /for_down to_nat_succ /= of_nat_to_nat. Qed.
+
+Lemma find_down_zero {B} (f : t -> option B) (dflt : B) : find_down zero f dflt = dflt.
+Proof. reflexivity. Qed.
+
+Lemma find_down_succ {B} (n : t) (f : t -> option B) (dflt : B) :
+  find_down (succ n) f dflt
+  = match f n with Some b => b | None => find_down n f dflt end.
+Proof. by rewrite /find_down to_nat_succ /= of_nat_to_nat. Qed.
+
+Lemma for_down_until_zero {A} (stop : A -> bool) (f : t -> A -> A) (a : A) :
+  for_down_until zero stop f a = a.
+Proof. reflexivity. Qed.
+
+Lemma for_down_until_succ {A} (n : t) (stop : A -> bool) (f : t -> A -> A) (a : A) :
+  for_down_until (succ n) stop f a
+  = if stop a then a else for_down_until n stop f (f n a).
+Proof. by rewrite /for_down_until to_nat_succ /= of_nat_to_nat. Qed.
+
+Lemma for_range_add {A} (lo d : t) (f : t -> A -> A) (a : A) :
+  for_range lo (add lo d) f a = for_up d (fun i => f (add lo i)) a.
+Proof.
+  rewrite /for_range /for_up.
+  have -> : (to_nat (add lo d) - to_nat lo)%nat = to_nat d by lia.
+  elim: (to_nat d) => [| n IH] //=.
+  rewrite IH. congr (f _ _). lia.
+Qed.
+
+
+Lemma ltb_succ (a b : t) : ltb (succ a) (succ b) = ltb a b.
+Proof. by case: (ltP a b); case: (ltP (succ a) (succ b)) => //; lia. Qed.
+
+(** Decide every [InBits] comparison in the goal by [lia]. *)
+Ltac decide_lia :=
+  repeat match goal with
+  | |- context [ltb ?a ?b] =>
+      first [rewrite (introT (ltP a b) ltac:(lia)) | rewrite (introF (ltP a b) ltac:(lia))]
+  | |- context [leb ?a ?b] =>
+      first [rewrite (introT (leP a b) ltac:(lia)) | rewrite (introF (leP a b) ltac:(lia))]
+  | |- context [eqb ?a ?b] =>
+      first [rewrite (introT (eqP a b) ltac:(lia)) | rewrite (introF (eqP a b) ltac:(lia))]
+  end.
 
 End InBits.
 
