@@ -17,7 +17,6 @@ From Stdlib Require Import ZArith Lia.
 From Stdlib Require Import ssreflect ssrbool.
 Require Import base Abstraction AbstractLattice Quadrivalent QuadrivalentTheory.
 Require Import Primitives ZTheory KnownBits KnownBitsTheory.
-Require Import NatBits.
 Require Import Transfer_function.KnownBits.MulOps.
 Require Import Transfer_function.KnownBits.MulColumnTheory.
 Require Import Transfer_function.KnownBits.MulKernelTheory.
@@ -27,18 +26,16 @@ Require Import Transfer_function.KnownBits.MulKernelTheory.
 
 Open Scope Z_scope.
 
-#[local] Coercion InBits.of_nat : nat >-> InBits.t.
-
 (** * The kernel's bits *)
 
-Lemma kb_testbit_or_mask_out (kb : must0_must1) (m : Z) (q : quadrivalent) (p : nat) :
+Lemma kb_testbit_or_mask_out (kb : must0_must1) (m : Z) (q : quadrivalent) (p : InBits.t) :
   m.[p] = false -> kb_testbit (kb_or_mask kb m q) p = kb_testbit kb p.
 Proof.
   move=> Hm. rewrite /kb_or_mask /kb_testbit.
   by case: q; cbn [must0 must1]; rewrite ?testbit_lor ?Hm ?orbF.
 Qed.
 
-Lemma kb_testbit_or_mask_in (kb : must0_must1) (m : Z) (q : quadrivalent) (p : nat) :
+Lemma kb_testbit_or_mask_in (kb : must0_must1) (m : Z) (q : quadrivalent) (p : InBits.t) :
   m.[p] = true -> kb.(must0).[p] = false -> kb.(must1).[p] = false ->
   kb_testbit (kb_or_mask kb m q) p = q.
 Proof.
@@ -47,171 +44,173 @@ Proof.
 Qed.
 
 (** Bits at or above [k] of the accumulator are still clear. *)
-Definition clear_from (kb : must0_must1) (k : nat) : Prop :=
-  forall p, (k <= p)%nat -> kb.(must0).[p] = false /\ kb.(must1).[p] = false.
+Definition clear_from (kb : must0_must1) (k : InBits.t) : Prop :=
+  forall p, InBits.le k p -> kb.(must0).[p] = false /\ kb.(must1).[p] = false.
 
 (** The first [m] columns of the kernel. *)
-#[local] Definition kb_mul_upto (w : nat) (o2 o1 : mul_operand) (m : nat) : must0_must1 :=
-  for_up m (fun k acc => kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit (mul_width_of w) o2 o1 k (w - 1 - k)%nat))
+#[local] Definition kb_mul_upto (w : InBits.t) (o2 o1 : mul_operand) (m : InBits.t) : must0_must1 :=
+  InBits.for_up m (fun k acc => kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit (mul_width_of w) o2 o1 k (tsub (tsub w InBits.one) k)))
     {| must0 := 0; must1 := 0 |}.
 
-Lemma kb_mul_upto_bits (w : nat) (o2 o1 : mul_operand) (m : nat) :
+Lemma kb_mul_upto_bits (w : InBits.t) (o2 o1 : mul_operand) (m : InBits.t) :
   clear_from (kb_mul_upto w o2 o1 m) m /\
   forall p, kb_testbit (kb_mul_upto w o2 o1 m) p
-            = if (p <? m)%nat then kb_mul_bit (mul_width_of w) o2 o1 p (w - 1 - p)%nat else QFalse.
+            = if InBits.ltb p m then kb_mul_bit (mul_width_of w) o2 o1 p (tsub (tsub w InBits.one) p) else QFalse.
 Proof.
-  rewrite /kb_mul_upto. elim: m => [| k [Hacc Hb]].
-  - split => p; first by rewrite !testbit_0.
-    by rewrite /kb_testbit /qv_of_bits !testbit_0.
-  - rewrite for_up_S. set acc := for_up k _ _ in Hacc Hb *.
-    set acc' := kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit (mul_width_of w) o2 o1 k (w - 1 - k)%nat).
-    have Hpk p : (ZInBits.pow2 k).[p] = Nat.eqb p k by rewrite pow2_of_nat pow2_nat_pow2 testbit_pow2.
+  rewrite /kb_mul_upto. elim/InBits.ind: m => [| k [Hacc Hb]].
+  - rewrite InBits.for_up_zero. split => p; first by move=> _; rewrite /= !testbit_0.
+    by rewrite /kb_testbit /qv_of_bits /= !testbit_0; InBits.decide_lia.
+  - rewrite InBits.for_up_succ. set acc := InBits.for_up k _ _ in Hacc Hb *.
+    set acc' := kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit (mul_width_of w) o2 o1 k (tsub (tsub w InBits.one) k)).
+    have Hne p : p <> k -> (ZInBits.pow2 k).[p] = false
+      by move=> ?; rewrite testbit_pow2; InBits.decide_lia.
     split.
     { move=> p Hp. have [H0 H1] := Hacc p ltac:(lia).
-      have Hm : (ZInBits.pow2 k).[p] = false by rewrite Hpk; apply/Nat.eqb_neq; lia.
+      have Hm := Hne p ltac:(lia).
       rewrite /acc' /kb_or_mask.
       by case: (kb_mul_bit _ _ _ _ _); cbn [must0 must1]; rewrite ?testbit_lor ?Hm ?H0 ?H1. }
-    move=> p. case: (Nat.ltb_spec p (S k)) => Hp.
-    + case: (Nat.eq_dec p k) => [-> | Hne].
-      * have [H0 H1] := Hacc k (le_n k).
-        by rewrite /acc' kb_testbit_or_mask_in // ?Hpk ?Nat.eqb_refl.
-      * rewrite /acc' kb_testbit_or_mask_out; first by rewrite Hpk; apply/Nat.eqb_neq.
-        rewrite Hb. by have -> : (p <? k)%nat = true by apply/Nat.ltb_lt; lia.
+    move=> p. case: (InBits.ltP p (InBits.succ k)) => Hp.
+    + case: (InBits.eq_dec p k) => [-> | Hn].
+      * have [H0 H1] := Hacc k ltac:(lia).
+        by rewrite /acc' kb_testbit_or_mask_in // ?testbit_pow2 ?InBits.eqb_refl.
+      * rewrite /acc' kb_testbit_or_mask_out; first exact: Hne.
+        rewrite Hb. by InBits.decide_lia.
     + have [H0 H1] := Hacc p ltac:(lia).
-      have Hm : (ZInBits.pow2 k).[p] = false by rewrite Hpk; apply/Nat.eqb_neq; lia.
+      have Hm := Hne p ltac:(lia).
       rewrite /acc' kb_testbit_or_mask_out ?Hm // Hb.
-      by have -> : (p <? k)%nat = false by apply/Nat.ltb_ge; lia.
+      by InBits.decide_lia.
 Qed.
 
-Lemma kb_mul_w_bits (w : nat) (a2 a1 : must0_must1) :
+Lemma kb_mul_w_bits (w : InBits.t) (a2 a1 : must0_must1) :
   clear_from (kb_mul_w w a2 a1) w /\
   forall p, kb_testbit (kb_mul_w w a2 a1) p
-            = if (p <? w)%nat
-              then kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) p (w - 1 - p)%nat
+            = if InBits.ltb p w
+              then kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) p (tsub (tsub w InBits.one) p)
               else QFalse.
 Proof.
   have -> : kb_mul_w w a2 a1 = kb_mul_upto w (mul_operand_of w a2) (mul_operand_of w a1) w
-    by rewrite /kb_mul_w /InBits.for_up_down InBits.to_nat_of_nat.
+    by rewrite /kb_mul_w for_up_downE.
   have [Hc Hb] := kb_mul_upto_bits w (mul_operand_of w a2) (mul_operand_of w a1) w.
   split; [exact: Hc | exact: Hb].
 Qed.
 
 (** * The tails *)
 
-Lemma mask_start_bits (m : Z) (i : nat) :
-  (mask_start m <= i)%nat -> m.[i] = (m <? 0).
+Lemma mask_start_bits (m : Z) (i : InBits.t) :
+  InBits.le (mask_start m) i -> m.[i] = (m <? 0).
 Proof.
   set M := Z.max (Z.abs m) (Z.abs (Z.lnot m)).
   have HM : 0 <= M by rewrite /M; lia.
-  have -> : InBits.to_nat (mask_start m) = S (Z.to_nat (Z.log2 (M + 1)))
-    by rewrite /mask_start -/M (numbits_pos_nat (M + 1) ltac:(lia)).
+  have HN : InBits.to_Z (mask_start m) = Z.log2 (M + 1) + 1
+    by rewrite /mask_start -/M (ZInBits.numbits_pos (M + 1) ltac:(lia)).
   move=> Hi.
-  have Hl : Z.log2 (M + 1) < Z.of_nat i.
-  { have := Z.log2_nonneg (M + 1). lia. }
+  have Hl : Z.log2 (M + 1) < InBits.to_Z i by lia.
   have Hsmall z : 0 <= z <= M -> z.[i] = false.
   { move=> Hz. case: (Z.eq_dec z 0) => [-> | Hz0]; first exact: testbit_0.
-    apply: Z.bits_above_log2; first lia.
+    rewrite ZInBits.testbitE. apply: Z.bits_above_log2; first lia.
     have := Z.log2_le_mono z (M + 1) ltac:(lia). lia. }
   case: (Z.ltb_spec m 0) => Hm.
   - have := Hsmall (Z.lnot m) ltac:(rewrite /M Z.lnot_eq_pred_opp; lia).
-    rewrite /testbit_nat Z.lnot_spec; first lia. by case: (Z.testbit m _).
+    rewrite testbit_lnot. by case: (m.[i]).
   - apply: Hsmall. rewrite /M. lia.
 Qed.
 
-Lemma tail_testbit (kb : must0_must1) (i : nat) :
-  (tail_start kb <= i)%nat -> kb_testbit kb i = tail kb.
+Lemma tail_testbit (kb : must0_must1) (i : InBits.t) :
+  InBits.le (tail_start kb) i -> kb_testbit kb i = tail kb.
 Proof.
   move=> Hi. rewrite /kb_testbit /qv_of_bits /tail.
   rewrite !mask_start_bits; try (rewrite /tail_start in Hi; lia).
   by rewrite Z.leb_antisym.
 Qed.
 
-Lemma bits_high_false (x : Z) (n : nat) :
-  (forall i, (n <= i)%nat -> x.[i] = false) -> 0 <= x < 2 ^ Z.of_nat n.
+Lemma bits_high_false (x : Z) (n : InBits.t) :
+  (forall i, InBits.le n i -> x.[i] = false) -> 0 <= x < ZInBits.pow2 n.
 Proof.
   move=> H. suff -> : x = low_bits n x by exact: ZBitSeq.low_bits_bounds.
   apply: Z_testbit_ext => i. rewrite ZBitSeq.low_bits_spec.
-  case: (Nat.ltb_spec i n) => Hi //=. apply: H. lia.
+  case: (InBits.ltP i n) => Hi //=. apply: H. lia.
 Qed.
 
-Lemma bits_high_true (x : Z) (n : nat) :
-  (forall i, (n <= i)%nat -> x.[i] = true) -> - 2 ^ Z.of_nat n <= x < 0.
+Lemma bits_high_true (x : Z) (n : InBits.t) :
+  (forall i, InBits.le n i -> x.[i] = true) -> - ZInBits.pow2 n <= x < 0.
 Proof.
   move=> H. have := bits_high_false (Z.lnot x) n.
   rewrite Z.lnot_eq_pred_opp. move=> Hb.
-  suff : 0 <= Z.pred (- x) < 2 ^ Z.of_nat n by lia.
-  apply: Hb => i Hi. rewrite -Z.lnot_eq_pred_opp /testbit_nat Z.lnot_spec; first lia.
-  by have := H i Hi; rewrite /testbit_nat => ->.
+  suff : 0 <= Z.pred (- x) < ZInBits.pow2 n by lia.
+  apply: Hb => i Hi. by rewrite -Z.lnot_eq_pred_opp testbit_lnot (H i Hi).
 Qed.
 
-Lemma column_comm (k : nat) (S2 S1 : ℘ Z) : column k S2 S1 ⊆⊇ column k S1 S2.
+Lemma column_comm (k : InBits.t) (S2 S1 : ℘ Z) : column k S2 S1 ⊆⊇ column k S1 S2.
 Proof.
   apply/propset_equiv_iff => c. rewrite !columnP.
   by split => -[x [y [Hx [Hy <-]]]]; exists y, x; rewrite Z.mul_comm.
 Qed.
 
 (** A least set bit below a given one. *)
-Lemma least_index (f : nat -> bool) (n : nat) :
-  (exists t, (t <= n)%nat /\ f t) -> exists t, (t <= n)%nat /\ f t /\ forall s, (s < t)%nat -> ~~ f s.
+Lemma least_index (f : InBits.t -> bool) (n : InBits.t) :
+  (exists t, InBits.le t n /\ f t) -> exists t, InBits.le t n /\ f t /\ forall s, InBits.lt s t -> ~~ f s.
 Proof.
-  elim: n => [| n IH] [t [Ht Hf]].
+  elim/InBits.ind: n => [| n IH] [t [Ht Hf]].
   - exists t. split => //. split => // s Hs. lia.
-  - have := first_trueP f (S n).
-    case: (first_true f (S n)) => [u [Hu Hfu] | Hnone].
-    + have Hun : (u <= n)%nat by lia.
+  - have := first_trueP f (InBits.succ n).
+    case: (first_true f (InBits.succ n)) => [u [Hu Hfu] | Hnone].
+    + have Hun : InBits.le u n by lia.
       have [v [Hv [Hfv Hmin]]] := IH (ex_intro _ u (conj Hun Hfu)).
       exists v. split; [lia | by split].
     + exists t. split => //. split => // s Hs. apply: Hnone. lia.
 Qed.
+
+(** The width the kernel runs at: two past the operands' tail starts. *)
+#[local] Notation kb_mul_width a2 a1 :=
+  (InBits.add (InBits.add (tail_start a2) (tail_start a1)) InBits.two).
 
 Section Tails.
 Variables (a2 a1 : must0_must1).
 Hypotheses (Hnb2 : kb_non_bottom a2) (Hnb1 : kb_non_bottom a1).
 
 
-Lemma tail_bits (kb : must0_must1) (x : Z) (i : nat) :
-  x ∈ γ[knownbits] kb -> (tail_start kb <= i)%nat -> x.[i] ∈ γ[qv] (tail kb).
+Lemma tail_bits (kb : must0_must1) (x : Z) (i : InBits.t) :
+  x ∈ γ[knownbits] kb -> InBits.le (tail_start kb) i -> x.[i] ∈ γ[qv] (tail kb).
 Proof. move=> /kb_gammaE Hx Hi. rewrite -(tail_testbit kb i) //. Qed.
 
 Lemma tail_nonneg (kb : must0_must1) (x : Z) :
-  tail kb = QFalse -> x ∈ γ[knownbits] kb -> 0 <= x < 2 ^ Z.of_nat (tail_start kb).
+  tail kb = QFalse -> x ∈ γ[knownbits] kb -> 0 <= x < ZInBits.pow2 (tail_start kb).
 Proof.
   move=> Ht Hx. apply: bits_high_false => i Hi.
   have := tail_bits kb x i Hx Hi. rewrite Ht. by case: (x.[i]); unfold_set.
 Qed.
 
 Lemma tail_neg (kb : must0_must1) (x : Z) :
-  tail kb = QTrue -> x ∈ γ[knownbits] kb -> - 2 ^ Z.of_nat (tail_start kb) <= x < 0.
+  tail kb = QTrue -> x ∈ γ[knownbits] kb -> - ZInBits.pow2 (tail_start kb) <= x < 0.
 Proof.
   move=> Ht Hx. apply: bits_high_true => i Hi.
   have := tail_bits kb x i Hx Hi. rewrite Ht. by case: (x.[i]); unfold_set.
 Qed.
 
 (** Known tails: a product's high bits are its sign. *)
-Lemma known_tails_sign (k : nat) (x y : Z) :
-  (tail_start a2 + tail_start a1 + 2 <= k)%nat ->
+Lemma known_tails_sign (k : InBits.t) (x y : Z) :
+  InBits.le (kb_mul_width a2 a1) k ->
   tail a2 <> QTop -> tail a1 <> QTop ->
   x ∈ γ[knownbits] a2 -> y ∈ γ[knownbits] a1 ->
   (x * y).[k] = (x * y <? 0).
 Proof using Hnb2 Hnb1.
   move=> Hk H2 H1 Hx Hy.
   have Hb kb (z : Z) : kb_non_bottom kb -> tail kb <> QTop -> z ∈ γ[knownbits] kb ->
-    - 2 ^ Z.of_nat (tail_start kb) <= z <= 2 ^ Z.of_nat (tail_start kb).
-  { move=> Hnb Ht Hz. have := tail_testbit kb (tail_start kb) (le_n _).
+    - ZInBits.pow2 (tail_start kb) <= z <= ZInBits.pow2 (tail_start kb).
+  { move=> Hnb Ht Hz. have := tail_testbit kb (tail_start kb) ltac:(lia).
     have := Hnb (tail_start kb). case E: (tail kb) Ht => // _ _ _.
     - have := tail_neg kb z E Hz. lia.
     - have := tail_nonneg kb z E Hz. lia. }
   have := Hb a2 x Hnb2 H2 Hx. have := Hb a1 y Hnb1 H1 Hy.
   move=> Hy' Hx'.
-  rewrite /testbit_nat. apply: (sign_bits_high (Z.of_nat (tail_start a2 + tail_start a1 + 1))); try lia.
-  have E := pow2_add (tail_start a2) (tail_start a1). have E1 := pow2_S (tail_start a2 + tail_start a1).
-  rewrite -Nat.add_1_r in E1. rewrite E1 E.
-  have := pow2_pos (tail_start a2). have := pow2_pos (tail_start a1). nia.
+  apply: (testbit_sign_high (InBits.succ (InBits.add (tail_start a2) (tail_start a1)))); last by lia.
+  rewrite pow2S pow2_add.
+  have := ZInBits.pow2_pos (tail_start a2). have := ZInBits.pow2_pos (tail_start a1). nia.
 Qed.
 
 (** A free tail flips bit [k] of the product with a non-zero partner. *)
-Lemma free_tail_both (k : nat) :
-  (tail_start a2 + tail_start a1 + 2 <= k)%nat -> tail a2 = QTop -> is_zero a1 = false ->
+Lemma free_tail_both (k : InBits.t) :
+  InBits.le (kb_mul_width a2 a1) k -> tail a2 = QTop -> is_zero a1 = false ->
   true ∈ column k (γ[knownbits] a2) (γ[knownbits] a1) /\
   false ∈ column k (γ[knownbits] a2) (γ[knownbits] a1).
 Proof using Hnb2 Hnb1.
@@ -220,47 +219,47 @@ Proof using Hnb2 Hnb1.
   have Hy : y ∈ γ[knownbits] a1 by exact: kb_must0_member.
   have Hy0 : y <> 0 by move: Hz1; rewrite /is_zero => /Z.eqb_neq.
   (* the least set bit [t] of [y] is at most the tail start of [a1] *)
-  have Hex : exists t, (t <= tail_start a1)%nat /\ y.[t].
-  { case Ht1: (y.[tail_start a1]); first by exists (tail_start a1).
-    have Hhigh i : (tail_start a1 <= i)%nat -> y.[i] = false.
+  have Hex : exists t, InBits.le t (tail_start a1) /\ y.[t].
+  { case Ht1: (y.[tail_start a1]); first by exists (tail_start a1); split; [lia | exact: Ht1].
+    have Hhigh i : InBits.le (tail_start a1) i -> y.[i] = false.
     { move=> Hi.
-      have Hms : (mask_start y <= tail_start a1)%nat by rewrite /tail_start /y; lia.
+      have Hms : InBits.le (mask_start y) (tail_start a1) by rewrite /tail_start /y; lia.
       rewrite mask_start_bits; first lia.
       by rewrite -(mask_start_bits y (tail_start a1)). }
-    have := first_trueP (testbit_nat y) (tail_start a1).
+    have := first_trueP (fun i => y.[i]) (tail_start a1).
     case: (first_true _ _) => [t [Ht Hft] | Hnone]; first by exists t; split => //; lia.
     exfalso. apply: Hy0. apply: Z_testbit_ext => i. rewrite testbit_0.
-    case: (Nat.ltb_spec i (tail_start a1)) => Hi; last exact: Hhigh.
+    case: (InBits.ltP i (tail_start a1)) => Hi; last by apply: Hhigh; lia.
     exact: negbTE (Hnone i Hi). }
-  have [t [Ht [Hyt Hmin]]] := least_index (testbit_nat y) (tail_start a1) Hex.
+  have [t [Ht [Hyt Hmin]]] := least_index (fun i => y.[i]) (tail_start a1) Hex.
   (* [y = 2^t (2 q + 1)] *)
   have Hmod : low_bits t y = 0.
-  { rewrite -ZBitSeq.zsum_bits. apply: ZSum.zero => s Hs. by rewrite (negbTE (Hmin s Hs)). }
-  set q := y / 2 ^ Z.of_nat (S t).
-  have Ey : y = 2 ^ Z.of_nat t * (2 * q + 1).
-  { have E := Z.div_mod y (2 ^ Z.of_nat (S t)) (Z.neq_sym _ _ (Z.lt_neq _ _ (pow2_pos _))).
-    rewrite -ZBitSeq.low_bits_mod ZBitSeq.low_bits_S Hmod Hyt pow2_S in E. rewrite /q pow2_S.
+  { rewrite -ISum.bits. apply: ISum.zero => s Hs. by rewrite (negbTE (Hmin s Hs)). }
+  set q := y / ZInBits.pow2 (InBits.succ t).
+  have Ey : y = ZInBits.pow2 t * (2 * q + 1).
+  { have E := Z.div_mod y (ZInBits.pow2 (InBits.succ t)) (Z.neq_sym _ _ (Z.lt_neq _ _ (ZInBits.pow2_pos _))).
+    rewrite -low_bits_mod_pow2 ZBitSeq.low_bits_S Hmod Hyt pow2S in E. rewrite /q pow2S.
     cbn [Z.b2z] in E. lia. }
   (* flip bit [k - t] of a member of [γ a2] *)
-  set j := (k - t)%nat.
+  set j := tsub k t.
   have Hj : kb_testbit a2 j = QTop by rewrite tail_testbit //; rewrite /j; lia.
   set x0 := setbit_to a2.(must1) j false.
   have Hx0 : x0 ∈ γ[knownbits] a2 by apply: kb_gamma_set_free_bit => //; exact: kb_must1_member.
-  have Hx1 : Z.lxor x0 (2 ^ Z.of_nat j) ∈ γ[knownbits] a2.
+  have Hx1 : Z.lxor x0 (ZInBits.pow2 j) ∈ γ[knownbits] a2.
   { rewrite -setbit_to_flip /x0 testbit_over_setbit_same setbit_to_setbit_to.
     apply: kb_gamma_set_free_bit => //. exact: kb_must1_member. }
-  have Ex1 : Z.lxor x0 (2 ^ Z.of_nat j) = x0 + 2 ^ Z.of_nat j
+  have Ex1 : Z.lxor x0 (ZInBits.pow2 j) = x0 + ZInBits.pow2 j
     by rewrite lxor_pow2_value /x0 testbit_over_setbit_same.
-  have Hflip : (Z.lxor x0 (2 ^ Z.of_nat j) * y).[k] = negb (x0 * y).[k].
+  have Hflip : (Z.lxor x0 (ZInBits.pow2 j) * y).[k] = negb (x0 * y).[k].
   { rewrite Ex1 Ey.
-    have -> : (x0 + 2 ^ Z.of_nat j) * (2 ^ Z.of_nat t * (2 * q + 1))
-              = x0 * (2 ^ Z.of_nat t * (2 * q + 1)) + 2 ^ Z.of_nat k * (2 * q + 1).
+    have -> : (x0 + ZInBits.pow2 j) * (ZInBits.pow2 t * (2 * q + 1))
+              = x0 * (ZInBits.pow2 t * (2 * q + 1)) + ZInBits.pow2 k * (2 * q + 1).
     { rewrite (pow2_split t k) /j; first lia. ring. }
     apply: testbit_add_pow2_odd. by rewrite Z.add_comm Z.odd_add_mul_2. }
   have Hc0 : (x0 * y).[k] ∈ column k (γ[knownbits] a2) (γ[knownbits] a1)
     by apply/columnP; exists x0, y.
-  have Hc1 : (Z.lxor x0 (2 ^ Z.of_nat j) * y).[k] ∈ column k (γ[knownbits] a2) (γ[knownbits] a1)
-    by apply/columnP; exists (Z.lxor x0 (2 ^ Z.of_nat j)), y.
+  have Hc1 : (Z.lxor x0 (ZInBits.pow2 j) * y).[k] ∈ column k (γ[knownbits] a2) (γ[knownbits] a1)
+    by apply/columnP; exists (Z.lxor x0 (ZInBits.pow2 j)), y.
   rewrite Hflip in Hc1.
   by case: ((x0 * y).[k]) Hc0 Hc1 => Hc0 Hc1; split.
 Qed.
@@ -268,13 +267,13 @@ Qed.
 End Tails.
 
 Lemma tail_non_bottom (kb : must0_must1) : kb_non_bottom kb -> tail kb <> QBottom.
-Proof. move=> Hnb. rewrite -(tail_testbit kb (tail_start kb)) //. Qed.
+Proof. move=> Hnb. rewrite -(tail_testbit kb (tail_start kb) ltac:(lia)) //. Qed.
 
 (** A non-negative operand against a negative one: the product is negative,
     or zero when the non-negative operand can be zero. *)
-Lemma mixed_exact (b2 b1 : must0_must1) (k : nat) :
+Lemma mixed_exact (b2 b1 : must0_must1) (k : InBits.t) :
   kb_non_bottom b2 -> kb_non_bottom b1 -> is_zero b2 = false ->
-  (tail_start b2 + tail_start b1 + 2 <= k)%nat ->
+  InBits.le (kb_mul_width b2 b1) k ->
   tail b2 = QFalse -> tail b1 = QTrue ->
   ExactlyRepresents (A := qv) (mixed_tail b2) (column k (γ[knownbits] b2) (γ[knownbits] b1)).
 Proof.
@@ -300,13 +299,13 @@ Proof.
       move=> ? ?. rewrite Hsign //. apply/Z.ltb_lt. nia.
 Qed.
 
-Theorem tail_exact (a2 a1 : must0_must1) (k : nat) :
+Theorem tail_exact (a2 a1 : must0_must1) (k : InBits.t) :
   kb_non_bottom a2 -> kb_non_bottom a1 -> is_zero a2 = false -> is_zero a1 = false ->
-  (tail_start a2 + tail_start a1 + 2 <= k)%nat ->
+  InBits.le (kb_mul_width a2 a1) k ->
   ExactlyRepresents (A := qv) (mul_tail a2 a1) (column k (γ[knownbits] a2) (γ[knownbits] a1)).
 Proof.
   move=> Hnb2 Hnb1 Hz2 Hz1 Hk.
-  have Hk' : (tail_start a1 + tail_start a2 + 2 <= k)%nat by lia.
+  have Hk' : InBits.le (kb_mul_width a1 a2) k by lia.
   have Hb2 := tail_non_bottom a2 Hnb2. have Hb1 := tail_non_bottom a1 Hnb1.
   have Hsign x y : tail a2 <> QTop -> tail a1 <> QTop ->
     x ∈ γ[knownbits] a2 -> y ∈ γ[knownbits] a1 -> (x * y).[k] = (x * y <? 0)
@@ -369,20 +368,19 @@ Proof.
       * by rewrite (Hzero a2 _ Hnb2 Hz Hx) Z.mul_0_l testbit_0.
       * by rewrite (Hzero a1 _ Hnb1 Hz Hy) Z.mul_0_r testbit_0.
   - move/norP: Hz => [/negbTE Hz2 /negbTE Hz1].
-    set w := (tail_start a2 + tail_start a1 + 2)%nat.
+    set w := kb_mul_width a2 a1.
+    have Hw : w = kb_mul_width a2 a1 := eq_refl.
     have [Hclear Hbits] := kb_mul_w_bits w a2 a1.
-    have -> : InBits.add (InBits.add (tail_start a2) (tail_start a1)) InBits.two = w
-      by rewrite /w; lia.
-    have Hhigh p : (Z.lnot (ZInBits.ones w)).[p] = (w <=? p)%nat.
-    { rewrite ones_of_nat testbit_lnot -(Z.land_m1_l (ones_nat w)) ZBitSeq.low_bits_spec testbit_m1 andbT.
-      case: (Nat.ltb_spec p w); case: (Nat.leb_spec w p) => //; lia. }
-    case: (Nat.ltb_spec k w) => Hk.
-    + rewrite kb_testbit_or_mask_out; first by rewrite Hhigh; apply/Nat.leb_gt.
-      rewrite Hbits. have -> : (k <? w)%nat = true by apply/Nat.ltb_lt.
-      exact: kb_mul_bit_exact.
-    + have [H0 H1] := Hclear k Hk.
-      rewrite kb_testbit_or_mask_in //; first by rewrite Hhigh; apply/Nat.leb_le.
-      exact: tail_exact.
+    have Hhigh p : (Z.lnot (ZInBits.ones w)).[p] = InBits.leb w p.
+    { rewrite testbit_lnot testbit_ones.
+      case: (InBits.ltP p w); case: (InBits.leP w p) => //; lia. }
+    case: (InBits.ltP k w) => Hk.
+    + rewrite kb_testbit_or_mask_out; first by rewrite Hhigh; case: (InBits.leP w k) => // ?; lia.
+      rewrite Hbits. have -> : InBits.ltb k w = true by apply/InBits.ltP.
+      exact: (kb_mul_bit_exact a2 a1 w k (tsub (tsub w InBits.one) k) Hnb2 Hnb1 ltac:(lia)).
+    + have [H0 H1] := Hclear k ltac:(lia).
+      rewrite kb_testbit_or_mask_in //; first by rewrite Hhigh; case: (InBits.leP w k) => // ?; lia.
+      exact: (tail_exact a2 a1 k Hnb2 Hnb1 Hz2 Hz1 ltac:(lia)).
 Qed.
 
 Theorem kb_mul_sound :
@@ -409,10 +407,11 @@ Proof.
   have [p [q [Hp [Hq Hpq]]]] :
     exists p q, p ∈ γ[knownbits] kb_one_three /\ q ∈ γ[knownbits] kb_one_three /\ p * q = 11.
   { move: (Hsub _ H11). rewrite /collecting_binary_forward. by unfold_set. }
-  have Hb v : v ∈ γ[knownbits] kb_one_three -> 0 <= v < 4.
-  { move/kb_gamma_impl => Hv. apply: (bits_high_false v 2) => i Hi.
+  have H4 : ZInBits.pow2 InBits.two = 4 := eq_refl.
+  have Hb v : v ∈ γ[knownbits] kb_one_three -> 0 <= v < ZInBits.pow2 InBits.two.
+  { move/kb_gamma_impl => Hv. apply: (bits_high_false v InBits.two) => i Hi.
     apply: (proj1 (Hv i)). apply: ZBitSeq.sign_tail.
-    by have -> : ZBitSeq.tail_start (must0 kb_one_three) = 2%nat by vm_compute. }
+    by have -> : ZBitSeq.tail_start (must0 kb_one_three) = InBits.two by vm_compute. }
   have := Hb p Hp. have := Hb q Hq. nia.
 Qed.
 
@@ -426,12 +425,13 @@ Lemma kb_one_seven_is_alpha : IsAlpha (A := knownbits) kb_one_seven set_one_seve
 Proof.
   have Hmem : forall x, x = 1 \/ x = 7 -> x ∈ set_one_seven.
   { move=> x Hx. by unfold_set. }
+  have H8 : ZInBits.pow2 (InBits.of_N 3) = 8 := eq_refl.
   apply: (kb_is_alpha_of_free_bits _ _ 1); first by apply Hmem; tauto.
   - move=> v. unfold_set => -[->|->]; apply/kb_gammaP; by vm_compute.
-  - move=> j Hj. have := kb_free_bit_lt kb_one_seven 3 j ltac:(simpl; lia) Hj.
-    case: j Hj => [|[|[|j]]] Hj Hlt; try lia; try by vm_compute in Hj.
-    + by apply: (bit_takes_both_differ _ _ 1 7) => //; apply Hmem; tauto.
-    + by apply: (bit_takes_both_differ _ _ 1 7) => //; apply Hmem; tauto.
+  - move=> j Hj. have Hlt := kb_free_bit_lt kb_one_seven (InBits.of_N 3) j ltac:(rewrite H8; simpl; lia) Hj.
+    have Hj3 : j = InBits.zero \/ j = InBits.one \/ j = InBits.two by lia.
+    case: Hj3 => [E0|[E0|E0]]; subst j; first by vm_compute in Hj.
+    all: by apply: (bit_takes_both_differ _ _ 1 7) => //; apply Hmem; tauto.
 Qed.
 
 (** [α {1,7,49}]: bits 1, 2, 4, 5 unknown, bit 0 set, bit 3 clear. *)
@@ -457,7 +457,7 @@ Proof.
   { apply (proj1 (Halpha kb_one_seven_sq)). exact: one_seven_sq_in. }
   have H9 : 9 ∈ γ[knownbits] (kb_mul kb_one_seven kb_one_seven)
     by apply/kb_gammaP; vm_compute.
-  move/kb_gamma_impl/(_ 3%nat): (kb_sqsubseteq_sound _ _ Hle _ H9) => [H0 _].
+  move/kb_gamma_impl/(_ (InBits.of_N 3)): (kb_sqsubseteq_sound _ _ Hle _ H9) => [H0 _].
   by move: (H0 (eq_refl _)).
 Qed.
 

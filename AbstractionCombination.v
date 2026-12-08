@@ -775,8 +775,8 @@ End Induced.
 
     One abstract value per index [i], read on the [i]-th projection of the
     concrete element: γ is the intersection over [i] of the preimages, the
-    order is pointwise. Known bits is the case [I = nat], [A = qv],
-    [proj = testbit_nat], induced along [kb_testbit]. *)
+    order is pointwise. Known bits is the case [I = InBits.t], [A = qv],
+    [proj = ZInBits.testbit], induced along [kb_testbit]. *)
 Module Pointwise.
 
   Section AD.

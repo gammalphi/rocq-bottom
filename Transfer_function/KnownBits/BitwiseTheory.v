@@ -13,8 +13,7 @@ Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import base autoreflect Abstraction AbstractLattice AbstractionCombination
   Quadrivalent KnownBits KnownBitsTheory.
-Require Import Primitives Transfer_function.KnownBits.KnownBitsOps.
-Require Import NatBits.
+Require Import Primitives ZTheory Transfer_function.KnownBits.KnownBitsOps.
 Open Scope Z_scope.
 
 (** ** Bitwise transfer functions *)
@@ -125,7 +124,7 @@ Qed.
     ([collecting_bitwise_testbit]), and there the quadrivalent operation is
     α-complete ([qv_binary_exact_alpha_complete]). *)
 Lemma collecting_bitwise_testbit zop bop `{!Bitwise zop bop}
-  (S2 S1 : ℘ Z) (i : nat) :
+  (S2 S1 : ℘ Z) (i : InBits.t) :
   collecting_forward (fun v => v.[i]) (collecting_binary_forward zop S2 S1) ⊆⊇
   collecting_binary_forward bop (collecting_forward (fun v => v.[i]) S2)
                                 (collecting_forward (fun v => v.[i]) S1).

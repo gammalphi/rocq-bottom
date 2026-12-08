@@ -481,18 +481,24 @@ Arguments pred_case : simpl never.
 (** The comparisons are read by [case:] on these, not by [lia]: a [Zify]
     instance would need [ZifyBool], which, once loaded, makes every [lia]
     downstream case-split on boolean hypotheses: a full build went from 15 s
-    to over 200 s. They reflect the [nat]s, which [lia] reads. *)
-Lemma eqP (a b : t) : reflect (to_nat a = to_nat b) (eqb a b).
-Proof. apply: Bool.iff_reflect. rewrite N.eqb_eq /to_nat. lia. Qed.
+    to over 200 s. They reflect the orders, which [lia] reads. *)
+Lemma eqP (a b : t) : reflect (a = b) (eqb a b).
+Proof.
+  apply: Bool.iff_reflect. rewrite N.eqb_eq.
+  by split=> [->|]; [|case: a; case: b => ? ? /= ->].
+Qed.
 
-Lemma leP (a b : t) : reflect (to_nat a <= to_nat b)%nat (leb a b).
-Proof. apply: Bool.iff_reflect. rewrite N.leb_le /to_nat. lia. Qed.
+Lemma leP (a b : t) : reflect (le a b) (leb a b).
+Proof. apply: Bool.iff_reflect. by rewrite N.leb_le. Qed.
 
-Lemma ltP (a b : t) : reflect (to_nat a < to_nat b)%nat (ltb a b).
-Proof. apply: Bool.iff_reflect. rewrite N.ltb_lt /to_nat. lia. Qed.
+Lemma ltP (a b : t) : reflect (lt a b) (ltb a b).
+Proof. apply: Bool.iff_reflect. by rewrite N.ltb_lt. Qed.
 
 Lemma eqb_refl (a : t) : eqb a a = true.
 Proof. case: (eqP a a) => // H; lia. Qed.
+
+Definition eq_dec (a b : t) : {a = b} + {a <> b} :=
+  match eqP a b with ReflectT _ h => left h | ReflectF _ h => right h end.
 
 Lemma of_nat_to_nat (a : t) : of_nat (to_nat a) = a.
 Proof. by case: a => n; rewrite /of_nat /to_nat /= N2Nat.id. Qed.

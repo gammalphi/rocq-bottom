@@ -91,7 +91,6 @@ Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
 
 Require Import Primitives.
-Require Import NatBits.
 Require Import ZTheory.
 Open Scope Z_scope.
 
@@ -110,7 +109,7 @@ Section Two_adic.
   Proof.
     move=> Hg. rewrite /lor_shift.
     case: (Z_lt_le_dec 0 (Z.gcd m2 m1)) => H; last lia.
-    rewrite pow2_as_nat. exact: trailing_zeros_positive_E.
+    exact: trailing_zeros_positive_E.
   Qed.
 
   Lemma lor_shift_pos (m2 m1 : Z) : 0 < ZInBits.pow2 (lor_shift m2 m1).
@@ -266,7 +265,7 @@ Section Bitop_sound.
   Proof using Hdiv Hiop Hmod iop op.
     move=> [i2 [[r2 m2] Hm2ge]] [i1 [[r1 m1] Hm1ge]] c0 [d2 [d1 [Hd2 [Hd1 Hc0]]]].
     have [Hd2i Hd2c] := Hd2. have [Hd1i Hd1c] := Hd1.
-    have Hk : 0 <= Z.of_nat (lor_shift m2 m1) := Nat2Z.is_nonneg _.
+    have Hk := InBits.to_Z_nonneg (lor_shift m2 m1).
     have Ht := lor_shift_pos m2 m1.
     set t := ZInBits.pow2 (lor_shift m2 m1) in Ht *.
     rewrite /mod_positive.
@@ -276,7 +275,7 @@ Section Bitop_sound.
     have Hm1 : d1 mod t = r1 mod t
       by apply: (cong_mod_const r1 m1 Hm1ge) => //; exact: lor_shift_divides_r.
     have Hsplit : op d2 d1 = t * op (d2 / t) (d1 / t) + c
-      by rewrite /c -Hm2 -Hm1 /t pow2_as_nat /pow2_nat; exact: (op_split_shift op Hdiv Hmod (Z.of_nat (lor_shift m2 m1)) d2 d1 Hk).
+      by rewrite /c -Hm2 -Hm1 /t ZInBits.pow2E; exact: (op_split_shift op Hdiv Hmod (InBits.to_Z (lor_shift m2 m1)) d2 d1 Hk).
     have Hval : c0 = t * op (d2 / t) (d1 / t) + c by rewrite -Hc0.
     (* the shifted high halves land in the shifted intervals *)
     have Hhigh : op (d2 / t) (d1 / t)
@@ -454,17 +453,15 @@ End Affine.
 
 Section Aligned.
 
-  Lemma lor_shift_pow2 (k : Z) : 0 <= k ->
-    lor_shift (2^k) (2^k) = InBits.of_nat (Z.to_nat k).
+  Lemma lor_shift_pow2 (k : InBits.t) :
+    lor_shift (ZInBits.pow2 k) (ZInBits.pow2 k) = k.
   Proof.
-    move=> Hk.
-    have Hpk : 2^k = pow2_nat (Z.to_nat k) by rewrite pow2_nat_to_nat.
-    have Hg : Z.gcd (2^k) (2^k) = pow2_nat (Z.to_nat k)
-      by rewrite Z.gcd_diag Z.abs_eq -?Hpk //; apply: Z.pow_nonneg; lia.
+    have Hp := ZInBits.pow2_pos k.
+    have Hg : Z.gcd (ZInBits.pow2 k) (ZInBits.pow2 k) = ZInBits.pow2 k
+      by rewrite Z.gcd_diag Z.abs_eq //; exact: ZInBits.pow2_nonneg.
     rewrite /lor_shift Hg.
-    case: (Z_lt_le_dec 0 (pow2_nat (Z.to_nat k))) => H;
-      last by have := pow2_nat_pos (Z.to_nat k); lia.
-    have := trailing_zeros_positive_pow2 _ H; lia.
+    case: (Z_lt_le_dec 0 (ZInBits.pow2 k)) => H; last lia.
+    exact: trailing_zeros_positive_pow2.
   Qed.
 
   Lemma div_mod_affine (M u rr : Z) : 0 < M -> 0 <= rr < M ->
@@ -686,11 +683,7 @@ Section Aligned.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
     have H := lor_raw_itv_best_gen i2 i1 r2 r1 (ZInBits.pow2 n) (ZInBits.pow2 n)
                 (ZInBits.pow2_nonneg n) (ZInBits.pow2_nonneg n) Hnb2 Hnb1 H2l H2h H1l H1h.
-    rewrite ?ZInBits.pow2E in H.
-    rewrite (lor_shift_pow2 (InBits.to_Z n) (InBits.to_Z_nonneg n)) in H.
-    have E : InBits.of_nat (Z.to_nat (InBits.to_Z n)) = n
-      by rewrite InBits.to_ZE Nat2Z.id InBits.of_nat_to_nat.
-    rewrite E in H.
+    rewrite lor_shift_pow2 in H.
     exact: H.
   Qed.
 
@@ -708,11 +701,7 @@ Section Aligned.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
     have H := lxor_raw_itv_best_gen i2 i1 r2 r1 (ZInBits.pow2 n) (ZInBits.pow2 n)
                 (ZInBits.pow2_nonneg n) (ZInBits.pow2_nonneg n) Hnb2 Hnb1 H2l H2h H1l H1h.
-    rewrite ?ZInBits.pow2E in H.
-    rewrite (lor_shift_pow2 (InBits.to_Z n) (InBits.to_Z_nonneg n)) in H.
-    have E : InBits.of_nat (Z.to_nat (InBits.to_Z n)) = n
-      by rewrite InBits.to_ZE Nat2Z.id InBits.of_nat_to_nat.
-    rewrite E in H.
+    rewrite lor_shift_pow2 in H.
     exact: H.
   Qed.
 

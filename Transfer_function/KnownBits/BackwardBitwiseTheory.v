@@ -8,8 +8,7 @@
 From Stdlib Require Import ssreflect ssrbool.
 Require Import Stdlib.ZArith.ZArith.
 Require Import base autoreflect Abstraction AbstractLattice AbstractionCombination
-  Primitives Quadrivalent KnownBits KnownBitsTheory.
-Require Import NatBits.
+  Primitives ZTheory Quadrivalent KnownBits KnownBitsTheory.
 Require Import Transfer_function.Quadrivalent.QuadrivalentOps
   Transfer_function.Quadrivalent.OpsTheory
   Transfer_function.KnownBits.KnownBitsOps

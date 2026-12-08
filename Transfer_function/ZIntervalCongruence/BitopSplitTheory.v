@@ -30,7 +30,6 @@ Require Import
   Transfer_function.ZIntervalCongruence.BitopSplitOps
   Transfer_function.ZIntervalCongruence.BitopBoxTheory
   Transfer_function.ZIntervalCongruence.BitopCongTheory.
-Require Import NatBits.
 Require KnownBits KnownBitsTheory Transfer_function.KnownBits.BitwiseTheory.
 (* Not imported: its names would shadow [ZInterval.BitwiseTheory]'s. *)
 Require Transfer_function.ZIntervalCongruence.BitwiseTheory.
@@ -94,10 +93,10 @@ Proof.
   { rewrite /zic_val. cbn [proj1_sig snd mk_cong].
     case: Sumbool.sumbool_of_bool => H.
     - exfalso. move/Z.eqb_eq: H. have := ZInBits.pow2_pos n. lia.
-    - by rewrite pow2_as_nat trailing_zeros_nonzero_E En !pow2_as_nat low_mask_pow2_id. }
+    - by rewrite trailing_zeros_nonzero_E En low_mask_pow2_id. }
   apply/propset_equiv_iff => z.
   rewrite /zic_piece_gamma rawzic_gamma_finE /zic_relaxed. unfold_set. cbn [fst snd].
-  rewrite -pow2_as_nat Ev. split=> -[Hb Hz]; split=> //.
+  rewrite Ev. split=> -[Hb Hz]; split=> //.
   - have -> : z - r = (z - l) + (l - r) by lia. exact: Z.divide_add_r.
   - have -> : z - l = (z - r) - (l - r) by lia. exact: Z.divide_sub_r.
 Qed.
@@ -168,7 +167,7 @@ Proof.
               B2 L2 H2 B1 L1 H1 F2 F1 Hv). }
   have Hn : forall r m (Hm : 0 <= m), pow2_fragment (mk_cong r m Hm) -> m <> 0 ->
               exists n, m = ZInBits.pow2 n
-    by move=> r m Hm [-> | [n ->]] // _; exists (InBits.of_nat n); rewrite pow2_of_nat.
+    by move=> r m Hm [-> | [n ->]] // _; exists n.
   have [n2 En2] : exists n, m2' = ZInBits.pow2 n.
   { apply: (Hn _ _ _ F2) => E. move: Hv. rewrite zic_valuations_differ_zero //. by left. }
   have [n1 En1] : exists n, m1' = ZInBits.pow2 n.
@@ -301,13 +300,11 @@ Lemma zic_boxes_unneeded_shift (r2 m2 r1 m1 : Z) (Hm2 : 0 <= m2) (Hm1 : 0 <= m1)
   /\ (m1 = 0 \/ m1 = ZInBits.pow2 (lor_shift m2 m1)).
 Proof.
   rewrite /zic_valuations_differ /pow2_fragment. cbn [proj1_sig snd mk_cong].
-  have Hc m : (m = 0 \/ exists n : nat, m = pow2_nat n) -> m = 0 \/ exists n, m = ZInBits.pow2 n
-    by case=> [-> | [n ->]]; [left | right; exists (InBits.of_nat n); rewrite pow2_of_nat].
-  move=> /Hc Hf2 /Hc Hf1 Hg.
+  move=> Hf2 Hf1 Hg.
   have Hshift : forall n, Z.gcd m2 m1 = ZInBits.pow2 n -> ZInBits.pow2 (lor_shift m2 m1) = ZInBits.pow2 n.
   { move=> n Hgn.
     have Hpos : 0 < Z.gcd m2 m1 by rewrite Hgn; exact: ZInBits.pow2_pos.
-    rewrite (ZicBitwise.lor_shift_E _ _ Hpos) Hgn !pow2_as_nat. exact: low_mask_pow2_id. }
+    rewrite (ZicBitwise.lor_shift_E _ _ Hpos) Hgn. exact: low_mask_pow2_id. }
   case: Hf2 => [E2 | [n2 E2]]; case: Hf1 => [E1 | [n1 E1]].
   - by split; left.
   - have Hgn : Z.gcd m2 m1 = ZInBits.pow2 n1.
@@ -324,7 +321,7 @@ Proof.
       by apply/Z.eqb_neq; rewrite E1; have := ZInBits.pow2_pos n1; lia.
     rewrite Hn2 Hn1 /= in Hg.
     have Em : m2 = m1.
-    { move: Hg. rewrite E2 E1 !pow2_as_nat !low_mask_pow2_id.
+    { move: Hg. rewrite E2 E1 !low_mask_pow2_id.
       by case: Z.eqb_spec. }
     have Hgn : Z.gcd m2 m1 = ZInBits.pow2 n2.
     { rewrite -Em Z.gcd_diag E2. apply: Z.abs_eq. exact: ZInBits.pow2_nonneg. }

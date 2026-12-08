@@ -43,7 +43,6 @@ Require Import
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardTheory
   Transfer_function.ZIntervalKnownBits.BitwiseForwardTheory
   Transfer_function.ZIntervalKnownBits.BitwiseForwardProductOps.
-Require Import NatBits.
 
 Open Scope Z_scope.
 
@@ -54,17 +53,17 @@ Open Scope Z_scope.
     the [must0] name is the value one, and on this field the two coincide.
     [UnsignedBitwiseForwardOps.FWin] records the convention; this is the equation that
     makes it a theorem rather than a convention. *)
-Lemma digit_ok_gammaE (kb : must0_must1) (c : Z) (k : nat) :
+Lemma digit_ok_gammaE (kb : must0_must1) (c : Z) (k : InBits.t) :
   digit_ok kb.(must0).[k] kb.(must1).[k]
            (c.[k]) = true
   <-> c.[k] ∈ γ[qv] (kb_testbit kb k).
 Proof.
-  rewrite /digit_ok /kb_testbit /testbit_nat /testbit_nat.
-  by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _);
-     case: (Z.testbit c _); unfold_set.
+  rewrite /digit_ok /kb_testbit.
+  by case: (ZInBits.testbit kb.(must0) _); case: (ZInBits.testbit kb.(must1) _);
+     case: (ZInBits.testbit c _); unfold_set.
 Qed.
 
-Lemma kb_val_of_gamma (W : nat) (kb : must0_must1) (c : Z) :
+Lemma kb_val_of_gamma (W : InBits.t) (kb : must0_must1) (c : Z) :
   c ∈ γ[knownbits] kb -> kb_val W kb.(must0) kb.(must1) c.
 Proof.
   move/kb_gammaE => Hc k _. apply/digit_ok_gammaE. exact: Hc.
@@ -88,39 +87,35 @@ Qed.
     reduction is what makes the original's two bounds members
     ([maximally_reduced_low_member] / [_high_member]), and the split carries
     that property to each piece ([zikb_split_bounds]). *)
-Lemma zikb_window_gamma (W : nat) (lo hi : Z) (kb : must0_must1) :
+Lemma zikb_window_gamma (h : InBits.t) (lo hi : Z) (kb : must0_must1) :
   lo ∈ γ[knownbits] kb -> hi ∈ γ[knownbits] kb ->
-  - pow2_nat (W - 1) <= lo -> hi < pow2_nat (W - 1) ->
-  {[ c | lo <= c <= hi /\ kb_val W kb.(must0) kb.(must1) c ]}
+  - ZInBits.pow2 h <= lo -> hi < ZInBits.pow2 h ->
+  {[ c | lo <= c <= hi /\ kb_val (InBits.succ h) kb.(must0) kb.(must1) c ]}
   ⊆⊇ γ[rawzikb] ((WithTop.NotTop lo, WithTop.NotTop hi), kb).
 Proof.
   move=> Hlm Hhm Hlf Hhf. apply propset_equiv_iff => c. split; last first.
   - move=> Hc. apply/propset_elem_of_iff. split.
     + split; [exact: (gamma_itv_low lo _ c (gamma_fst_itv _ c Hc))
              | exact: (gamma_itv_high _ hi c (gamma_fst_itv _ c Hc))].
-    + exact: (kb_val_of_gamma W kb c (gamma_snd_kb _ c Hc)).
+    + exact: (kb_val_of_gamma _ kb c (gamma_snd_kb _ c Hc)).
   - move/propset_elem_of_iff => [[Hcl Hch] Hkv].
     apply/rawzikb_gammaE. split; first by split; unfold_set; simpl; lia.
-    apply/kb_gammaE => i. simpl. case: (Nat.ltb_spec i W) => Hi.
+    apply/kb_gammaE => i. simpl. case: (InBits.ltP i (InBits.succ h)) => Hi.
     + apply/digit_ok_gammaE. exact: Hkv.
-    + have Hk0 : 0 <= Z.of_nat (W - 1) by lia.
-      have Hn : Z.of_nat (W - 1) <= Z.of_nat i by lia.
-      have Hcf : - 2 ^ Z.of_nat (W - 1) <= c < 2 ^ Z.of_nat (W - 1)
-        by rewrite /pow2_nat in Hlf Hhf; lia.
-      have Hlfit : - 2 ^ Z.of_nat (W - 1) <= lo < 2 ^ Z.of_nat (W - 1)
-        by rewrite /pow2_nat in Hlf Hhf; lia.
-      have Hhfit : - 2 ^ Z.of_nat (W - 1) <= hi < 2 ^ Z.of_nat (W - 1)
-        by rewrite /pow2_nat in Hlf Hhf; lia.
-      have Ec := sign_bits_high (Z.of_nat (W - 1)) c (Z.of_nat i) Hcf Hk0 Hn.
-      have El := sign_bits_high (Z.of_nat (W - 1)) lo (Z.of_nat i) Hlfit Hk0 Hn.
-      have Eh := sign_bits_high (Z.of_nat (W - 1)) hi (Z.of_nat i) Hhfit Hk0 Hn.
+    + have Hn : InBits.le h i by lia.
+      have Hcf : - ZInBits.pow2 h <= c < ZInBits.pow2 h by lia.
+      have Hlfit : - ZInBits.pow2 h <= lo < ZInBits.pow2 h by lia.
+      have Hhfit : - ZInBits.pow2 h <= hi < ZInBits.pow2 h by lia.
+      have Ec := testbit_sign_high h c i Hcf Hn.
+      have El := testbit_sign_high h lo i Hlfit Hn.
+      have Eh := testbit_sign_high h hi i Hhfit Hn.
       case: (Z.ltb_spec c 0) => Hs.
       * have := proj1 (kb_gammaE kb lo) Hlm i.
-        rewrite /testbit_nat El Ec.
+        rewrite El Ec.
         have -> : (lo <? 0) = true by apply/Z.ltb_lt; lia.
         by have -> : (c <? 0) = true by apply/Z.ltb_lt; lia.
       * have := proj1 (kb_gammaE kb hi) Hhm i.
-        rewrite /testbit_nat Eh Ec.
+        rewrite Eh Ec.
         have -> : (hi <? 0) = false by apply/Z.ltb_ge; lia.
         by have -> : (c <? 0) = false by apply/Z.ltb_ge; lia.
 Qed.
@@ -152,7 +147,7 @@ Proof.
 Qed.
 
 (** A [∀] of decidable digit tests, so a [¬¬]-witness can be spent on it. *)
-Global Instance kb_val_stable (W : nat) (may mst x : Z) :
+Global Instance kb_val_stable (W : InBits.t) (may mst x : Z) :
   Stable (kb_val W may mst x).
 Proof.
   rewrite /kb_val. apply: stable_forall => k. apply: stable_impl.
@@ -164,45 +159,45 @@ Qed.
     Everything the scan asks of a piece, in one predicate: it fits the window,
     it is non-empty, both its ends are members of the mask, and it does not
     cross zero. [zikb_split_bounds] produces all four. *)
-Definition zikb_piece_ok (W : nat) (kb : must0_must1) (p : Z * Z) : Prop :=
-  - pow2_nat (W - 1) <= fst p /\ fst p <= snd p /\ snd p < pow2_nat (W - 1)
+Definition zikb_piece_ok (h : InBits.t) (kb : must0_must1) (p : Z * Z) : Prop :=
+  - ZInBits.pow2 h <= fst p /\ fst p <= snd p /\ snd p < ZInBits.pow2 h
   /\ fst p ∈ γ[knownbits] kb /\ snd p ∈ γ[knownbits] kb
   /\ (0 <= fst p \/ snd p < 0).
 
 Lemma zikb_cell_is_alpha
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (h : InBits.t)
   (kb2 kb1 : must0_must1) (p2 p1 : Z * Z) :
-  bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
-  zikb_piece_ok W kb2 p2 -> zikb_piece_ok W kb1 p1 ->
-  IsAlpha (A:=itv) (zikb_cell opZ op W kb2 kb1 p2 p1)
+  bitop_agree opZ op -> op false false = false ->
+  zikb_piece_ok h kb2 p2 -> zikb_piece_ok h kb1 p1 ->
+  IsAlpha (A:=itv) (zikb_cell opZ op (InBits.succ h) kb2 kb1 p2 p1)
     (collecting_binary_forward opZ
        (zikb_piece_gamma kb2 p2) (zikb_piece_gamma kb1 p1)).
 Proof.
-  move=> Hag Hff HW Hok2 Hok1.
+  move=> Hag Hff Hok2 Hok1.
   move: (Hok2) => [A2 [B2 [C2 [D2 [E2 F2]]]]].
   move: (Hok1) => [A1 [B1 [C1 [D1 [E1 F1]]]]].
   rewrite /zikb_cell.
-  have Hsf : fwin_sfits W (fwin_of_zikb (fst p2) (snd p2) kb2
+  have Hsf : fwin_sfits h (fwin_of_zikb (fst p2) (snd p2) kb2
                                         (fst p1) (snd p1) kb1)
     by rewrite /fwin_sfits /fwin_of_zikb /=; repeat split; lia.
   have Hq : fwin_quadrant (fwin_of_zikb (fst p2) (snd p2) kb2
                                         (fst p1) (snd p1) kb1)
     by rewrite /fwin_quadrant /fwin_of_zikb /=; split.
-  rewrite (bitop_forward_fin_earlyE opZ op W _ Hag Hff HW Hsf Hq
-             (kb_val_of_gamma W kb2 _ D2) (kb_val_of_gamma W kb1 _ D1)).
-  have Ew2 : fwin_operand2 W (fwin_of_zikb (fst p2) (snd p2) kb2
+  rewrite (bitop_forward_fin_earlyE opZ op h _ Hag Hff Hsf Hq
+             (kb_val_of_gamma _ kb2 _ D2) (kb_val_of_gamma _ kb1 _ D1)).
+  have Ew2 : fwin_operand2 (InBits.succ h) (fwin_of_zikb (fst p2) (snd p2) kb2
                                            (fst p1) (snd p1) kb1)
              ⊆⊇ zikb_piece_gamma kb2 p2
-    by apply: (zikb_window_gamma W (fst p2) (snd p2) kb2 D2 E2); lia.
-  have Ew1 : fwin_operand1 W (fwin_of_zikb (fst p2) (snd p2) kb2
+    by apply: (zikb_window_gamma h (fst p2) (snd p2) kb2 D2 E2); lia.
+  have Ew1 : fwin_operand1 (InBits.succ h) (fwin_of_zikb (fst p2) (snd p2) kb2
                                            (fst p1) (snd p1) kb1)
              ⊆⊇ zikb_piece_gamma kb1 p1
-    by apply: (zikb_window_gamma W (fst p1) (snd p1) kb1 D1 E1); lia.
-  have Hoc := bitop_forward_fin_ocovers opZ op W _ Hag Hff HW Hsf.
+    by apply: (zikb_window_gamma h (fst p1) (snd p1) kb1 D1 E1); lia.
+  have Hoc := bitop_forward_fin_ocovers opZ op h _ Hag Hff Hsf.
   have Hoc' := ocovers_equiv _ _ _
     (collecting_binary_forward_proper opZ _ _ Ew2 _ _ Ew1) Hoc.
   move: Hoc'.
-  case Ed: (bitop_forward_fin op W (fwin_of_zikb (fst p2) (snd p2) kb2
+  case Ed: (bitop_forward_fin op (InBits.succ h) (fwin_of_zikb (fst p2) (snd p2) kb2
                                                  (fst p1) (snd p1) kb1))
     => [[lo hi] |] /= Hcov; first exact: covers_is_alpha Hcov.
   exfalso. apply: (Hcov (opZ (fst p2) (fst p1))). unfold_set.
@@ -217,20 +212,21 @@ Qed.
     operand's own split, joined. Stated apart because it is what the left
     split's per-piece obligation asks for. *)
 Lemma zikb_quadrants_is_alpha
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (h : InBits.t)
   (kb2 : must0_must1) (l1 h1 : Z) (kb1 : must0_must1) (p2 : Z * Z) :
-  bitop_agree opZ op -> op false false = false -> (0 < W)%nat ->
+  bitop_agree opZ op -> op false false = false ->
   MaximallyReduced (A:=rawzikb) ((WithTop.NotTop l1, WithTop.NotTop h1), kb1) ->
-  zikb_piece_ok W kb2 p2 ->
-  split_all (zikb_piece_ok W kb1) (zikb_piece_ok W kb1) (zikb_split l1 h1 kb1) ->
+  zikb_piece_ok h kb2 p2 ->
+  split_all (zikb_piece_ok h kb1) (zikb_piece_ok h kb1) (zikb_split l1 h1 kb1) ->
   IsAlpha (A:=itv)
     (split_join ZInterval.join
-       (zikb_cell opZ op W kb2 kb1 p2) (zikb_cell opZ op W kb2 kb1 p2)
+       (zikb_cell opZ op (InBits.succ h) kb2 kb1 p2)
+       (zikb_cell opZ op (InBits.succ h) kb2 kb1 p2)
        ZInterval.bottom (zikb_split l1 h1 kb1))
     (collecting_binary_forward opZ (zikb_piece_gamma kb2 p2)
        (γ[rawzikb] ((WithTop.NotTop l1, WithTop.NotTop h1), kb1))).
 Proof.
-  move=> Hag Hff HW Hmr1 Hp2 Hok1.
+  move=> Hag Hff Hmr1 Hp2 Hok1.
   apply: (split_join_is_alpha _ _ _
     (fun p1 => collecting_binary_forward opZ (zikb_piece_gamma kb2 p2)
                  (zikb_piece_gamma kb1 p1))
@@ -239,7 +235,7 @@ Proof.
   - exact: (split_collecting_r opZ (zikb_piece_gamma kb1) _ _ _ _
               (zikb_split_exact _ _ _ Hmr1)).
   - apply: (split_all_mono _ _ _ _ _ _ _ Hok1); move=> p1 Hp1;
-      exact: (zikb_cell_is_alpha opZ op W kb2 kb1 p2 p1 Hag Hff HW Hp2 Hp1).
+      exact: (zikb_cell_is_alpha opZ op h kb2 kb1 p2 p1 Hag Hff Hp2 Hp1).
   - exact: (zikb_split_not_none l1 h1 kb1 Hmr1).
 Qed.
 
@@ -294,25 +290,26 @@ Proof.
   have [[Hc1l Hcd1] Hd1] := trunc_facts _ _ Hnb1 Hf1.
   move: Ha2l Hab2 Hb2 Hc1l Hcd1 Hd1.
   cbn [trunc_lo trunc_hi fst snd] => Ha2l Hab2 Hb2 Hc1l Hcd1 Hd1.
-  set W := zikb_dp_width (WithTop.NotTop l2, WithTop.NotTop h2)
-                         (WithTop.NotTop l1, WithTop.NotTop h1).
-  have Hw : (W - 1 = bitw_exp (WithTop.NotTop l2, WithTop.NotTop h2)
-                              (WithTop.NotTop l1, WithTop.NotTop h1) + 1)%nat
-    by rewrite /W /zikb_dp_width; lia.
-  have HW : (0 < W)%nat by rewrite /W /zikb_dp_width; lia.
+  set h := InBits.succ (bitw_exp (WithTop.NotTop l2, WithTop.NotTop h2)
+                                 (WithTop.NotTop l1, WithTop.NotTop h1))
+    in Ha2l Hab2 Hb2 Hc1l Hcd1 Hd1 |- *.
+  have Hw : zikb_dp_width (WithTop.NotTop l2, WithTop.NotTop h2)
+                          (WithTop.NotTop l1, WithTop.NotTop h1) = InBits.succ h
+    by rewrite /h /zikb_dp_width; lia.
+  rewrite Hw.
   (* Every piece of either split satisfies [zikb_piece_ok]: the bounds come
      from [zikb_split_bounds], the window fit from the original bounds' by
      transitivity. *)
-  have Hok2 : split_all (zikb_piece_ok W kb2) (zikb_piece_ok W kb2)
+  have Hok2 : split_all (zikb_piece_ok h kb2) (zikb_piece_ok h kb2)
                         (zikb_split l2 h2 kb2).
   { apply: (split_all_mono _ _ _ _ _ _ _ (zikb_split_bounds l2 h2 kb2 Hmr2));
       move=> p [G1 [G2 [G3 [G4 [G5 G6]]]]];
-      rewrite /zikb_piece_ok Hw; repeat split => //; lia. }
-  have Hok1 : split_all (zikb_piece_ok W kb1) (zikb_piece_ok W kb1)
+      rewrite /zikb_piece_ok; repeat split => //; lia. }
+  have Hok1 : split_all (zikb_piece_ok h kb1) (zikb_piece_ok h kb1)
                         (zikb_split l1 h1 kb1).
   { apply: (split_all_mono _ _ _ _ _ _ _ (zikb_split_bounds l1 h1 kb1 Hmr1));
       move=> p [G1 [G2 [G3 [G4 [G5 G6]]]]];
-      rewrite /zikb_piece_ok Hw; repeat split => //; lia. }
+      rewrite /zikb_piece_ok; repeat split => //; lia. }
   apply/rawzikb_is_alpha_split. split; last first.
   - apply: (Hkba kb2 kb1).
     + exact: (nb_kb_non_bottom _ Hmr2).
@@ -323,8 +320,8 @@ Proof.
     + exact: (split_collecting_l opZ (zikb_piece_gamma kb2) _ _ _ _
                 (zikb_split_exact _ _ _ Hmr2)).
     + apply: (split_all_mono _ _ _ _ _ _ _ Hok2); move=> p2 Hp2;
-        exact: (zikb_quadrants_is_alpha opZ op W kb2 l1 h1 kb1 p2
-                  Hag Hff HW Hmr1 Hp2 Hok1).
+        exact: (zikb_quadrants_is_alpha opZ op h kb2 l1 h1 kb1 p2
+                  Hag Hff Hmr1 Hp2 Hok1).
     + exact: (zikb_split_not_none l2 h2 kb2 Hmr2).
 Qed.
 
@@ -688,15 +685,15 @@ Local Definition lw_mask : must0_must1 := {| must0 := 7; must1 := 0 |}.
     polarities at each of its three free bits. *)
 Local Lemma lw_mask_is_alpha (T : ℘ Z)
     (H8 : forall v, v ∈ T -> 0 <= v < 8)
-    (Hpol : forall i, (i < 3)%nat -> bit_takes_both T i) :
+    (Hpol : forall i, InBits.lt i (InBits.succ InBits.two) -> bit_takes_both T i) :
   IsAlpha (A:=knownbits) lw_mask T.
 Proof.
-  have [v0 [_ [Hv0 _]]] := Hpol 0%nat ltac:(lia).
+  have [v0 [_ [Hv0 _]]] := Hpol InBits.zero ltac:(lia).
   apply: (kb_is_alpha_of_free_bits _ _ v0 Hv0) => [v /H8 Hv | j Hj].
   - apply: kb_gamma_of_land_lor; last exact: Z.lor_0_r.
     rewrite /lw_mask /= (_ : 7 = Z.ones 3) // Z.land_ones; first lia.
     exact: Z.mod_small.
-  - apply: Hpol. exact: (kb_free_bit_lt lw_mask 3).
+  - apply: Hpol. exact: (kb_free_bit_lt lw_mask (InBits.succ InBits.two)).
 Qed.
 
 (** * [Z.lor].
@@ -712,7 +709,7 @@ Proof.
   apply: lw_mask_is_alpha.
   - move=> v Hv. rewrite /lorT in Hv. move: Hv; rewrite propset_elem_of_iff.
     move=> [->|[->|->]]; lia.
-  - move=> i Hi. have Hi' : i = 0%nat \/ i = 1%nat \/ i = 2%nat by lia.
+  - move=> i Hi. have Hi' : i = InBits.zero \/ i = InBits.one \/ i = InBits.two by lia.
     move: Hi' => [->|[->|->]]; [apply: (bit_takes_both_differ _ _ 1 2)
       | apply: (bit_takes_both_differ _ _ 1 2) | apply: (bit_takes_both_differ _ _ 1 4)];
       first [by vm_compute | rewrite /lorT; unfold_set; tauto].
@@ -775,7 +772,7 @@ Proof.
   apply: lw_mask_is_alpha.
   - move=> v Hv. rewrite /landT in Hv. move: Hv; rewrite propset_elem_of_iff.
     move=> [->|[->|->]]; lia.
-  - move=> i Hi. have Hi' : i = 0%nat \/ i = 1%nat \/ i = 2%nat by lia.
+  - move=> i Hi. have Hi' : i = InBits.zero \/ i = InBits.one \/ i = InBits.two by lia.
     move: Hi' => [->|[->|->]]; [apply: (bit_takes_both_differ _ _ 3 6)
       | apply: (bit_takes_both_differ _ _ 3 5) | apply: (bit_takes_both_differ _ _ 3 5)];
       first [by vm_compute | rewrite /landT; unfold_set; tauto].

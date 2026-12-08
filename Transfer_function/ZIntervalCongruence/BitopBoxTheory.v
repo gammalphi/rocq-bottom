@@ -28,7 +28,6 @@ Require Import
   Transfer_function.ZInterval.BitAutomatonTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.BitopSplitOps.
-Require Import NatBits.
 Import ListNotations.
 
 Open Scope Z_scope.
@@ -37,7 +36,7 @@ Open Scope Z_scope.
 
 (** The fragment: a modulus [0] or a power of two. *)
 Definition pow2_fragment (c : zcongruence) : Prop :=
-  let (_, m) := proj1_sig c in m = 0 \/ exists n : nat, m = pow2_nat n.
+  let (_, m) := proj1_sig c in m = 0 \/ exists n : InBits.t, m = ZInBits.pow2 n.
 
 (** [raw]'s interval is best on reduced finite operands of the fragment
     whose valuations agree: [raw_itv_best_unneeded] for [lor_raw] and
@@ -58,67 +57,67 @@ Definition raw_best_unneeded (opZ : Z -> Z -> Z)
 
 (** * The split at bit [K]. *)
 
-Lemma pow2_split_bits (K : nat) (h l n : Z) :
-  0 <= l < pow2_nat K -> 0 <= n ->
-  Z.testbit (pow2_nat K * h + l) n
-  = if n <? Z.of_nat K then Z.testbit l n else Z.testbit h (n - Z.of_nat K).
+Lemma pow2_split_bits (K : InBits.t) (h l n : Z) :
+  0 <= l < ZInBits.pow2 K -> 0 <= n ->
+  Z.testbit (ZInBits.pow2 K * h + l) n
+  = if n <? InBits.to_Z K then Z.testbit l n else Z.testbit h (n - InBits.to_Z K).
 Proof.
-  move=> Hl Hn. have Hp := pow2_nat_pos K.
-  have Ediv : (pow2_nat K * h + l) / pow2_nat K = h.
+  move=> Hl Hn. have Hp := ZInBits.pow2_pos K.
+  have Ediv : (ZInBits.pow2 K * h + l) / ZInBits.pow2 K = h.
   { rewrite Z.mul_comm Z.div_add_l; first lia. rewrite Z.div_small; lia. }
-  have Emod : low_bits K (pow2_nat K * h + l) = l.
+  have Emod : low_bits K (ZInBits.pow2 K * h + l) = l.
   { rewrite Z.add_comm ZBitSeq.low_bits_add_mul. exact: ZBitSeq.low_bits_small. }
   case: Z.ltb_spec => Hnk.
-  - have := Z.mod_pow2_bits_low (pow2_nat K * h + l) (Z.of_nat K) n Hnk.
+  - have := Z.mod_pow2_bits_low (ZInBits.pow2 K * h + l) (InBits.to_Z K) n Hnk.
     rewrite -ZBitSeq.low_bits_mod Emod => ->. reflexivity.
-  - have := Z.div_pow2_bits (pow2_nat K * h + l) (Z.of_nat K) (n - Z.of_nat K)
-              (Nat2Z.is_nonneg K) ltac:(lia).
-    rewrite -/(pow2_nat K) Ediv Z.sub_add => ->. reflexivity.
+  - have := Z.div_pow2_bits (ZInBits.pow2 K * h + l) (InBits.to_Z K) (n - InBits.to_Z K)
+              (InBits.to_Z_nonneg K) ltac:(lia).
+    rewrite -ZInBits.pow2E Ediv Z.sub_add => ->. reflexivity.
 Qed.
 
 (** [op false false = false] keeps the low half below [2^K]. *)
-Lemma bitop_low_range (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : nat) (a b : Z) :
+Lemma bitop_low_range (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : InBits.t) (a b : Z) :
   bitop_agree opZ op -> op false false = false ->
-  0 <= a < pow2_nat K -> 0 <= b < pow2_nat K -> 0 <= opZ a b < pow2_nat K.
+  0 <= a < ZInBits.pow2 K -> 0 <= b < ZInBits.pow2 K -> 0 <= opZ a b < ZInBits.pow2 K.
 Proof.
   move=> Hag Hff Ha Hb.
-  have Hhigh : forall x n, 0 <= x < pow2_nat K -> Z.of_nat K <= n -> Z.testbit x n = false.
-  { move=> x n Hx Hn. rewrite -(Z.mod_small x (pow2_nat K)) // /pow2_nat.
+  have Hhigh : forall x n, 0 <= x < ZInBits.pow2 K -> InBits.to_Z K <= n -> Z.testbit x n = false.
+  { move=> x n Hx Hn. rewrite -(Z.mod_small x (ZInBits.pow2 K)) // ZInBits.pow2E.
     apply: Z.mod_pow2_bits_high. lia. }
   have E : opZ a b = low_bits K (opZ a b).
   { apply: Z.bits_inj' => n Hn. rewrite ZBitSeq.low_bits_mod.
-    case: (Z.lt_ge_cases n (Z.of_nat K)) => Hnk.
+    case: (Z.lt_ge_cases n (InBits.to_Z K)) => Hnk.
     - by rewrite Z.mod_pow2_bits_low.
     - rewrite Z.mod_pow2_bits_high; first lia.
-      by rewrite Hag (Hhigh a n Ha Hnk) (Hhigh b n Hb Hnk). }
+      by rewrite (bitop_agreeZ Hag _ _ n Hn) (Hhigh a n Ha Hnk) (Hhigh b n Hb Hnk). }
   rewrite E. exact: ZBitSeq.low_bits_bounds.
 Qed.
 
-Lemma bitop_box_split (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : nat)
+Lemma bitop_box_split (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : InBits.t)
   (h2 l2 h1 l1 : Z) :
   bitop_agree opZ op -> op false false = false ->
-  0 <= l2 < pow2_nat K -> 0 <= l1 < pow2_nat K ->
-  opZ (pow2_nat K * h2 + l2) (pow2_nat K * h1 + l1)
-  = pow2_nat K * opZ h2 h1 + opZ l2 l1.
+  0 <= l2 < ZInBits.pow2 K -> 0 <= l1 < ZInBits.pow2 K ->
+  opZ (ZInBits.pow2 K * h2 + l2) (ZInBits.pow2 K * h1 + l1)
+  = ZInBits.pow2 K * opZ h2 h1 + opZ l2 l1.
 Proof.
   move=> Hag Hff H2 H1.
   have Hr := bitop_low_range opZ op K l2 l1 Hag Hff H2 H1.
   apply: Z.bits_inj' => n Hn.
-  rewrite Hag (pow2_split_bits K h2 l2 n H2 Hn) (pow2_split_bits K h1 l1 n H1 Hn)
+  rewrite (bitop_agreeZ Hag _ _ n Hn) (pow2_split_bits K h2 l2 n H2 Hn) (pow2_split_bits K h1 l1 n H1 Hn)
           (pow2_split_bits K _ _ n Hr Hn).
-  case: (n <? Z.of_nat K); by rewrite Hag.
+  by case: Z.ltb_spec => Hnk; rewrite (bitop_agreeZ Hag) //; lia.
 Qed.
 
 (** * Boxes. *)
 
-Definition box_set (K : nat) (SH SL : ℘ Z) : ℘ Z :=
-  collecting_binary_forward (fun h l => pow2_nat K * h + l) SH SL.
+Definition box_set (K : InBits.t) (SH SL : ℘ Z) : ℘ Z :=
+  collecting_binary_forward (fun h l => ZInBits.pow2 K * h + l) SH SL.
 
-Lemma collecting_box (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : nat)
+Lemma collecting_box (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (K : InBits.t)
   (H2 L2 H1 L1 : ℘ Z) :
   bitop_agree opZ op -> op false false = false ->
-  (forall l, l ∈ L2 -> 0 <= l < pow2_nat K) ->
-  (forall l, l ∈ L1 -> 0 <= l < pow2_nat K) ->
+  (forall l, l ∈ L2 -> 0 <= l < ZInBits.pow2 K) ->
+  (forall l, l ∈ L1 -> 0 <= l < ZInBits.pow2 K) ->
   collecting_binary_forward opZ (box_set K H2 L2) (box_set K H1 L1)
   ⊆⊇ box_set K (collecting_binary_forward opZ H2 H1)
                (collecting_binary_forward opZ L2 L1).
@@ -132,7 +131,7 @@ Proof.
     rewrite -Ez -E2 -E1. symmetry.
     exact: (bitop_box_split opZ op K h2 l2 h1 l1 Hag Hff (HL2 _ Hl2) (HL1 _ Hl1)).
   - move=> [y [w [[h2 [h1 [Hh2 [Hh1 Ey]]]] [[l2 [l1 [Hl2 [Hl1 Ew]]]] Ez]]]].
-    exists (pow2_nat K * h2 + l2), (pow2_nat K * h1 + l1).
+    exists (ZInBits.pow2 K * h2 + l2), (ZInBits.pow2 K * h1 + l1).
     split; first by exists h2, l2.
     split; first by exists h1, l1.
     rewrite -Ez -Ey -Ew.
@@ -143,16 +142,16 @@ Qed.
     [interval_lift2] case, monotone, order-reflecting and unbounded in each
     argument. No range condition on [l]: the extremes of an independent sum
     are the sums of the extremes. *)
-Lemma box_is_alpha (K : nat) (ih il : interval) (SH SL : ℘ Z) :
+Lemma box_is_alpha (K : InBits.t) (ih il : interval) (SH SL : ℘ Z) :
   (exists c, c ∈ SH) -> (exists c, c ∈ SL) ->
   IsAlpha (A:=itv) ih SH -> IsAlpha (A:=itv) il SL ->
   IsAlpha (A:=itv)
-    (WithTop.lift2 (fun h l => pow2_nat K * h + l) (fst ih) (fst il),
-     WithTop.lift2 (fun h l => pow2_nat K * h + l) (snd ih) (snd il))
+    (WithTop.lift2 (fun h l => ZInBits.pow2 K * h + l) (fst ih) (fst il),
+     WithTop.lift2 (fun h l => ZInBits.pow2 K * h + l) (snd ih) (snd il))
     (box_set K SH SL).
 Proof.
-  move=> Hex2 Hex1 Ha2 Ha1. have Hp := pow2_nat_pos K.
-  set p := pow2_nat K in Hp *.
+  move=> Hex2 Hex1 Ha2 Ha1. have Hp := ZInBits.pow2_pos K.
+  set p := ZInBits.pow2 K in Hp *.
   apply: (Z_interval_lift2_alpha_complete (fun h l => p * h + l)) => //.
   - move=> a a' b b' Ha Hb. have := Z.mul_le_mono_nonneg_l a a' p ltac:(lia) Ha. lia.
   - move=> a a' b Hle. apply: (proj2 (Z.mul_le_mono_pos_l a a' p Hp)). lia.
@@ -191,17 +190,17 @@ Qed.
 
 (** * A pair of boxes, and a cell. *)
 
-Definition box_gamma (K : nat) (b : zic_box) : ℘ Z :=
+Definition box_gamma (K : InBits.t) (b : zic_box) : ℘ Z :=
   box_set K (γ[itv] (fst b)) (γ[rawzic] (snd b)).
 
 (** What [raw] needs of a box: both halves inhabited and reduced, the low
     one on the fragment and below [2^K]. *)
-Definition box_ok (K : nat) (b : zic_box) : Prop :=
+Definition box_ok (K : InBits.t) (b : zic_box) : Prop :=
   exists hlo hhi llo lhi r m (Hm : 0 <= m),
     b = ((WithTop.NotTop hlo, WithTop.NotTop hhi),
          ((WithTop.NotTop llo, WithTop.NotTop lhi), mk_cong r m Hm))
     /\ hlo <= hhi /\ llo <= lhi /\ (m | llo - r) /\ (m | lhi - r)
-    /\ 0 <= llo /\ lhi < pow2_nat K /\ pow2_fragment (mk_cong r m Hm).
+    /\ 0 <= llo /\ lhi < ZInBits.pow2 K /\ pow2_fragment (mk_cong r m Hm).
 
 #[local] Lemma itv_finE (a b z : Z) :
   z ∈ γ[itv] (WithTop.NotTop a, WithTop.NotTop b) <-> a <= z <= b.
@@ -223,10 +222,10 @@ Proof.
   move=> Hag Hff Hun
     [hlo2 [hhi2 [llo2 [lhi2 [r2 [m2 [Hm2 [-> [Hh2 [Hl2 [D2l [D2h [L20 [L2K F2]]]]]]]]]]]]]]
     [hlo1 [hhi1 [llo1 [lhi1 [r1 [m1 [Hm1 [-> [Hh1 [Hl1 [D1l [D1h [L10 [L1K F1]]]]]]]]]]]]]] Hv.
-  rewrite /box_gamma /zic_box_pair pow2_as_nat. cbn [fst snd] in Hv |- *.
-  have HL : forall l lo hi r m (Hm : 0 <= m), 0 <= lo -> hi < pow2_nat K ->
+  rewrite /box_gamma /zic_box_pair. cbn [fst snd] in Hv |- *.
+  have HL : forall l lo hi r m (Hm : 0 <= m), 0 <= lo -> hi < ZInBits.pow2 K ->
       l ∈ γ[rawzic] ((WithTop.NotTop lo, WithTop.NotTop hi), mk_cong r m Hm) ->
-      0 <= l < pow2_nat K
+      0 <= l < ZInBits.pow2 K
     by move=> l lo hi r m Hm H0 HK /rawzic_gamma_finE [Hb _]; lia.
   have Hbox := collecting_box opZ op K
                  (γ[itv] (WithTop.NotTop hlo2, WithTop.NotTop hhi2))
@@ -235,7 +234,7 @@ Proof.
                  (γ[rawzic] ((WithTop.NotTop llo1, WithTop.NotTop lhi1), mk_cong r1 m1 Hm1))
                  Hag Hff (fun l => HL l _ _ _ _ Hm2 L20 L2K) (fun l => HL l _ _ _ _ Hm1 L10 L1K).
   rewrite Hbox.
-  have Htop : pow2_fragment top_cong by right; exists 0%nat.
+  have Htop : pow2_fragment top_cong by right; exists InBits.zero.
   apply: box_is_alpha.
   - exists (opZ hlo2 hlo1), hlo2, hlo1.
     split; first by apply/itv_finE; lia.
@@ -289,10 +288,10 @@ Qed.
 (** * A piece is a union of boxes. *)
 
 (** A piece relaxed to its class's known low bits. *)
-Definition zic_relaxed (v : nat) (p : Z * Z) : ℘ Z :=
-  {[ z | fst p <= z <= snd p /\ (pow2_nat v | z - fst p) ]}.
+Definition zic_relaxed (v : InBits.t) (p : Z * Z) : ℘ Z :=
+  {[ z | fst p <= z <= snd p /\ (ZInBits.pow2 v | z - fst p) ]}.
 
-Lemma zic_val_dvd (r m : Z) (Hm : 0 <= m) : (pow2_nat (zic_val (mk_cong r m Hm)) | m).
+Lemma zic_val_dvd (r m : Z) (Hm : 0 <= m) : (ZInBits.pow2 (zic_val (mk_cong r m Hm)) | m).
 Proof.
   rewrite /zic_val. cbn [proj1_sig snd mk_cong].
   case: Sumbool.sumbool_of_bool => H.
@@ -300,7 +299,7 @@ Proof.
   - rewrite trailing_zeros_nonzero_E. apply: low_mask_divides_nonzero. exact/Z.eqb_neq.
 Qed.
 
-Lemma zic_val_zero (r : Z) (Hm : 0 <= 0) : InBits.to_nat (zic_val (mk_cong r 0 Hm)) = 0%nat.
+Lemma zic_val_zero (r : Z) (Hm : 0 <= 0) : zic_val (mk_cong r 0 Hm) = InBits.zero.
 Proof. by rewrite /zic_val; case: Sumbool.sumbool_of_bool. Qed.
 
 (** Coordinates at bit [K] are unique, and ordered lexicographically. *)
@@ -337,11 +336,11 @@ Proof.
   have := Z.mul_le_mono_nonneg_r t (s - 1) q ltac:(lia) Hts. lia.
 Qed.
 
-#[local] Lemma box_memE (K : nat) (hlo hhi llo lhi r m : Z) (Hm : 0 <= m) (z : Z) :
+#[local] Lemma box_memE (K : InBits.t) (hlo hhi llo lhi r m : Z) (Hm : 0 <= m) (z : Z) :
   z ∈ box_gamma K ((WithTop.NotTop hlo, WithTop.NotTop hhi),
                    ((WithTop.NotTop llo, WithTop.NotTop lhi), mk_cong r m Hm))
   <-> exists h' l', hlo <= h' <= hhi /\ llo <= l' <= lhi /\ (m | l' - r)
-                    /\ pow2_nat K * h' + l' = z.
+                    /\ ZInBits.pow2 K * h' + l' = z.
 Proof.
   rewrite /box_gamma /box_set /collecting_binary_forward. cbn [fst snd]. split.
   - move=> [h' [l' [/itv_finE Hh [/rawzic_gamma_finE [Hl Hd] E]]]].
@@ -354,7 +353,7 @@ Qed.
 
 Lemma zic_cut_gamma (K : InBits.t) (r m : Z) (Hm : 0 <= m) (l h : Z) :
   l <= h -> (m | l - r) -> (m | h - r) ->
-  (zic_val (mk_cong r m Hm) <= K)%nat ->
+  InBits.le (zic_val (mk_cong r m Hm)) K ->
   zic_relaxed (zic_val (mk_cong r m Hm)) (l, h)
     ⊆⊇ list_union (zic_cut K (mk_cong r m Hm) (l, h)) (box_gamma K)
   /\ (forall b, In b (zic_cut K (mk_cong r m Hm) (l, h)) -> box_ok K b)
@@ -362,17 +361,17 @@ Lemma zic_cut_gamma (K : InBits.t) (r m : Z) (Hm : 0 <= m) (l h : Z) :
 Proof.
   move=> Hlh Hl Hh HvK.
   have Hq := zic_val_dvd r m Hm.
-  rewrite /zic_cut. cbv zeta. rewrite ?shiftr_as_nat ?ones_as_nat ?pow2_as_nat.
+  rewrite /zic_cut. cbv zeta.
   cbn [fst snd proj1_sig mk_cong].
   move: Hq HvK. set v := zic_val (mk_cong r m Hm) => Hq HvK.
-  move: (ZInBits.pow2_nonneg v). rewrite !pow2_as_nat => Hpv.
-  have HqP : (pow2_nat v | pow2_nat K) by apply/pow2_nat_dvd_iff_le.
-  have HP := pow2_nat_pos K. have Hq0 := pow2_nat_pos v.
-  have Hhl : (pow2_nat v | h - l).
+  move: (ZInBits.pow2_nonneg v). move=> Hpv.
+  have HqP : (ZInBits.pow2 v | ZInBits.pow2 K) by apply/pow2_dvd_iff_le.
+  have HP := ZInBits.pow2_pos K. have Hq0 := ZInBits.pow2_pos v.
+  have Hhl : (ZInBits.pow2 v | h - l).
   { apply: (Z.divide_trans _ m) => //.
     have -> : h - l = (h - r) - (l - r) by lia. exact: Z.divide_sub_r. }
-  rewrite !shiftr_nat_div !land_ones_nat.
-  move: HqP Hhl HP Hq0. set P := pow2_nat K. set q := pow2_nat v => HqP Hhl HP Hq0.
+  rewrite !ZInBits.shiftr_div !land_ones.
+  move: HqP Hhl HP Hq0. set P := ZInBits.pow2 K. set q := ZInBits.pow2 v => HqP Hhl HP Hq0.
   have [El Rl] : l = P * (l / P) + l mod P /\ 0 <= l mod P < P
     by split; [(apply: Z.div_mod; lia) | (apply: Z.mod_pos_bound; lia)].
   have [Eh Rh] : h = P * (h / P) + h mod P /\ 0 <= h mod P < P
@@ -544,7 +543,7 @@ Qed.
 (** A side with at least [K] known bits is one box with a singleton low part,
     so against it [raw] sees modulus [0] on the low halves. *)
 Lemma zic_cut_single_low (K : InBits.t) (r m : Z) (Hm : 0 <= m) (p : Z * Z) :
-  (m = 0 \/ (K <= zic_val (mk_cong r m Hm))%nat) ->
+  (m = 0 \/ InBits.le K (zic_val (mk_cong r m Hm))) ->
   forall b, In b (zic_cut K (mk_cong r m Hm) p) -> snd (` (snd (snd b))) = 0.
 Proof.
   move=> Hs b. rewrite /zic_cut. cbn [proj1_sig snd mk_cong].
@@ -581,7 +580,7 @@ Proof.
   rewrite E2 E1.
   apply: zic_box_cell_is_alpha => // b2 b1 H2 H1.
   apply: zic_valuations_differ_zero.
-  case: (Nat.le_ge_cases (zic_val (mk_cong r1 m1 Hm1)) (zic_val (mk_cong r2 m2 Hm2))) => Hv.
+  case: (Z.le_ge_cases (InBits.to_Z (zic_val (mk_cong r1 m1 Hm1))) (InBits.to_Z (zic_val (mk_cong r2 m2 Hm2)))) => Hv.
   - left. apply: (zic_cut_single_low K r2 m2 Hm2 (l2, h2)) => //.
     right. rewrite /K. lia.
   - right. apply: (zic_cut_single_low K r1 m1 Hm1 (l1, h1)) => //.

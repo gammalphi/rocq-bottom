@@ -76,15 +76,12 @@ Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia ZArith List.
 Require Import Abstraction AbstractLattice AbstractionCombination.
 Require Import Primitives.
-Require Import NatBits.
 Require Import ZTheory.
 Require Import ZInterval.
 Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.BitOpBackwardOps.
 Require Import Transfer_function.ZInterval.BitwiseOps.
 Require Import Transfer_function.ZInterval.BitwiseTheory.
-(* Last of the three: [BitwiseTheory] exports a [pow2_pos] over [Z], and
-   the one wanted below is the [nat] one. *)
 Require Import Transfer_function.ZInterval.BitAutomatonOps.
 Require Import Transfer_function.ZInterval.BitAutomatonTheory.
 (* The packaging at the very end of the file; nothing above it needs these. *)
@@ -92,8 +89,6 @@ Require Import Transfer_function.ZInterval.ZIntervalBackwardOps.
 Require Import Transfer_function.ZInterval.BackwardInterface.
 Require Import Transfer_function.ZInterval.BackwardInterfaceTheory.
 Open Scope Z_scope.
-
-#[local] Coercion InBits.of_nat : nat >-> InBits.t.
 
 (** * One side of the DP, twice.
 
@@ -168,7 +163,7 @@ Proof. rewrite /qproj /rproj /Result_of. by case: side. Qed.
 
 (** [sel] and [selZ] pick the same operand, at the digit level and at the
    value level. These three are all the bridge below needs of the choice. *)
-Lemma sel_bit (x y : Z) (k : nat) :
+Lemma sel_bit (x y : Z) (k : InBits.t) :
   sel x.[k] y.[k] = (selZ x y).[k].
 Proof. rewrite /sel /selZ /selP. by case: side. Qed.
 
@@ -197,7 +192,7 @@ Proof. rewrite /rproj /reach_zero. by case: side. Qed.
 
 (** The bounds pair this side reads off the eight-field answer. *)
 Definition bitop_backward (op : InBits.t -> bool -> bool -> bool)
-  (nbits : nat) (win : BitWin) : option (Z * Z) :=
+  (nbits : InBits.t) (win : BitWin) : option (Z * Z) :=
   match bitop_backward_full op nbits win with
   | Some q => Some (a_lo (qproj q), a_hi (qproj q))
   | None => None
@@ -205,110 +200,118 @@ Definition bitop_backward (op : InBits.t -> bool -> bool -> bool)
 
 (** * Reachability of prefix values.
 
-   [Reaches op w W n s v]: the window has width [W]; [n] high bits have been
-   consumed (bits [W-1 .. W-n]); the tight-prefix state is [s] and the
-   accumulated prefix of *this side's* operand (the value of bits
-   [W-1 .. W-n]) is [v]. The next step consumes bit [W-1-n].
+   [Reaches op w W j s v]: the window has width [W]; the bits [W-1 .. j] have
+   been consumed, so the boundary is at [j]; the tight-prefix state is [s] and
+   the accumulated prefix of *this side's* operand (the value of bits
+   [W-1 .. j]) is [v]. The next step consumes bit [j-1].
 
    The automaton is the same for both sides — the transition is [three_step],
    which reads both digits — and only which digit is accumulated differs, so
    the relation takes it from [sel]. *)
-Inductive Reaches (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) : nat -> BitFlags -> Z -> Prop :=
-| Reaches0 : Reaches op w W O bitflags_init 0
-| ReachesS (n : nat) (s s' : BitFlags) (v v' : Z) (b2 b1 : bool) :
-    Reaches op w W n s v ->
-    three_step (op (W - 1 - n)%nat) s (wdigits w (W - 1 - n)%nat) b2 b1 = Some s' ->
-    v' = v + (if sel b2 b1 then 2 ^ Z.of_nat (W - 1 - n) else 0) ->
-    Reaches op w W (S n) s' v'.
+Inductive Reaches (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : InBits.t) : InBits.t -> BitFlags -> Z -> Prop :=
+| Reaches0 : Reaches op w W W bitflags_init 0
+| ReachesS (k : InBits.t) (s s' : BitFlags) (v v' : Z) (b2 b1 : bool) :
+    Reaches op w W (InBits.succ k) s v ->
+    three_step (op k) s (wdigits w k) b2 b1 = Some s' ->
+    v' = v + (if sel b2 b1 then ZInBits.pow2 k else 0) ->
+    Reaches op w W k s' v'.
 
-(** The only reachable value at depth [O] is [0] at the initial state. *)
-Lemma Reaches_O (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) (s : BitFlags) (v : Z) :
-  Reaches op w W O s v -> s = bitflags_init /\ v = 0.
-Proof. by move=> H; inversion H; subst. Qed.
-
-(** A reachable value at depth [S n] has a predecessor at depth [n]. *)
-Lemma Reaches_inv (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
-    (s' : BitFlags) (v' : Z) :
-  Reaches op w W (S n) s' v' ->
-  exists s v b2 b1, Reaches op w W n s v
-     /\ three_step (op (W - 1 - n)%nat) s (wdigits w (W - 1 - n)%nat) b2 b1 = Some s'
-     /\ v' = v + (if sel b2 b1 then 2^Z.of_nat (W - 1 - n) else 0).
+(** The boundary is never above the window. *)
+Lemma Reaches_le (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W j : InBits.t)
+  (s : BitFlags) (v : Z) :
+  Reaches op w W j s v -> InBits.le j W.
 Proof.
-  move=> H. inversion H. subst.
-  eexists. eexists. eexists. eexists. split. exact H1. split. exact H2. done.
+  move=> HR; elim: HR => [| k s0 s' v0 v' b2 b1 _ H _ _]; first lia.
+  have := H. lia.
 Qed.
 
-(** The digit extension of a reached value is reached: this is [ReachesS] with the
-   bit index supplied as an equation, which is how every caller has it. *)
-Lemma Reaches_digit (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
-  (s s' : BitFlags) (v : Z) (b2 b1 : bool) :
-  k = (W - 1 - n)%nat ->
-  Reaches op w W n s v -> three_step (op k) s (wdigits w k) b2 b1 = Some s' ->
-  Reaches op w W (S n) s' (v + (if sel b2 b1 then 2^Z.of_nat k else 0)).
-Proof. move=> Hk H H1. subst k. by apply: (ReachesS op w W n s s' v _ b2 b1 H H1). Qed.
-
-(** Reachability is prefix-closed: if anything reaches depth [m], something
-   reaches every shallower depth — a derivation at [m] contains one at [n].
-   This is what turns "the DP table is empty at depth [n]" into "it is empty at
-   depth [W]", which is why [dp_fold] may stop as soon as it empties. *)
-Lemma Reaches_prefix (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W m n : nat)
-  (s : BitFlags) (v : Z) :
-  (n <= m)%nat -> Reaches op w W m s v -> exists s' v', Reaches op w W n s' v'.
+(** The only reachable value at the top boundary is [0] at the initial state. *)
+Lemma Reaches_top (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : InBits.t) (s : BitFlags) (v : Z) :
+  Reaches op w W W s v -> s = bitflags_init /\ v = 0.
 Proof.
-  move=> Hnm H; elim: H n Hnm => [| k s0 s' v0 v' b2 b1 H IH Hstep Heq] n Hnm.
-  - have -> : n = O by lia.
+  move=> H. inversion H; subst; first done.
+  have := Reaches_le op w W _ _ _ H0. lia.
+Qed.
+
+(** A reachable value below the top has a predecessor one boundary up. *)
+Lemma Reaches_inv (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : InBits.t)
+    (s' : BitFlags) (v' : Z) :
+  InBits.lt k W ->
+  Reaches op w W k s' v' ->
+  exists s v b2 b1, Reaches op w W (InBits.succ k) s v
+     /\ three_step (op k) s (wdigits w k) b2 b1 = Some s'
+     /\ v' = v + (if sel b2 b1 then ZInBits.pow2 k else 0).
+Proof.
+  move=> Hk H. inversion H; subst; first lia.
+  by eexists _, _, _, _; repeat split; eassumption.
+Qed.
+
+(** The digit extension of a reached value is reached: [ReachesS] with the sum
+   already formed. *)
+Lemma Reaches_digit (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : InBits.t)
+  (s s' : BitFlags) (v : Z) (b2 b1 : bool) :
+  Reaches op w W (InBits.succ k) s v -> three_step (op k) s (wdigits w k) b2 b1 = Some s' ->
+  Reaches op w W k s' (v + (if sel b2 b1 then ZInBits.pow2 k else 0)).
+Proof. move=> H H1. by apply: (ReachesS op w W k s s' v _ b2 b1 H H1). Qed.
+
+(** Reachability is prefix-closed: if anything reaches boundary [j], something
+   reaches every boundary above it, up to the window — a derivation at [j]
+   contains one at [i]. This is what turns "the DP table is empty at boundary
+   [i]" into "it is empty at boundary [0]", which is why [dp_fold] may stop as
+   soon as it empties. *)
+Lemma Reaches_prefix (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W j i : InBits.t)
+  (s : BitFlags) (v : Z) :
+  InBits.le j i -> InBits.le i W -> Reaches op w W j s v -> exists s' v', Reaches op w W i s' v'.
+Proof.
+  move=> Hji HiW H; elim: H i Hji HiW => [| k s0 s' v0 v' b2 b1 H IH Hstep Heq] i Hji HiW.
+  - have -> : i = W by lia.
     by exists bitflags_init, 0; apply: Reaches0.
-  - case: (Nat.eq_dec n (S k)) => [->|Hne].
+  - case: (InBits.eq_dec i k) => [->|Hne].
     + by exists s', v'; apply: (ReachesS op w W k s0 s' v0 v' b2 b1).
-    + by apply: (IH n); lia.
+    + by apply: (IH i); lia.
 Qed.
 
 (** The digit extension of a *reach interval* is reached at both endpoints. *)
-Lemma Reaches_ext_of (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma Reaches_ext_of (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : InBits.t)
   (s s' : BitFlags) (r : Reach) (b2 b1 : bool) :
-  k = (W - 1 - n)%nat ->
   three_step (op k) s (wdigits w k) b2 b1 = Some s' ->
-  Reaches op w W n s (a_lo (rproj r)) -> Reaches op w W n s (a_hi (rproj r)) ->
-  Reaches op w W (S n) s' (a_lo (rproj (ext_of (2^Z.of_nat k) b2 b1 r)))
-  /\ Reaches op w W (S n) s' (a_hi (rproj (ext_of (2^Z.of_nat k) b2 b1 r))).
+  Reaches op w W (InBits.succ k) s (a_lo (rproj r)) -> Reaches op w W (InBits.succ k) s (a_hi (rproj r)) ->
+  Reaches op w W k s' (a_lo (rproj (ext_of (ZInBits.pow2 k) b2 b1 r)))
+  /\ Reaches op w W k s' (a_hi (rproj (ext_of (ZInBits.pow2 k) b2 b1 r))).
 Proof.
-  move=> Hk Hstep Hlo Hhi. rewrite rproj_ext /agg_ext /=.
-  by split; apply: (Reaches_digit op w W n k s s' _ b2 b1 Hk).
+  move=> Hstep Hlo Hhi. rewrite rproj_ext /agg_ext /=.
+  by split; apply: (Reaches_digit op w W k s s' _ b2 b1).
 Qed.
 
 (** [2 ^ (S k) = 2 * 2 ^ k], the only arithmetic the value bookkeeping needs. *)
 
 (** * The place value of a reached prefix.
 
-   A prefix reached at depth [n] has consumed only bits [W-1 .. W-n], so it is a
-   multiple of [2 ^ (W - n)] — its low bits are all zero. Non-negativity is the
+   A prefix reached at boundary [j] has consumed only bits [W-1 .. j], so it is
+   a multiple of [2 ^ j] — its low bits are all zero. Non-negativity is the
    corollary ([Reaches_ge0], below, where the arithmetic it needs is in scope).
 
    This is the only arithmetic obligation the [OR]/[AND] aggregates have that
    the bounds do not: with the low bits zero, appending a digit is a *disjoint*
    [Z.lor] rather than an addition ([ext_disjoint]), which is what makes the
    aggregates distribute over the union defining the reachable set. *)
-Lemma Reaches_low_bits_zero (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
-  forall n s v, (n <= W)%nat -> Reaches op w W n s v ->
-    exists m, 0 <= m /\ v = m * 2 ^ Z.of_nat (W - n).
+Lemma Reaches_low_bits_zero (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : InBits.t) :
+  forall j s v, Reaches op w W j s v ->
+    exists m, 0 <= m /\ v = m * ZInBits.pow2 j.
 Proof.
-  elim=> [| n IH] s v Hle HR.
-  - have [_ Hv] := Reaches_O op w W s v HR. exists 0. by rewrite Hv; split; lia.
-  - have Hk1 : (W - n = S (W - S n))%nat by lia.
-    have Hk2 : (W - 1 - n = W - S n)%nat by lia.
-    have [s0 [v0 [b2 [b1 [HR0 [_ Hv]]]]]] := Reaches_inv op w W n s v HR.
-    have [m [Hm0 Hm]] := IH s0 v0 (ltac:(lia) : (n <= W)%nat) HR0.
-    rewrite Hk1 pow2_S in Hm.
+  move=> j s v HR; elim: HR => [| k s0 s' v0 v' b2 b1 _ [m [Hm0 Hm]] _ Hv].
+  - exists 0. by split; lia.
+  - rewrite pow2S in Hm.
     exists (2*m + (if sel b2 b1 then 1 else 0)).
     split; first by destruct (sel b2 b1); lia.
-    rewrite Hv Hm Hk2. by destruct (sel b2 b1); ring.
+    rewrite Hv Hm. by destruct (sel b2 b1); ring.
 Qed.
 
 (** [min] and [max] of two reachable values are reachable: the reachable set of
    a state may have holes, but it is closed under choosing between two of its
    own elements. This is what makes the merge in [table_add] keep exact
    endpoints. *)
-Lemma min_lo_of (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Lemma min_lo_of (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : InBits.t)
   (s : BitFlags) (v1 v2 : Z) :
   Reaches op w W n s v1 -> Reaches op w W n s v2 -> Reaches op w W n s (Z.min v1 v2).
 Proof.
@@ -316,7 +319,7 @@ Proof.
   by have [-> | ->] : Z.min v1 v2 = v1 \/ Z.min v1 v2 = v2 by lia.
 Qed.
 
-Lemma max_hi_of (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Lemma max_hi_of (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : InBits.t)
   (s : BitFlags) (v1 v2 : Z) :
   Reaches op w W n s v1 -> Reaches op w W n s v2 -> Reaches op w W n s (Z.max v1 v2).
 Proof.
@@ -331,16 +334,16 @@ Qed.
 
    Together they say the table's endpoints are exactly the extremes, without
    ever claiming the recorded interval has no holes — which it does have. *)
-Definition attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : InBits.t)
   (t : Table) : Prop :=
   forall s r, In (s, r) t -> Reaches op w W n s (a_lo (rproj r)) /\ Reaches op w W n s (a_hi (rproj r)).
 
-Definition covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : InBits.t)
   (t : Table) : Prop :=
   forall s v, Reaches op w W n s v ->
     exists r, In (s, r) t /\ a_lo (rproj r) <= v <= a_hi (rproj r).
 
-Definition table_ok (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition table_ok (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : InBits.t)
   (t : Table) : Prop :=
   attained op w W n t /\ covered op w W n t.
 
@@ -447,7 +450,7 @@ Qed.
    a reachable value back to the entry that recorded it. Stating the
    completeness half universally would additionally demand that the table hold
    at most one entry per state, which nothing else here needs. *)
-Definition agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : InBits.t)
   (t : Table) : Prop :=
   forall s r, In (s, r) t ->
     (forall k, Z.testbit (a_or (rproj r)) k = true ->
@@ -455,23 +458,23 @@ Definition agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W 
     /\ (forall k, Z.testbit (a_and (rproj r)) k = false ->
        exists v, Reaches op w W n s v /\ Z.testbit v k = false).
 
-Definition agg_covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition agg_covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : InBits.t)
   (t : Table) : Prop :=
   forall s v, Reaches op w W n s v ->
     exists r, In (s, r) t /\ submask v (a_or (rproj r)) /\ submask (a_and (rproj r)) v.
 
-Definition table_ok4 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Definition table_ok4 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : InBits.t)
   (t : Table) : Prop :=
   table_ok op w W n t /\ agg_attained op w W n t /\ agg_covered op w W n t.
 
 (** The initial table records exactly {0} at the initial state. *)
-Lemma table_ok_init (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
-  table_ok op w W O dp_init.
+Lemma table_ok_init (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : InBits.t) :
+  table_ok op w W W dp_init.
 Proof.
   split.
   - move=> s r [Heq | []]. case: Heq => <- <-. rewrite rproj_zero /=.
     by split; exact: Reaches0.
-  - move=> s v Hv. have [Hs HEq] := Reaches_O op w W s v Hv.
+  - move=> s v Hv. have [Hs HEq] := Reaches_top op w W s v Hv.
     exists reach_zero. rewrite Hs HEq rproj_zero /=.
     split; [by left | by split].
 Qed.
@@ -480,15 +483,15 @@ Qed.
     [{0}], so [0] witnesses both aggregates — the [OR] of [{0}] is [0] with no
     set bits to witness (the bit clause is vacuous, [Z.bits_0]), the [AND] of
     [{0}] is [0] with every bit witnessed clear by [0] itself. *)
-Lemma table_ok4_init (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
-  table_ok4 op w W O dp_init.
+Lemma table_ok4_init (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : InBits.t) :
+  table_ok4 op w W W dp_init.
 Proof.
   split; first exact: table_ok_init.
   split.
   - move=> s r [Heq | []]; case: Heq => <- <-. rewrite rproj_zero. split=> k /=.
     + by rewrite Z.bits_0.
     + move=> _. exists 0. split; first exact: Reaches0. exact: Z.bits_0.
-  - move=> s v Hv. have [Hs Hval] := Reaches_O op w W s v Hv.
+  - move=> s v Hv. have [Hs Hval] := Reaches_top op w W s v Hv.
     exists reach_zero.
     rewrite Hs Hval rproj_zero /=. split; first by left.
     by split; exact: submask_refl.
@@ -597,7 +600,7 @@ Qed.
 (** The merge keeps every endpoint attained, at every state — the merged one
    because [min]/[max] of two reachable values is reachable, the others because
    they are untouched. *)
-Lemma table_add_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
+Lemma table_add_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : InBits.t)
   (s : BitFlags) (r : Reach) (t : Table) :
   attained op w W n t ->
   Reaches op w W n s (a_lo (rproj r)) -> Reaches op w W n s (a_hi (rproj r)) ->
@@ -618,7 +621,7 @@ Qed.
    this half of the aggregate invariant survives a merge in isolation; the
    covering half is recovered at [step_dp]. *)
 Lemma table_add_agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin)
-  (W n : nat) (s : BitFlags) (r : Reach) (t : Table) :
+  (W n : InBits.t) (s : BitFlags) (r : Reach) (t : Table) :
   agg_attained op w W n t ->
   (forall k, Z.testbit (a_or (rproj r)) k = true ->
      exists v, Reaches op w W n s v /\ Z.testbit v k = true) ->
@@ -639,25 +642,25 @@ Qed.
 
 (** * Appending a digit is a disjoint [Z.lor].
 
-   A prefix reached at depth [n] is a multiple of [2 ^ (W - n)]
-   ([Reaches_low_bits_zero]) and the digit's place [W - 1 - n] is strictly
+   A prefix reached at boundary [k+1] is a multiple of [2 ^ (k+1)]
+   ([Reaches_low_bits_zero]) and the digit's place [k] is strictly
    below that, so no carry crosses it and the extension's bits are read off
    independently. This is the one arithmetic fact the aggregates need and the
    bounds do not. Stated on the digit as a value rather than on the [if], so
    callers never have to reduce it. *)
-Lemma ext_disjoint (v d : Z) (j : nat) :
-  (exists m, 0 <= m /\ v = m * 2 ^ Z.of_nat (S j)) ->
-  (d = 2 ^ Z.of_nat j \/ d = 0) ->
+Lemma ext_disjoint (v d : Z) (j : InBits.t) :
+  (exists m, 0 <= m /\ v = m * ZInBits.pow2 (InBits.succ j)) ->
+  (d = ZInBits.pow2 j \/ d = 0) ->
   v + d = Z.lor v d.
 Proof.
   move=> [m [Hm ->]] Hd.
-  have Hno : Z.land (m * 2 ^ Z.of_nat (S j)) d = 0.
+  have Hno : Z.land (m * ZInBits.pow2 (InBits.succ j)) d = 0.
   { case: Hd => ->; last exact: Z.land_0_r.
-    apply: Z.bits_inj' => k Hk. rewrite Z.land_spec Z.bits_0.
-    rewrite (Z.pow2_bits_eqb _ _ (ltac:(lia) : 0 <= Z.of_nat j)).
-    case E: (Z.of_nat j =? k); last by rewrite Bool.andb_false_r.
+    apply: Z.bits_inj' => k Hk. rewrite Z.land_spec Z.bits_0 !ZInBits.pow2E.
+    rewrite (Z.pow2_bits_eqb _ _ (InBits.to_Z_nonneg j)).
+    case E: (InBits.to_Z j =? k); last by rewrite Bool.andb_false_r.
     rewrite Bool.andb_true_r. move: E => /Z.eqb_eq <-.
-    apply: Z.mul_pow2_bits_low. lia. }
+    rewrite InBits.to_Z_succ. apply: Z.mul_pow2_bits_low. lia. }
   by rewrite (Z.add_nocarry_lxor _ _ Hno) (Z.lxor_lor _ _ Hno).
 Qed.
 
@@ -683,54 +686,51 @@ Proof.
 Qed.
 
 (** It keeps every endpoint attained. *)
-Lemma trans_pair_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma trans_pair_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : InBits.t)
   (s : BitFlags) (r : Reach) (b2 b1 : bool) (acc : Table) :
-  k = (W - 1 - n)%nat ->
-  attained op w W (S n) acc ->
-  Reaches op w W n s (a_lo (rproj r)) -> Reaches op w W n s (a_hi (rproj r)) ->
-  attained op w W (S n) (trans_pair (op k) (wdigits w k) s r (2^Z.of_nat k) b2 b1 acc).
+  attained op w W k acc ->
+  Reaches op w W (InBits.succ k) s (a_lo (rproj r)) -> Reaches op w W (InBits.succ k) s (a_hi (rproj r)) ->
+  attained op w W k (trans_pair (op k) (wdigits w k) s r (ZInBits.pow2 k) b2 b1 acc).
 Proof.
-  move=> Hk Hacc Hlo Hhi. rewrite /trans_pair.
+  move=> Hacc Hlo Hhi. rewrite /trans_pair.
   case Hstep: (three_step (op k) s (wdigits w k) b2 b1) => [s1 |]; last exact Hacc.
-  have [He1 He2] := Reaches_ext_of op w W n k s s1 r b2 b1 Hk Hstep Hlo Hhi.
-  exact: (table_add_attained op w W (S n) s1 (ext_of (2^Z.of_nat k) b2 b1 r) acc).
+  have [He1 He2] := Reaches_ext_of op w W k s s1 r b2 b1 Hstep Hlo Hhi.
+  exact: (table_add_attained op w W k s1 (ext_of (ZInBits.pow2 k) b2 b1 r) acc).
 Qed.
 
 (** It keeps every aggregate bit witnessed. The [OR] gains the digit's own
    place, whose witness is any reachable value extended by the digit — the
-   lower endpoint serves; every other set bit already had a witness at depth
-   [n], and extending it cannot clear a bit. The [AND] side is the mirror: a
+   lower endpoint serves; every other set bit already had a witness at boundary
+   [k+1], and extending it cannot clear a bit. The [AND] side is the mirror: a
    bit clear in the extension is clear in [a_and (rproj r)] and is not the digit's, so
-   the witness for it at depth [n] extends with that bit still clear. *)
+   the witness for it at boundary [k+1] extends with that bit still clear. *)
 Lemma trans_pair_agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin)
-  (W n k : nat) (s : BitFlags) (r : Reach) (b2 b1 : bool) (acc : Table) :
-  k = (W - 1 - n)%nat -> (S n <= W)%nat ->
-  agg_attained op w W (S n) acc ->
-  Reaches op w W n s (a_lo (rproj r)) ->
+  (W k : InBits.t) (s : BitFlags) (r : Reach) (b2 b1 : bool) (acc : Table) :
+  agg_attained op w W k acc ->
+  Reaches op w W (InBits.succ k) s (a_lo (rproj r)) ->
   (forall i, Z.testbit (a_or (rproj r)) i = true ->
-     exists v, Reaches op w W n s v /\ Z.testbit v i = true) ->
+     exists v, Reaches op w W (InBits.succ k) s v /\ Z.testbit v i = true) ->
   (forall i, Z.testbit (a_and (rproj r)) i = false ->
-     exists v, Reaches op w W n s v /\ Z.testbit v i = false) ->
-  agg_attained op w W (S n)
-    (trans_pair (op k) (wdigits w k) s r (2^Z.of_nat k) b2 b1 acc).
+     exists v, Reaches op w W (InBits.succ k) s v /\ Z.testbit v i = false) ->
+  agg_attained op w W k
+    (trans_pair (op k) (wdigits w k) s r (ZInBits.pow2 k) b2 b1 acc).
 Proof.
-  move=> Hk HnW Hacc Hlo Hor Hand. rewrite /trans_pair.
+  move=> Hacc Hlo Hor Hand. rewrite /trans_pair.
   case Hstep: (three_step (op k) s (wdigits w k) b2 b1) => [s1 |]; last exact Hacc.
-  have Hk1 : (W - n = S k)%nat by lia.
-  pose d := (if sel b2 b1 then 2 ^ Z.of_nat k else 0).
-  have Hdc := digit_val (2 ^ Z.of_nat k) (sel b2 b1).
+  pose d := (if sel b2 b1 then ZInBits.pow2 k else 0).
+  have Hdc := digit_val (ZInBits.pow2 k) (sel b2 b1).
   (* every reachable [v] at [s] extends, and its bits survive the extension *)
-  have Hext : forall v, Reaches op w W n s v ->
-      Reaches op w W (S n) s1 (v + d)
+  have Hext : forall v, Reaches op w W (InBits.succ k) s v ->
+      Reaches op w W k s1 (v + d)
       /\ forall i, 0 <= i ->
            Z.testbit (v + d) i = (Z.testbit v i || Z.testbit d i)%bool.
   { move=> v Hv. split;
-      first exact: (Reaches_digit op w W n k s s1 v b2 b1 Hk Hv Hstep).
+      first exact: (Reaches_digit op w W k s s1 v b2 b1 Hv Hstep).
     move=> i Hi.
-    have Hm := Reaches_low_bits_zero op w W n s v (ltac:(lia) : (n <= W)%nat) Hv.
-    rewrite Hk1 in Hm. by rewrite (ext_disjoint v d k Hm Hdc) Z.lor_spec. }
-  apply: (table_add_agg_attained op w W (S n) s1
-            (ext_of (2^Z.of_nat k) b2 b1 r) acc Hacc);
+    have Hm := Reaches_low_bits_zero op w W (InBits.succ k) s v Hv.
+    by rewrite (ext_disjoint v d k Hm Hdc) Z.lor_spec. }
+  apply: (table_add_agg_attained op w W k s1
+            (ext_of (ZInBits.pow2 k) b2 b1 r) acc Hacc);
     rewrite rproj_ext /agg_ext /= -/d.
   - move=> i Hi.
     have {}Hi : (Z.testbit (a_or (rproj r)) i || Z.testbit d i)%bool = true
@@ -779,31 +779,29 @@ Proof.
   exact: reach_le_trans (reach_le_trans (reach_le_trans K1 K2) K3) K4.
 Qed.
 
-Lemma trans_digits_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma trans_digits_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : InBits.t)
   (s : BitFlags) (r : Reach) (acc : Table) :
-  k = (W - 1 - n)%nat ->
-  attained op w W (S n) acc ->
-  Reaches op w W n s (a_lo (rproj r)) -> Reaches op w W n s (a_hi (rproj r)) ->
-  attained op w W (S n) (trans_digits (op k) (wdigits w k) s r (2^Z.of_nat k) acc).
+  attained op w W k acc ->
+  Reaches op w W (InBits.succ k) s (a_lo (rproj r)) -> Reaches op w W (InBits.succ k) s (a_hi (rproj r)) ->
+  attained op w W k (trans_digits (op k) (wdigits w k) s r (ZInBits.pow2 k) acc).
 Proof.
-  move=> Hk Hacc Hlo Hhi. rewrite /trans_digits.
-  by do 4! (apply: (trans_pair_attained op w W n k s r _ _ _ Hk _ Hlo Hhi)).
+  move=> Hacc Hlo Hhi. rewrite /trans_digits.
+  by do 4! (apply: (trans_pair_attained op w W k s r _ _ _ _ Hlo Hhi)).
 Qed.
 
 Lemma trans_digits_agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin)
-  (W n k : nat) (s : BitFlags) (r : Reach) (acc : Table) :
-  k = (W - 1 - n)%nat -> (S n <= W)%nat ->
-  agg_attained op w W (S n) acc ->
-  Reaches op w W n s (a_lo (rproj r)) ->
+  (W k : InBits.t) (s : BitFlags) (r : Reach) (acc : Table) :
+  agg_attained op w W k acc ->
+  Reaches op w W (InBits.succ k) s (a_lo (rproj r)) ->
   (forall i, Z.testbit (a_or (rproj r)) i = true ->
-     exists v, Reaches op w W n s v /\ Z.testbit v i = true) ->
+     exists v, Reaches op w W (InBits.succ k) s v /\ Z.testbit v i = true) ->
   (forall i, Z.testbit (a_and (rproj r)) i = false ->
-     exists v, Reaches op w W n s v /\ Z.testbit v i = false) ->
-  agg_attained op w W (S n)
-    (trans_digits (op k) (wdigits w k) s r (2^Z.of_nat k) acc).
+     exists v, Reaches op w W (InBits.succ k) s v /\ Z.testbit v i = false) ->
+  agg_attained op w W k
+    (trans_digits (op k) (wdigits w k) s r (ZInBits.pow2 k) acc).
 Proof.
-  move=> Hk HnW Hacc Hlo Hor Hand. rewrite /trans_digits.
-  by do 4! (apply: (trans_pair_agg_attained op w W n k s r _ _ _ Hk HnW _
+  move=> Hacc Hlo Hor Hand. rewrite /trans_digits.
+  by do 4! (apply: (trans_pair_agg_attained op w W k s r _ _ _ _
                       Hlo Hor Hand)).
 Qed.
 
@@ -847,29 +845,27 @@ Qed.
 
 (** * [step_dp]: one DP transition over the whole table. *)
 
-Lemma step_dp_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma step_dp_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : InBits.t)
   (t : Table) :
-  k = (W - 1 - n)%nat ->
-  attained op w W n t -> attained op w W (S n) (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t).
+  attained op w W (InBits.succ k) t -> attained op w W k (step_dp (op k) (wdigits w k) (ZInBits.pow2 k) t).
 Proof.
-  move=> Hk. elim: t => [| [s r] tl IH] Hall /=; first by move=> ? ? [].
-  have [Hlo Hhi] : Reaches op w W n s (a_lo (rproj r)) /\ Reaches op w W n s (a_hi (rproj r))
+  elim: t => [| [s r] tl IH] Hall /=; first by move=> ? ? [].
+  have [Hlo Hhi] : Reaches op w W (InBits.succ k) s (a_lo (rproj r)) /\ Reaches op w W (InBits.succ k) s (a_hi (rproj r))
     by apply: Hall; left.
-  apply: (trans_digits_attained op w W n k s r _ Hk) => //.
+  apply: (trans_digits_attained op w W k s r _) => //.
   apply: IH => s' r' Hin. by apply: Hall; right.
 Qed.
 
 Lemma step_dp_agg_attained (op : InBits.t -> bool -> bool -> bool) (w : BitWin)
-  (W n k : nat) (t : Table) :
-  k = (W - 1 - n)%nat -> (S n <= W)%nat ->
-  attained op w W n t -> agg_attained op w W n t ->
-  agg_attained op w W (S n) (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t).
+  (W k : InBits.t) (t : Table) :
+  attained op w W (InBits.succ k) t -> agg_attained op w W (InBits.succ k) t ->
+  agg_attained op w W k (step_dp (op k) (wdigits w k) (ZInBits.pow2 k) t).
 Proof.
-  move=> Hk HnW. elim: t => [| [s r] tl IH] Hatt Hagg /=; first by move=> ? ? [].
+  elim: t => [| [s r] tl IH] Hatt Hagg /=; first by move=> ? ? [].
   have Hhd : In (s, r) ((s, r) :: tl) by left.
   have [Hlo _] := Hatt s r Hhd.
   have [Hor Hand] := Hagg s r Hhd.
-  apply: (trans_digits_agg_attained op w W n k s r _ Hk HnW _ Hlo Hor Hand).
+  apply: (trans_digits_agg_attained op w W k s r _ _ Hlo Hor Hand).
   apply: IH.
   - move=> s' r' Hin. by apply: Hatt; right.
   - move=> s' r' Hin. by apply: Hagg; right.
@@ -877,12 +873,12 @@ Qed.
 
 (** Every entry of the source table contributes, through every feasible pair,
    an entry at the successor state that contains its digit-extension. *)
-Lemma step_dp_has (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : nat)
+Lemma step_dp_has (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (k : InBits.t)
   (t : Table) (s s1 : BitFlags) (r : Reach) (b2 b1 : bool) :
   In (s, r) t ->
   three_step (op k) s (wdigits w k) b2 b1 = Some s1 ->
-  exists r', In (s1, r') (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t)
-    /\ reach_le (ext_of (2^Z.of_nat k) b2 b1 r) r'.
+  exists r', In (s1, r') (step_dp (op k) (wdigits w k) (ZInBits.pow2 k) t)
+    /\ reach_le (ext_of (ZInBits.pow2 k) b2 b1 r) r'.
 Proof.
   elim: t => [| [s0 r0] tl IH] //= [Heq | Htl] Hstep.
   - (* head: its own [trans_digits] records the extension *)
@@ -890,45 +886,44 @@ Proof.
     exact: (trans_digits_has (op k) (wdigits w k) s s1 r _ b2 b1 _ Hstep).
   - (* tail: recorded in the accumulator, preserved by the head's merges *)
     case: (IH Htl Hstep) => [r' [Hin K]].
-    case: (trans_digits_preserves (op k) (wdigits w k) s0 r0 (2^Z.of_nat k)
-             (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) tl) s1 r' Hin)
+    case: (trans_digits_preserves (op k) (wdigits w k) s0 r0 (ZInBits.pow2 k)
+             (step_dp (op k) (wdigits w k) (ZInBits.pow2 k) tl) s1 r' Hin)
       => [r'' [Hin'' K'']].
     exists r''. by split; [| exact: reach_le_trans K K''].
 Qed.
 
 (** The digit extension is a *translation*, so it carries containment: if [v]
    is inside [r], its extension is inside [r]'s extension. Stated with [pv] a
-   variable — with [2 ^ Z.of_nat k] in its place [lia] gives up. *)
+   variable — with [ZInBits.pow2 k] in its place [lia] gives up. *)
 Lemma ext_between (pv v : Z) (b2 b1 : bool) (r : Reach) :
   a_lo (rproj r) <= v <= a_hi (rproj r) ->
   a_lo (rproj (ext_of pv b2 b1 r)) <= v + (if sel b2 b1 then pv else 0)
   /\ v + (if sel b2 b1 then pv else 0) <= a_hi (rproj (ext_of pv b2 b1 r)).
 Proof. rewrite rproj_ext /agg_ext /=. case: (sel b2 b1); lia. Qed.
 
-Lemma step_dp_covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma step_dp_covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : InBits.t)
   (t : Table) :
-  k = (W - 1 - n)%nat ->
-  covered op w W n t -> covered op w W (S n) (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t).
+  InBits.lt k W ->
+  covered op w W (InBits.succ k) t -> covered op w W k (step_dp (op k) (wdigits w k) (ZInBits.pow2 k) t).
 Proof.
-  move=> Hk Hcov s' v' Hv'.
-  have [s [v [b2 [b1 [Hv [Hstep Heq]]]]]] := Reaches_inv op w W n s' v' Hv'.
-  rewrite -Hk in Hstep.
+  move=> Hkw Hcov s' v' Hv'.
+  have [s [v [b2 [b1 [Hv [Hstep Heq]]]]]] := Reaches_inv op w W k s' v' Hkw Hv'.
   case: (Hcov s v Hv) => [r [Hin [Hl Hh]]].
-  case: (step_dp_has op w W k t s s' r b2 b1 Hin Hstep) => [r' [Hin' [[Hl' Hh'] _]]].
-  have [Hb1 Hb2] := ext_between (2^Z.of_nat k) v b2 b1 r (conj Hl Hh).
+  case: (step_dp_has op w k t s s' r b2 b1 Hin Hstep) => [r' [Hin' [[Hl' Hh'] _]]].
+  have [Hb1 Hb2] := ext_between (ZInBits.pow2 k) v b2 b1 r (conj Hl Hh).
   exists r'. split; first exact Hin'.
-  rewrite Heq -Hk.
+  rewrite Heq.
   by split; [exact: Z.le_trans Hl' Hb1 | exact: Z.le_trans Hb2 Hh'].
 Qed.
 
-Lemma step_dp_ok (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma step_dp_ok (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : InBits.t)
   (t : Table) :
-  k = (W - 1 - n)%nat ->
-  table_ok op w W n t -> table_ok op w W (S n) (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t).
+  InBits.lt k W ->
+  table_ok op w W (InBits.succ k) t -> table_ok op w W k (step_dp (op k) (wdigits w k) (ZInBits.pow2 k) t).
 Proof.
-  move=> Hk [Ha Hc]. split.
-  - exact: (step_dp_attained op w W n k t Hk).
-  - exact: (step_dp_covered op w W n k t Hk).
+  move=> Hkw [Ha Hc]. split.
+  - exact: (step_dp_attained op w W k t).
+  - exact: (step_dp_covered op w W k t Hkw).
 Qed.
 
 (** The covering half of the aggregates, recovered exactly the way [covered]
@@ -937,24 +932,21 @@ Qed.
    then travel by [reach_le], since the digit joins into [v] and into both
    aggregates alike — which is what [ext_disjoint] makes true. *)
 Lemma step_dp_agg_covered (op : InBits.t -> bool -> bool -> bool) (w : BitWin)
-  (W n k : nat) (t : Table) :
-  k = (W - 1 - n)%nat -> (S n <= W)%nat ->
-  agg_covered op w W n t ->
-  agg_covered op w W (S n) (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t).
+  (W k : InBits.t) (t : Table) :
+  InBits.lt k W ->
+  agg_covered op w W (InBits.succ k) t ->
+  agg_covered op w W k (step_dp (op k) (wdigits w k) (ZInBits.pow2 k) t).
 Proof.
-  move=> Hk HnW Hcov s' v' Hv'.
-  have [s [v [b2 [b1 [Hv [Hstep Heq]]]]]] := Reaches_inv op w W n s' v' Hv'.
-  rewrite -Hk in Hstep. rewrite -Hk in Heq.
+  move=> Hkw Hcov s' v' Hv'.
+  have [s [v [b2 [b1 [Hv [Hstep Heq]]]]]] := Reaches_inv op w W k s' v' Hkw Hv'.
   have [r [Hin [Ho Ha]]] := Hcov s v Hv.
   have [r' [Hin' [_ [Ho' Ha']]]] :=
-    step_dp_has op w W k t s s' r b2 b1 Hin Hstep.
+    step_dp_has op w k t s s' r b2 b1 Hin Hstep.
   exists r'. split; first exact Hin'.
-  pose d := (if sel b2 b1 then 2 ^ Z.of_nat k else 0).
-  have Hdc := digit_val (2 ^ Z.of_nat k) (sel b2 b1).
+  pose d := (if sel b2 b1 then ZInBits.pow2 k else 0).
+  have Hdc := digit_val (ZInBits.pow2 k) (sel b2 b1).
   move: Ho' Ha'. rewrite rproj_ext /agg_ext /= -/d => Ho' Ha'.
-  have Hk1 : (W - n = S k)%nat by lia.
-  have Hm := Reaches_low_bits_zero op w W n s v (ltac:(lia) : (n <= W)%nat) Hv.
-  rewrite Hk1 in Hm.
+  have Hm := Reaches_low_bits_zero op w W (InBits.succ k) s v Hv.
   have Hv'E : v' = Z.lor v d.
   { rewrite Heq. exact: (ext_disjoint v d k Hm Hdc). }
   rewrite Hv'E. split.
@@ -965,84 +957,79 @@ Proof.
 Qed.
 
 (** One DP step preserves the four-component invariant. *)
-Lemma step_dp_ok4 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n k : nat)
+Lemma step_dp_ok4 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W k : InBits.t)
   (t : Table) :
-  k = (W - 1 - n)%nat -> (S n <= W)%nat ->
-  table_ok4 op w W n t ->
-  table_ok4 op w W (S n) (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t).
+  InBits.lt k W ->
+  table_ok4 op w W (InBits.succ k) t ->
+  table_ok4 op w W k (step_dp (op k) (wdigits w k) (ZInBits.pow2 k) t).
 Proof.
-  move=> Hk HnW [[Ha Hc] [Hagg Hacov]].
-  split; first exact: (step_dp_ok op w W n k t Hk (conj Ha Hc)).
+  move=> Hkw [[Ha Hc] [Hagg Hacov]].
+  split; first exact: (step_dp_ok op w W k t Hkw (conj Ha Hc)).
   split.
-  - exact: (step_dp_agg_attained op w W n k t Hk HnW Ha Hagg).
-  - exact: (step_dp_agg_covered op w W n k t Hk HnW Hacov).
+  - exact: (step_dp_agg_attained op w W k t Ha Hagg).
+  - exact: (step_dp_agg_covered op w W k t Hkw Hacov).
 Qed.
 
 (** * [dp_fold]: the [W] digits, high to low.
 
    [dp_fold op m w t] consumes bits [m-1 .. 0]. Started at [m = W] on a table
-   that is [table_ok] at depth [0], it ends [table_ok] at depth [W]. The
-   induction runs on [m] with the depth [W - m], which is exactly the bit index
-   bookkeeping [Reaches] uses: the step at [dp_fold op (S m)] consumes bit [m], and
-   [m = W - 1 - (W - S m)] whenever [S m <= W]. *)
+   that is [table_ok] at boundary [W], it ends [table_ok] at boundary [0]. The
+   induction runs on [m], the boundary the table is at: the step at
+   [dp_fold op (S m)] consumes bit [m] and moves the boundary from [S m] to
+   [m]. *)
 (** One step of the DP, with the place value presented at the index's own
-   [2 ^ Z.of_nat k]. *)
-Lemma dp_fold_S (op : InBits.t -> bool -> bool -> bool) (k : nat) (w : BitWin)
+   [ZInBits.pow2 k]. *)
+Lemma dp_fold_S (op : InBits.t -> bool -> bool -> bool) (k : InBits.t) (w : BitWin)
   (t : Table) :
-  dp_fold op (S k) w t
+  dp_fold op (InBits.succ k) w t
   = match t with
     | nil => nil
-    | _ :: _ => dp_fold op k w (step_dp (op k) (wdigits w k) (2 ^ Z.of_nat k) t)
+    | _ :: _ => dp_fold op k w (step_dp (op k) (wdigits w k) (ZInBits.pow2 k) t)
     end.
-Proof.
-  rewrite /dp_fold /InBits.for_down_until !InBits.to_nat_of_nat.
-  by case: t => [|e tl] //=; rewrite pow2_as_nat InBits.to_nat_of_nat.
-Qed.
+Proof. by rewrite /dp_fold InBits.for_down_until_succ; case: t. Qed.
 
-Lemma dp_fold_ok (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
-  forall m t, (m <= W)%nat ->
-  table_ok op w W (W - m) t -> table_ok op w W W (dp_fold op m w t).
+Lemma dp_fold_ok (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : InBits.t) :
+  forall m t, InBits.le m W ->
+  table_ok op w W m t -> table_ok op w W InBits.zero (dp_fold op m w t).
 Proof.
-  elim=> [| m IH] t Hle Hok.
-  - by rewrite Nat.sub_0_r in Hok.
+  elim/InBits.ind=> [| m IH] t Hle Hok.
+  - by rewrite /dp_fold InBits.for_down_until_zero.
   - rewrite dp_fold_S; case: t Hok => [| e tl] Hok.
-    + (* The table is empty, so nothing reaches depth [W - S m] and a fortiori
-         nothing reaches depth [W]: the empty table is already right for every
-         remaining bit. *)
+    + (* The table is empty, so nothing reaches boundary [S m] and a fortiori
+         nothing reaches boundary [0]: the empty table is already right for
+         every remaining bit. *)
       case: Hok => _ Hcov0; split; first by move=> s r [].
       move=> s v Hv.
       have [s' [v' Hv']] :=
-        Reaches_prefix op w W W (W - S m) s v (Nat.le_sub_l W (S m)) Hv.
+        Reaches_prefix op w W InBits.zero (InBits.succ m) s v ltac:(lia) Hle Hv.
       by case: (Hcov0 s' v' Hv') => [r [[] _]].
     + apply: IH; first lia.
-      have -> : (W - m = S (W - S m))%nat by lia.
-      apply: (step_dp_ok op w W (W - S m) m (e :: tl)); last exact Hok. lia.
+      apply: (step_dp_ok op w W m (e :: tl)); last exact Hok. lia.
 Qed.
 
 (** The same fold, carrying all four components. The empty-table case is the
-   same argument twice over: nothing reaches the depth the table has emptied
-   at, so nothing reaches [W], and every clause quantified over reachable
+   same argument twice over: nothing reaches the boundary the table has emptied
+   at, so nothing reaches [0], and every clause quantified over reachable
    values is vacuous. *)
-Lemma dp_fold_ok4 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
-  forall m t, (m <= W)%nat ->
-  table_ok4 op w W (W - m) t -> table_ok4 op w W W (dp_fold op m w t).
+Lemma dp_fold_ok4 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : InBits.t) :
+  forall m t, InBits.le m W ->
+  table_ok4 op w W m t -> table_ok4 op w W InBits.zero (dp_fold op m w t).
 Proof.
-  elim=> [| m IH] t Hle Hok.
-  - by rewrite Nat.sub_0_r in Hok.
+  elim/InBits.ind=> [| m IH] t Hle Hok.
+  - by rewrite /dp_fold InBits.for_down_until_zero.
   - rewrite dp_fold_S; case: t Hok => [| e tl] Hok.
     + case: Hok => [[_ Hcov0] _].
-      have Hnone : forall s v, ~ Reaches op w W W s v.
+      have Hnone : forall s v, ~ Reaches op w W InBits.zero s v.
       { move=> s v Hv.
         have [s' [v' Hv']] :=
-          Reaches_prefix op w W W (W - S m) s v (Nat.le_sub_l W (S m)) Hv.
+          Reaches_prefix op w W InBits.zero (InBits.succ m) s v ltac:(lia) Hle Hv.
         by case: (Hcov0 s' v' Hv') => [r [[] _]]. }
       split; last split.
       * by split; [move=> s r [] | move=> s v /Hnone []].
       * by move=> s r [].
       * by move=> s v /Hnone [].
     + apply: IH; first lia.
-      have -> : (W - m = S (W - S m))%nat by lia.
-      apply: (step_dp_ok4 op w W (W - S m) m (e :: tl)); [lia | lia | exact Hok].
+      apply: (step_dp_ok4 op w W m (e :: tl)); [lia | exact Hok].
 Qed.
 
 (** * [reach_extremes]: the global min, max, OR and AND over the terminal states. *)
@@ -1115,25 +1102,25 @@ Qed.
 (** * The specification of the executable core, on the DP's own terms.
 
    [bitop_backward] returns [Some (lo, hi)] exactly when some prefix of this
-   side's operand is reachable at depth [W], and then [lo] and [hi] are
+   side's operand is reachable at boundary [0], and then [lo] and [hi] are
    reachable and bracket every reachable value. In other words it returns the
    *exact* extremes of
 
-       { v | exists s, Reaches op w W W s v }
+       { v | exists s, Reaches op w W 0 s v }
 
    which is the hull of the set of feasible values of that operand once the
    bridge from [Reaches] to integers (below) is in place. *)
 Theorem bitop_backward_extremes
-  (op : InBits.t -> bool -> bool -> bool) (W : nat) (w : BitWin) (lo hi : Z) :
+  (op : InBits.t -> bool -> bool -> bool) (W : InBits.t) (w : BitWin) (lo hi : Z) :
   bitop_backward op W w = Some (lo, hi) ->
-  (exists s, Reaches op w W W s lo) /\ (exists s, Reaches op w W W s hi)
-  /\ (forall s v, Reaches op w W W s v -> lo <= v <= hi).
+  (exists s, Reaches op w W InBits.zero s lo) /\ (exists s, Reaches op w W InBits.zero s hi)
+  /\ (forall s v, Reaches op w W InBits.zero s v -> lo <= v <= hi).
 Proof.
   rewrite /bitop_backward /bitop_backward_full.
-  have [Hatt Hcov] : table_ok op w W W
+  have [Hatt Hcov] : table_ok op w W InBits.zero
       (dp_fold op W w dp_init).
   { apply: (dp_fold_ok op w W W); first lia.
-    rewrite Nat.sub_diag. exact: table_ok_init. }
+    exact: table_ok_init. }
   destruct (reach_extremes (dp_fold op W w dp_init)) as [q |] eqn:E;
     last by [].
   move=> [<- <-].
@@ -1148,14 +1135,14 @@ Qed.
 
 (** And [None] means nothing is reachable at all. *)
 Theorem bitop_backward_none
-  (op : InBits.t -> bool -> bool -> bool) (W : nat) (w : BitWin) :
-  bitop_backward op W w = None -> forall s v, ~ Reaches op w W W s v.
+  (op : InBits.t -> bool -> bool -> bool) (W : InBits.t) (w : BitWin) :
+  bitop_backward op W w = None -> forall s v, ~ Reaches op w W InBits.zero s v.
 Proof.
   rewrite /bitop_backward /bitop_backward_full.
-  have [_ Hcov] : table_ok op w W W
+  have [_ Hcov] : table_ok op w W InBits.zero
       (dp_fold op W w dp_init).
   { apply: (dp_fold_ok op w W W); first lia.
-    rewrite Nat.sub_diag. exact: table_ok_init. }
+    exact: table_ok_init. }
   destruct (reach_extremes (dp_fold op W w dp_init)) as [q |] eqn:E;
     first by [].
   move=> _ s v Hv. case: (Hcov s v Hv) => [r [Hin _]].
@@ -1171,15 +1158,15 @@ Qed.
    [reach_extremes_ok], the witness half goes [reach_extremes_ok] then
    [agg_attained]. *)
 Theorem bitop_backward_full_aggregates
-  (op : InBits.t -> bool -> bool -> bool) (W : nat) (w : BitWin) (q : Result) :
+  (op : InBits.t -> bool -> bool -> bool) (W : InBits.t) (w : BitWin) (q : Result) :
   bitop_backward_full op W w = Some q ->
-  masks_of (fun v => exists s, Reaches op w W W s v) (qproj q).
+  masks_of (fun v => exists s, Reaches op w W InBits.zero s v) (qproj q).
 Proof.
   rewrite /bitop_backward_full.
-  have [_ [Hagg Hcov]] : table_ok4 op w W W
+  have [_ [Hagg Hcov]] : table_ok4 op w W InBits.zero
       (dp_fold op W w dp_init).
   { apply: (dp_fold_ok4 op w W W); first lia.
-    rewrite Nat.sub_diag. exact: table_ok4_init. }
+    exact: table_ok4_init. }
   move=> Hres.
   have [_ [_ [_ [Hag [Hwo Hwa]]]]] := reach_extremes_ok _ _ Hres.
   split; last split; last split.
@@ -1197,7 +1184,7 @@ Qed.
 
 (** The two entry points read the same table: the bounds pair is the
    projection of the eight-field result. *)
-Lemma bitop_backward_fullE (op : InBits.t -> bool -> bool -> bool) (W : nat)
+Lemma bitop_backward_fullE (op : InBits.t -> bool -> bool -> bool) (W : InBits.t)
   (w : BitWin) (q : Result) :
   bitop_backward_full op W w = Some q ->
   bitop_backward op W w = Some (a_lo (qproj q), a_hi (qproj q)).
@@ -1233,13 +1220,13 @@ Proof. rewrite /bitop_backward. by move=> ->. Qed.
 
 (** The flag state a triple of *prefixes* occupies at level [k]: each flag is
    the test "my prefix equals that bound's prefix". *)
-Definition prefix_flags (w : BitWin) (k : nat) (p2 p1 p0 : Z) : BitFlags :=
+Definition prefix_flags (w : BitWin) (k : InBits.t) (p2 p1 p0 : Z) : BitFlags :=
   {| f2_lo := p2 =? prefix k (w_lo2 w); f2_hi := p2 =? prefix k (w_hi2 w);
      f1_lo := p1 =? prefix k (w_lo1 w); f1_hi := p1 =? prefix k (w_hi1 w);
      f0_lo := p0 =? prefix k (w_lo0 w); f0_hi := p0 =? prefix k (w_hi0 w) |}.
 
 (** The flag state a triple of numbers occupies at level [k]. *)
-Definition flags_at (w : BitWin) (k : nat) (x2 x1 x0 : Z) : BitFlags :=
+Definition flags_at (w : BitWin) (k : InBits.t) (x2 x1 x0 : Z) : BitFlags :=
   prefix_flags w k (prefix k x2) (prefix k x1) (prefix k x0).
 
 (** The triple lies in the window's three intervals. *)
@@ -1254,92 +1241,87 @@ Definition in_win (w : BitWin) (x2 x1 x0 : Z) : Prop :=
    bridge as one extra conjunct that the induction carries along untouched. *)
 
 (** Three digits at one position, against the three mask pairs. *)
-Definition kb_digit (w : BitWin) (k : nat) (b2 b1 b0 : bool) : bool :=
+Definition kb_digit (w : BitWin) (k : InBits.t) (b2 b1 b0 : bool) : bool :=
   digit_ok (w_may2 w).[k] (w_mst2 w).[k] b2
   && digit_ok (w_may1 w).[k] (w_mst1 w).[k] b1
   && digit_ok (w_may0 w).[k] (w_mst0 w).[k] b0.
 
 (** A triple of numbers, read at position [k]. *)
-Definition kb_at (w : BitWin) (k : nat) (x2 x1 x0 : Z) : bool :=
+Definition kb_at (w : BitWin) (k : InBits.t) (x2 x1 x0 : Z) : bool :=
   kb_digit w k x2.[k] x1.[k] x0.[k].
 
 (** ... at every position of the window. *)
-Definition win_kb (W : nat) (w : BitWin) (x2 x1 x0 : Z) : Prop :=
-  forall k, (k < W)%nat -> kb_at w k x2 x1 x0 = true.
+Definition win_kb (W : InBits.t) (w : BitWin) (x2 x1 x0 : Z) : Prop :=
+  forall k, InBits.lt k W -> kb_at w k x2 x1 x0 = true.
 
 (** Every bound of the window is a [W]-bit non-negative number. This is what the
    sign / [Top] layer above will have to establish by truncation; the DP itself
    never looks outside the window. *)
-Definition win_fits (w : BitWin) (W : nat) : Prop :=
-  0 <= w_lo2 w < 2 ^ Z.of_nat W /\ 0 <= w_hi2 w < 2 ^ Z.of_nat W /\
-  0 <= w_lo1 w < 2 ^ Z.of_nat W /\ 0 <= w_hi1 w < 2 ^ Z.of_nat W /\
-  0 <= w_lo0 w < 2 ^ Z.of_nat W /\ 0 <= w_hi0 w < 2 ^ Z.of_nat W.
+Definition win_fits (w : BitWin) (W : InBits.t) : Prop :=
+  0 <= w_lo2 w < ZInBits.pow2 W /\ 0 <= w_hi2 w < ZInBits.pow2 W /\
+  0 <= w_lo1 w < ZInBits.pow2 W /\ 0 <= w_hi1 w < ZInBits.pow2 W /\
+  0 <= w_lo0 w < ZInBits.pow2 W /\ 0 <= w_hi0 w < ZInBits.pow2 W.
 
 (** One transition of the automaton, on a triple that really satisfies the
    constraint at this bit: it always succeeds, and lands on the triple's own
    flag state one level down. *)
-Lemma three_step_in (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (k : nat)
+Lemma three_step_in (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (k : InBits.t)
   (x2 x1 x0 : Z) :
   in_win w x2 x1 x0 ->
   kb_at w k x2 x1 x0 = true ->
   x0.[k] = op k x2.[k] x1.[k] ->
-  three_step (op k) (flags_at w (S k) x2 x1 x0) (wdigits w k) x2.[k] x1.[k]
+  three_step (op k) (flags_at w (InBits.succ k) x2 x1 x0) (wdigits w k) x2.[k] x1.[k]
   = Some (flags_at w k x2 x1 x0).
 Proof.
   move=> [[L2 H2] [[L1 H1] [L0 H0]]] Hkb Hbit.
-  move: Hkb. rewrite /kb_at /kb_digit /three_step /flags_at /prefix_flags /wdigits /= !testbit_of_nat.
+  move: Hkb. rewrite /kb_at /kb_digit /three_step /flags_at /prefix_flags /wdigits /=.
   rewrite -Hbit => ->.
   rewrite (one_step_in _ _ _ k L2 H2) (one_step_in _ _ _ k L1 H1).
   by rewrite (one_step_in _ _ _ k L0 H0).
 Qed.
 
 (** A prefix is non-negative, which the place value gives at once. *)
-Corollary Reaches_ge0 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : nat)
-  (s : BitFlags) (v : Z) : (n <= W)%nat -> Reaches op w W n s v -> 0 <= v.
+Corollary Reaches_ge0 (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W n : InBits.t)
+  (s : BitFlags) (v : Z) : Reaches op w W n s v -> 0 <= v.
 Proof.
-  move=> Hle HR. have [m [Hm0 ->]] := Reaches_low_bits_zero op w W n s v Hle HR.
-  have := pow2_pos (W - n). nia.
+  move=> HR. have [m [Hm0 ->]] := Reaches_low_bits_zero op w W n s v HR.
+  have := ZInBits.pow2_pos n. nia.
 Qed.
 
 (** * Soundness of the DP: every genuine solution is reachable.
 
    The prefix of this side's operand at level [k], scaled back to its place, is
-   exactly the value the DP accumulates after consuming [W - k] bits. *)
-Theorem Reaches_of_window (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat)
+   exactly the value the DP accumulates after consuming the bits above [k]. *)
+Theorem Reaches_of_window (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : InBits.t)
   (c2 c1 c0 : Z) :
   win_fits w W ->
   in_win w c2 c1 c0 ->
   win_kb W w c2 c1 c0 ->
-  0 <= c2 < 2 ^ Z.of_nat W ->
-  0 <= c1 < 2 ^ Z.of_nat W ->
-  0 <= c0 < 2 ^ Z.of_nat W ->
-  (forall k, (k < W)%nat -> c0.[k] = op k c2.[k] c1.[k]) ->
-  forall n, (n <= W)%nat ->
-    Reaches op w W n (flags_at w (W - n) c2 c1 c0)
-      (prefix (W - n) (selZ c2 c1) * 2 ^ Z.of_nat (W - n)).
+  0 <= c2 < ZInBits.pow2 W ->
+  0 <= c1 < ZInBits.pow2 W ->
+  0 <= c0 < ZInBits.pow2 W ->
+  (forall k, InBits.lt k W -> c0.[k] = op k c2.[k] c1.[k]) ->
+  forall j, InBits.le j W ->
+    Reaches op w W j (flags_at w j c2 c1 c0)
+      (prefix j (selZ c2 c1) * ZInBits.pow2 j).
 Proof.
   move=> Hfit Hin Hkb Hc2 Hc1 Hc0 Hbits.
   move: Hfit => [F1 [F2 [F3 [F4 [F5 F6]]]]].
-  have Hcs : 0 <= selZ c2 c1 < 2 ^ Z.of_nat W by case: (selZ_cases c2 c1) => ->.
-  elim=> [_ | n IH Hle].
-  - (* depth 0: every prefix above the window is 0, so the state is the
+  have Hcs : 0 <= selZ c2 c1 < ZInBits.pow2 W by case: (selZ_cases c2 c1) => ->.
+  apply: down_ind.
+  - (* boundary [W]: every prefix above the window is 0, so the state is the
        initial one and the accumulated value is 0. *)
-    rewrite Nat.sub_0_r /flags_at /prefix_flags.
-    have E : forall x, 0 <= x < 2 ^ Z.of_nat W -> prefix W x = 0 := prefix_top W.
+    rewrite /flags_at /prefix_flags.
+    have E : forall x, 0 <= x < ZInBits.pow2 W -> prefix W x = 0 := prefix_top W.
     rewrite !E // Z.mul_0_l. by apply: Reaches0.
-  - (* depth S n: one more bit, at index [W - S n]. *)
-    have Hn : (n < W)%nat by lia.
-    set k := (W - S n)%nat.
-    have Hk1 : (W - n = S k)%nat by rewrite /k; lia.
-    have Hk2 : (W - 1 - n = k)%nat by rewrite /k; lia.
-    have IHn := IH (ltac:(lia) : (n <= W)%nat).
-    rewrite Hk1 in IHn.
-    apply: (ReachesS op w W n (flags_at w (S k) c2 c1 c0) (flags_at w k c2 c1 c0)
-              _ _ c2.[k] c1.[k] IHn).
-    + rewrite Hk2. apply: three_step_in; first exact Hin.
-      * apply: Hkb. rewrite /k; lia.
-      * apply: Hbits. rewrite /k; lia.
-    + rewrite Hk2 (prefix_S k (selZ c2 c1)) pow2_S -sel_bit.
+  - (* boundary [k]: one more bit, at index [k]. *)
+    move=> k Hk IHk.
+    apply: (ReachesS op w W k (flags_at w (InBits.succ k) c2 c1 c0) (flags_at w k c2 c1 c0)
+              _ _ c2.[k] c1.[k] IHk).
+    + apply: three_step_in; first exact Hin.
+      * exact: Hkb.
+      * exact: Hbits.
+    + rewrite (prefix_S k (selZ c2 c1)) pow2S -sel_bit.
       case: (sel c2.[k] c1.[k]); lia.
 Qed.
 
@@ -1347,12 +1329,12 @@ Qed.
 
    Read backwards, one transition says: the extended prefixes are still inside
    the bounds' prefixes, and the successor state is their flag state. *)
-Lemma three_step_inv (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (k : nat)
+Lemma three_step_inv (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (k : InBits.t)
   (p2 p1 p0 : Z) (b2 b1 : bool) (s' : BitFlags) :
-  prefix (S k) (w_lo2 w) <= p2 <= prefix (S k) (w_hi2 w) ->
-  prefix (S k) (w_lo1 w) <= p1 <= prefix (S k) (w_hi1 w) ->
-  prefix (S k) (w_lo0 w) <= p0 <= prefix (S k) (w_hi0 w) ->
-  three_step (op k) (prefix_flags w (S k) p2 p1 p0) (wdigits w k) b2 b1 = Some s' ->
+  prefix (InBits.succ k) (w_lo2 w) <= p2 <= prefix (InBits.succ k) (w_hi2 w) ->
+  prefix (InBits.succ k) (w_lo1 w) <= p1 <= prefix (InBits.succ k) (w_hi1 w) ->
+  prefix (InBits.succ k) (w_lo0 w) <= p0 <= prefix (InBits.succ k) (w_hi0 w) ->
+  three_step (op k) (prefix_flags w (InBits.succ k) p2 p1 p0) (wdigits w k) b2 b1 = Some s' ->
   kb_digit w k b2 b1 (op k b2 b1) = true
   /\ prefix k (w_lo2 w) <= 2*p2 + (if b2 then 1 else 0) <= prefix k (w_hi2 w)
   /\ prefix k (w_lo1 w) <= 2*p1 + (if b1 then 1 else 0) <= prefix k (w_hi1 w)
@@ -1362,16 +1344,16 @@ Lemma three_step_inv (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (k : n
                         (2*p0 + (if op k b2 b1 then 1 else 0)).
 Proof.
   move=> [L2 H2] [L1 H1] [L0 H0].
-  rewrite /three_step /prefix_flags /wdigits /= !testbit_of_nat.
+  rewrite /three_step /prefix_flags /wdigits /=.
   (* The known-bits guard must have passed, which is the first conclusion. *)
   case Hg: (digit_ok (w_may2 w).[k] (w_mst2 w).[k] b2
             && digit_ok (w_may1 w).[k] (w_mst1 w).[k] b1
             && digit_ok (w_may0 w).[k] (w_mst0 w).[k] (op k b2 b1)) => //=.
-  case E2: (one_step (p2 =? prefix (S k) (w_lo2 w)) (p2 =? prefix (S k) (w_hi2 w))
+  case E2: (one_step (p2 =? prefix (InBits.succ k) (w_lo2 w)) (p2 =? prefix (InBits.succ k) (w_hi2 w))
               ((w_lo2 w).[k]) (w_hi2 w).[k] b2) => [[e2 h2] |] //.
-  case E1: (one_step (p1 =? prefix (S k) (w_lo1 w)) (p1 =? prefix (S k) (w_hi1 w))
+  case E1: (one_step (p1 =? prefix (InBits.succ k) (w_lo1 w)) (p1 =? prefix (InBits.succ k) (w_hi1 w))
               ((w_lo1 w).[k]) (w_hi1 w).[k] b1) => [[e1 h1] |] //.
-  case E0: (one_step (p0 =? prefix (S k) (w_lo0 w)) (p0 =? prefix (S k) (w_hi0 w))
+  case E0: (one_step (p0 =? prefix (InBits.succ k) (w_lo0 w)) (p0 =? prefix (InBits.succ k) (w_hi0 w))
               ((w_lo0 w).[k]) (w_hi0 w).[k] (op k b2 b1)) => [[e0 h0] |] //.
   move=> [] Hs.
   have [A2 [B2 [C2 D2]]] := one_step_inv _ _ _ _ _ _ _ _ L2 H2 E2.
@@ -1385,109 +1367,102 @@ Proof.
   by rewrite -Hs C2 D2 C1 D1 C0 D0.
 Qed.
 
-(** The main completeness statement. At depth [n] the DP's state and value come
-   from a triple of prefixes that is inside the bounds' prefixes, whose bottom
-   [n] digits satisfy the constraint, and whose bottom [n] digits are consistent
-   with the three masks. At [n = W] the prefixes are the numbers themselves.
+(** The main completeness statement. At boundary [j] the DP's state and value
+   come from a triple of prefixes that is inside the bounds' prefixes, whose
+   bits above [j] satisfy the constraint, and whose bits above [j] are
+   consistent with the three masks. At [j = 0] the prefixes are the numbers
+   themselves.
 
-   Bit [j] of a level-[k] prefix is bit [k + j] of the number, which is why the
-   mask conjunct is read at [W - n + j]. *)
-Theorem Reaches_witness (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) :
+   Bit [i] of a level-[j] prefix is bit [j + i] of the number, which is why the
+   mask conjunct is read at [j + i]. *)
+Theorem Reaches_witness (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : InBits.t) :
   win_fits w W ->
-  forall n s v, (n <= W)%nat -> Reaches op w W n s v ->
+  forall j s v, Reaches op w W j s v ->
   exists p2 p1 p0 : Z,
-    v = selZ p2 p1 * 2 ^ Z.of_nat (W - n)
-    /\ s = prefix_flags w (W - n) p2 p1 p0
-    /\ prefix (W - n) (w_lo2 w) <= p2 <= prefix (W - n) (w_hi2 w)
-    /\ prefix (W - n) (w_lo1 w) <= p1 <= prefix (W - n) (w_hi1 w)
-    /\ prefix (W - n) (w_lo0 w) <= p0 <= prefix (W - n) (w_hi0 w)
-    /\ (forall j, (j < n)%nat ->
-          p0.[j] = op (W - n + j)%nat p2.[j] p1.[j])
-    /\ (forall j, (j < n)%nat ->
-          kb_digit w (W - n + j) p2.[j] p1.[j] p0.[j] = true).
+    v = selZ p2 p1 * ZInBits.pow2 j
+    /\ s = prefix_flags w j p2 p1 p0
+    /\ prefix j (w_lo2 w) <= p2 <= prefix j (w_hi2 w)
+    /\ prefix j (w_lo1 w) <= p1 <= prefix j (w_hi1 w)
+    /\ prefix j (w_lo0 w) <= p0 <= prefix j (w_hi0 w)
+    /\ (forall i, InBits.lt (InBits.add j i) W ->
+          p0.[i] = op (InBits.add j i) p2.[i] p1.[i])
+    /\ (forall i, InBits.lt (InBits.add j i) W ->
+          kb_digit w (InBits.add j i) p2.[i] p1.[i] p0.[i] = true).
 Proof.
   move=> Hfit. move: (Hfit) => [F1 [F2 [F3 [F4 [F5 F6]]]]].
-  elim=> [| n IH] s v Hle HR.
-  - (* depth 0: all six bound prefixes are 0 above the window, so the initial
-       state is the flag state of the all-zero prefix triple. Both digit
+  move=> j s v HR; elim: HR => [| k s0 s' v0 v' b2 b1 HR0 IH Hstep Hv].
+  - (* boundary [W]: all six bound prefixes are 0 above the window, so the
+       initial state is the flag state of the all-zero prefix triple. Both digit
        conjuncts are vacuous. *)
-    have [Hs Hv] := Reaches_O op w W s v HR.
-    have E : forall x, 0 <= x < 2 ^ Z.of_nat W -> prefix W x = 0 := prefix_top W.
-    exists 0, 0, 0. rewrite Nat.sub_0_r Hs Hv /prefix_flags !E //.
+    have E : forall x, 0 <= x < ZInBits.pow2 W -> prefix W x = 0 := prefix_top W.
+    exists 0, 0, 0. rewrite /prefix_flags !E //.
     split; first by rewrite selZ_00 Z.mul_0_l.
-    by split; [| split; [| split; [| split; [| split; move=> j; lia]]]].
-  - (* depth S n: peel one transition and append one digit to each prefix. *)
-    have Hn : (n < W)%nat by lia.
-    set k := (W - S n)%nat.
-    have Hk1 : (W - n = S k)%nat by rewrite /k; lia.
-    have Hk2 : (W - 1 - n = k)%nat by rewrite /k; lia.
-    have [s0 [v0 [b2 [b1 [HR0 [Hstep Hv]]]]]] := Reaches_inv op w W n s v HR.
-    have [p2 [p1 [p0 [Hv0 [Hs0 [G2 [G1 [G0 [Gb Gkb]]]]]]]]] :=
-      IH s0 v0 (ltac:(lia) : (n <= W)%nat) HR0.
-    rewrite Hk1 in Hv0 Hs0 G2 G1 G0.
-    rewrite Hk2 Hs0 in Hstep.
+    by split; [| split; [| split; [| split; [| split; move=> i; lia]]]].
+  - (* boundary [k]: peel one transition and append one digit to each prefix. *)
+    have [p2 [p1 [p0 [Hv0 [Hs0 [G2 [G1 [G0 [Gb Gkb]]]]]]]]] := IH.
+    rewrite Hs0 in Hstep.
     have [Hkb [A2 [A1 [A0 Hs']]]] :=
-      three_step_inv op w k p2 p1 p0 b2 b1 s G2 G1 G0 Hstep.
+      three_step_inv op w k p2 p1 p0 b2 b1 s' G2 G1 G0 Hstep.
     exists (2*p2 + (if b2 then 1 else 0)), (2*p1 + (if b1 then 1 else 0)),
            (2*p0 + (if op k b2 b1 then 1 else 0)).
     split.
-    + rewrite Hv Hv0 Hk2 selZ_double pow2_S. by destruct (sel b2 b1); ring.
+    + rewrite Hv Hv0 selZ_double pow2S. by destruct (sel b2 b1); ring.
     + split; first exact Hs'.
       split; first exact A2. split; first exact A1. split; first exact A0.
       split.
-      * case=> [_ | j Hj].
+      * elim/InBits.ind=> [| i _] Hi.
         -- rewrite !bitw_double_0.
-           by have -> : (k + 0 = k)%nat by lia.
+           by have -> : InBits.add k InBits.zero = k by lia.
         -- rewrite !bitw_double_S.
-           have -> : (k + S j = W - n + j)%nat by rewrite Hk1 /k; lia.
+           have -> : InBits.add k (InBits.succ i) = InBits.add (InBits.succ k) i by lia.
            apply: Gb. lia.
-      * case=> [_ | j Hj].
+      * elim/InBits.ind=> [| i _] Hi.
         -- rewrite !bitw_double_0.
-           have -> : (k + 0 = k)%nat by lia.
+           have -> : InBits.add k InBits.zero = k by lia.
            exact Hkb.
         -- rewrite !bitw_double_S.
-           have -> : (k + S j = W - n + j)%nat by rewrite Hk1 /k; lia.
+           have -> : InBits.add k (InBits.succ i) = InBits.add (InBits.succ k) i by lia.
            apply: Gkb. lia.
 Qed.
 
 (** * The two directions, together.
 
-   At depth [W] the level is [0], where a prefix *is* the number ([prefix_0]). So
+   At full depth the boundary is [0], where a prefix *is* the number ([prefix_0]). So
    the reachable values at full depth are exactly the feasible values of this
    side's operand. The triple is existentially quantified in full — the side
    reads its own component off it with [selZ] — which is what makes the
    statement, and everything above it, symmetric in the two operands. *)
-Theorem Reaches_full_iff (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : nat) (v : Z) :
+Theorem Reaches_full_iff (op : InBits.t -> bool -> bool -> bool) (w : BitWin) (W : InBits.t) (v : Z) :
   win_fits w W ->
-  ((exists s, Reaches op w W W s v)
+  ((exists s, Reaches op w W InBits.zero s v)
    <-> (exists c2 c1 c0, in_win w c2 c1 c0 /\ win_kb W w c2 c1 c0
-          /\ (forall j, (j < W)%nat ->
+          /\ (forall j, InBits.lt j W ->
                 c0.[j] = op j c2.[j] c1.[j])
           /\ v = selZ c2 c1)).
 Proof.
   move=> Hfit. move: (Hfit) => [F1 [F2 [F3 [F4 [F5 F6]]]]].
-  have E0 : 2 ^ Z.of_nat 0 = 1 by [].
   split.
   - move=> [s HR].
     have [p2 [p1 [p0 [Hv [Hs [G2 [G1 [G0 [Gb Gkb]]]]]]]]] :=
-      Reaches_witness op w W Hfit W s v (Nat.le_refl W) HR.
-    rewrite Nat.sub_diag !prefix_0 E0 Z.mul_1_r in Hv G2 G1 G0.
-    rewrite Nat.sub_diag in Gkb Gb.
+      Reaches_witness op w W Hfit InBits.zero s v HR.
+    rewrite !prefix_0 pow2_0 Z.mul_1_r in Hv G2 G1 G0.
     exists p2, p1, p0.
     split; first by split; [| split].
     split.
-    + move=> j Hj. rewrite /kb_at. have := Gkb j Hj. by rewrite Nat.add_0_l.
+    + move=> j Hj. rewrite /kb_at. have := Gkb j ltac:(lia).
+      by have -> : InBits.add InBits.zero j = j by lia.
     + split; last exact Hv.
-      move=> j Hj. have := Gb j Hj. by rewrite Nat.add_0_l.
+      move=> j Hj. have := Gb j ltac:(lia).
+      by have -> : InBits.add InBits.zero j = j by lia.
   - move=> [c2 [c1 [c0 [Hin [Hkb [Hbits Hv]]]]]].
     have [[L2 H2] [[L1 H1] [L0 H0]]] := Hin.
-    have Hv2 : 0 <= c2 < 2 ^ Z.of_nat W by lia.
-    have Hv1 : 0 <= c1 < 2 ^ Z.of_nat W by lia.
-    have Hv0 : 0 <= c0 < 2 ^ Z.of_nat W by lia.
-    have H := Reaches_of_window op w W c2 c1 c0 Hfit Hin Hkb Hv2 Hv1 Hv0 Hbits W
-                (Nat.le_refl W).
-    rewrite Nat.sub_diag E0 Z.mul_1_r prefix_0 in H.
-    by exists (flags_at w 0 c2 c1 c0); rewrite Hv.
+    have Hv2 : 0 <= c2 < ZInBits.pow2 W by lia.
+    have Hv1 : 0 <= c1 < ZInBits.pow2 W by lia.
+    have Hv0 : 0 <= c0 < ZInBits.pow2 W by lia.
+    have H := Reaches_of_window op w W c2 c1 c0 Hfit Hin Hkb Hv2 Hv1 Hv0 Hbits
+                InBits.zero ltac:(lia).
+    rewrite pow2_0 Z.mul_1_r prefix_0 in H.
+    by exists (flags_at w InBits.zero c2 c1 c0); rewrite Hv.
 Qed.
 
 (** * The window-level specification of the executable core.
@@ -1501,7 +1476,7 @@ Qed.
    [ZInterval] statement. *)
 
 (** [win_kb] is the conjunction of the three operands' constraints. *)
-Lemma win_kb_split (W : nat) (w : BitWin) (x2 x1 x0 : Z) :
+Lemma win_kb_split (W : InBits.t) (w : BitWin) (x2 x1 x0 : Z) :
   win_kb W w x2 x1 x0
   <-> kb_val W (w_may2 w) (w_mst2 w) x2
       /\ kb_val W (w_may1 w) (w_mst1 w) x1
@@ -1517,7 +1492,7 @@ Qed.
    triple, of which the side reads its own component. The two readings of one
    definition are what makes the single scan answer both operands — there is
    no second, swapped, window anywhere. *)
-Definition win_solutions (opZ : Z -> Z -> Z) (W : nat) (w : BitWin) (c : Z)
+Definition win_solutions (opZ : Z -> Z -> Z) (W : InBits.t) (w : BitWin) (c : Z)
   : Prop :=
   exists c2 c1 c0,
        (w_lo2 w <= c2 <= w_hi2 w /\ kb_val W (w_may2 w) (w_mst2 w) c2)
@@ -1531,9 +1506,9 @@ Definition win_solutions (opZ : Z -> Z -> Z) (W : nat) (w : BitWin) (c : Z)
    halves of the window specification, the bounds and the masks, cross from
    the DP to the operation through this one equivalence. *)
 Lemma Reaches_win_solutions
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : BitWin) (c : Z) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : BitWin) (c : Z) :
   bitop_agree opZ op -> op false false = false -> win_fits w W ->
-  ((exists s, Reaches (const_table op) w W W s c) <-> win_solutions opZ W w c).
+  ((exists s, Reaches (const_table op) w W InBits.zero s c) <-> win_solutions opZ W w c).
 Proof.
   move=> Hag Hff Hfit. have [F1 [F2 [F3 [F4 [F5 F6]]]]] := Hfit.
   rewrite (Reaches_full_iff (const_table op) w W c Hfit) /win_solutions.
@@ -1549,11 +1524,11 @@ Proof.
     exists c2, c1, c0. split; first by split; [| split].
     split; first by apply: (proj2 (win_kb_split W w c2 c1 c0)).
     split; last exact Hc.
-    move=> j Hj. by rewrite /testbit_nat -Heq Hag.
+    move=> j Hj. by rewrite -Heq Hag.
 Qed.
 
 Theorem bitop_backward_spec
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : BitWin)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : BitWin)
   (lo hi : Z) :
   bitop_agree opZ op -> op false false = false ->
   win_fits w W ->
@@ -1579,7 +1554,7 @@ Qed.
    operands records their interiors, so [best] stays the ceiling on the product
    exactly as it does on the interval component. *)
 Theorem bitop_backward_full_spec
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : BitWin)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : BitWin)
   (q : Result) :
   bitop_agree opZ op -> op false false = false ->
   win_fits w W ->
@@ -1587,14 +1562,14 @@ Theorem bitop_backward_full_spec
   masks_of (win_solutions opZ W w) (qproj q).
 Proof.
   move=> Hag Hff Hfit Hres.
-  apply: (masks_of_ext (fun v => exists s, Reaches (const_table op) w W W s v)).
+  apply: (masks_of_ext (fun v => exists s, Reaches (const_table op) w W InBits.zero s v)).
   - move=> c. exact: Reaches_win_solutions opZ op W w c Hag Hff Hfit.
   - exact: bitop_backward_full_aggregates (const_table op) W w q Hres.
 Qed.
 
 (** [None] is reported exactly when the window has no solution at all. *)
 Theorem bitop_backward_spec_none
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : nat) (w : BitWin) :
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t) (w : BitWin) :
   bitop_agree opZ op -> op false false = false ->
   win_fits w W ->
   bitop_backward (const_table op) W w = None ->
@@ -1611,21 +1586,21 @@ Qed.
    [Z.land], [Z.lor] and [Z.lxor] are bitwise and all three tables send
    [false false] to [false], so each is an instance of the window
    specification. *)
-Corollary backward_land_win (W : nat) (w : BitWin) (lo hi : Z) :
+Corollary backward_land_win (W : InBits.t) (w : BitWin) (lo hi : Z) :
   win_fits w W ->
   bitop_backward (const_table andb) W w = Some (lo, hi) ->
   win_solutions Z.land W w lo /\ win_solutions Z.land W w hi
   /\ (forall c, win_solutions Z.land W w c -> lo <= c <= hi).
 Proof. exact: (bitop_backward_spec _ _ _ _ _ _ andb_agree andb_ff). Qed.
 
-Corollary backward_lor_win (W : nat) (w : BitWin) (lo hi : Z) :
+Corollary backward_lor_win (W : InBits.t) (w : BitWin) (lo hi : Z) :
   win_fits w W ->
   bitop_backward (const_table orb) W w = Some (lo, hi) ->
   win_solutions Z.lor W w lo /\ win_solutions Z.lor W w hi
   /\ (forall c, win_solutions Z.lor W w c -> lo <= c <= hi).
 Proof. exact: (bitop_backward_spec _ _ _ _ _ _ orb_agree orb_ff). Qed.
 
-Corollary backward_lxor_win (W : nat) (w : BitWin) (lo hi : Z) :
+Corollary backward_lxor_win (W : InBits.t) (w : BitWin) (lo hi : Z) :
   win_fits w W ->
   bitop_backward (const_table xorb) W w = Some (lo, hi) ->
   win_solutions Z.lxor W w lo /\ win_solutions Z.lxor W w hi
@@ -1633,19 +1608,19 @@ Corollary backward_lxor_win (W : nat) (w : BitWin) (lo hi : Z) :
 Proof. exact: (bitop_backward_spec _ _ _ _ _ _ xorb_agree xorb_ff). Qed.
 
 (** The same three, on the four-field result. *)
-Corollary backward_land_win_full (W : nat) (w : BitWin) (q : Result) :
+Corollary backward_land_win_full (W : InBits.t) (w : BitWin) (q : Result) :
   win_fits w W ->
   bitop_backward_full (const_table andb) W w = Some q ->
   masks_of (win_solutions Z.land W w) (qproj q).
 Proof. exact: (bitop_backward_full_spec _ _ _ _ _ andb_agree andb_ff). Qed.
 
-Corollary backward_lor_win_full (W : nat) (w : BitWin) (q : Result) :
+Corollary backward_lor_win_full (W : InBits.t) (w : BitWin) (q : Result) :
   win_fits w W ->
   bitop_backward_full (const_table orb) W w = Some q ->
   masks_of (win_solutions Z.lor W w) (qproj q).
 Proof. exact: (bitop_backward_full_spec _ _ _ _ _ orb_agree orb_ff). Qed.
 
-Corollary backward_lxor_win_full (W : nat) (w : BitWin) (q : Result) :
+Corollary backward_lxor_win_full (W : InBits.t) (w : BitWin) (q : Result) :
   win_fits w W ->
   bitop_backward_full (const_table xorb) W w = Some q ->
   masks_of (win_solutions Z.lxor W w) (qproj q).
@@ -1673,96 +1648,75 @@ Proof. exact: (bitop_backward_full_spec _ _ _ _ _ xorb_agree xorb_ff). Qed.
    exactly [signed_table], and it is why [dp_fold] indexes its table by
    position. *)
 
-(** A bit is the parity of the prefix it heads. *)
-Lemma bitw_odd_pre (v : Z) (k : nat) : v.[k] = Z.odd (prefix k v).
-Proof.
-  rewrite /testbit_nat /prefix.
-  have Hk : 0 <= Z.of_nat k by lia.
-  have H := Z.div_pow2_bits v (Z.of_nat k) 0 Hk (Z.le_refl 0).
-  by rewrite Z.add_0_l in H; rewrite -H Z.bit0_odd.
-Qed.
-
 (** Above the range every bit is the sign bit: an in-range value is its own
    sign-extension. *)
-Lemma bitw_high_sign (m k : nat) (v : Z) :
-  - 2 ^ Z.of_nat m <= v < 2 ^ Z.of_nat m -> (m <= k)%nat -> v.[k] = (v <? 0).
+Lemma bitw_high_sign (m k : InBits.t) (v : Z) :
+  - ZInBits.pow2 m <= v < ZInBits.pow2 m -> InBits.le m k -> v.[k] = (v <? 0).
 Proof.
-  move=> [HL HH] Hmk. rewrite bitw_odd_pre /prefix.
-  have Hp : 0 < 2 ^ Z.of_nat m := pow2_pos m.
-  have Hq : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hle : 2 ^ Z.of_nat m <= 2 ^ Z.of_nat k
-    by apply: Z.pow_le_mono_r; lia.
-  case: (Z.ltb_spec v 0) => Hv.
-  - have -> : v / 2 ^ Z.of_nat k = -1.
-    { have H1 : -1 <= v / 2 ^ Z.of_nat k
-        by apply: Z.div_le_lower_bound; lia.
-      have H2 : v / 2 ^ Z.of_nat k < 0
-        by apply: Z.div_lt_upper_bound; lia.
-      lia. }
-    by [].
-  - have -> : v / 2 ^ Z.of_nat k = 0 by apply: Z.div_small; lia.
-    by [].
+  rewrite !ZInBits.pow2E ZInBits.testbitE => Hv Hmk.
+  apply: (sign_bits_high (InBits.to_Z m)) => //; last lia.
+  exact: InBits.to_Z_nonneg.
 Qed.
 
 (** Biasing leaves the bits below the sign bit alone... *)
-Lemma bias_bit_low (m k : nat) (x : Z) : (k < m)%nat ->
-  (x + 2 ^ Z.of_nat m).[k] = x.[k].
+Lemma bias_bit_low (m k : InBits.t) (x : Z) : InBits.lt k m ->
+  (x + ZInBits.pow2 m).[k] = x.[k].
 Proof.
   move=> Hk.
-  have E : low_bits m (x + 2 ^ Z.of_nat m) = low_bits m x
-    by rewrite -{1}(Z.mul_1_r (2 ^ _)) ZBitSeq.low_bits_add_mul.
+  have E : low_bits m (x + ZInBits.pow2 m) = low_bits m x
+    by rewrite -{1}(Z.mul_1_r (ZInBits.pow2 m)) ZBitSeq.low_bits_add_mul.
   by rewrite -(ZBitSeq.low_bits_lt m _ _ Hk) E ZBitSeq.low_bits_lt.
 Qed.
 
 (** ... and complements the sign bit. *)
-Lemma bias_bit_sign (m : nat) (x : Z) :
-  - 2 ^ Z.of_nat m <= x < 2 ^ Z.of_nat m ->
-  (x + 2 ^ Z.of_nat m).[m] = negb x.[m].
+Lemma bias_bit_sign (m : InBits.t) (x : Z) :
+  - ZInBits.pow2 m <= x < ZInBits.pow2 m ->
+  (x + ZInBits.pow2 m).[m] = negb x.[m].
 Proof.
-  move=> [HL HH]. rewrite !bitw_odd_pre /prefix.
-  have Hm : 0 < 2 ^ Z.of_nat m := pow2_pos m.
+  move=> [HL HH]. rewrite !ZBitSeq.odd_div.
+  have Hm : 0 < ZInBits.pow2 m := ZInBits.pow2_pos m.
   case: (Z.le_gt_cases 0 x) => Hx.
-  - have -> : x / 2 ^ Z.of_nat m = 0 by apply: Z.div_small; lia.
-    have -> : (x + 2 ^ Z.of_nat m) / 2 ^ Z.of_nat m = 1.
-    { have H1 : 1 <= (x + 2 ^ Z.of_nat m) / 2 ^ Z.of_nat m
+  - have -> : x / ZInBits.pow2 m = 0 by apply: Z.div_small; lia.
+    have -> : (x + ZInBits.pow2 m) / ZInBits.pow2 m = 1.
+    { have H1 : 1 <= (x + ZInBits.pow2 m) / ZInBits.pow2 m
         by apply: Z.div_le_lower_bound; lia.
-      have H2 : (x + 2 ^ Z.of_nat m) / 2 ^ Z.of_nat m < 2
+      have H2 : (x + ZInBits.pow2 m) / ZInBits.pow2 m < 2
         by apply: Z.div_lt_upper_bound; lia.
       lia. }
     by [].
-  - have -> : x / 2 ^ Z.of_nat m = -1.
-    { have H1 : -1 <= x / 2 ^ Z.of_nat m
+  - have -> : x / ZInBits.pow2 m = -1.
+    { have H1 : -1 <= x / ZInBits.pow2 m
         by apply: Z.div_le_lower_bound; lia.
-      have H2 : x / 2 ^ Z.of_nat m < 0
+      have H2 : x / ZInBits.pow2 m < 0
         by apply: Z.div_lt_upper_bound; lia.
       lia. }
-    have -> : (x + 2 ^ Z.of_nat m) / 2 ^ Z.of_nat m = 0
+    have -> : (x + ZInBits.pow2 m) / ZInBits.pow2 m = 0
       by apply: Z.div_small; lia.
     by [].
 Qed.
 
 (** The digit correspondence. On biased operands, [opZ x y = z] is exactly the
    [signed_table] digit constraint: [op] below the sign bit, its dual at it. *)
-Lemma signed_digits (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (m : nat)
+Lemma signed_digits (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (m : InBits.t)
   (x y z : Z) :
   bitop_agree opZ op ->
-  - 2 ^ Z.of_nat m <= x < 2 ^ Z.of_nat m ->
-  - 2 ^ Z.of_nat m <= y < 2 ^ Z.of_nat m ->
-  - 2 ^ Z.of_nat m <= z < 2 ^ Z.of_nat m ->
+  - ZInBits.pow2 m <= x < ZInBits.pow2 m ->
+  - ZInBits.pow2 m <= y < ZInBits.pow2 m ->
+  - ZInBits.pow2 m <= z < ZInBits.pow2 m ->
   z = opZ x y ->
-  forall k, (k < S m)%nat ->
+  forall k, InBits.lt k (InBits.succ m) ->
     (bias m z).[k]
     = signed_table op m k (bias m x).[k] (bias m y).[k].
 Proof.
   move=> Hag Hx Hy Hz Heq k Hk.
   have Hbits : forall j, z.[j] = op x.[j] y.[j]
-    by move=> j; rewrite /testbit_nat Heq Hag.
-  rewrite /signed_table /bias !pow2_of_nat /pow2_nat.
-  case: (InBits.eqP k m) => /=; rewrite !InBits.to_nat_of_nat => E.
+    by move=> j; rewrite Heq Hag.
+  rewrite /signed_table /bias.
+  case: (InBits.eqP k m) => /= E.
   - subst k.
     rewrite (bias_bit_sign m x Hx) (bias_bit_sign m y Hy) (bias_bit_sign m z Hz).
     by rewrite /dual_op !Bool.negb_involutive Hbits.
-  - have Hkm : (k < m)%nat by lia.
+  - have Hkm : InBits.lt k m by lia.
     by rewrite !bias_bit_low // Hbits.
 Qed.
 
@@ -1770,40 +1724,39 @@ Qed.
    sign-extensions ([bitw_high_sign]), so agreement inside the window is
    agreement everywhere. *)
 Lemma bits_determine_signed (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
-  (m : nat) (x y z : Z) :
+  (m : InBits.t) (x y z : Z) :
   bitop_agree opZ op ->
-  - 2 ^ Z.of_nat m <= x < 2 ^ Z.of_nat m ->
-  - 2 ^ Z.of_nat m <= y < 2 ^ Z.of_nat m ->
-  - 2 ^ Z.of_nat m <= z < 2 ^ Z.of_nat m ->
-  (forall k, (k < S m)%nat ->
+  - ZInBits.pow2 m <= x < ZInBits.pow2 m ->
+  - ZInBits.pow2 m <= y < ZInBits.pow2 m ->
+  - ZInBits.pow2 m <= z < ZInBits.pow2 m ->
+  (forall k, InBits.lt k (InBits.succ m) ->
      (bias m z).[k]
      = signed_table op m k (bias m x).[k] (bias m y).[k]) ->
   z = opZ x y.
 Proof.
   move=> Hag Hx Hy Hz Hd.
   (* First, the unbiased digits agree at every position of the window. *)
-  have Hlow : forall k, (k < S m)%nat -> z.[k] = op x.[k] y.[k].
-  { move=> k Hk. move: (Hd k Hk). rewrite /signed_table /bias !pow2_of_nat /pow2_nat.
-    case: (InBits.eqP k m) => /=; rewrite !InBits.to_nat_of_nat => E.
+  have Hlow : forall k, InBits.lt k (InBits.succ m) -> z.[k] = op x.[k] y.[k].
+  { move=> k Hk. move: (Hd k Hk). rewrite /signed_table /bias.
+    case: (InBits.eqP k m) => /= E.
     - subst k.
       rewrite (bias_bit_sign m x Hx) (bias_bit_sign m y Hy) (bias_bit_sign m z Hz).
       rewrite /dual_op !Bool.negb_involutive => H.
       by move: H => /(f_equal negb); rewrite !Bool.negb_involutive.
-    - have Hkm : (k < m)%nat by lia.
+    - have Hkm : InBits.lt k m by lia.
       by rewrite !bias_bit_low. }
   (* Above the window they are all sign-extensions, so agreement persists. *)
-  have Hall : forall k : nat, z.[k] = op x.[k] y.[k].
-  { move=> k. case: (Nat.lt_ge_cases k (S m)) => Hk; first exact: Hlow.
-    rewrite (bitw_high_sign m k x Hx (ltac:(lia) : (m <= k)%nat))
-            (bitw_high_sign m k y Hy (ltac:(lia) : (m <= k)%nat))
-            (bitw_high_sign m k z Hz (ltac:(lia) : (m <= k)%nat)).
-    have := Hlow m (ltac:(lia) : (m < S m)%nat).
-    by rewrite (bitw_high_sign m m x Hx (Nat.le_refl m))
-               (bitw_high_sign m m y Hy (Nat.le_refl m))
-               (bitw_high_sign m m z Hz (Nat.le_refl m)). }
-  apply: Z.bits_inj' => n Hn.
-  have Hj : n = Z.of_nat (Z.to_nat n) by rewrite Z2Nat.id.
-  rewrite Hj Hag. have := Hall (Z.to_nat n). by rewrite /testbit_nat.
+  have Hall : forall k : InBits.t, z.[k] = op x.[k] y.[k].
+  { move=> k. case: (InBits.ltP k (InBits.succ m)) => Hk; first exact: Hlow.
+    rewrite (bitw_high_sign m k x Hx ltac:(lia))
+            (bitw_high_sign m k y Hy ltac:(lia))
+            (bitw_high_sign m k z Hz ltac:(lia)).
+    have := Hlow m ltac:(lia).
+    by rewrite (bitw_high_sign m m x Hx ltac:(lia))
+               (bitw_high_sign m m y Hy ltac:(lia))
+               (bitw_high_sign m m z Hz ltac:(lia)). }
+  apply: Z.bits_inj' => n Hn. rewrite (bitop_agreeZ Hag _ _ n Hn).
+  have := Hall (InBits.const n Hn). by rewrite !ZInBits.testbitE !InBits.constE.
 Qed.
 
 (** * The signed backward transfer function.
@@ -1818,43 +1771,41 @@ Definition signed_solutions (opZ : Z -> Z -> Z) (a2 b2 a1 b1 a0 b0 c : Z)
   exists c2 c1 c0, a2 <= c2 <= b2 /\ a1 <= c1 <= b1 /\ a0 <= c0 <= b0
                    /\ opZ c2 c1 = c0 /\ c = selZ c2 c1.
 
-Definition win_signed_fits (m : nat) (a2 b2 a1 b1 a0 b0 : Z) : Prop :=
-  - 2 ^ Z.of_nat m <= a2 < 2 ^ Z.of_nat m /\ - 2 ^ Z.of_nat m <= b2 < 2 ^ Z.of_nat m
-  /\ - 2 ^ Z.of_nat m <= a1 < 2 ^ Z.of_nat m /\ - 2 ^ Z.of_nat m <= b1 < 2 ^ Z.of_nat m
-  /\ - 2 ^ Z.of_nat m <= a0 < 2 ^ Z.of_nat m /\ - 2 ^ Z.of_nat m <= b0 < 2 ^ Z.of_nat m.
+Definition win_signed_fits (m : InBits.t) (a2 b2 a1 b1 a0 b0 : Z) : Prop :=
+  - ZInBits.pow2 m <= a2 < ZInBits.pow2 m /\ - ZInBits.pow2 m <= b2 < ZInBits.pow2 m
+  /\ - ZInBits.pow2 m <= a1 < ZInBits.pow2 m /\ - ZInBits.pow2 m <= b1 < ZInBits.pow2 m
+  /\ - ZInBits.pow2 m <= a0 < ZInBits.pow2 m /\ - ZInBits.pow2 m <= b0 < ZInBits.pow2 m.
 
-Lemma signed_win_fits (m : nat) (a2 b2 a1 b1 a0 b0 : Z) :
+Lemma signed_win_fits (m : InBits.t) (a2 b2 a1 b1 a0 b0 : Z) :
   win_signed_fits m a2 b2 a1 b1 a0 b0 ->
-  win_fits (signed_win m a2 b2 a1 b1 a0 b0) (S m).
+  win_fits (signed_win m a2 b2 a1 b1 a0 b0) (InBits.succ m).
 Proof.
   move=> [A2 [B2 [A1 [B1 [A0 B0]]]]].
-  have HS : 2 ^ Z.of_nat (S m) = 2 * 2 ^ Z.of_nat m := pow2_S m.
-  rewrite /win_fits /signed_win /mkwin /bias ?pow2_as_nat; cbn [InBits.to_nat].
+  rewrite /win_fits /signed_win /mkwin /bias.
   cbn [w_lo2 w_hi2 w_lo1 w_hi1 w_lo0 w_hi0].
-  rewrite /pow2_nat HS. by repeat split; lia.
+  rewrite pow2S. by repeat split; lia.
 Qed.
 
 (** Reachability at full depth is exactly solvability, after unbiasing. Both
    the [Some] and the [None] specifications below are this one equivalence. *)
 Lemma Reaches_signed_solutions
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (m : nat)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (m : InBits.t)
   (a2 b2 a1 b1 a0 b0 v : Z) :
   bitop_agree opZ op ->
   win_signed_fits m a2 b2 a1 b1 a0 b0 ->
   ((exists s, Reaches (signed_table op m) (signed_win m a2 b2 a1 b1 a0 b0)
-                (S m) (S m) s v)
-   <-> signed_solutions opZ a2 b2 a1 b1 a0 b0 (v - 2 ^ Z.of_nat m)).
+                (InBits.succ m) InBits.zero s v)
+   <-> signed_solutions opZ a2 b2 a1 b1 a0 b0 (v - ZInBits.pow2 m)).
 Proof.
   move=> Hag Hsf.
-  set T := 2 ^ Z.of_nat m.
+  set T := ZInBits.pow2 m.
   set w := signed_win m a2 b2 a1 b1 a0 b0.
-  have Hfit : win_fits w (S m) := signed_win_fits m _ _ _ _ _ _ Hsf.
+  have Hfit : win_fits w (InBits.succ m) := signed_win_fits m _ _ _ _ _ _ Hsf.
   move: (Hsf) => [A2 [B2 [A1 [B1 [A0 B0]]]]].
-  rewrite (Reaches_full_iff _ w (S m) v Hfit) /signed_solutions.
-  rewrite /w /signed_win /in_win /mkwin /bias ?pow2_of_nat /=.
+  rewrite (Reaches_full_iff _ w (InBits.succ m) v Hfit) /signed_solutions.
+  rewrite /w /signed_win /in_win /mkwin /bias /=.
   split.
   - move=> [c2 [c1 [c0 [[[L2 H2] [[L1 H1] [L0 H0]]] [_ [Hbits Hv]]]]]].
-    rewrite /pow2_nat in L2 H2 L1 H1 L0 H0.
     exists (c2 - T), (c1 - T), (c0 - T).
     split; first lia. split; first lia. split; first lia.
     split; last by rewrite selZ_sub Hv.
@@ -1862,64 +1813,63 @@ Proof.
     apply: (bits_determine_signed opZ op m (c2 - T) (c1 - T) (c0 - T) Hag);
       rewrite /bias; try lia.
     move=> k Hk. have := Hbits k Hk.
-    by rewrite /bias pow2_of_nat /pow2_nat -/T !Z.sub_add.
+    by rewrite /bias -/T !Z.sub_add.
   - move=> [c2 [c1 [c0 [[L2 H2] [[L1 H1] [[L0 H0] [Heq Hv]]]]]]].
-    rewrite /pow2_nat.
     exists (c2 + T), (c1 + T), (c0 + T).
     split; first by split; [lia | split; lia].
     split.
-    + apply: (proj2 (win_kb_split (S m) _ _ _ _)).
+    + apply: (proj2 (win_kb_split (InBits.succ m) _ _ _ _)).
       by split; [| split]; rewrite /=; exact: kb_val_top.
     + split; last by rewrite selZ_add -Hv; lia.
       move=> k Hk.
       have := signed_digits opZ op m c2 c1 c0 Hag
                 (ltac:(lia)) (ltac:(lia)) (ltac:(lia)) (esym Heq) k Hk.
-      by rewrite /bias pow2_of_nat /pow2_nat -/T.
+      by rewrite /bias -/T.
 Qed.
 
 Theorem bitop_backward_signed
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (m : nat)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (m : InBits.t)
   (a2 b2 a1 b1 a0 b0 lo hi : Z) :
   bitop_agree opZ op ->
   win_signed_fits m a2 b2 a1 b1 a0 b0 ->
-  bitop_backward (signed_table op m) (S m)
+  bitop_backward (signed_table op m) (InBits.succ m)
       (signed_win m a2 b2 a1 b1 a0 b0) = Some (lo, hi) ->
-  signed_solutions opZ a2 b2 a1 b1 a0 b0 (lo - 2 ^ Z.of_nat m)
-  /\ signed_solutions opZ a2 b2 a1 b1 a0 b0 (hi - 2 ^ Z.of_nat m)
+  signed_solutions opZ a2 b2 a1 b1 a0 b0 (lo - ZInBits.pow2 m)
+  /\ signed_solutions opZ a2 b2 a1 b1 a0 b0 (hi - ZInBits.pow2 m)
   /\ (forall c, signed_solutions opZ a2 b2 a1 b1 a0 b0 c ->
-        lo - 2 ^ Z.of_nat m <= c <= hi - 2 ^ Z.of_nat m).
+        lo - ZInBits.pow2 m <= c <= hi - ZInBits.pow2 m).
 Proof.
   move=> Hag Hsf Hres.
-  set T := 2 ^ Z.of_nat m.
+  set T := ZInBits.pow2 m.
   have Key := fun v => Reaches_signed_solutions opZ op m a2 b2 a1 b1 a0 b0 v Hag Hsf.
   have [Hlo [Hhi Hbd]] :=
-    bitop_backward_extremes (signed_table op m) (S m)
+    bitop_backward_extremes (signed_table op m) (InBits.succ m)
       (signed_win m a2 b2 a1 b1 a0 b0) lo hi Hres.
   split; first by apply: (proj1 (Key lo)).
   split; first by apply: (proj1 (Key hi)).
   move=> c Hc.
   have [s Hs] : exists s, Reaches (signed_table op m)
-                            (signed_win m a2 b2 a1 b1 a0 b0) (S m) (S m) s (c + T).
+                            (signed_win m a2 b2 a1 b1 a0 b0) (InBits.succ m) InBits.zero s (c + T).
   { apply: (proj2 (Key (c + T))). by rewrite Z.add_simpl_r. }
   have := Hbd s (c + T) Hs. rewrite -/T. lia.
 Qed.
 
 (** [None] is reported exactly when the signed window has no solution. *)
 Theorem bitop_backward_signed_none
-  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (m : nat)
+  (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (m : InBits.t)
   (a2 b2 a1 b1 a0 b0 : Z) :
   bitop_agree opZ op ->
   win_signed_fits m a2 b2 a1 b1 a0 b0 ->
-  bitop_backward (signed_table op m) (S m)
+  bitop_backward (signed_table op m) (InBits.succ m)
       (signed_win m a2 b2 a1 b1 a0 b0) = None ->
   forall c, ~ signed_solutions opZ a2 b2 a1 b1 a0 b0 c.
 Proof.
   move=> Hag Hsf Hres c Hc.
-  have Hnone := bitop_backward_none (signed_table op m) (S m)
+  have Hnone := bitop_backward_none (signed_table op m) (InBits.succ m)
                   (signed_win m a2 b2 a1 b1 a0 b0) Hres.
   have [s Hs] : exists s, Reaches (signed_table op m)
-                            (signed_win m a2 b2 a1 b1 a0 b0) (S m) (S m) s
-                            (c + 2 ^ Z.of_nat m).
+                            (signed_win m a2 b2 a1 b1 a0 b0) (InBits.succ m) InBits.zero s
+                            (c + ZInBits.pow2 m).
   { apply: (proj2 (Reaches_signed_solutions opZ op m a2 b2 a1 b1 a0 b0 _ Hag Hsf)).
     by rewrite Z.add_simpl_r. }
   exact: (Hnone s _ Hs).
@@ -1973,14 +1923,8 @@ Qed.
 (** ** Every integer is its own sign extension, eventually. *)
 
 Lemma bitw_sign_high (x : Z) :
-  exists M : nat, forall j, (M <= j)%nat -> x.[j] = (x <? 0).
-Proof.
-  exists (Z.to_nat (Z.abs x)) => j Hj.
-  have Hlin : Z.abs x < 2 ^ Z.abs x by apply: Z.pow_gt_lin_r; lia.
-  have HM : Z.of_nat (Z.to_nat (Z.abs x)) = Z.abs x by rewrite Z2Nat.id; lia.
-  apply: (bitw_high_sign (Z.to_nat (Z.abs x)) j x _ Hj).
-  rewrite HM. lia.
-Qed.
+  exists M : InBits.t, forall j, InBits.le M j -> x.[j] = (x <? 0).
+Proof. exists (ZBitSeq.tail_start x) => j. exact: ZBitSeq.sign_tail. Qed.
 
 (** The sign of a bitwise operation is the operation on the signs: it is the
    value of a bit above all three operands. *)
@@ -1991,9 +1935,9 @@ Proof.
   have [Mx HMx] := bitw_sign_high x.
   have [My HMy] := bitw_sign_high y.
   have [Mz HMz] := bitw_sign_high (opZ x y).
-  set M := (Mx + My + Mz)%nat.
-  rewrite -(HMx M (ltac:(lia))) -(HMy M (ltac:(lia))) -(HMz M (ltac:(lia))).
-  by rewrite /testbit_nat Hag.
+  set M := InBits.max Mx (InBits.max My Mz).
+  rewrite -(HMx M ltac:(lia)) -(HMy M ltac:(lia)) -(HMz M ltac:(lia)).
+  by rewrite Hag.
 Qed.
 
 (** ** Bit reindexing.
@@ -2001,105 +1945,95 @@ Qed.
    [bit_reindex f x y] says [y] is [x] with its bits permuted, duplicated or
    dropped according to [f]. Every such map commutes with every bitwise
    operation, and the proof does not look at [f] at all. *)
-Definition bit_reindex (f : nat -> nat) (x y : Z) : Prop :=
+Definition bit_reindex (f : InBits.t -> InBits.t) (x y : Z) : Prop :=
   forall j, y.[j] = x.[f j].
 
 Lemma bit_reindex_op (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
-  (f : nat -> nat) (x2 x1 x0 y2 y1 y0 : Z) :
+  (f : InBits.t -> InBits.t) (x2 x1 x0 y2 y1 y0 : Z) :
   bitop_agree opZ op -> opZ x2 x1 = x0 ->
   bit_reindex f x2 y2 -> bit_reindex f x1 y1 -> bit_reindex f x0 y0 ->
   opZ y2 y1 = y0.
 Proof.
   move=> Hag Heq H2 H1 H0. apply: Z.bits_inj' => n Hn.
-  have Hj : n = Z.of_nat (Z.to_nat n) by rewrite Z2Nat.id.
-  rewrite Hj Hag -/(y2.[_]) -/(y1.[_]) -/(y0.[_]).
-  rewrite H2 H1 H0 /testbit_nat -Hag Heq. done.
+  have E (z : Z) : Z.testbit z n = z.[InBits.const n Hn]
+    by rewrite ZInBits.testbitE InBits.constE.
+  rewrite !E Hag H2 H1 H0 -Hag Heq. done.
 Qed.
 
 (** ** Splitting at a position, and reassembling. *)
 
-Definition splice (k : nat) (x H : Z) : Z :=
-  low_bits k x + 2 ^ Z.of_nat k * H.
+Definition splice (k : InBits.t) (x H : Z) : Z :=
+  low_bits k x + ZInBits.pow2 k * H.
 
-Lemma splice_hi (k : nat) (x H : Z) : splice k x H / 2 ^ Z.of_nat k = H.
+Lemma splice_hi (k : InBits.t) (x H : Z) : splice k x H / ZInBits.pow2 k = H.
 Proof.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have Hm := ZBitSeq.low_bits_bounds k (x := x).
   rewrite /splice (Z.mul_comm _ H) Z.div_add; first by lia.
   by rewrite (Z.div_small _ _ Hm).
 Qed.
 
-Lemma splice_lo (k : nat) (x H : Z) :
+Lemma splice_lo (k : InBits.t) (x H : Z) :
   low_bits k (splice k x H) = low_bits k x.
 Proof.
   rewrite /splice ZBitSeq.low_bits_add_mul.
   exact: ZBitSeq.low_bits_small (ZBitSeq.low_bits_bounds k).
 Qed.
 
-Lemma bitw_splice (k : nat) (x H : Z) (j : nat) :
-  (splice k x H).[j] = if (j <? k)%nat then x.[j] else H.[(j - k)%nat].
+(** A bit of the high part is a bit of the number. *)
+Lemma bitw_hi' (k q : InBits.t) (x : Z) :
+  (x / ZInBits.pow2 k).[q] = x.[InBits.add k q].
+Proof. by rewrite -ZInBits.shiftr_div ZBitSeq.shiftr; congr (x.[_]); lia. Qed.
+
+Lemma bitw_splice_lo (k : InBits.t) (x H : Z) (j : InBits.t) :
+  InBits.lt j k -> (splice k x H).[j] = x.[j].
 Proof.
-  case Hj: (j <? k)%nat.
-  - have Hlt : (j < k)%nat by apply/Nat.ltb_lt.
-    by rewrite -(ZBitSeq.low_bits_lt k _ _ Hlt) splice_lo ZBitSeq.low_bits_lt.
-  - have Hge : (k <= j)%nat by move: Hj => /Nat.ltb_ge; lia.
-    have Hk0 : 0 <= Z.of_nat k by lia.
-    have Hd : 0 <= Z.of_nat (j - k)%nat by lia.
-    have := Z.div_pow2_bits (splice k x H) (Z.of_nat k) (Z.of_nat (j - k)) Hk0 Hd.
-    rewrite splice_hi -Nat2Z.inj_add.
-    have -> : (j - k + k)%nat = j by lia.
-    by rewrite /testbit_nat => ->.
+  move=> Hj. by rewrite -(ZBitSeq.low_bits_lt k _ _ Hj) splice_lo ZBitSeq.low_bits_lt.
 Qed.
+
+Lemma bitw_splice_hi (k : InBits.t) (x H : Z) (q : InBits.t) :
+  (splice k x H).[InBits.add k q] = H.[q].
+Proof. by rewrite -bitw_hi' splice_hi. Qed.
 
 (** ** A short signed value: sign [s] repeated above [d] bits, [v] below. *)
 
-Definition sgnv (d : nat) (s : bool) (v : Z) : Z :=
-  (if s then - 2 ^ Z.of_nat d else 0) + v.
+Definition sgnv (d : InBits.t) (s : bool) (v : Z) : Z :=
+  (if s then - ZInBits.pow2 d else 0) + v.
 
-Lemma sgnv_range (d : nat) (s : bool) (v : Z) :
-  0 <= v < 2 ^ Z.of_nat d ->
-  - 2 ^ Z.of_nat d <= sgnv d s v < 2 ^ Z.of_nat d.
+Lemma sgnv_range (d : InBits.t) (s : bool) (v : Z) :
+  0 <= v < ZInBits.pow2 d ->
+  - ZInBits.pow2 d <= sgnv d s v < ZInBits.pow2 d.
 Proof. move=> Hv. rewrite /sgnv. case: s; lia. Qed.
 
-Lemma bitw_sgnv (d : nat) (s : bool) (v : Z) (j : nat) :
-  0 <= v < 2 ^ Z.of_nat d ->
-  (sgnv d s v).[j] = if (j <? d)%nat then v.[j] else s.
+Lemma bitw_sgnv (d : InBits.t) (s : bool) (v : Z) (j : InBits.t) :
+  0 <= v < ZInBits.pow2 d ->
+  (sgnv d s v).[j] = if InBits.ltb j d then v.[j] else s.
 Proof.
   move=> Hv.
-  have Hpd : 0 < 2 ^ Z.of_nat d := pow2_pos d.
-  case Hj: (j <? d)%nat.
-  - have Hlt : (j < d)%nat by apply/Nat.ltb_lt.
-    have Hmod : low_bits d (sgnv d s v) = low_bits d v.
+  have Hpd : 0 < ZInBits.pow2 d := ZInBits.pow2_pos d.
+  case: (InBits.ltP j d) => Hj.
+  - have Hmod : low_bits d (sgnv d s v) = low_bits d v.
     { rewrite /sgnv. case: s; last by rewrite Z.add_0_l.
-      have -> : - 2 ^ Z.of_nat d + v = v + 2 ^ Z.of_nat d * (-1) by ring.
+      have -> : - ZInBits.pow2 d + v = v + ZInBits.pow2 d * (-1) by ring.
       exact: ZBitSeq.low_bits_add_mul. }
-    by rewrite -(ZBitSeq.low_bits_lt d _ _ Hlt) Hmod ZBitSeq.low_bits_lt.
-  - have Hge : (d <= j)%nat by move: Hj => /Nat.ltb_ge; lia.
-    have Hple : 2 ^ Z.of_nat d <= 2 ^ Z.of_nat j
-      by apply: Z.pow_le_mono_r; lia.
-    rewrite bitw_odd_pre /prefix.
-    have Hpj : 0 < 2 ^ Z.of_nat j := pow2_pos j.
-    case: s => /=.
-    + have -> : sgnv d true v / 2 ^ Z.of_nat j = -1.
-      { have H1 : -1 <= sgnv d true v / 2 ^ Z.of_nat j
-          by apply: Z.div_le_lower_bound; rewrite /sgnv; lia.
-        have H2 : sgnv d true v / 2 ^ Z.of_nat j < 0
-          by apply: Z.div_lt_upper_bound; rewrite /sgnv; lia.
-        lia. }
-      by [].
-    + have -> : sgnv d false v / 2 ^ Z.of_nat j = 0
-        by apply: Z.div_small; rewrite /sgnv; lia.
-      by [].
+    by rewrite -(ZBitSeq.low_bits_lt d _ _ Hj) Hmod ZBitSeq.low_bits_lt.
+  - rewrite (bitw_high_sign d j _ (sgnv_range d s v Hv) ltac:(lia)).
+    rewrite /sgnv. case: s; [apply/Z.ltb_lt | apply/Z.ltb_ge]; lia.
 Qed.
 
 (** ** Three bits packed into a value in [[0, 8)]. *)
+
+#[local] Notation three := (InBits.of_N 3).
+
+Lemma pow2_three : ZInBits.pow2 three = 8.
+Proof. reflexivity. Qed.
 
 Definition triple_val (b2 b1 b0 : bool) : Z :=
   (if b2 then 4 else 0) + (if b1 then 2 else 0) + (if b0 then 1 else 0).
 
 Lemma triple_val_range (b2 b1 b0 : bool) :
-  0 <= triple_val b2 b1 b0 < 2 ^ Z.of_nat 3.
-Proof. rewrite /triple_val /=. by case: b2; case: b1; case: b0; lia. Qed.
+  0 <= triple_val b2 b1 b0 < ZInBits.pow2 three.
+Proof. rewrite pow2_three /triple_val /=. by case: b2; case: b1; case: b0; lia. Qed.
 
 Lemma triple_val_pos (b2 b1 b0 : bool) :
   (b2 || b1 || b0)%bool = true -> 1 <= triple_val b2 b1 b0.
@@ -2109,54 +2043,40 @@ Lemma triple_val_lt (b2 b1 b0 : bool) :
   (b2 && b1 && b0)%bool = false -> triple_val b2 b1 b0 <= 6.
 Proof. rewrite /triple_val. by case: b2; case: b1; case: b0 => //=; lia. Qed.
 
-Lemma bitw_triple_val (b2 b1 b0 : bool) (j : nat) : (j < 3)%nat ->
+Lemma bitw_triple_val (b2 b1 b0 : bool) (j : InBits.t) : InBits.lt j three ->
   (triple_val b2 b1 b0).[j]
-  = if (j =? 0)%nat then b0 else if (j =? 1)%nat then b1 else b2.
+  = if InBits.eqb j InBits.zero then b0 else if InBits.eqb j InBits.one then b1 else b2.
 Proof.
   move=> Hj.
-  have H3 : (j = 0 \/ j = 1 \/ j = 2)%nat by lia.
-  rewrite /triple_val /testbit_nat.
+  have H3 : j = InBits.zero \/ j = InBits.one \/ j = InBits.two by lia.
+  rewrite /triple_val.
   by case: H3 => [->|[->|->]]; case: b2; case: b1; case: b0.
 Qed.
 
-(** A bit of the high part is a bit of the number. *)
-Lemma bitw_hi (k q : nat) (x : Z) :
-  x.[(k + q)%nat] = Z.testbit (x / 2 ^ Z.of_nat k) (Z.of_nat q).
-Proof.
-  have Hk : 0 <= Z.of_nat k by lia.
-  have Hq : 0 <= Z.of_nat q by lia.
-  rewrite (Z.div_pow2_bits x (Z.of_nat k) (Z.of_nat q) Hk Hq) /testbit_nat.
-  by rewrite Nat2Z.inj_add Z.add_comm.
-Qed.
-
-Lemma bitw_hi' (k q : nat) (x : Z) :
-  (x / 2 ^ Z.of_nat k).[q] = x.[(k + q)%nat].
-Proof. by rewrite bitw_hi. Qed.
-
 (** The high part's four regions, read off the number. *)
-Lemma hpart_up (k : nat) (x : Z) :
-  2 ^ Z.of_nat k <= x -> 1 <= x / 2 ^ Z.of_nat k.
+Lemma hpart_up (k : InBits.t) (x : Z) :
+  ZInBits.pow2 k <= x -> 1 <= x / ZInBits.pow2 k.
 Proof.
-  move=> Hx. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  move=> Hx. have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   apply: Z.div_le_lower_bound; lia.
 Qed.
 
-Lemma hpart_down (k : nat) (x : Z) :
-  x < - 2 ^ Z.of_nat k -> x / 2 ^ Z.of_nat k <= -2.
+Lemma hpart_down (k : InBits.t) (x : Z) :
+  x < - ZInBits.pow2 k -> x / ZInBits.pow2 k <= -2.
 Proof.
-  move=> Hx. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have H : x / 2 ^ Z.of_nat k < -1 by apply: Z.div_lt_upper_bound; lia.
+  move=> Hx. have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
+  have H : x / ZInBits.pow2 k < -1 by apply: Z.div_lt_upper_bound; lia.
   lia.
 Qed.
 
-Lemma hpart_inner (k : nat) (x : Z) :
-  - 2 ^ Z.of_nat k <= x < 2 ^ Z.of_nat k ->
-  x / 2 ^ Z.of_nat k = (if x <? 0 then -1 else 0).
+Lemma hpart_inner (k : InBits.t) (x : Z) :
+  - ZInBits.pow2 k <= x < ZInBits.pow2 k ->
+  x / ZInBits.pow2 k = (if x <? 0 then -1 else 0).
 Proof.
-  move=> [HL HH]. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  move=> [HL HH]. have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   case: (Z.ltb_spec x 0) => Hx.
-  - have H1 : -1 <= x / 2 ^ Z.of_nat k by apply: Z.div_le_lower_bound; lia.
-    have H2 : x / 2 ^ Z.of_nat k < 0 by apply: Z.div_lt_upper_bound; lia.
+  - have H1 : -1 <= x / ZInBits.pow2 k by apply: Z.div_le_lower_bound; lia.
+    have H2 : x / ZInBits.pow2 k < 0 by apply: Z.div_lt_upper_bound; lia.
     lia.
   - by apply: Z.div_small; lia.
 Qed.
@@ -2167,17 +2087,18 @@ Qed.
    its sign — a set bit when it is at least [1], a clear one when it is at
    most [-2]. That bit is what [contract] must keep to stay in the region. *)
 
-Definition witpos (k : nat) (x : Z) : nat :=
-  Z.to_nat (Z.log2 (if x <? 0 then Z.lnot (x / 2 ^ Z.of_nat k)
-                    else x / 2 ^ Z.of_nat k)).
+Definition witpos (k : InBits.t) (x : Z) : InBits.t :=
+  ZInBits.log2_positive
+    (Z.max 1 (if x <? 0 then Z.lnot (x / ZInBits.pow2 k) else x / ZInBits.pow2 k))
+    (Z.lt_le_trans _ _ _ Z.lt_0_1 (Z.le_max_l _ _)).
 
-Lemma witpos_spec (k : nat) (x : Z) :
-  2 ^ Z.of_nat k <= x \/ x < - 2 ^ Z.of_nat k ->
-  x.[(k + witpos k x)%nat] = negb (x <? 0).
+Lemma witpos_spec (k : InBits.t) (x : Z) :
+  ZInBits.pow2 k <= x \/ x < - ZInBits.pow2 k ->
+  x.[InBits.add k (witpos k x)] = negb (x <? 0).
 Proof.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  move=> Hcase. rewrite bitw_hi /witpos.
-  set h := x / 2 ^ Z.of_nat k.
+  have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
+  move=> Hcase. rewrite -bitw_hi' ZInBits.testbitE /witpos ZInBits.log2_positiveE.
+  set h := x / ZInBits.pow2 k.
   case: (Z.ltb_spec x 0) => Hx /=.
   - (* [x < 0]: the case above must be the lower one, so [h <= -2]. *)
     have Hh : h <= -2.
@@ -2185,14 +2106,15 @@ Proof.
       have := hpart_up k x Hup. rewrite -/h. lia. }
     have Hn : 0 < Z.lnot h by rewrite /Z.lnot; lia.
     have Hlog : 0 <= Z.log2 (Z.lnot h) := Z.log2_nonneg _.
-    rewrite Z2Nat.id //.
+    rewrite Z.max_r; first lia.
     have := Z.bit_log2 (Z.lnot h) Hn.
     rewrite (Z.lnot_spec h _ Hlog).
     by case: (Z.testbit h (Z.log2 (Z.lnot h))).
   - have Hh : 1 <= h.
     { case: Hcase => [Hup | Hdn]; first exact: hpart_up. lia. }
     have Hlog : 0 <= Z.log2 h := Z.log2_nonneg _.
-    rewrite Z2Nat.id //. apply: Z.bit_log2. lia.
+    rewrite Z.max_r; first lia.
+    apply: Z.bit_log2. lia.
 Qed.
 
 (** ** [contract]: three bits of the high part, and its sign.
@@ -2201,49 +2123,38 @@ Qed.
    [[-2^(k+3), 2^(k+3))] whatever [x] was. Each operand supplies one of the
    three positions, which is what keeps every operand in its own region. *)
 
-Definition contract (k q2 q1 q0 : nat) (x : Z) : Z :=
-  splice k x (sgnv 3 (x <? 0)
-                (triple_val x.[k + q2] x.[k + q1]
-                            (x.[k + q0]))).
+Definition contract (k q2 q1 q0 : InBits.t) (x : Z) : Z :=
+  splice k x (sgnv three (x <? 0)
+                (triple_val x.[InBits.add k q2] x.[InBits.add k q1]
+                            (x.[InBits.add k q0]))).
 
-Definition cidx (k q2 q1 q0 M : nat) (j : nat) : nat :=
-  if (j <? k)%nat then j
-  else if (j =? k)%nat then (k + q0)%nat
-  else if (j =? S k)%nat then (k + q1)%nat
-  else if (j =? S (S k))%nat then (k + q2)%nat
+Definition cidx (k q2 q1 q0 M : InBits.t) (j : InBits.t) : InBits.t :=
+  if InBits.ltb j k then j
+  else if InBits.eqb j k then InBits.add k q0
+  else if InBits.eqb j (InBits.succ k) then InBits.add k q1
+  else if InBits.eqb j (InBits.succ (InBits.succ k)) then InBits.add k q2
   else M.
 
-Lemma bit_reindex_contract (k q2 q1 q0 M : nat) (x : Z) :
+Lemma bit_reindex_contract (k q2 q1 q0 M : InBits.t) (x : Z) :
   x.[M] = (x <? 0) ->
   bit_reindex (cidx k q2 q1 q0 M) x (contract k q2 q1 q0 x).
 Proof.
-  move=> HM j. rewrite /contract bitw_splice /cidx.
-  case Hj: (j <? k)%nat => //.
-  have Hge : (k <= j)%nat by move: Hj => /Nat.ltb_ge.
-  rewrite (bitw_sgnv 3 _ _ _ (triple_val_range _ _ _)).
-  case Hd: ((j - k) <? 3)%nat.
-  - have Hlt : (j - k < 3)%nat by move: Hd => /Nat.ltb_lt.
-    rewrite (bitw_triple_val _ _ _ _ Hlt).
-    have H3 : (j = k \/ j = S k \/ j = S (S k))%nat by lia.
-    case: H3 => [->|[->|->]].
-    + by rewrite Nat.sub_diag (Nat.eqb_refl k).
-    + have -> : (S k - k = 1)%nat by lia.
-      have -> : (S k =? k)%nat = false by apply/Nat.eqb_neq; lia.
-      by rewrite (Nat.eqb_refl (S k)).
-    + have -> : (S (S k) - k = 2)%nat by lia.
-      have -> : (S (S k) =? k)%nat = false by apply/Nat.eqb_neq; lia.
-      have -> : (S (S k) =? S k)%nat = false by apply/Nat.eqb_neq; lia.
-      by rewrite (Nat.eqb_refl (S (S k))).
-  - have H3 : (k + 3 <= j)%nat by move: Hd => /Nat.ltb_ge; lia.
-    have -> : (j =? k)%nat = false by apply/Nat.eqb_neq; lia.
-    have -> : (j =? S k)%nat = false by apply/Nat.eqb_neq; lia.
-    have -> : (j =? S (S k))%nat = false by apply/Nat.eqb_neq; lia.
-    by rewrite HM.
+  move=> HM j. rewrite /contract /cidx.
+  case: (InBits.ltP j k) => Hj.
+  - rewrite bitw_splice_lo //; try by InBits.decide_lia.
+  - have [q Hq] : exists q, j = InBits.add k q
+      by exists (tsub j k); lia.
+    subst j.
+    rewrite bitw_splice_hi (bitw_sgnv three _ _ _ (triple_val_range _ _ _)).
+    case: (InBits.ltP q three) => Hq3.
+    + rewrite (bitw_triple_val _ _ _ _ Hq3).
+      have H3 : q = InBits.zero \/ q = InBits.one \/ q = InBits.two by lia.
+      by case: H3 => [->|[->|->]]; InBits.decide_lia; try (congr (x.[_]); lia).
+    + InBits.decide_lia. by rewrite HM.
 Qed.
 
-
 (** The three arithmetic shapes the region lemmas below reduce to, stated on
-   plain variables: [nia] does not see through [2 ^ Z.of_nat k]. *)
+   plain variables: [nia] does not see through [ZInBits.pow2 k]. *)
 Lemma splice_range (P r V B : Z) :
   0 < P -> 0 <= r < P -> - B <= V < B -> - (P * B) <= r + P * V < P * B.
 Proof. nia. Qed.
@@ -2264,74 +2175,71 @@ Proof. nia. Qed.
    [low_bits k x] plus [2^k] times a high part in [[-8, 8)], so its region is
    the high part's. *)
 
-Lemma contract_eq (k q2 q1 q0 : nat) (x : Z) :
+Lemma contract_eq (k q2 q1 q0 : InBits.t) (x : Z) :
   contract k q2 q1 q0 x
   = low_bits k x
-    + 2 ^ Z.of_nat k * sgnv 3 (x <? 0)
-        (triple_val x.[k + q2] x.[k + q1] x.[k + q0]).
+    + ZInBits.pow2 k * sgnv three (x <? 0)
+        (triple_val x.[InBits.add k q2] x.[InBits.add k q1] x.[InBits.add k q0]).
 Proof. by []. Qed.
 
-Lemma contract_bounds (k q2 q1 q0 : nat) (x : Z) :
-  - 2 ^ Z.of_nat (k + 3) <= contract k q2 q1 q0 x < 2 ^ Z.of_nat (k + 3).
+Lemma contract_bounds (k q2 q1 q0 : InBits.t) (x : Z) :
+  - ZInBits.pow2 (InBits.add k three) <= contract k q2 q1 q0 x
+  < ZInBits.pow2 (InBits.add k three).
 Proof.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have Hm := ZBitSeq.low_bits_bounds k (x := x).
-  have Hs := sgnv_range 3 (x <? 0)
-               (triple_val x.[k + q2] x.[k + q1] x.[k + q0])
+  have Hs := sgnv_range three (x <? 0)
+               (triple_val x.[InBits.add k q2] x.[InBits.add k q1] x.[InBits.add k q0])
                (triple_val_range _ _ _).
-  have Hknn : 0 <= Z.of_nat k by lia.
-  have H3nn : 0 <= Z.of_nat 3 by lia.
-  have Hpow : 2 ^ Z.of_nat (k + 3) = 2 ^ Z.of_nat k * 2 ^ Z.of_nat 3
-    by rewrite Nat2Z.inj_add (Z.pow_add_r 2 _ _ Hknn H3nn).
-  rewrite contract_eq Hpow.
+  rewrite contract_eq pow2_add.
   exact: (splice_range _ _ _ _ Hp Hm Hs).
 Qed.
 
-Lemma contract_inner (k q2 q1 q0 : nat) (x : Z) :
-  - 2 ^ Z.of_nat k <= x < 2 ^ Z.of_nat k -> contract k q2 q1 q0 x = x.
+Lemma contract_inner (k q2 q1 q0 : InBits.t) (x : Z) :
+  - ZInBits.pow2 k <= x < ZInBits.pow2 k -> contract k q2 q1 q0 x = x.
 Proof.
-  move=> Hx. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hbit : forall q : nat, x.[(k + q)%nat] = (x <? 0)
+  move=> Hx. have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
+  have Hbit : forall q : InBits.t, x.[InBits.add k q] = (x <? 0)
     by move=> q; apply: (bitw_high_sign k _ x Hx); lia.
   have Hdiv := hpart_inner k x Hx.
-  have Hmod : low_bits k x = x - 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k)
-    by rewrite ZBitSeq.low_bits_mod Z.mod_eq; lia.
-  rewrite contract_eq !Hbit Hmod Hdiv /sgnv /triple_val /=.
+  have Hmod : low_bits k x = x - ZInBits.pow2 k * (x / ZInBits.pow2 k)
+    by rewrite ZBitSeq.low_bits_mod -ZInBits.pow2E Z.mod_eq; lia.
+  rewrite contract_eq !Hbit Hmod Hdiv /sgnv /triple_val pow2_three /=.
   by case: (Z.ltb_spec x 0) => _; lia.
 Qed.
 
-Lemma contract_up (k q2 q1 q0 q : nat) (x : Z) :
-  2 ^ Z.of_nat k <= x -> (q = q2 \/ q = q1 \/ q = q0)%nat ->
-  x.[(k + q)%nat] = true ->
-  2 ^ Z.of_nat k <= contract k q2 q1 q0 x.
+Lemma contract_up (k q2 q1 q0 q : InBits.t) (x : Z) :
+  ZInBits.pow2 k <= x -> (q = q2 \/ q = q1 \/ q = q0) ->
+  x.[InBits.add k q] = true ->
+  ZInBits.pow2 k <= contract k q2 q1 q0 x.
 Proof.
-  move=> Hx Hq Hb. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  move=> Hx Hq Hb. have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have Hm := ZBitSeq.low_bits_bounds k (x := x).
   have Hneg : (x <? 0) = false by apply/Z.ltb_ge; lia.
-  have Hor : (x.[k + q2] || x.[k + q1] || x.[k + q0])%bool = true
+  have Hor : (x.[InBits.add k q2] || x.[InBits.add k q1] || x.[InBits.add k q0])%bool = true
     by case: Hq => [Hq|[Hq|Hq]]; subst q; rewrite Hb; rewrite ?orbT.
   have H1 := triple_val_pos _ _ _ Hor.
   rewrite contract_eq Hneg /sgnv Z.add_0_l.
   exact: (splice_up _ _ _ Hp (proj1 Hm) H1).
 Qed.
 
-Lemma contract_down (k q2 q1 q0 q : nat) (x : Z) :
-  x < - 2 ^ Z.of_nat k -> (q = q2 \/ q = q1 \/ q = q0)%nat ->
-  x.[(k + q)%nat] = false ->
-  contract k q2 q1 q0 x < - 2 ^ Z.of_nat k.
+Lemma contract_down (k q2 q1 q0 q : InBits.t) (x : Z) :
+  x < - ZInBits.pow2 k -> (q = q2 \/ q = q1 \/ q = q0) ->
+  x.[InBits.add k q] = false ->
+  contract k q2 q1 q0 x < - ZInBits.pow2 k.
 Proof.
-  move=> Hx Hq Hb. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  move=> Hx Hq Hb. have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have Hm := ZBitSeq.low_bits_bounds k (x := x).
   have Hneg : (x <? 0) = true by apply/Z.ltb_lt; lia.
-  have Hand : (x.[k + q2] && x.[k + q1] && x.[k + q0])%bool = false
+  have Hand : (x.[InBits.add k q2] && x.[InBits.add k q1] && x.[InBits.add k q0])%bool = false
     by case: Hq => [Hq|[Hq|Hq]]; subst q; rewrite Hb; rewrite ?andbF.
   have H6 := triple_val_lt _ _ _ Hand.
-  have H0 : 0 <= triple_val x.[k + q2] x.[k + q1] x.[k + q0]
-    by have := triple_val_range x.[k + q2] x.[k + q1] x.[k + q0]; lia.
-  have E8 : 2 ^ Z.of_nat 3 = 8 by [].
-  have HV : sgnv 3 (x <? 0)
-              (triple_val x.[k + q2] x.[k + q1] x.[k + q0]) <= -2
-    by rewrite /sgnv Hneg E8; lia.
+  have H0 : 0 <= triple_val x.[InBits.add k q2] x.[InBits.add k q1] x.[InBits.add k q0]
+    by have := triple_val_range x.[InBits.add k q2] x.[InBits.add k q1] x.[InBits.add k q0];
+       rewrite pow2_three; lia.
+  have HV : sgnv three (x <? 0)
+              (triple_val x.[InBits.add k q2] x.[InBits.add k q1] x.[InBits.add k q0]) <= -2
+    by rewrite /sgnv Hneg pow2_three; lia.
   rewrite contract_eq.
   exact: (splice_down _ _ _ Hp Hm HV).
 Qed.
@@ -2341,59 +2249,59 @@ Qed.
    On the high part this is [h ↦ 2h + h mod 2], which fixes [0] and [-1] and
    pushes [h >= 1] up and [h <= -2] down, by at least [2^k] on the value. *)
 
-Definition grow (k : nat) (x : Z) : Z :=
-  splice k x (2 * (x / 2 ^ Z.of_nat k) + (if x.[k] then 1 else 0)).
+Definition grow (k : InBits.t) (x : Z) : Z :=
+  splice k x (2 * (x / ZInBits.pow2 k) + (if x.[k] then 1 else 0)).
 
-Definition gidx (k : nat) (j : nat) : nat :=
-  if (j <=? k)%nat then j else (j - 1)%nat.
+Definition gidx (k : InBits.t) (j : InBits.t) : InBits.t :=
+  if InBits.leb j k then j else InBits.pred_case j (fun _ => j) (fun p => p).
 
-Lemma bit_reindex_grow (k : nat) (x : Z) : bit_reindex (gidx k) x (grow k x).
+Lemma bit_reindex_grow (k : InBits.t) (x : Z) : bit_reindex (gidx k) x (grow k x).
 Proof.
-  move=> j. rewrite /grow bitw_splice /gidx.
-  case Hj: (j <? k)%nat.
-  - by have -> : (j <=? k)%nat = true by apply/Nat.leb_le; move: Hj => /Nat.ltb_lt; lia.
-  - have Hge : (k <= j)%nat by move: Hj => /Nat.ltb_ge.
-    case Hjk: (j =? k)%nat.
-    + have Hj0 : j = k by move: Hjk => /Nat.eqb_eq.
-      subst j. rewrite Nat.sub_diag bitw_double_0.
-      by have -> : (k <=? k)%nat = true by apply/Nat.leb_le.
-    + have Hlt : (k < j)%nat by move: Hjk => /Nat.eqb_neq; lia.
-      have -> : (j <=? k)%nat = false by apply/Nat.leb_gt; lia.
-      have -> : (j - k)%nat = S (j - 1 - k) by lia.
-      rewrite bitw_double_S bitw_hi'.
-      by have -> : (k + (j - 1 - k))%nat = (j - 1)%nat by lia.
+  move=> j. rewrite /grow /gidx.
+  case: (InBits.ltP j k) => Hj.
+  - rewrite bitw_splice_lo //; try by InBits.decide_lia.
+  - have [q Hq] : exists q, j = InBits.add k q
+      by exists (tsub j k); lia.
+    subst j. case: (InBits.eq_dec q InBits.zero) => Hq0.
+    + subst q. have E : InBits.add k InBits.zero = k by lia.
+      rewrite bitw_splice_hi bitw_double_0 E. by InBits.decide_lia.
+    + have [p Hp] : exists p, q = InBits.succ p
+        by exists (tsub q InBits.one); lia.
+      subst q. have E : InBits.add k (InBits.succ p) = InBits.succ (InBits.add k p) by lia.
+      rewrite bitw_splice_hi bitw_double_S bitw_hi' E. InBits.decide_lia.
+      by rewrite InBits.pred_case_succ.
 Qed.
 
-Lemma grow_eq (k : nat) (x : Z) :
-  grow k x = x + 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k + (if x.[k] then 1 else 0)).
+Lemma grow_eq (k : InBits.t) (x : Z) :
+  grow k x = x + ZInBits.pow2 k * (x / ZInBits.pow2 k + (if x.[k] then 1 else 0)).
 Proof.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hmod : low_bits k x = x - 2 ^ Z.of_nat k * (x / 2 ^ Z.of_nat k)
-    by rewrite ZBitSeq.low_bits_mod Z.mod_eq; lia.
+  have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
+  have Hmod : low_bits k x = x - ZInBits.pow2 k * (x / ZInBits.pow2 k)
+    by rewrite ZBitSeq.low_bits_mod -ZInBits.pow2E Z.mod_eq; lia.
   rewrite /grow /splice Hmod. ring.
 Qed.
 
-Lemma grow_inner (k : nat) (x : Z) :
-  - 2 ^ Z.of_nat k <= x < 2 ^ Z.of_nat k -> grow k x = x.
+Lemma grow_inner (k : InBits.t) (x : Z) :
+  - ZInBits.pow2 k <= x < ZInBits.pow2 k -> grow k x = x.
 Proof.
-  move=> Hx. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  move=> Hx. have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have Hbk : x.[k] = (x <? 0) by apply: (bitw_high_sign k k x Hx); lia.
   rewrite grow_eq (hpart_inner k x Hx) Hbk.
   by case: (Z.ltb_spec x 0) => _; lia.
 Qed.
 
-Lemma grow_up (k : nat) (x : Z) :
-  2 ^ Z.of_nat k <= x -> x + 2 ^ Z.of_nat k <= grow k x.
+Lemma grow_up (k : InBits.t) (x : Z) :
+  ZInBits.pow2 k <= x -> x + ZInBits.pow2 k <= grow k x.
 Proof.
-  move=> Hx. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  move=> Hx. have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have Hh := hpart_up k x Hx.
   rewrite grow_eq. apply: (splice_shift_up _ _ _ Hp). case: (x.[k]); lia.
 Qed.
 
-Lemma grow_down (k : nat) (x : Z) :
-  x < - 2 ^ Z.of_nat k -> grow k x <= x - 2 ^ Z.of_nat k.
+Lemma grow_down (k : InBits.t) (x : Z) :
+  x < - ZInBits.pow2 k -> grow k x <= x - ZInBits.pow2 k.
 Proof.
-  move=> Hx. have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  move=> Hx. have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have Hh := hpart_down k x Hx.
   rewrite grow_eq. apply: (splice_shift_down _ _ _ Hp). case: (x.[k]); lia.
 Qed.
@@ -2406,31 +2314,30 @@ Qed.
    side must be [Top] — and any other value of the same region is in [γ] too.
    That is the only property of intervals the [Top] layer uses. *)
 
-Definition bnd_fits (k : nat) (b : WithTop.with_top Z) : Prop :=
+Definition bnd_fits (k : InBits.t) (b : WithTop.with_top Z) : Prop :=
   match b with
   | WithTop.Top => True
-  | WithTop.NotTop z => - 2 ^ Z.of_nat k <= z < 2 ^ Z.of_nat k
+  | WithTop.NotTop z => - ZInBits.pow2 k <= z < ZInBits.pow2 k
   end.
 
-Definition itv_fits (k : nat) (i : interval) : Prop :=
+Definition itv_fits (k : InBits.t) (i : interval) : Prop :=
   bnd_fits k (fst i) /\ bnd_fits k (snd i).
 
-Lemma itv_fits_le (k k' : nat) (i : interval) :
-  (k <= k')%nat -> itv_fits k i -> itv_fits k' i.
+Lemma itv_fits_le (k k' : InBits.t) (i : interval) :
+  InBits.le k k' -> itv_fits k i -> itv_fits k' i.
 Proof.
-  move=> Hk. have Hle : 2 ^ Z.of_nat k <= 2 ^ Z.of_nat k'
-    by apply: Z.pow_le_mono_r; lia.
+  move=> Hk. have Hle := pow2_mono k k' Hk.
   by case: i => [l h] [Hl Hh]; split; move: Hl Hh; case: l => [|l]; case: h => [|h] /=; lia.
 Qed.
 
-Lemma itv_region_mem (k : nat) (i : interval) (x y : Z) :
+Lemma itv_region_mem (k : InBits.t) (i : interval) (x y : Z) :
   itv_fits k i ->
-  (- 2 ^ Z.of_nat k <= x < 2 ^ Z.of_nat k -> y = x) ->
-  (2 ^ Z.of_nat k <= x -> 2 ^ Z.of_nat k <= y) ->
-  (x < - 2 ^ Z.of_nat k -> y < - 2 ^ Z.of_nat k) ->
+  (- ZInBits.pow2 k <= x < ZInBits.pow2 k -> y = x) ->
+  (ZInBits.pow2 k <= x -> ZInBits.pow2 k <= y) ->
+  (x < - ZInBits.pow2 k -> y < - ZInBits.pow2 k) ->
   x ∈ γ[itv] i -> y ∈ γ[itv] i.
 Proof.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   case: i => [l h] [Hl Hh]; move: Hl Hh.
   by case: l => [|l]; case: h => [|h] /=; unfold_set; simpl; lia.
 Qed.
@@ -2460,33 +2367,33 @@ Set Default Proof Using "All".
    back inside [[-2^(k+3), 2^(k+3))], still in their [γ]s, still satisfying
    the equation, and [c2]'s region is preserved — so a [c2] that was already
    inside [[-2^k, 2^k)] is returned untouched. *)
-Lemma solution_contract (k : nat) (i2 i1 i0 : interval) (c2 c1 c0 : Z) :
+Lemma solution_contract (k : InBits.t) (i2 i1 i0 : interval) (c2 c1 c0 : Z) :
   itv_fits k i2 -> itv_fits k i1 -> itv_fits k i0 ->
   c2 ∈ γ[itv] i2 -> c1 ∈ γ[itv] i1 -> c0 ∈ γ[itv] i0 -> opZ c2 c1 = c0 ->
   exists d2 d1 d0,
     d2 ∈ γ[itv] i2 /\ d1 ∈ γ[itv] i1 /\ d0 ∈ γ[itv] i0 /\ opZ d2 d1 = d0
-    /\ - 2 ^ Z.of_nat (k + 3) <= d2 < 2 ^ Z.of_nat (k + 3)
-    /\ - 2 ^ Z.of_nat (k + 3) <= d1 < 2 ^ Z.of_nat (k + 3)
-    /\ - 2 ^ Z.of_nat (k + 3) <= d0 < 2 ^ Z.of_nat (k + 3)
-    /\ (- 2 ^ Z.of_nat k <= c2 < 2 ^ Z.of_nat k -> d2 = c2)
-    /\ (2 ^ Z.of_nat k <= c2 -> 2 ^ Z.of_nat k <= d2)
-    /\ (c2 < - 2 ^ Z.of_nat k -> d2 < - 2 ^ Z.of_nat k).
+    /\ - ZInBits.pow2 (InBits.add k three) <= d2 < ZInBits.pow2 (InBits.add k three)
+    /\ - ZInBits.pow2 (InBits.add k three) <= d1 < ZInBits.pow2 (InBits.add k three)
+    /\ - ZInBits.pow2 (InBits.add k three) <= d0 < ZInBits.pow2 (InBits.add k three)
+    /\ (- ZInBits.pow2 k <= c2 < ZInBits.pow2 k -> d2 = c2)
+    /\ (ZInBits.pow2 k <= c2 -> ZInBits.pow2 k <= d2)
+    /\ (c2 < - ZInBits.pow2 k -> d2 < - ZInBits.pow2 k).
 Proof.
   move=> F2 F1 F0 H2 H1 H0 Heq.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have [M2 HM2] := bitw_sign_high c2.
   have [M1 HM1] := bitw_sign_high c1.
   have [M0 HM0] := bitw_sign_high c0.
-  set M := (M2 + M1 + M0)%nat.
+  set M := InBits.max M2 (InBits.max M1 M0).
   set q2 := witpos k c2. set q1 := witpos k c1. set q0 := witpos k c0.
   have Hb2 : c2.[M] = (c2 <? 0) by apply: HM2; rewrite /M; lia.
   have Hb1 : c1.[M] = (c1 <? 0) by apply: HM1; rewrite /M; lia.
   have Hb0 : c0.[M] = (c0 <? 0) by apply: HM0; rewrite /M; lia.
   (* Membership is the same three-region argument for each operand; the only
      thing that differs is which of the three positions is its witness. *)
-  have Hmem : forall (i : interval) (c : Z) (q : nat),
+  have Hmem : forall (i : interval) (c : Z) (q : InBits.t),
       itv_fits k i -> c ∈ γ[itv] i -> q = witpos k c ->
-      (q = q2 \/ q = q1 \/ q = q0)%nat ->
+      (q = q2 \/ q = q1 \/ q = q0) ->
       contract k q2 q1 q0 c ∈ γ[itv] i.
   { move=> i c q Fi Hc Hq Hor.
     apply: (itv_region_mem k i c _ Fi) => // [Hin | Hup | Hdn].
@@ -2522,16 +2429,16 @@ Proof.
 Qed.
 
 (** *** A solution beyond the data can be pushed further out. *)
-Lemma solution_grow (k : nat) (i2 i1 i0 : interval) (c2 c1 c0 : Z) :
+Lemma solution_grow (k : InBits.t) (i2 i1 i0 : interval) (c2 c1 c0 : Z) :
   itv_fits k i2 -> itv_fits k i1 -> itv_fits k i0 ->
   c2 ∈ γ[itv] i2 -> c1 ∈ γ[itv] i1 -> c0 ∈ γ[itv] i0 -> opZ c2 c1 = c0 ->
   exists d2 d1 d0,
     d2 ∈ γ[itv] i2 /\ d1 ∈ γ[itv] i1 /\ d0 ∈ γ[itv] i0 /\ opZ d2 d1 = d0
-    /\ (2 ^ Z.of_nat k <= c2 -> c2 + 2 ^ Z.of_nat k <= d2)
-    /\ (c2 < - 2 ^ Z.of_nat k -> d2 <= c2 - 2 ^ Z.of_nat k).
+    /\ (ZInBits.pow2 k <= c2 -> c2 + ZInBits.pow2 k <= d2)
+    /\ (c2 < - ZInBits.pow2 k -> d2 <= c2 - ZInBits.pow2 k).
 Proof.
   move=> F2 F1 F0 H2 H1 H0 Heq.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have Hmem : forall (i : interval) (c : Z),
       itv_fits k i -> c ∈ γ[itv] i -> grow k c ∈ γ[itv] i.
   { move=> i c Fi Hc.
@@ -2551,19 +2458,19 @@ Qed.
 
 (** *** Hence: one solution beyond [±2^k] means solutions arbitrarily far out. *)
 
-Lemma bsol_grow_iter (k : nat) (i2 i1 i0 : interval) (n : nat) (c2 : Z) :
+Lemma bsol_grow_iter (k : InBits.t) (i2 i1 i0 : interval) (n : nat) (c2 : Z) :
   itv_fits k i2 -> itv_fits k i1 -> itv_fits k i0 ->
-  2 ^ Z.of_nat k <= c2 ->
+  ZInBits.pow2 k <= c2 ->
   c2 ∈ collecting_binary_backward_left opZ (γ[itv] i2) (γ[itv] i1) (γ[itv] i0) ->
   exists d, d ∈ collecting_binary_backward_left opZ (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)
-            /\ 2 ^ Z.of_nat k <= d /\ c2 + Z.of_nat n * 2 ^ Z.of_nat k <= d.
+            /\ ZInBits.pow2 k <= d /\ c2 + Z.of_nat n * ZInBits.pow2 k <= d.
 Proof.
-  move=> F2 F1 F0. elim: n c2 => [|n IH] c2 Hc2 Hin.
+  move=> F2 F1 F0. have Hp := ZInBits.pow2_pos k. elim: n c2 => [|n IH] c2 Hc2 Hin.
   { exists c2. split=> //. split=> //. lia. }
   have [Hg2 [c1 [c0 [Hg1 [Hg0 Heq]]]]] := proj1 (in_bsol opZ i2 i1 i0 c2) Hin.
   have [d2 [d1 [d0 [K2 [K1 [K0 [Keq [Kup _]]]]]]]] :=
     solution_grow k i2 i1 i0 c2 c1 c0 F2 F1 F0 Hg2 Hg1 Hg0 Heq.
-  have Hd2 : 2 ^ Z.of_nat k <= d2 by have := Kup Hc2; lia.
+  have Hd2 : ZInBits.pow2 k <= d2 by have := Kup Hc2; lia.
   have Hdin : d2 ∈ collecting_binary_backward_left opZ (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)
     by apply/(in_bsol opZ i2 i1 i0 d2); split=> //; exists d1, d0.
   have [e [He1 [He2 He3]]] := IH d2 Hd2 Hdin.
@@ -2571,16 +2478,16 @@ Proof.
   have := Kup Hc2. rewrite Nat2Z.inj_succ. lia.
 Qed.
 
-Lemma bsol_unbounded_up (k : nat) (i2 i1 i0 : interval) (c2 : Z) :
+Lemma bsol_unbounded_up (k : InBits.t) (i2 i1 i0 : interval) (c2 : Z) :
   itv_fits k i2 -> itv_fits k i1 -> itv_fits k i0 ->
-  2 ^ Z.of_nat k <= c2 ->
+  ZInBits.pow2 k <= c2 ->
   c2 ∈ collecting_binary_backward_left opZ (γ[itv] i2) (γ[itv] i1) (γ[itv] i0) ->
   forall N, exists d,
     d ∈ collecting_binary_backward_left opZ (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)
     /\ N < d.
 Proof.
   move=> F2 F1 F0 Hc2 Hin N.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have [d [Hd [_ Hge]]] :=
     bsol_grow_iter k i2 i1 i0 (Z.to_nat (N - c2 + 1)) c2 F2 F1 F0 Hc2 Hin.
   exists d. split=> //.
@@ -2589,20 +2496,20 @@ Proof.
   move: Hge. nia.
 Qed.
 
-Lemma bsol_grow_iter_down (k : nat) (i2 i1 i0 : interval) (n : nat) (c2 : Z) :
+Lemma bsol_grow_iter_down (k : InBits.t) (i2 i1 i0 : interval) (n : nat) (c2 : Z) :
   itv_fits k i2 -> itv_fits k i1 -> itv_fits k i0 ->
-  c2 < - 2 ^ Z.of_nat k ->
+  c2 < - ZInBits.pow2 k ->
   c2 ∈ collecting_binary_backward_left opZ (γ[itv] i2) (γ[itv] i1) (γ[itv] i0) ->
   exists d, d ∈ collecting_binary_backward_left opZ (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)
-            /\ d < - 2 ^ Z.of_nat k /\ d <= c2 - Z.of_nat n * 2 ^ Z.of_nat k.
+            /\ d < - ZInBits.pow2 k /\ d <= c2 - Z.of_nat n * ZInBits.pow2 k.
 Proof.
   move=> F2 F1 F0. elim: n c2 => [|n IH] c2 Hc2 Hin.
   { exists c2. split=> //. split=> //. lia. }
   have [Hg2 [c1 [c0 [Hg1 [Hg0 Heq]]]]] := proj1 (in_bsol opZ i2 i1 i0 c2) Hin.
   have [d2 [d1 [d0 [K2 [K1 [K0 [Keq [_ Kdn]]]]]]]] :=
     solution_grow k i2 i1 i0 c2 c1 c0 F2 F1 F0 Hg2 Hg1 Hg0 Heq.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hd2 : d2 < - 2 ^ Z.of_nat k by have := Kdn Hc2; lia.
+  have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
+  have Hd2 : d2 < - ZInBits.pow2 k by have := Kdn Hc2; lia.
   have Hdin : d2 ∈ collecting_binary_backward_left opZ (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)
     by apply/(in_bsol opZ i2 i1 i0 d2); split=> //; exists d1, d0.
   have [e [He1 [He2 He3]]] := IH d2 Hd2 Hdin.
@@ -2610,16 +2517,16 @@ Proof.
   have := Kdn Hc2. rewrite Nat2Z.inj_succ. lia.
 Qed.
 
-Lemma bsol_unbounded_down (k : nat) (i2 i1 i0 : interval) (c2 : Z) :
+Lemma bsol_unbounded_down (k : InBits.t) (i2 i1 i0 : interval) (c2 : Z) :
   itv_fits k i2 -> itv_fits k i1 -> itv_fits k i0 ->
-  c2 < - 2 ^ Z.of_nat k ->
+  c2 < - ZInBits.pow2 k ->
   c2 ∈ collecting_binary_backward_left opZ (γ[itv] i2) (γ[itv] i1) (γ[itv] i0) ->
   forall N, exists d,
     d ∈ collecting_binary_backward_left opZ (γ[itv] i2) (γ[itv] i1) (γ[itv] i0)
     /\ d < N.
 Proof.
   move=> F2 F1 F0 Hc2 Hin N.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
+  have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
   have [d [Hd [_ Hle]]] :=
     bsol_grow_iter_down k i2 i1 i0 (Z.to_nat (c2 - N + 1)) c2 F2 F1 F0 Hc2 Hin.
   exists d. split=> //.
@@ -2635,8 +2542,8 @@ End Normalise.
    [bitop_width] returns an [n] with [2^n] strictly above every finite bound
    of the three intervals, which is exactly [itv_fits n]. *)
 
-Lemma itv_fits_absmax (k : nat) (i : interval) :
-  itv_absmax i < 2 ^ Z.of_nat k -> itv_fits k i.
+Lemma itv_fits_absmax (k : InBits.t) (i : interval) :
+  itv_absmax i < ZInBits.pow2 k -> itv_fits k i.
 Proof.
   rewrite /itv_fits /itv_absmax /bound_absmax /bnd_fits.
   by case: (fst i) => [|z]; case: (snd i) => [|z']; lia.
@@ -2648,66 +2555,65 @@ Proof. rewrite /itv_absmax /bound_absmax. by case: (fst i); case: (snd i); lia. 
 (** The spec form: one named step to the shape the proofs below work in,
     where unfolding reaches it only through [Z.numbits]. *)
 Lemma bitop_width_E (i2 i1 i0 : interval) :
-  InBits.to_nat (bitop_width i2 i1 i0)
-  = S (Z.to_nat (Z.log2 (Z.max (itv_absmax i2)
-                           (Z.max (itv_absmax i1) (itv_absmax i0)) + 1))).
+  InBits.to_Z (bitop_width i2 i1 i0)
+  = Z.log2 (Z.max (itv_absmax i2)
+              (Z.max (itv_absmax i1) (itv_absmax i0)) + 1) + 1.
 Proof.
-  apply: numbits_pos_nat.
+  apply: ZInBits.numbits_pos.
   have := itv_absmax_nonneg i2. have := itv_absmax_nonneg i1.
   have := itv_absmax_nonneg i0. lia.
 Qed.
 
 Lemma bitop_width_spec (i2 i1 i0 : interval) :
   Z.max (itv_absmax i2) (Z.max (itv_absmax i1) (itv_absmax i0))
-  < 2 ^ Z.of_nat (bitop_width i2 i1 i0).
+  < ZInBits.pow2 (bitop_width i2 i1 i0).
 Proof.
   have H2 := itv_absmax_nonneg i2.
   have H1 := itv_absmax_nonneg i1.
   have H0 := itv_absmax_nonneg i0.
-  rewrite bitop_width_E.
+  rewrite ZInBits.pow2E bitop_width_E.
   set A := Z.max (itv_absmax i2) (Z.max (itv_absmax i1) (itv_absmax i0)).
   have HA : 0 <= A by rewrite /A; lia.
   have Hpos : 0 < A + 1 by lia.
   have Hlog := Z.log2_nonneg (A + 1).
-  rewrite Nat2Z.inj_succ Z2Nat.id //.
-  have := Z.log2_spec (A + 1) Hpos. lia.
+  have := Z.log2_spec (A + 1) Hpos. rewrite Z.pow_add_r //; lia.
 Qed.
 
 (** ** Truncating a bound to a window. *)
 
-Lemma trunc_lo_fits (p q : nat) (b : WithTop.with_top Z) :
-  bnd_fits q b -> (q <= p)%nat ->
-  - 2 ^ Z.of_nat p <= trunc_lo_pow p b < 2 ^ Z.of_nat p.
+Lemma trunc_lo_fits (p q : InBits.t) (b : WithTop.with_top Z) :
+  bnd_fits q b -> InBits.le q p ->
+  - ZInBits.pow2 p <= trunc_lo_pow p b < ZInBits.pow2 p.
 Proof.
-  move=> Hb Hq. have Hp : 0 < 2 ^ Z.of_nat p := pow2_pos p.
-  have Hle : 2 ^ Z.of_nat q <= 2 ^ Z.of_nat p by apply: Z.pow_le_mono_r; lia.
-  rewrite /trunc_lo_pow ?pow2_as_nat /pow2_nat; cbn [InBits.to_nat].
+  move=> Hb Hq. have Hp : 0 < ZInBits.pow2 p := ZInBits.pow2_pos p.
+  have Hle := pow2_mono q p Hq.
+  rewrite /trunc_lo_pow.
   by move: Hb; case: b => [|z] /=; lia.
 Qed.
 
-Lemma trunc_hi_fits (p q : nat) (b : WithTop.with_top Z) :
-  bnd_fits q b -> (q <= p)%nat ->
-  - 2 ^ Z.of_nat p <= trunc_hi_pow p b < 2 ^ Z.of_nat p.
+Lemma trunc_hi_fits (p q : InBits.t) (b : WithTop.with_top Z) :
+  bnd_fits q b -> InBits.le q p ->
+  - ZInBits.pow2 p <= trunc_hi_pow p b < ZInBits.pow2 p.
 Proof.
-  move=> Hb Hq. have Hp : 0 < 2 ^ Z.of_nat p := pow2_pos p.
-  have Hle : 2 ^ Z.of_nat q <= 2 ^ Z.of_nat p by apply: Z.pow_le_mono_r; lia.
-  rewrite /trunc_hi_pow ?pow2_as_nat /pow2_nat; cbn [InBits.to_nat].
+  move=> Hb Hq. have Hp : 0 < ZInBits.pow2 p := ZInBits.pow2_pos p.
+  have Hle := pow2_mono q p Hq.
+  rewrite /trunc_hi_pow.
   by move: Hb; case: b => [|z] /=; lia.
 Qed.
 
 (** Inside the truncation is inside [γ] ... *)
-Lemma trunc_gamma (p : nat) (i : interval) (c : Z) :
+Lemma trunc_gamma (p : InBits.t) (i : interval) (c : Z) :
   trunc_lo_pow p (fst i) <= c -> c <= trunc_hi_pow p (snd i) -> c ∈ γ[itv] i.
 Proof.
   by case: i => [l h]; case: l => [|l]; case: h => [|h]; unfold_set; simpl; lia.
 Qed.
 
 (** ... and conversely, for a value the window can hold. *)
-Lemma gamma_trunc (p : nat) (i : interval) (c : Z) :
-  c ∈ γ[itv] i -> - 2 ^ Z.of_nat p <= c < 2 ^ Z.of_nat p ->
+Lemma gamma_trunc (p : InBits.t) (i : interval) (c : Z) :
+  c ∈ γ[itv] i -> - ZInBits.pow2 p <= c < ZInBits.pow2 p ->
   trunc_lo_pow p (fst i) <= c <= trunc_hi_pow p (snd i).
 Proof.
-  rewrite /trunc_lo_pow /trunc_hi_pow ?pow2_as_nat /pow2_nat; cbn [InBits.to_nat].
+  rewrite /trunc_lo_pow /trunc_hi_pow.
   by case: i => [l h]; case: l => [|l]; case: h => [|h]; unfold_set; simpl; lia.
 Qed.
 
@@ -2738,20 +2644,22 @@ Lemma itv_bitop_backward_E (op : bool -> bool -> bool) (i2 i1 i0 : interval)
   (n : InBits.t) :
   n = bitop_width i2 i1 i0 ->
   itv_bitop_backward op i2 i1 i0
-  = match bitop_backward (signed_table op (n + 6)%nat) (S (n + 6))
-            (signed_win (n + 6)%nat
-               (trunc_lo_pow (n + 6)%nat (fst i2)) (trunc_hi_pow (n + 6)%nat (snd i2))
-               (trunc_lo_pow (n + 6)%nat (fst i1)) (trunc_hi_pow (n + 6)%nat (snd i1))
-               (trunc_lo_pow (n + 6)%nat (fst i0)) (trunc_hi_pow (n + 6)%nat (snd i0))) with
+  = match bitop_backward (signed_table op (InBits.add n InBits.six))
+            (InBits.succ (InBits.add n InBits.six))
+            (signed_win (InBits.add n InBits.six)
+               (trunc_lo_pow (InBits.add n InBits.six) (fst i2))
+               (trunc_hi_pow (InBits.add n InBits.six) (snd i2))
+               (trunc_lo_pow (InBits.add n InBits.six) (fst i1))
+               (trunc_hi_pow (InBits.add n InBits.six) (snd i1))
+               (trunc_lo_pow (InBits.add n InBits.six) (fst i0))
+               (trunc_hi_pow (InBits.add n InBits.six) (snd i0))) with
     | None => ZInterval.bottom
     | Some p => bitop_unpack n p
     end.
 Proof.
   move=> En.
-  have E6 : InBits.add n InBits.six = InBits.of_nat (InBits.to_nat n + 6) by lia.
-  have ES : InBits.succ (InBits.of_nat (InBits.to_nat n + 6)) = InBits.of_nat (S (InBits.to_nat n + 6)) by lia.
   rewrite /itv_bitop_backward /itv_bitop_backward_pair /bitop_pack
-          /bitop_backward_pair /bitop_backward /qproj /selP -En E6 ES.
+          /bitop_backward_pair /bitop_backward /qproj /selP -En.
   by case: (bitop_backward_full _ _ _) => [q |]; case: side.
 Qed.
 
@@ -2802,18 +2710,16 @@ Proof.
   set Sol := collecting_binary_backward_left opZ
                (γ[itv] iA) (γ[itv] iB) (γ[itv] i0).
   set n := bitop_width i2 i1 i0.
-  set mid := (n + 3)%nat. set m := (n + 6)%nat.
+  set mid := InBits.add n three. set m := InBits.add n InBits.six.
   rewrite (itv_bitop_backward_E op i2 i1 i0 n erefl) -/m.
-  have Hnmid : (n <= mid)%nat by rewrite /mid; lia.
-  have Hmidm : (mid <= m)%nat by rewrite /mid /m; lia.
-  have Hnm : (n <= m)%nat by rewrite /m; lia.
-  have Hmid3 : (mid + 3)%nat = m by rewrite /mid /m; lia.
-  have Hpn : 0 < 2 ^ Z.of_nat n := pow2_pos n.
-  have Hpmid : 0 < 2 ^ Z.of_nat mid := pow2_pos mid.
-  have Hnmid_le : 2 ^ Z.of_nat n <= 2 ^ Z.of_nat mid
-    by apply: Z.pow_le_mono_r; lia.
-  have Hmidm_le : 2 ^ Z.of_nat mid <= 2 ^ Z.of_nat m
-    by apply: Z.pow_le_mono_r; lia.
+  have Hnmid : InBits.le n mid by rewrite /mid; lia.
+  have Hmidm : InBits.le mid m by rewrite /mid /m; lia.
+  have Hnm : InBits.le n m by rewrite /m; lia.
+  have Hmid3 : InBits.add mid three = m by rewrite /mid /m; lia.
+  have Hpn : 0 < ZInBits.pow2 n := ZInBits.pow2_pos n.
+  have Hpmid : 0 < ZInBits.pow2 mid := ZInBits.pow2_pos mid.
+  have Hnmid_le := pow2_mono n mid Hnmid.
+  have Hmidm_le := pow2_mono mid m Hmidm.
   (* The three intervals fit the chosen width, hence every wider one. *)
   have Hw := bitop_width_spec i2 i1 i0. rewrite -/n in Hw.
   have F2 : itv_fits n i2 by apply: itv_fits_absmax; lia.
@@ -2858,7 +2764,7 @@ Proof.
     split; first exact: (trunc_gamma m). by split; first exact: (trunc_gamma m). }
   (* A solution the window can hold is a truncated solution: only its two
      witnesses need to be brought in, which costs three bits. *)
-  have Hin : forall c, c ∈ Sol -> - 2 ^ Z.of_nat mid <= c < 2 ^ Z.of_nat mid ->
+  have Hin : forall c, c ∈ Sol -> - ZInBits.pow2 mid <= c < ZInBits.pow2 mid ->
                   sig_AB opZ aA bA aB bB a0 b0 c.
   { move=> c Hc Hrange.
     have [HcA [y [z [Hy [Hz Heq]]]]] := proj1 (in_bsol opZ iA iB i0 c) Hc.
@@ -2876,9 +2782,9 @@ Proof.
      and inside [±2^mid], which is what the tighter truncation used to give. *)
   have Hrep : forall c, c ∈ Sol ->
       exists d, sig_AB opZ aA bA aB bB a0 b0 d
-                /\ - 2 ^ Z.of_nat mid <= d < 2 ^ Z.of_nat mid
-                /\ (2 ^ Z.of_nat n <= c -> 2 ^ Z.of_nat n <= d)
-                /\ (c < - 2 ^ Z.of_nat n -> d < - 2 ^ Z.of_nat n).
+                /\ - ZInBits.pow2 mid <= d < ZInBits.pow2 mid
+                /\ (ZInBits.pow2 n <= c -> ZInBits.pow2 n <= d)
+                /\ (c < - ZInBits.pow2 n -> d < - ZInBits.pow2 n).
   { move=> c Hc.
     have [HcA [y [z [Hy [Hz Heq]]]]] := proj1 (in_bsol opZ iA iB i0 c) Hc.
     have [d2 [d1 [d0 [K2 [K1 [K0 [Keq [B2 [B1 [B0 [_ [Kup Kdn]]]]]]]]]]]] :=
@@ -2890,7 +2796,7 @@ Proof.
     split; first by apply: (gamma_trunc m); [exact K1 | lia].
     split; first by apply: (gamma_trunc m); [exact K0 | lia].
     exact: Keq. }
-  case Hres: (bitop_backward (signed_table op m) (S m)
+  case Hres: (bitop_backward (signed_table op m) (InBits.succ m)
                 (signed_win m a2 b2 a1 b1 a0 b0)) => [[lo hi]|]; last first.
   { (* Unsatisfiable: no representative, so no solution at all. *)
     apply: most_precise_bottom => c Hc.
@@ -2899,7 +2805,7 @@ Proof.
               Hag Hfit Hres d (proj2 (Key d) Hd)). }
   have [Hl0' [Hh0' Hbd0']] :=
     bitop_backward_signed opZ op m a2 b2 a1 b1 a0 b0 lo hi Hag Hfit Hres.
-  set l := lo - 2 ^ Z.of_nat m. set h := hi - 2 ^ Z.of_nat m.
+  set l := lo - ZInBits.pow2 m. set h := hi - ZInBits.pow2 m.
   rewrite -/l in Hl0'. rewrite -/h in Hh0'.
   have Hl : sig_AB opZ aA bA aB bB a0 b0 l := proj1 (Key l) Hl0'.
   have Hh : sig_AB opZ aA bA aB bB a0 b0 h := proj1 (Key h) Hh0'.
@@ -2909,29 +2815,27 @@ Proof.
   have HhSol : h ∈ Sol := Hsub h Hh.
   (* The two bounds, each conditioned on its [Top] test not firing. *)
   have Hbound : forall c, c ∈ Sol ->
-      (- 2 ^ Z.of_nat n <= l -> l <= c) /\ (h < 2 ^ Z.of_nat n -> c <= h).
+      (- ZInBits.pow2 n <= l -> l <= c) /\ (h < ZInBits.pow2 n -> c <= h).
   { move=> c Hc.
-    case: (Z.lt_ge_cases c (- 2 ^ Z.of_nat mid)) => Hc1.
+    case: (Z.lt_ge_cases c (- ZInBits.pow2 mid)) => Hc1.
     - have [d [Hd [Hdr [_ Hdn]]]] := Hrep c Hc.
-      have Hdlt : d < - 2 ^ Z.of_nat n by apply: Hdn; lia.
+      have Hdlt : d < - ZInBits.pow2 n by apply: Hdn; lia.
       have [Hld Hdh] := Hbd d Hd. by split; lia.
-    - case: (Z.lt_ge_cases c (2 ^ Z.of_nat mid)) => Hc2.
+    - case: (Z.lt_ge_cases c (ZInBits.pow2 mid)) => Hc2.
       + have [X Y] := Hbd c (Hin c Hc (conj Hc1 Hc2)). by split.
       + have [d [Hd [Hdr [Hup _]]]] := Hrep c Hc.
-        have Hdge : 2 ^ Z.of_nat n <= d by apply: Hup; lia.
+        have Hdge : ZInBits.pow2 n <= d by apply: Hup; lia.
         have [Hld Hdh] := Hbd d Hd. by split; lia. }
-  have Eoff : ZInBits.pow2 (InBits.add n InBits.six) = 2 ^ Z.of_nat m
-    by rewrite ZInBits.pow2E /m; congr (2 ^ _); lia.
-  rewrite /bitop_unpack Eoff pow2_as_nat /pow2_nat -/m -/l -/h.
+  rewrite /bitop_unpack -/m -/l -/h.
   apply: is_alpha_is_most_precise.
   apply/Conjunction.is_alpha_pair_iff; split.
-  - case Hlt: (l <? - 2 ^ Z.of_nat n).
+  - case Hlt: (l <? - ZInBits.pow2 n).
     + apply: glbtop_top_of_unbounded => N.
       apply: (bsol_unbounded_down opZ op Hag n iA iB i0 l FA FB F0) => //.
       by apply/Z.ltb_lt.
     + apply: glbtop_of_min => // z Hz.
       apply: (proj1 (Hbound z Hz)). by apply/Z.ltb_ge.
-  - case Hgt: (2 ^ Z.of_nat n <=? h).
+  - case Hgt: (ZInBits.pow2 n <=? h).
     + apply: lubtop_top_of_unbounded => N.
       apply: (bsol_unbounded_up opZ op Hag n iA iB i0 h FA FB F0) => //.
       by apply/Z.leb_le.

@@ -27,7 +27,7 @@ Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import base Abstraction AbstractLattice AbstractionCombination autoreflect.
 Require Import Primitives Quadrivalent Transfer_function.Quadrivalent.QuadrivalentOps Transfer_function.Quadrivalent.OpsTheory KnownBits KnownBitsTheory.
-Require Import NatBits.
+Require Import ZTheory.
 Require Import Transfer_function.KnownBits.KnownBitsOps.
 Open Scope Z_scope.
 
@@ -49,46 +49,57 @@ Proof.
   by case: (1.[i]).
 Qed.
 
-Lemma testbit_1_S i : 1.[S i] = false.
+Lemma testbit_1_S i : 1.[InBits.succ i] = false.
 Proof.
-  rewrite /testbit_nat. apply Z.bits_above_log2; rewrite ?Z.log2_1; lia.
+  rewrite ZInBits.testbitE InBits.to_Z_succ. apply Z.bits_above_log2; rewrite ?Z.log2_1; lia.
 Qed.
 
-Lemma testbit_1_0 : 1.[0%nat] = true.
+Lemma testbit_1_0 : 1.[InBits.zero] = true.
 Proof. by []. Qed.
 
-Lemma testbit_3_0 : 3.[0%nat] = true.
+Lemma testbit_1_1 : 1.[InBits.one] = false.
+Proof. exact: testbit_1_S InBits.zero. Qed.
+
+Lemma testbit_3_0 : 3.[InBits.zero] = true.
 Proof. by []. Qed.
 
-Lemma testbit_3_1 : 3.[1%nat] = true.
+Lemma testbit_3_1 : 3.[InBits.one] = true.
 Proof. by []. Qed.
 
-Lemma testbit_3_SS i : 3.[S (S i)] = false.
+Lemma testbit_3_SS i : 3.[InBits.succ (InBits.succ i)] = false.
 Proof.
-  rewrite /testbit_nat. apply Z.bits_above_log2; rewrite ?Z.log2_succ_double; try lia.
-  have : (Z.log2 3 = 1)%Z by [].
-  lia.
+  rewrite ZInBits.testbitE !InBits.to_Z_succ. apply Z.bits_above_log2; try lia.
+  have : (Z.log2 3 = 1)%Z by []. lia.
 Qed.
 
-Lemma testbit_2_0 : 2.[0%nat] = false.
+Lemma testbit_2_0 : 2.[InBits.zero] = false.
 Proof. by []. Qed.
 
-Lemma testbit_2_1 : 2.[1%nat] = true.
+Lemma testbit_2_1 : 2.[InBits.one] = true.
 Proof. by []. Qed.
+
+(* ZTheory candidate *)
+#[local] Lemma case_012 (P : InBits.t -> Prop) :
+  P InBits.zero -> P InBits.one ->
+  (forall i, P (InBits.succ (InBits.succ i))) -> forall i, P i.
+Proof.
+  move=> H0 H1 H2 i. elim/InBits.ind: i => [//|i _].
+  elim/InBits.ind: i => [|i _]; [exact: H1 | exact: H2].
+Qed.
 
 Lemma kb_one_unknown_membership v :
   v ∈ γ[knownbits] kb_one_unknown <-> (v = 0 \/ v = 1).
 Proof.
   rewrite kb_gamma_impl. split.
   - move=> H.
-    have Hbit_hi : forall i : nat, v.[S i] = false.
-    { move=> i. have [H0 _] := H (S i). apply H0.
+    have Hbit_hi : forall i : InBits.t, v.[InBits.succ i] = false.
+    { move=> i. have [H0 _] := H (InBits.succ i). apply H0.
       rewrite /kb_one_unknown /must0. apply testbit_1_S. }
-    case Hb0 : (v.[0%nat]).
-    + right. apply Z_testbit_ext => -[|i].
+    case Hb0 : (v.[InBits.zero]).
+    + right. apply Z_testbit_ext => i. elim/InBits.ind: i => [|i _].
       * by rewrite Hb0 testbit_1_0.
       * by rewrite Hbit_hi testbit_1_S.
-    + left. apply Z_testbit_ext => -[|i].
+    + left. apply Z_testbit_ext => i. elim/InBits.ind: i => [|i _].
       * by rewrite Hb0 testbit_0.
       * by rewrite Hbit_hi testbit_0.
   - case=> ->; move=> i; rewrite /kb_one_unknown /must0 /must1.
@@ -134,10 +145,10 @@ Proof.
     - (** must0 kb i = false → 3.[i] = false. We show that for i ∈ {0,1},
           must0 kb i is necessarily true, so the implication is vacuous; for
           i ≥ 2, 3.[i] = false. *)
-      case: i => [|[|i]] Hm0.
-      + exfalso. have := kb_gamma_must0 kb 1 0%nat H1 Hm0.
+      elim/case_012: i => [|| i] Hm0.
+      + exfalso. have := kb_gamma_must0 kb 1 InBits.zero H1 Hm0.
         by rewrite testbit_1_0.
-      + exfalso. have := kb_gamma_must0 kb 2 1%nat H2 Hm0.
+      + exfalso. have := kb_gamma_must0 kb 2 InBits.one H2 Hm0.
         by rewrite testbit_2_1.
       + apply testbit_3_SS.
     - (** must1 kb i = true → 3.[i] = true. From 0 ∈ γ kb,
@@ -275,18 +286,24 @@ Definition step_realize (step : bit_step) (f : bit_step_concrete) : Prop :=
       c = f a b d.
 
 (** Generic recursive abstract chain. *)
-Fixpoint abs_chain (step : bit_step) (init : quadrivalent)
-                   (kb1 kb2 : must0_must1) (i : nat) : quadrivalent :=
-  match i with
-  | 0%nat   => init
-  | S i'    => step (kb_testbit kb1 i') (kb_testbit kb2 i')
-                    (abs_chain step init kb1 kb2 i')
-  end.
+Definition abs_chain (step : bit_step) (init : quadrivalent)
+                     (kb1 kb2 : must0_must1) (i : InBits.t) : quadrivalent :=
+  InBits.for_up i
+    (fun j c => step (kb_testbit kb1 j) (kb_testbit kb2 j) c) init.
+
+Lemma abs_chain0 step init kb1 kb2 :
+  abs_chain step init kb1 kb2 InBits.zero = init.
+Proof. by rewrite /abs_chain InBits.for_up_zero. Qed.
+
+Lemma abs_chainS step init kb1 kb2 i :
+  abs_chain step init kb1 kb2 (InBits.succ i)
+  = step (kb_testbit kb1 i) (kb_testbit kb2 i) (abs_chain step init kb1 kb2 i).
+Proof. by rewrite /abs_chain InBits.for_up_succ. Qed.
 
 (** Generic per-bit abstract result of a binary Z operation:
     [result[i] = p[i] ⊕ q[i] ⊕ chain[i]]. *)
 Definition chain_result_bit (step : bit_step) (init : quadrivalent)
-                            (kb1 kb2 : must0_must1) (i : nat) : quadrivalent :=
+                            (kb1 kb2 : must0_must1) (i : InBits.t) : quadrivalent :=
   abs_xorb (abs_xorb (kb_testbit kb1 i) (kb_testbit kb2 i))
            (abs_chain step init kb1 kb2 i).
 
@@ -356,26 +373,19 @@ Proof. unfold_set. Qed.
     the [c] this lemma exhibits. *)
 Lemma concrete_carry_seq (p q : Z) :
   exists c : Z,
-    Z.testbit c 0 = false /\
-    (forall i : nat,
-      Z.testbit c (Z.of_nat (S i)) =
-        (p.[i] && q.[i]) || (Z.testbit c (Z.of_nat i) && (p.[i] || q.[i])))
-    /\ (forall i : nat,
-      (p + q).[i] = xorb (xorb p.[i] q.[i]) (Z.testbit c (Z.of_nat i))).
+    c.[InBits.zero] = false /\
+    (forall i : InBits.t,
+      c.[InBits.succ i] =
+        (p.[i] && q.[i]) || (c.[i] && (p.[i] || q.[i])))
+    /\ (forall i : InBits.t,
+      (p + q).[i] = xorb (xorb p.[i] q.[i]) c.[i]).
 Proof.
   have [c [Hsum [Hrec Hc0]]] := Z.add_carry_bits p q false.
   rewrite /= Z.add_0_r in Hsum.
   exists c. split; [|split].
   - exact Hc0.
-  - move=> i. rewrite Nat2Z.inj_succ -Z.add_1_r.
-    have Hge : (0 <= Z.of_nat i)%Z by lia.
-    have := f_equal (fun z => Z.testbit z (Z.of_nat i)) Hrec.
-    rewrite Z.div2_bits // -Z.add_1_r.
-    rewrite Z.lor_spec !Z.land_spec Z.lor_spec.
-    move=> ->. by rewrite -/(p.[i]) -/(q.[i]).
-  - move=> i. rewrite /testbit_nat Hsum.
-    rewrite !Z.lxor_spec.
-    by rewrite -/(p.[i]) -/(q.[i]).
+  - move=> i. by rewrite testbit_succ_div2 Hrec testbit_lor !testbit_land testbit_lor.
+  - move=> i. by rewrite Hsum !testbit_lxor.
 Qed.
 
 (** ** Generic soundness of [abs_chain].
@@ -389,16 +399,15 @@ Lemma abs_chain_sound
   (kb1 kb2 : must0_must1) (p q : Z)
   (Hp : p ∈ γ[knownbits] kb1) (Hq : q ∈ γ[knownbits] kb2)
   (c : Z)
-  (Hc0   : Z.testbit c 0 = init_b)
-  (Hcrec : forall j : nat,
-      Z.testbit c (Z.of_nat (S j)) =
-        f p.[j] q.[j] (Z.testbit c (Z.of_nat j)))
-  : forall i, Z.testbit c (Z.of_nat i) ∈ γ[qv] (abs_chain step init kb1 kb2 i).
+  (Hc0   : c.[InBits.zero] = init_b)
+  (Hcrec : forall j : InBits.t,
+      c.[InBits.succ j] = f p.[j] q.[j] c.[j])
+  : forall i, c.[i] ∈ γ[qv] (abs_chain step init kb1 kb2 i).
 Proof.
   move=> i.
-  elim: i => [|i IH].
-  - rewrite /abs_chain Nat2Z.inj_0 Hc0. exact Hinit.
-  - rewrite /abs_chain. rewrite (Hcrec i).
+  elim/InBits.ind: i => [|i IH].
+  - rewrite abs_chain0 Hc0. exact Hinit.
+  - rewrite abs_chainS (Hcrec i).
     exact: Hstep (Hp i) (Hq i) IH.
 Qed.
 
@@ -409,11 +418,11 @@ Qed.
 Lemma abs_carry_sound (kb1 kb2 : must0_must1) (p q : Z) :
   p ∈ γ[knownbits] kb1 -> q ∈ γ[knownbits] kb2 ->
   forall i c,
-    Z.testbit c 0 = false ->
-    (forall j : nat,
-      Z.testbit c (Z.of_nat (S j)) =
-        (p.[j] && q.[j]) || (Z.testbit c (Z.of_nat j) && (p.[j] || q.[j]))) ->
-    Z.testbit c (Z.of_nat i) ∈ γ[qv] (abs_carry kb1 kb2 i).
+    c.[InBits.zero] = false ->
+    (forall j : InBits.t,
+      c.[InBits.succ j] =
+        (p.[j] && q.[j]) || (c.[j] && (p.[j] || q.[j]))) ->
+    c.[i] ∈ γ[qv] (abs_carry kb1 kb2 i).
 Proof.
   move=> Hp Hq i c Hc0 Hrec.
   exact: abs_chain_sound add_step add_bit QFalse false
@@ -434,9 +443,9 @@ Lemma chain_result_bit_sound
   (Hbit : forall p q i,
       (op p q).[i] =
         xorb (xorb p.[i] q.[i]) (chain p q).[i])
-  (Hchain0   : forall p q, (chain p q).[0] = init_b)
+  (Hchain0   : forall p q, (chain p q).[InBits.zero] = init_b)
   (Hchainrec : forall p q j,
-      (chain p q).[S j] =
+      (chain p q).[InBits.succ j] =
         f p.[j] q.[j] (chain p q).[j])
   (kb1 kb2 : must0_must1) (p q : Z) :
   p ∈ γ[knownbits] kb1 -> q ∈ γ[knownbits] kb2 ->
@@ -472,15 +481,14 @@ Definition kb_carry (kb1 kb2 : must0_must1) : must0_must1 :=
      must0 := carry_seq kb1.(must0) kb2.(must0) |}.
 
 (** Carry recurrence at the Z level. *)
-Lemma testbit_carry_seq_0 (x y : Z) : (carry_seq x y).[0%nat] = false.
+Lemma testbit_carry_seq_0 (x y : Z) : (carry_seq x y).[InBits.zero] = false.
 Proof.
-  rewrite /carry_seq /=. rewrite /testbit_nat.
-  rewrite !Z.lxor_spec.
+  rewrite /carry_seq !testbit_lxor !ZInBits.testbitE InBits.to_Z_zero.
   rewrite Z.add_bit0. by case: (Z.testbit x 0); case: (Z.testbit y 0).
 Qed.
 
-Lemma testbit_carry_seq_succ (x y : Z) (j : nat) :
-  (carry_seq x y).[S j] =
+Lemma testbit_carry_seq_succ (x y : Z) (j : InBits.t) :
+  (carry_seq x y).[InBits.succ j] =
     (x.[j] && y.[j])
     || ((carry_seq x y).[j] && (x.[j] || y.[j])).
 Proof.
@@ -491,29 +499,23 @@ Proof.
   { rewrite /carry_seq Hsum. apply Z.bits_inj' => n Hn.
     rewrite !Z.lxor_spec.
     by case: (Z.testbit x n); case: (Z.testbit y n); case: (Z.testbit c n). }
-  rewrite Hcs.
-  rewrite /testbit_nat Nat2Z.inj_succ -Z.add_1_r.
-  have Hge : (0 <= Z.of_nat j)%Z by lia.
-  have := f_equal (fun z => Z.testbit z (Z.of_nat j)) Hrec.
-  rewrite Z.div2_bits // -Z.add_1_r => ->.
-  rewrite Z.lor_spec !Z.land_spec Z.lor_spec.
-  by rewrite -/(x.[j]) -/(y.[j]).
+  by rewrite Hcs testbit_succ_div2 Hrec testbit_lor !testbit_land testbit_lor.
 Qed.
 
 Hint Rewrite @testbit_carry_seq_0 @testbit_carry_seq_succ : bitwise_to_boolean.
 
 (** Per-bit equivalence between the Z-level [kb_carry] and the recursive
     [abs_carry]. *)
-Lemma kb_testbit_kb_carry (kb1 kb2 : must0_must1) (i : nat) :
+Lemma kb_testbit_kb_carry (kb1 kb2 : must0_must1) (i : InBits.t) :
   kb_non_bottom kb1 -> kb_non_bottom kb2 ->
   kb_testbit (kb_carry kb1 kb2) i = abs_carry kb1 kb2 i.
 Proof.
   move=> HNB1 HNB2.
   rewrite /abs_carry.
-  elim: i => [|i IH].
-  - rewrite /kb_testbit /kb_carry /must0 /must1.
+  elim/InBits.ind: i => [|i IH].
+  - rewrite abs_chain0 /kb_testbit /kb_carry /must0 /must1.
     by rewrite !testbit_carry_seq_0.
-  - rewrite /kb_testbit /kb_carry /=.
+  - rewrite abs_chainS /kb_testbit /kb_carry /= -/(kb_testbit _ i).
     rewrite !testbit_carry_seq_succ.
     rewrite -IH.
     apply /qv_eqbP.
@@ -551,12 +553,12 @@ Qed.
 
 (** Locality of the carry sequence: bit [i] of [carry_seq p q] only
     depends on bits strictly below [i] of [p] and [q]. *)
-Lemma testbit_carry_seq_low_invariant (p q p' q' : Z) (i : nat) :
-  (forall j, (j < i)%nat -> p.[j] = p'.[j]) ->
-  (forall j, (j < i)%nat -> q.[j] = q'.[j]) ->
+Lemma testbit_carry_seq_low_invariant (p q p' q' : Z) (i : InBits.t) :
+  (forall j, InBits.lt j i -> p.[j] = p'.[j]) ->
+  (forall j, InBits.lt j i -> q.[j] = q'.[j]) ->
   (carry_seq p q).[i] = (carry_seq p' q').[i].
 Proof.
-  elim: i => [|i IH] Hp Hq.
+  elim/InBits.ind: i => [|i IH] Hp Hq.
   - by rewrite !testbit_carry_seq_0.
   - rewrite !testbit_carry_seq_succ.
     have Hpi : p.[i] = p'.[i] by apply Hp; lia.
@@ -568,12 +570,12 @@ Qed.
 (** Bit-level full-adder identity: [(p+q).[i]] is the xor of the
     input bits and the carry bit.
     Paper: Definition 1 — [r[i] = p[i] ⊕ q[i] ⊕ c_in[i]]. *)
-Lemma testbit_add_xor_carry (p q : Z) (i : nat) :
+Lemma testbit_add_xor_carry (p q : Z) (i : InBits.t) :
   (p + q).[i] =
   xorb (xorb p.[i] q.[i]) (carry_seq p q).[i].
 Proof.
-  rewrite /carry_seq /testbit_nat !Z.lxor_spec.
-  by case: (Z.testbit p _); case: (Z.testbit q _); case: (Z.testbit (p+q) _).
+  rewrite /carry_seq !testbit_lxor.
+  by case: p.[i]; case: q.[i]; case: (p+q).[i].
 Qed.
 
 (** Soundness of [result_bit] over [Z.add].
@@ -597,12 +599,12 @@ Definition borrow_seq (p q : Z) : Z := Z.lxor (Z.lxor (p - q) p) q.
 (** Bit-level full-subtractor identity: [(p-q).[i]] is the xor of the
     input bits and the borrow bit. Purely lxor algebra on [borrow_seq].
     Paper: full-subtractor analog of Definition 1 (sketched §III-B). *)
-Lemma testbit_sub_xor_borrow (p q : Z) (i : nat) :
+Lemma testbit_sub_xor_borrow (p q : Z) (i : InBits.t) :
   (p - q).[i] =
   xorb (xorb p.[i] q.[i]) (borrow_seq p q).[i].
 Proof.
-  rewrite /borrow_seq /testbit_nat !Z.lxor_spec.
-  by case: (Z.testbit p _); case: (Z.testbit q _); case: (Z.testbit (p - q) _).
+  rewrite /borrow_seq !testbit_lxor.
+  by case: p.[i]; case: q.[i]; case: (p - q).[i].
 Qed.
 
 (** Single witness for [borrow_seq]: the carry sequence [c] of
@@ -613,11 +615,11 @@ Qed.
 Local Lemma borrow_carry_witness (x y : Z) :
   exists c : Z,
     borrow_seq x y = Z.lnot c /\
-    Z.testbit c 0 = true /\
-    (forall j : nat,
-      Z.testbit c (Z.of_nat (S j)) =
+    c.[InBits.zero] = true /\
+    (forall j : InBits.t,
+      c.[InBits.succ j] =
         (x.[j] && (Z.lnot y).[j])
-        || (Z.testbit c (Z.of_nat j) && (x.[j] || (Z.lnot y).[j]))).
+        || (c.[j] && (x.[j] || (Z.lnot y).[j]))).
 Proof.
   have [c [Hsum [Hrec Hc0]]] := Z.add_carry_bits x (Z.lnot y) true.
   rewrite Z.succ_add_lnot_r in Hsum.
@@ -627,45 +629,34 @@ Proof.
     rewrite !Z.lxor_spec !(Z.lnot_spec _ _ Hn).
     by case: (Z.testbit x n); case: (Z.testbit y n); case: (Z.testbit c n).
   - exact Hc0.
-  - move=> j. rewrite Nat2Z.inj_succ -Z.add_1_r.
-    have Hge : (0 <= Z.of_nat j)%Z by lia.
-    have := f_equal (fun z => Z.testbit z (Z.of_nat j)) Hrec.
-    rewrite Z.div2_bits // -Z.add_1_r.
-    rewrite Z.lor_spec !Z.land_spec Z.lor_spec.
-    by move=> ->.
+  - move=> j. by rewrite testbit_succ_div2 Hrec testbit_lor !testbit_land testbit_lor.
 Qed.
 
 (** Borrow recurrence at the Z level. *)
-Lemma testbit_borrow_seq_0 (x y : Z) : (borrow_seq x y).[0%nat] = false.
+Lemma testbit_borrow_seq_0 (x y : Z) : (borrow_seq x y).[InBits.zero] = false.
 Proof.
   have [c [Hbs [Hc0 _]]] := borrow_carry_witness x y.
-  by rewrite Hbs /testbit_nat (Z.lnot_spec c 0 ltac:(lia)) Hc0.
+  by rewrite Hbs testbit_lnot Hc0.
 Qed.
 
-Lemma testbit_borrow_seq_succ (x y : Z) (j : nat) :
-  (borrow_seq x y).[S j] =
+Lemma testbit_borrow_seq_succ (x y : Z) (j : InBits.t) :
+  (borrow_seq x y).[InBits.succ j] =
     (negb x.[j] && y.[j])
     || ((borrow_seq x y).[j] && (negb x.[j] || y.[j])).
 Proof.
   have [c [Hbs [_ Hrec]]] := borrow_carry_witness x y.
-  rewrite Hbs /testbit_nat.
-  have Hpos_j  : (0 <= Z.of_nat j)%Z      by lia.
-  have Hpos_sj : (0 <= Z.of_nat (S j))%Z  by lia.
-  rewrite (Z.lnot_spec c (Z.of_nat (S j)) Hpos_sj)
-          (Z.lnot_spec c (Z.of_nat j) Hpos_j).
-  rewrite (Hrec j) testbit_lnot.
-  rewrite -/(x.[j]) -/(y.[j]).
-  by case: (x.[j]); case: (y.[j]); case: (Z.testbit c (Z.of_nat j)).
+  rewrite Hbs !testbit_lnot (Hrec j) testbit_lnot.
+  by case: (x.[j]); case: (y.[j]); case: (c.[j]).
 Qed.
 
 (** Locality of the borrow sequence: bit [i] of [borrow_seq p q] only
     depends on bits strictly below [i] of [p] and [q]. *)
-Lemma testbit_borrow_seq_low_invariant (p q p' q' : Z) (i : nat) :
-  (forall j, (j < i)%nat -> p.[j] = p'.[j]) ->
-  (forall j, (j < i)%nat -> q.[j] = q'.[j]) ->
+Lemma testbit_borrow_seq_low_invariant (p q p' q' : Z) (i : InBits.t) :
+  (forall j, InBits.lt j i -> p.[j] = p'.[j]) ->
+  (forall j, InBits.lt j i -> q.[j] = q'.[j]) ->
   (borrow_seq p q).[i] = (borrow_seq p' q').[i].
 Proof.
-  elim: i => [|i IH] Hp Hq.
+  elim/InBits.ind: i => [|i IH] Hp Hq.
   - by rewrite !testbit_borrow_seq_0.
   - rewrite !testbit_borrow_seq_succ.
     have Hpi : p.[i] = p'.[i] by apply Hp; lia.
@@ -680,14 +671,14 @@ Qed.
     plays the role of the carry [c] in §III-B's subtraction sketch). *)
 Lemma concrete_borrow_seq (p q : Z) :
   exists b : Z,
-    Z.testbit b 0 = false /\
-    (forall i : nat,
-      Z.testbit b (Z.of_nat (S i)) =
+    b.[InBits.zero] = false /\
+    (forall i : InBits.t,
+      b.[InBits.succ i] =
         (negb p.[i] && q.[i])
-        || (Z.testbit b (Z.of_nat i) && (negb p.[i] || q.[i])))
-    /\ (forall i : nat,
+        || (b.[i] && (negb p.[i] || q.[i])))
+    /\ (forall i : InBits.t,
       (p - q).[i] =
-        xorb (xorb p.[i] q.[i]) (Z.testbit b (Z.of_nat i))).
+        xorb (xorb p.[i] q.[i]) b.[i]).
 Proof.
   exists (borrow_seq p q); split; [|split].
   - exact: testbit_borrow_seq_0.
@@ -748,15 +739,15 @@ Lemma abs_chain_joint_exact
   (Hreal : step_realize step f)
   (Hinit_only : forall c, c ∈ γ[qv] init -> c = init_b)
   (chain : Z -> Z -> Z)
-  (Hchain0    : forall p q, (chain p q).[0] = init_b)
+  (Hchain0    : forall p q, (chain p q).[InBits.zero] = init_b)
   (Hchainrec  : forall p q j,
-      (chain p q).[S j] =
+      (chain p q).[InBits.succ j] =
         f p.[j] q.[j] (chain p q).[j])
   (Hchainlow  : forall p q p' q' i,
-      (forall j, (j < i)%nat -> p.[j] = p'.[j]) ->
-      (forall j, (j < i)%nat -> q.[j] = q'.[j]) ->
+      (forall j, InBits.lt j i -> p.[j] = p'.[j]) ->
+      (forall j, InBits.lt j i -> q.[j] = q'.[j]) ->
       (chain p q).[i] = (chain p' q').[i])
-  (a1 a2 : nb_must0_must1) (i : nat) (b1 b2 c : bool) :
+  (a1 a2 : nb_must0_must1) (i : InBits.t) (b1 b2 c : bool) :
   b1 ∈ γ[qv] (kb_testbit (`a1) i) ->
   b2 ∈ γ[qv] (kb_testbit (`a2) i) ->
   c  ∈ γ[qv] (abs_chain step init (`a1) (`a2) i) ->
@@ -766,26 +757,26 @@ Lemma abs_chain_joint_exact
     (chain p q).[i] = c.
 Proof.
   move: a1 a2 => [a1 Hnb1] [a2 Hnb2] /=.
-  elim: i b1 b2 c => [|i IH] b1 b2 c Hb1 Hb2 Hc.
+  elim/InBits.ind: i b1 b2 c => [|i IH] b1 b2 c Hb1 Hb2 Hc.
   - (** i = 0: c is forced to init_b by Hinit_only; pick witnesses
         via kb_testbit_exact. *)
-    rewrite /abs_chain in Hc.
+    rewrite abs_chain0 in Hc.
     move: (Hinit_only _ Hc) => ->.
-    have [Hsub1 _] := kb_testbit_exact (exist _ a1 Hnb1) 0%nat.
-    have [Hsub2 _] := kb_testbit_exact (exist _ a2 Hnb2) 0%nat.
+    have [Hsub1 _] := kb_testbit_exact (exist _ a1 Hnb1) InBits.zero.
+    have [Hsub2 _] := kb_testbit_exact (exist _ a2 Hnb2) InBits.zero.
     have := Hsub1 b1 Hb1. unfold_set => [[p [Hp Hpb]]].
     have := Hsub2 b2 Hb2. unfold_set => [[q [Hq Hqb]]].
     exists p, q; repeat split; [exact Hp|exact Hq|exact Hpb|exact Hqb|apply Hchain0].
   - (** i = S i': use Hreal + IH at i', then overwrite bit (S i). *)
-    rewrite /abs_chain in Hc. simpl in Hc.
+    rewrite abs_chainS in Hc.
     have [a [b_ [d [Ha [Hb [Hd Hf]]]]]] := Hreal _ _ _ _ Hc.
     have [p_low [q_low [Hp_low [Hq_low [Hpi [Hqi Hci]]]]]] :=
       IH a b_ d Ha Hb Hd.
-    set p := setbit_to p_low (S i) b1.
-    set q := setbit_to q_low (S i) b2.
+    set p := setbit_to p_low (InBits.succ i) b1.
+    set q := setbit_to q_low (InBits.succ i) b2.
     exists p, q. repeat split.
-    + exact: (kb_gamma_setbit a1 p_low (S i) b1 Hp_low Hb1).
-    + exact: (kb_gamma_setbit a2 q_low (S i) b2 Hq_low Hb2).
+    + exact: (kb_gamma_setbit a1 p_low (InBits.succ i) b1 Hp_low Hb1).
+    + exact: (kb_gamma_setbit a2 q_low (InBits.succ i) b2 Hq_low Hb2).
     + exact: testbit_over_setbit_same.
     + exact: testbit_over_setbit_same.
     + rewrite Hchainrec Hf.
@@ -818,15 +809,15 @@ Lemma chain_result_bit_exact
   (Hbit : forall p q i,
       (op p q).[i] =
         xorb (xorb p.[i] q.[i]) (chain p q).[i])
-  (Hchain0    : forall p q, (chain p q).[0] = init_b)
+  (Hchain0    : forall p q, (chain p q).[InBits.zero] = init_b)
   (Hchainrec  : forall p q j,
-      (chain p q).[S j] =
+      (chain p q).[InBits.succ j] =
         f p.[j] q.[j] (chain p q).[j])
   (Hchainlow  : forall p q p' q' i,
-      (forall j, (j < i)%nat -> p.[j] = p'.[j]) ->
-      (forall j, (j < i)%nat -> q.[j] = q'.[j]) ->
+      (forall j, InBits.lt j i -> p.[j] = p'.[j]) ->
+      (forall j, InBits.lt j i -> q.[j] = q'.[j]) ->
       (chain p q).[i] = (chain p' q').[i])
-  (a1 a2 : nb_must0_must1) (i : nat) :
+  (a1 a2 : nb_must0_must1) (i : InBits.t) :
   ExactlyRepresents (A := qv)
     (chain_result_bit step init (`a1) (`a2) i)
     (collecting_forward (fun v => v.[i])
@@ -853,7 +844,7 @@ Proof.
 Qed.
 
 (** Paper: Lemma 4 (Capture uncertainty) at the result-bit level. *)
-Lemma result_bit_exact (a1 a2 : nb_must0_must1) i :
+Lemma result_bit_exact (a1 a2 : nb_must0_must1) (i : InBits.t) :
   ExactlyRepresents (A := qv)
     (result_bit (`a1) (`a2) i)
     (collecting_forward (fun v => v.[i])
@@ -913,7 +904,7 @@ Qed.
     Paper: Lemma 5 (Equivalence of mask expressions) — shows
     [(sv ⊕ Σ) | P.m | Q.m  =  (sv_c ⊕ Σ_c) | P.m | Q.m]. The XOR
     identity below is its bit-level core. *)
-Lemma kb_add_carry_xor_invariant (kb1 kb2 : must0_must1) (i : nat) :
+Lemma kb_add_carry_xor_invariant (kb1 kb2 : must0_must1) (i : InBits.t) :
   kb_non_bottom kb1 -> kb_non_bottom kb2 ->
   xorb (carry_seq (unknown_bits kb1) (unknown_bits kb2)).[i]
        ((carry_seq (kb1.(must1) + kb2.(must1))
@@ -948,7 +939,7 @@ Qed.
 (** Closed-form [kb_add] matches per-bit [result_bit].
     Paper: Lemma 5 (closed form ↔ per-bit equivalence) — bit [i] of the
     σ-decomposed result equals the abstract per-bit computation. *)
-Lemma kb_testbit_kb_add (kb1 kb2 : must0_must1) (i : nat) :
+Lemma kb_testbit_kb_add (kb1 kb2 : must0_must1) (i : InBits.t) :
   kb_non_bottom kb1 -> kb_non_bottom kb2 ->
   kb_testbit (kb_add kb1 kb2) i = result_bit kb1 kb2 i.
 Proof.
@@ -1043,16 +1034,16 @@ Definition kb_borrow (kb1 kb2 : must0_must1) : must0_must1 :=
 
 (** Per-bit equivalence between the Z-level [kb_borrow] and the recursive
     [abs_borrow]. *)
-Lemma kb_testbit_kb_borrow (kb1 kb2 : must0_must1) (i : nat) :
+Lemma kb_testbit_kb_borrow (kb1 kb2 : must0_must1) (i : InBits.t) :
   kb_non_bottom kb1 -> kb_non_bottom kb2 ->
   kb_testbit (kb_borrow kb1 kb2) i = abs_borrow kb1 kb2 i.
 Proof.
   move=> HNB1 HNB2.
   rewrite /abs_borrow.
-  elim: i => [|i IH].
-  - rewrite /kb_testbit /kb_borrow /must0 /must1.
+  elim/InBits.ind: i => [|i IH].
+  - rewrite abs_chain0 /kb_testbit /kb_borrow /must0 /must1.
     by rewrite !testbit_borrow_seq_0.
-  - rewrite /kb_testbit /kb_borrow /=.
+  - rewrite abs_chainS /kb_testbit /kb_borrow /= -/(kb_testbit _ i).
     rewrite !testbit_borrow_seq_succ.
     rewrite -IH.
     apply /qv_eqbP.
@@ -1100,7 +1091,7 @@ Qed.
     which after the full-adder/full-subtractor identities yields a
     relation among the four chain sequences (two carry, two borrow).
     Paper: sub-side analog of Lemma 5 (Equivalence of mask expressions). *)
-Lemma kb_sub_borrow_xor_invariant (kb1 kb2 : must0_must1) (i : nat) :
+Lemma kb_sub_borrow_xor_invariant (kb1 kb2 : must0_must1) (i : InBits.t) :
   kb_non_bottom kb1 -> kb_non_bottom kb2 ->
   xorb (carry_seq (unknown_bits kb1) (unknown_bits kb2)).[i]
        ((carry_seq (kb1.(must1) - kb2.(must0))
@@ -1134,7 +1125,7 @@ Qed.
 
 (** Closed-form [kb_sub] matches per-bit [result_bit_sub].
     Paper: sub-side analog of Lemma 5 (closed form ↔ per-bit). *)
-Lemma kb_testbit_kb_sub (kb1 kb2 : must0_must1) (i : nat) :
+Lemma kb_testbit_kb_sub (kb1 kb2 : must0_must1) (i : InBits.t) :
   kb_non_bottom kb1 -> kb_non_bottom kb2 ->
   kb_testbit (kb_sub kb1 kb2) i = result_bit_sub kb1 kb2 i.
 Proof.
@@ -1232,9 +1223,9 @@ Proof. done. Qed.
 
 (** Bit [i ≥ 2] of the literal [2] is [0] (companion to [testbit_3_SS] in
     [KnownBits.v]). *)
-Lemma testbit_2_SS i : 2.[S (S i)] = false.
+Lemma testbit_2_SS i : 2.[InBits.succ (InBits.succ i)] = false.
 Proof.
-  rewrite /testbit_nat. apply Z.bits_above_log2; try lia.
+  rewrite ZInBits.testbitE !InBits.to_Z_succ. apply Z.bits_above_log2; try lia.
   have : (Z.log2 2 = 1)%Z by []. lia.
 Qed.
 
@@ -1255,27 +1246,27 @@ Lemma kb_two_unknown_membership v :
 Proof.
   rewrite kb_gamma_impl. split.
   - move=> H.
-    have Hhi : forall i : nat, v.[S (S i)] = false.
-    { move=> i. have [H0 _] := H (S (S i)). apply H0. apply testbit_3_SS. }
-    case Hb0 : (v.[0%nat]); case Hb1 : (v.[1%nat]).
-    + right; right; right. apply Z_testbit_ext => -[|[|i]].
+    have Hhi : forall i : InBits.t, v.[InBits.succ (InBits.succ i)] = false.
+    { move=> i. have [H0 _] := H (InBits.succ (InBits.succ i)). apply H0. apply testbit_3_SS. }
+    case Hb0 : (v.[InBits.zero]); case Hb1 : (v.[InBits.one]).
+    + right; right; right. apply Z_testbit_ext => i. elim/case_012: i => [|| i].
       * by rewrite Hb0 testbit_3_0.
       * by rewrite Hb1 testbit_3_1.
       * by rewrite Hhi testbit_3_SS.
-    + right; left. apply Z_testbit_ext => -[|[|i]].
+    + right; left. apply Z_testbit_ext => i. elim/case_012: i => [|| i].
       * by rewrite Hb0 testbit_1_0.
-      * by rewrite Hb1 testbit_1_S.
+      * by rewrite Hb1 testbit_1_1.
       * by rewrite Hhi testbit_1_S.
-    + right; right; left. apply Z_testbit_ext => -[|[|i]].
+    + right; right; left. apply Z_testbit_ext => i. elim/case_012: i => [|| i].
       * by rewrite Hb0 testbit_2_0.
       * by rewrite Hb1 testbit_2_1.
       * by rewrite Hhi testbit_2_SS.
-    + left. apply Z_testbit_ext => -[|[|i]].
+    + left. apply Z_testbit_ext => i. elim/case_012: i => [|| i].
       * by rewrite Hb0 testbit_0.
       * by rewrite Hb1 testbit_0.
       * by rewrite Hhi testbit_0.
   - move=> Hv i. rewrite /kb_two_unknown /must0 /must1. split.
-    + move=> Hm0. move: Hm0. case: i => [|[|i]].
+    + move=> Hm0. move: Hm0. elim/case_012: i => [|| i].
       * by rewrite testbit_3_0.
       * by rewrite testbit_3_1.
       * move=> _. case: Hv => [->|[->|[->|->]]].
@@ -1354,14 +1345,21 @@ Definition kb_a1 : must0_must1 := {| must0 := 52; must1 := 0 |}.
 (** α(S2): bit 4 forced to 1, bit 0 unknown. Here γ(kb_a2) = S2. *)
 Definition kb_a2 : must0_must1 := {| must0 := 17; must1 := 16 |}.
 
+#[local] Lemma lt_six (j : InBits.t) :
+  InBits.lt j InBits.six ->
+  j = InBits.zero \/ j = InBits.one \/ j = InBits.two \/
+  j = InBits.succ InBits.two \/ j = InBits.succ (InBits.succ InBits.two) \/
+  j = InBits.succ (InBits.succ (InBits.succ InBits.two)).
+Proof. lia. Qed.
+
 Lemma kb_a1_is_alpha : IsAlpha (A := knownbits) kb_a1 set1.
 Proof.
   have Hmem : forall x, x = 16 \/ x = 20 \/ x = 32 \/ x = 36 -> x ∈ set1.
   { move=> x Hx. by unfold_set. }
   apply: (kb_is_alpha_of_free_bits _ _ 16); first by apply Hmem; tauto.
   - move=> v. unfold_set => -[->|[->|[->|->]]]; apply/kb_gammaP; by vm_compute.
-  - move=> j Hj. have := kb_free_bit_lt kb_a1 6 j ltac:(simpl; lia) Hj.
-    case: j Hj => [|[|[|[|[|[|j]]]]]] Hj Hlt; try lia; try by vm_compute in Hj.
+  - move=> j Hj. have Hlt := kb_free_bit_lt kb_a1 InBits.six j ltac:(split; by vm_compute) Hj.
+    case: (lt_six _ Hlt) => [E|[E|[E|[E|[E|E]]]]]; subst j; try by vm_compute in Hj.
     + by apply: (bit_takes_both_differ _ _ 16 20) => //; apply Hmem; tauto.
     + by apply: (bit_takes_both_differ _ _ 16 32) => //; apply Hmem; tauto.
     + by apply: (bit_takes_both_differ _ _ 16 32) => //; apply Hmem; tauto.
@@ -1373,8 +1371,8 @@ Proof.
   { move=> x Hx. by unfold_set. }
   apply: (kb_is_alpha_of_free_bits _ _ 16); first by apply Hmem; tauto.
   - move=> v. unfold_set => -[->|->]; apply/kb_gammaP; by vm_compute.
-  - move=> j Hj. have := kb_free_bit_lt kb_a2 5 j ltac:(simpl; lia) Hj.
-    case: j Hj => [|[|[|[|[|j]]]]] Hj Hlt; try lia; try by vm_compute in Hj.
+  - move=> j Hj. have Hlt := kb_free_bit_lt kb_a2 InBits.six j ltac:(split; by vm_compute) Hj.
+    case: (lt_six _ Hlt) => [E|[E|[E|[E|[E|E]]]]]; subst j; try by vm_compute in Hj.
     by apply: (bit_takes_both_differ _ _ 16 17) => //; apply Hmem; tauto.
 Qed.
 
@@ -1419,7 +1417,7 @@ Proof.
     apply/kb_gammaP; by vm_compute. }
   have H16' : 16 ∈ γ[knownbits] kb_sum_best.
   { exact: (kb_sqsubseteq_sound _ _ Hle _ H16). }
-  move/kb_gamma_impl/(_ 5%nat): H16' => [_ H1].
+  move/kb_gamma_impl/(_ (InBits.const 5 ltac:(lia))): H16' => [_ H1].
   by move: (H1 (eq_refl _)).
 Qed.
 

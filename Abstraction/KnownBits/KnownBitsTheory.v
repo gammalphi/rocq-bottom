@@ -5,7 +5,7 @@
    γ-injective on non-bottom elements; α is computed bit by bit.
 
    All transfer functions now live in Transfer_function/KnownBits/; what is
-   left here is the abstraction itself plus the lemmas of the [testbit_nat] /
+   left here is the abstraction itself plus the lemmas of the [ZInBits.testbit] /
    [setbit] toolkit and the [bitwise_to_boolean] hint database they share.
    lor, land, lxor : sound + exact       BitwiseTheory.v
    add, sub        : sound + best        AddSubTheory.v
@@ -22,7 +22,6 @@ Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 From Stdlib Require List.
 Require Import Primitives KnownBits.
-Require Import NatBits.
 Open Scope Z_scope.
 
 (** * Known-bits abstraction
@@ -83,48 +82,22 @@ Open Scope Z_scope.
 
 (** ** Per-bit quadrivalent extraction *)
 
-(** Usual testbit_nat is defined on Z, which requires carrying the side
-condition that the index is positive. We don't need that if the index
-is a nat. We port all useful lemmas about testbit_nat here. *)
-Section Testbit.
-  Lemma testbit_0 (i:nat): 0.[i] = false.
-  Proof. apply Z.bits_0. Qed.
-  
-  Lemma testbit_m1 (i:nat): (-1).[i] = true.
-  Proof. apply Z.bits_m1. lia. Qed.
-
-  (** Bitvector extensionality. *)
-  Lemma testbit_ext (a b : Z) :
-    (forall i : nat, a.[i] = b.[i]) <-> a = b.
-  Proof.
-    split.
-    - move=> H. apply Z.bits_inj' => n Hn.
-      have := H (Z.to_nat n). rewrite /testbit_nat Z2Nat.id //.
-    - by move=> ->.
-  Qed.
-
-  Lemma Z_testbit_ext (a b : Z) :
-    (forall i : nat, a.[i] = b.[i]) -> a = b.
-  Proof. by move/testbit_ext. Qed.
-End Testbit.
-
-
 Section Setbit.
   (* Read over write axioms applied to bitvector. *)
   Lemma testbit_over_setbit_same v i b :
     (setbit_to v i b).[i] = b.
   Proof.
-    rewrite /setbit_to /testbit_nat.
+    rewrite /setbit_to ZInBits.testbitE.
     case: b.
-    - apply Z.setbit_eq. lia.
+    - apply Z.setbit_eq. exact: InBits.to_Z_nonneg.
     - apply Z.clearbit_eq. 
   Qed.
 
   Lemma testbit_over_setbit_different v i j b :
     i <> j -> (setbit_to v i b).[j] = v.[j].
   Proof.
-    move=> Hne. rewrite /setbit_to /testbit_nat.
-    have Hne': Z.of_nat i <> Z.of_nat j by lia.
+    move=> Hne. rewrite /setbit_to ZInBits.testbitE.
+    have Hne': InBits.to_Z i <> InBits.to_Z j by lia.
     case: b.
     - apply Z.setbit_neq; lia.
     - apply Z.clearbit_neq; lia.
@@ -133,30 +106,30 @@ Section Setbit.
 
   (** Testbit + bitwise operations. *)
   Lemma testbit_lor a b i : (Z.lor a b).[i] = a.[i] || b.[i].
-  Proof. apply Z.lor_spec. Qed.
+  Proof. rewrite !ZInBits.testbitE. apply Z.lor_spec. Qed.
 
   Lemma testbit_land a b i : (Z.land a b).[i] = a.[i] && b.[i].
-  Proof. apply Z.land_spec. Qed.
+  Proof. rewrite !ZInBits.testbitE. apply Z.land_spec. Qed.
 
   Lemma testbit_lxor a b i : (Z.lxor a b).[i] = xorb a.[i] b.[i].
-  Proof. apply Z.lxor_spec. Qed.
+  Proof. rewrite !ZInBits.testbitE. apply Z.lxor_spec. Qed.
 
   Lemma testbit_lnot a i : (Z.lnot a).[i] = negb a.[i].
-  Proof. rewrite /testbit_nat. apply Z.lnot_spec. lia. Qed.
+  Proof. rewrite !ZInBits.testbitE. apply Z.lnot_spec. exact: InBits.to_Z_nonneg. Qed.
 
   Lemma testbit_ldiff a b i : (Z.ldiff a b).[i] = a.[i] && negb b.[i].
-  Proof. apply Z.ldiff_spec. Qed.
+  Proof. rewrite !ZInBits.testbitE. apply Z.ldiff_spec. Qed.
 
 End Setbit.
 
-(** Hint database for rewriting [testbit_nat] of Z bitwise/add/carry ops
+(** Hint database for rewriting [ZInBits.testbit] of Z bitwise/add/carry ops
     into boolean expressions.  Hints are added incrementally as lemmas
     are proved.  Use [autorewrite with bitwise_to_boolean]. *)
 Create HintDb bitwise_to_boolean discriminated.
 Hint Rewrite @testbit_lor @testbit_land @testbit_lxor @testbit_lnot @testbit_ldiff
   : bitwise_to_boolean.
 
-(** [case_testbits i z1 .. zn] case-splits on [testbit_nat] of the given Z
+(** [case_testbits i z1 .. zn] case-splits on [ZInBits.testbit] of the given Z
     expressions at position [i].  Supports 1–4 arguments via overloading. *)
 Tactic Notation "case_testbits" ident(i) constr(z1) :=
   case: (z1.[i]).
@@ -179,7 +152,7 @@ Ltac case_kb2_testbit kb1 kb2 i :=
 
 (** Extensionality: two must0_must1 are equal iff kb_testbit agrees everywhere. *)
 Lemma kb_testbit_ext (kb1 kb2 : must0_must1) :
-  (forall i : nat, kb_testbit kb1 i = kb_testbit kb2 i) <-> kb1 = kb2.
+  (forall i : InBits.t, kb_testbit kb1 i = kb_testbit kb2 i) <-> kb1 = kb2.
 Proof.
   split.
   - move=> H.
@@ -199,15 +172,15 @@ Qed.
     whose bits lies in its set. It forgets the correlations between
     positions; the known-bits γ is it composed with the pointwise
     quadrivalent γ. *)
-Definition bits (P : nat -> ℘ bool) : ℘ Z := {[ v | forall i, v.[i] ∈ P i ]}.
+Definition bits (P : InBits.t -> ℘ bool) : ℘ Z := {[ v | forall i, v.[i] ∈ P i ]}.
 
-Global Instance bits_mono : Proper (pointwise_relation nat (⊆) ==> (⊆)) bits.
+Global Instance bits_mono : Proper (pointwise_relation InBits.t (⊆) ==> (⊆)) bits.
 Proof. move=> P Q HPQ v Hv i. exact: HPQ (Hv i). Qed.
 
-Global Instance bits_proper : Proper (pointwise_relation nat (⊆⊇) ==> (⊆⊇)) bits.
+Global Instance bits_proper : Proper (pointwise_relation InBits.t (⊆⊇) ==> (⊆⊇)) bits.
 Proof. move=> P Q HPQ. split; apply: bits_mono => i; apply HPQ. Qed.
 
-Lemma bits_intersection (P Q : nat -> ℘ bool) :
+Lemma bits_intersection (P Q : InBits.t -> ℘ bool) :
   bits P ∩ bits Q ⊆⊇ bits (fun i => P i ∩ Q i).
 Proof.
   split => v; unfold_set.
@@ -215,16 +188,16 @@ Proof.
   - move=> H. by split => i; have [] := H i.
 Qed.
 
-Lemma bits_setbit (P : nat -> ℘ bool) (v : Z) (i : nat) (b : bool) :
+Lemma bits_setbit (P : InBits.t -> ℘ bool) (v : Z) (i : InBits.t) (b : bool) :
   v ∈ bits P -> b ∈ P i -> setbit_to v i b ∈ bits P.
 Proof.
-  move=> Hv Hb j. case: (Nat.eq_dec i j) => [<- | Hne].
+  move=> Hv Hb j. case: (InBits.eq_dec i j) => [<- | Hne].
   - by rewrite testbit_over_setbit_same.
   - rewrite testbit_over_setbit_different //. exact: Hv.
 Qed.
 
 (** Projection onto one bit: an inhabited product reaches all of each factor. *)
-Lemma bits_proj (P : nat -> ℘ bool) (w : Z) (i : nat) :
+Lemma bits_proj (P : InBits.t -> ℘ bool) (w : Z) (i : InBits.t) :
   w ∈ bits P -> collecting_forward (fun v => v.[i]) (bits P) ⊆⊇ P i.
 Proof.
   move=> Hw. split => b; unfold_set.
@@ -269,15 +242,15 @@ Qed.
 
 (** The carrier of [knownbits] is [must0_must1], the pair of masks; it is
     reached in two steps.
-    - [kb_pointwise] has carrier [nat -> quadrivalent], one quadrivalent per
+    - [kb_pointwise] has carrier [InBits.t -> quadrivalent], one quadrivalent per
       bit position, read on an integer's bits: [v ∈ γ f] iff
       [v.[i] ∈ γ[qv] (f i)] at every [i]; order pointwise.
     - [knownbits] is induced from it along
-      [kb_testbit : must0_must1 -> (nat -> quadrivalent)], partially applied:
+      [kb_testbit : must0_must1 -> (InBits.t -> quadrivalent)], partially applied:
       [kb] has the γ and ⊑ of its family [kb_testbit kb].
     So [v] is in [γ kb] iff at every bit position, [v.[i]] belongs to
     [γ(kb_testbit kb i)]. *)
-Definition kb_pointwise : abstract_domain Z := Pointwise.ad qv testbit_nat.
+Definition kb_pointwise : abstract_domain Z := Pointwise.ad qv ZInBits.testbit.
 
 Definition kb_equiv (kb1 kb2 : must0_must1) : Prop := kb1 = kb2.
 
@@ -332,8 +305,8 @@ Qed.
 
 
 (** kb_testbit is used to define gamma, but is also a sound transfer
-function abstracting testbit_nat. *)
-Lemma kb_testbit_sound (i : nat) :
+function abstracting ZInBits.testbit. *)
+Lemma kb_testbit_sound (i : InBits.t) :
   unary_overapproximation knownbits qv
     (fun kb => kb_testbit kb i)
     (collecting_forward (fun v => v.[i])).
@@ -344,7 +317,7 @@ Qed.
 
 (** ** Per-bit equivalence with implication form *)
 
-Lemma kb_testbit_gamma_iff (kb : must0_must1) (v : Z) (i : nat) :
+Lemma kb_testbit_gamma_iff (kb : must0_must1) (v : Z) (i : InBits.t) :
   ((kb.(must0).[i] = false -> v.[i] = false) /\
    (kb.(must1).[i] = true  -> v.[i] = true))
   <->
@@ -357,7 +330,7 @@ Qed.
 
 Lemma kb_gamma_impl (kb : must0_must1) (v : Z) :
   v ∈ γ[knownbits] kb <->
-  forall i : nat,
+  forall i : InBits.t,
     (kb.(must0).[i] = false -> v.[i] = false) /\
     (kb.(must1).[i] = true  -> v.[i] = true).
 Proof.
@@ -367,7 +340,7 @@ Qed.
 
 (** ** Elimination lemmas *)
 
-Lemma kb_gamma_must0 (kb : must0_must1) (v : Z) (i : nat) :
+Lemma kb_gamma_must0 (kb : must0_must1) (v : Z) (i : InBits.t) :
   v ∈ γ[knownbits] kb ->
   kb.(must0).[i] = false ->
   v.[i] = false.
@@ -375,7 +348,7 @@ Proof.
   rewrite kb_gamma_impl. move=> H Hm0. have [H0 _] := H i. by apply H0.
 Qed.
 
-Lemma kb_gamma_must1 (kb : must0_must1) (v : Z) (i : nat) :
+Lemma kb_gamma_must1 (kb : must0_must1) (v : Z) (i : InBits.t) :
   v ∈ γ[knownbits] kb ->
   kb.(must1).[i] = true ->
   v.[i] = true.
@@ -409,7 +382,7 @@ Qed.
 
 Lemma kb_bottom_empty (v : Z) : ~ (v ∈ γ[knownbits] kb_bottom).
 Proof.
-  unfold_set. unfold_gamma. move /(_ (0%nat)) => H.
+  unfold_set. unfold_gamma. move /(_ InBits.zero) => H.
   rewrite /kb_bottom/kb_testbit/must0/must1 in H.
   rewrite testbit_0 in H. rewrite testbit_m1 in H. done.
 Qed.
@@ -417,7 +390,7 @@ Qed.
 (** ** Ordering (pointwise quadrivalent ordering) *)
 
 Definition kb_sqsubseteq (kb1 kb2 : must0_must1) : Prop :=
-  forall i : nat, kb_testbit kb1 i ⊑ kb_testbit kb2 i.
+  forall i : InBits.t, kb_testbit kb1 i ⊑ kb_testbit kb2 i.
 
 Lemma kb_sqsubseteq_sound (a1 a2 : must0_must1) :
   kb_sqsubseteq a1 a2 -> γ[knownbits] a1 ⊆ γ[knownbits] a2.
@@ -434,15 +407,15 @@ Proof. move=> Hsub. apply: bits_mono => i. exact/qv_sqsubseteq_exact. Qed.
     [¬¬]-witness on a comparison's answer. *)
 
 Lemma kb_gammaE (kb : must0_must1) (v : Z) :
-  v ∈ γ[knownbits] kb <-> forall i : nat, v.[i] ∈ γ[qv] (kb_testbit kb i).
+  v ∈ γ[knownbits] kb <-> forall i : InBits.t, v.[i] ∈ γ[qv] (kb_testbit kb i).
 Proof. by unfold_set. Qed.
 
 Global Instance kb_le_stable (a b : must0_must1) : Stable (a ⊑[knownbits] b) :=
-  Pointwise.le_stable qv testbit_nat (kb_testbit a) (kb_testbit b).
+  Pointwise.le_stable qv ZInBits.testbit (kb_testbit a) (kb_testbit b).
 
 Global Instance kb_gamma_stable (v : Z) (a : must0_must1) :
   Stable (v ∈ γ[knownbits] a) :=
-  Pointwise.gamma_stable qv testbit_nat v (kb_testbit a).
+  Pointwise.gamma_stable qv ZInBits.testbit v (kb_testbit a).
 
 Global Instance is_alpha_kb_stable (a : must0_must1) (S : ℘ Z) :
   Stable (IsAlpha (A:=knownbits) a S).
@@ -485,7 +458,7 @@ Qed.
 (** ** Non-bottom known-bits *)
 
 (** Non-bottom means must1 ⊆_bw must0: if must1 bit is 1, must0 bit is 1. *)
-Lemma non_bottom_must1_must0 (kb : must0_must1) (i : nat) :
+Lemma non_bottom_must1_must0 (kb : must0_must1) (i : InBits.t) :
   kb_non_bottom kb ->
   kb.(must1).[i] = true -> kb.(must0).[i] = true.
 Proof.
@@ -497,7 +470,7 @@ Qed.
     no bit where [must0 = false ∧ must1 = true]. Used throughout the
     σ-decomposition proofs to eliminate the impossible quadrivalent
     case in [case_kb2_testbit]. *)
-Lemma non_bottom_no_bad_pair (kb : must0_must1) (i : nat) :
+Lemma non_bottom_no_bad_pair (kb : must0_must1) (i : InBits.t) :
   kb_non_bottom kb ->
   ~ (kb.(must0).[i] = false /\ kb.(must1).[i] = true).
 Proof.
@@ -560,45 +533,45 @@ Proof.
 Qed.
 
 (** Flipping bit [j]: [+ 2^j] or [- 2^j], and nothing above [j] changes. *)
-Lemma lxor_pow2_testbit (x : Z) (j : nat) :
-  (Z.lxor x (2 ^ Z.of_nat j)).[j] = negb x.[j].
+Lemma lxor_pow2_testbit (x : Z) (j : InBits.t) :
+  (Z.lxor x (ZInBits.pow2 j)).[j] = negb x.[j].
 Proof.
-  rewrite /testbit_nat Z.lxor_spec (Z.pow2_bits_true _ (Nat2Z.is_nonneg j)).
+  rewrite !ZInBits.testbitE ZInBits.pow2E Z.lxor_spec Z.pow2_bits_true; first lia.
   by case: (Z.testbit x _).
 Qed.
 
-Lemma lxor_pow2_value (x : Z) (j : nat) :
-  Z.lxor x (2 ^ Z.of_nat j) =
-  if x.[j] then x - 2 ^ Z.of_nat j else x + 2 ^ Z.of_nat j.
+Lemma lxor_pow2_value (x : Z) (j : InBits.t) :
+  Z.lxor x (ZInBits.pow2 j) =
+  if x.[j] then x - ZInBits.pow2 j else x + ZInBits.pow2 j.
 Proof.
   have Hclear : forall y, y.[j] = false ->
-                  Z.lxor y (2 ^ Z.of_nat j) = y + 2 ^ Z.of_nat j.
+                  Z.lxor y (ZInBits.pow2 j) = y + ZInBits.pow2 j.
   { move=> y Hy. symmetry. apply: Z.add_nocarry_lxor.
-    apply: Z.bits_inj' => n Hn. rewrite Z.land_spec Z.bits_0.
-    case: (Z.eq_dec n (Z.of_nat j)) => [->|Hnj].
-    - move: Hy. rewrite /testbit_nat => ->. done.
+    apply: Z.bits_inj' => n Hn. rewrite Z.land_spec Z.bits_0 ZInBits.pow2E.
+    case: (Z.eq_dec n (InBits.to_Z j)) => [->|Hnj].
+    - move: Hy. rewrite ZInBits.testbitE => ->. done.
     - rewrite (Z.pow2_bits_false _ _ (not_eq_sym Hnj)). by rewrite Bool.andb_false_r. }
   case Ex: (x.[j]); last exact: Hclear.
-  set y := Z.lxor x (2 ^ Z.of_nat j).
+  set y := Z.lxor x (ZInBits.pow2 j).
   have Hy : y.[j] = false by rewrite /y lxor_pow2_testbit Ex.
-  have Exy : Z.lxor y (2 ^ Z.of_nat j) = x
+  have Exy : Z.lxor y (ZInBits.pow2 j) = x
     by rewrite /y Z.lxor_assoc Z.lxor_nilpotent Z.lxor_0_r.
   have := Hclear y Hy. rewrite Exy. lia.
 Qed.
 
-Lemma lxor_pow2_div_high (x : Z) (j p : nat) :
-  (j < p)%nat ->
-  Z.lxor x (2 ^ Z.of_nat j) / 2 ^ Z.of_nat p = x / 2 ^ Z.of_nat p.
+Lemma lxor_pow2_div_high (x : Z) (j p : InBits.t) :
+  InBits.lt j p ->
+  Z.lxor x (ZInBits.pow2 j) / ZInBits.pow2 p = x / ZInBits.pow2 p.
 Proof.
-  move=> Hjp. rewrite -!Z.shiftr_div_pow2; try lia.
-  apply: Z.bits_inj' => n Hn. rewrite !Z.shiftr_spec; try lia.
-  have Hne : Z.of_nat j <> n + Z.of_nat p by lia.
-  by rewrite Z.lxor_spec (Z.pow2_bits_false _ _ Hne) Bool.xorb_false_r.
+  move=> Hjp. rewrite -!ZInBits.shiftr_div !ZInBits.shiftrE.
+  apply: Z.bits_inj' => n Hn. rewrite !Z.shiftr_spec; try exact: InBits.to_Z_nonneg; try lia.
+  have Hne : InBits.to_Z j <> n + InBits.to_Z p by lia.
+  by rewrite ZInBits.pow2E Z.lxor_spec (Z.pow2_bits_false _ _ Hne) Bool.xorb_false_r.
 Qed.
 
 (** ** Unknown bits. *)
 
-Lemma kb_unknown (kb: must0_must1) (i: nat) :
+Lemma kb_unknown (kb: must0_must1) (i: InBits.t) :
   kb_non_bottom kb ->
   (unknown_bits kb).[i] = true <-> kb_testbit kb i = QTop.
 Proof.
@@ -631,7 +604,7 @@ Qed.
 (** Generalization of [kb_gamma_set_free_bit]: bit [i] of [v ∈ γ kb]
     can be replaced by any [b ∈ γ_qv (kb_testbit kb i)] and the result
     stays in [γ kb]. *)
-Lemma kb_gamma_setbit (kb : must0_must1) (v : Z) (i : nat) (b : bool) :
+Lemma kb_gamma_setbit (kb : must0_must1) (v : Z) (i : InBits.t) (b : bool) :
   v ∈ γ[knownbits] kb ->
   b ∈ γ[qv] (kb_testbit kb i) ->
   setbit_to v i b ∈ γ[knownbits] kb.
@@ -645,30 +618,30 @@ Lemma kb_gamma_set_free_bit kb v i b :
   setbit_to v i b ∈ γ[knownbits] kb.
 Proof. move=> Hv Hfree. apply: kb_gamma_setbit Hv _. by rewrite Hfree; unfold_set. Qed.
 
-Lemma setbit_to_testbit (z : Z) (i : nat) : setbit_to z i z.[i] = z.
+Lemma setbit_to_testbit (z : Z) (i : InBits.t) : setbit_to z i z.[i] = z.
 Proof.
-  apply: Z_testbit_ext => j. case: (Nat.eq_dec i j) => [<- | H].
+  apply: Z_testbit_ext => j. case: (InBits.eq_dec i j) => [<- | H].
   - exact: testbit_over_setbit_same.
   - exact: testbit_over_setbit_different.
 Qed.
 
-Lemma setbit_to_setbit_to (z : Z) (i : nat) (b b' : bool) :
+Lemma setbit_to_setbit_to (z : Z) (i : InBits.t) (b b' : bool) :
   setbit_to (setbit_to z i b) i b' = setbit_to z i b'.
 Proof.
-  apply: Z_testbit_ext => j. case: (Nat.eq_dec i j) => [<- | H].
+  apply: Z_testbit_ext => j. case: (InBits.eq_dec i j) => [<- | H].
   - by rewrite !testbit_over_setbit_same.
   - by rewrite !testbit_over_setbit_different.
 Qed.
 
 (** Setting a bit to its complement is [Z.lxor] with its power of two. *)
-Lemma setbit_to_flip (x : Z) (j : nat) :
-  setbit_to x j (~~ x.[j]) = Z.lxor x (2 ^ Z.of_nat j).
+Lemma setbit_to_flip (x : Z) (j : InBits.t) :
+  setbit_to x j (~~ x.[j]) = Z.lxor x (ZInBits.pow2 j).
 Proof.
-  have Hj := Nat2Z.is_nonneg j.
-  apply: Z.bits_inj' => n Hn. rewrite /setbit_to /testbit_nat Z.lxor_spec Z.pow2_bits_eqb //.
-  case E: (Z.testbit x (Z.of_nat j)) => /=;
+  have Hj := InBits.to_Z_nonneg j.
+  apply: Z.bits_inj' => n Hn. rewrite /setbit_to ZInBits.testbitE ZInBits.pow2E Z.lxor_spec Z.pow2_bits_eqb //.
+  case E: (Z.testbit x (InBits.to_Z j)) => /=;
     rewrite ?Z.setbit_eqb ?Z.clearbit_eqb //;
-    case: (Z.eqb_spec (Z.of_nat j) n) => [<-|_]; rewrite ?E;
+    case: (Z.eqb_spec (InBits.to_Z j) n) => [<-|_]; rewrite ?E;
     by case: (Z.testbit x _).
 Qed.
 
@@ -701,11 +674,11 @@ Lemma kb_non_bottomP (kb : must0_must1) :
 Proof.
   rewrite /kb_non_bottomb. apply: (iffP (Z.eqb_spec _ _)).
   - move=> H i. have := f_equal (fun z => z.[i]) H.
-    rewrite /= testbit_0 /kb_testbit /testbit_nat Z.ldiff_spec.
-    by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _).
+    rewrite /= testbit_0 /kb_testbit testbit_ldiff.
+    by case: (kb.(must0).[i]); case: (kb.(must1).[i]).
   - move=> Hnb. apply: Z_testbit_ext => i. rewrite testbit_0.
-    move: (Hnb i). rewrite /kb_testbit /testbit_nat Z.ldiff_spec.
-    by case: (Z.testbit kb.(must0) _); case: (Z.testbit kb.(must1) _).
+    move: (Hnb i). rewrite /kb_testbit testbit_ldiff.
+    by case: (kb.(must0).[i]); case: (kb.(must1).[i]).
 Qed.
 
 Definition kb_bottomb (kb : must0_must1) : bool := ~~ kb_non_bottomb kb.
@@ -732,15 +705,14 @@ Proof.
   apply/propset_equiv_iff => z. split.
   - move=> H. have Hb := proj1 (kb_gamma_impl kb z) H.
     split; apply: Z.bits_inj' => n Hn; rewrite Z.bits_0 Z.ldiff_spec;
-      have [H0 H1] := Hb (Z.to_nat n); move: H0 H1; rewrite /testbit_nat Z2Nat.id //;
+      have [H0 H1] := Hb (InBits.const n Hn); move: H0 H1; rewrite !ZInBits.testbitE !InBits.constE;
       by case: (Z.testbit z _); case: (Z.testbit kb.(must0) _);
          case: (Z.testbit kb.(must1) _) => //=; intuition.
   - move=> [H0 H1]. apply/kb_gamma_impl => i.
-    have := f_equal (fun w => Z.testbit w (Z.of_nat i)) H0.
-    have := f_equal (fun w => Z.testbit w (Z.of_nat i)) H1.
-    rewrite !Z.bits_0 !Z.ldiff_spec /testbit_nat.
-    by case: (Z.testbit z _); case: (Z.testbit kb.(must0) _);
-       case: (Z.testbit kb.(must1) _).
+    have := f_equal (fun w => w.[i]) H0.
+    have := f_equal (fun w => w.[i]) H1.
+    rewrite !testbit_0 !testbit_ldiff.
+    by case: (z.[i]); case: (kb.(must0).[i]); case: (kb.(must1).[i]).
 Qed.
 
 Lemma kb_gammaP (kb : must0_must1) (z : Z) :
@@ -824,7 +796,7 @@ Qed.
     competitor that tests position [i] is [kb] with that one position
     replaced ([kb_setbit_to]). *)
 
-Definition kb_setbit_to (kb : must0_must1) (i : nat) (q : quadrivalent) :
+Definition kb_setbit_to (kb : must0_must1) (i : InBits.t) (q : quadrivalent) :
   must0_must1 :=
   {| must0 := setbit_to kb.(must0) i (qv_gammab q true);
      must1 := setbit_to kb.(must1) i (~~ qv_gammab q false) |}.
@@ -847,7 +819,7 @@ Lemma kb_is_alpha_perbit (kb : must0_must1) (S : ℘ Z) :
   IsAlpha (A:=knownbits) kb S <->
   forall i, IsAlpha (A:=qv) (kb_testbit kb i) (collecting_forward (fun v => v.[i]) S).
 Proof.
-  apply: (Pointwise.is_alpha_iff qv testbit_nat Nat.eq_dec kb_testbit) => k i q.
+  apply: (Pointwise.is_alpha_iff qv ZInBits.testbit InBits.eq_dec kb_testbit) => k i q.
   exists (kb_setbit_to k i q). split; first exact: kb_testbit_over_setbit_same.
   move=> j. exact: kb_testbit_over_setbit_different.
 Qed.
@@ -867,7 +839,7 @@ Proof. move=> Hper. apply/kb_is_alpha_perbit => i. exact: exact_is_is_alpha. Qed
     [{k}]: bit by bit, a forced bit exactly represents the one bit [k] has
     there. *)
 
-Lemma kb_singleton_testbit (k : Z) (i : nat) :
+Lemma kb_singleton_testbit (k : Z) (i : InBits.t) :
   kb_testbit (KnownBits.singleton k) i = if k.[i] then QTrue else QFalse.
 Proof. rewrite /kb_testbit /KnownBits.singleton /=. by case: (k.[i]). Qed.
 
@@ -877,7 +849,7 @@ Proof.
   apply propset_equiv_iff => v. split.
   - move/kb_gammaE => Hv. apply/propset_elem_of_iff.
     apply: Z.bits_inj' => n Hn.
-    have := Hv (Z.to_nat n). rewrite kb_singleton_testbit /testbit_nat Z2Nat.id //.
+    have := Hv (InBits.const n Hn). rewrite kb_singleton_testbit !ZInBits.testbitE !InBits.constE.
     by case: (Z.testbit k n); case: (Z.testbit v n); unfold_set.
   - move/propset_elem_of_iff => ->. apply/kb_gammaE => i.
     rewrite kb_singleton_testbit. by case: (k.[i]); unfold_set.
@@ -893,11 +865,11 @@ Proof.
 Qed.
 
 (** Bit [j] takes both values in [S]. *)
-Definition bit_takes_both (S : ℘ Z) (j : nat) : Prop :=
+Definition bit_takes_both (S : ℘ Z) (j : InBits.t) : Prop :=
   exists v0 v1, v0 ∈ S /\ v0.[j] = false /\ v1 ∈ S /\ v1.[j] = true.
 
 (** Two members that disagree at [j], in either order. *)
-Lemma bit_takes_both_differ (S : ℘ Z) (j : nat) (x y : Z) :
+Lemma bit_takes_both_differ (S : ℘ Z) (j : InBits.t) (x y : Z) :
   x ∈ S -> y ∈ S -> x.[j] <> y.[j] -> bit_takes_both S j.
 Proof.
   move=> Hx Hy. case Ex: (x.[j]); case Ey: (y.[j]) => // _.
@@ -931,24 +903,24 @@ Qed.
 
 (** The usual source of the two witnesses: a member and its flip at [j],
     when [kb] leaves [j] free and [T] keeps both. *)
-Lemma kb_flip_bit_takes_both (kb : must0_must1) (T : ℘ Z) (x : Z) (j : nat) :
+Lemma kb_flip_bit_takes_both (kb : must0_must1) (T : ℘ Z) (x : Z) (j : InBits.t) :
   kb_testbit kb j = QTop -> x ∈ γ[knownbits] kb -> x ∈ T ->
-  Z.lxor x (2 ^ Z.of_nat j) ∈ T ->
+  Z.lxor x (ZInBits.pow2 j) ∈ T ->
   bit_takes_both (γ[knownbits] kb ∩ T) j.
 Proof.
   move=> Hj Hxk Hx Hy.
-  apply: (bit_takes_both_differ _ _ x (Z.lxor x (2 ^ Z.of_nat j))) => //.
+  apply: (bit_takes_both_differ _ _ x (Z.lxor x (ZInBits.pow2 j))) => //.
   - split=> //. rewrite -setbit_to_flip. exact: kb_gamma_set_free_bit.
   - rewrite lxor_pow2_testbit. by case: (x.[j]).
 Qed.
 
 (** A bit at or above [must0]'s width is not free: for a literal mask the
     free bits are a finite range to enumerate. *)
-Lemma kb_free_bit_lt (kb : must0_must1) (n j : nat) :
-  0 <= kb.(must0) < 2 ^ Z.of_nat n -> kb_testbit kb j = QTop -> (j < n)%nat.
+Lemma kb_free_bit_lt (kb : must0_must1) (n j : InBits.t) :
+  0 <= kb.(must0) < ZInBits.pow2 n -> kb_testbit kb j = QTop -> InBits.lt j n.
 Proof.
-  move=> H0. case: (Nat.lt_ge_cases j n) => // Hjn.
-  have : kb.(must0).[j] = false by apply: (bits_high n); lia.
+  move=> H0. case: (Z_lt_le_dec (InBits.to_Z j) (InBits.to_Z n)) => [|Hjn]; first lia.
+  have : kb.(must0).[j] = false by rewrite ZInBits.testbitE; apply: (bits_high n); lia.
   rewrite /kb_testbit => ->. by case: (kb.(must1).[j]).
 Qed.
 

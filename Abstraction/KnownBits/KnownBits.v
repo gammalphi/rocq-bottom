@@ -5,7 +5,6 @@
    [KnownBitsTheory.v]. *)
 
 Require Import Quadrivalent Primitives.
-Require Import NatBits.
 Require Import Stdlib.ZArith.ZArith.
 Open Scope Z_scope.
 
@@ -17,16 +16,16 @@ Record must0_must1 := {
 
 (* Not [Local]: [Transfer_function/KnownBits/AddSubTheory.v] builds its
    bit-realization witnesses with it. *)
-Definition setbit_to (v : Z) (i : nat) (b : bool) : Z :=
-  if b then Z.setbit v (Z.of_nat i)
-  else Z.clearbit v (Z.of_nat i).
+Definition setbit_to (v : Z) (i : InBits.t) (b : bool) : Z :=
+  if b then Z.setbit v (InBits.to_Z i)
+  else Z.clearbit v (InBits.to_Z i).
 
 (** One bit of each mask, read as a quadrivalent: [must0] says the bit may be
     1, [must1] that it may not be 0. *)
 Definition qv_of_bits (m0 m1 : bool) : quadrivalent := to_quadrivalent m0 (negb m1).
 
-Definition kb_testbit (kb : must0_must1) (i : nat) : quadrivalent :=
-  qv_of_bits kb.(must0).[i] kb.(must1).[i].
+Definition kb_testbit (kb : must0_must1) (i : InBits.t) : quadrivalent :=
+  qv_of_bits (ZInBits.testbit kb.(must0) i) (ZInBits.testbit kb.(must1) i).
 
 Definition kb_top : must0_must1 := {| must0 := -1; must1 := 0 |}.
 Definition kb_bottom : must0_must1 := {| must0 := 0; must1 := -1 |}.
@@ -66,7 +65,7 @@ Definition kb_gammab (kb : must0_must1) (z : Z) : bool :=
   must0_gammab kb.(must0) z && must1_gammab kb.(must1) z.
 
 Definition kb_non_bottom (kb : must0_must1) : Prop :=
-  forall i : nat, kb_testbit kb i <> QBottom.
+  forall i : InBits.t, kb_testbit kb i <> QBottom.
 
 (** When the argument is non-bottom, then we can now the unknown bits
     by a xor of both arguments.  *)

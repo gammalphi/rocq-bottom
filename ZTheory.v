@@ -6,13 +6,60 @@
 
 Require Import Abstraction.
 Require Import Primitives.
-Require Import NatBits.
 Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import Stdlib.ZArith.ZArith.
 Require Import Stdlib.ZArith.Znumtheory. (* Gauss, rel_prime *)
 Open Scope Z_scope.
 Generalizable All Variables.
+
+(** * Bits at an index
+
+    A bit position is a number of bits, as in the extracted code. *)
+Notation "x .[ k ]" := (ZInBits.testbit x k) (at level 1, format "x .[ k ]").
+
+(** [low_bits n x] is [x] restricted to its low [n] bits, a number in
+    [[0, 2^n)]. It has three spellings: [Z.land x (ZInBits.ones n)],
+    [x mod ZInBits.pow2 n] and [x mod 2 ^ InBits.to_Z n] ([ZBitSeq.low_bits_mod]);
+    the mask is the definition, being the cheapest to compute. *)
+Definition low_bits (n : InBits.t) (x : Z) : Z := Z.land x (ZInBits.ones n).
+
+(** Truncated subtraction of numbers of bits: the partner [k - i] of an
+    index [i <= k]. *)
+Definition tsub (k i : InBits.t) : InBits.t :=
+  InBits.of_N (InBits.to_N k - InBits.to_N i)%N.
+
+#[global] Instance Op_tsub : ZifyClasses.BinOp tsub :=
+  { TBOp := fun a b => Z.max 0 (a - b);
+    TBOpInj := fun a b => N2Z.inj_sub_max (InBits.to_N a) (InBits.to_N b) }.
+Add Zify BinOp Op_tsub.
+
+(** Downward induction on a boundary: from [W], one step at a time. *)
+Lemma down_ind (W : InBits.t) (P : InBits.t -> Prop) :
+  P W -> (forall k, InBits.lt k W -> P (InBits.succ k) -> P k) ->
+  forall j, InBits.le j W -> P j.
+Proof.
+  move=> H0 HS.
+  have Hm : forall m j, InBits.add j m = W -> P j.
+  { elim/InBits.ind=> [| m IH] j Hj.
+    - by have -> : j = W by lia.
+    - apply: HS; first lia.
+      apply: IH. lia. }
+  move=> j Hj. apply: (Hm (tsub W j)). lia.
+Qed.
+
+(** [for_up_down] is [for_up] with the mirrored index. *)
+Lemma for_up_downE {A} (n : InBits.t) (f : InBits.t -> InBits.t -> A -> A) (a : A) :
+  InBits.for_up_down n f a
+  = InBits.for_up n (fun i => f i (tsub (tsub n InBits.one) i)) a.
+Proof.
+  rewrite /InBits.for_up_down /InBits.for_up /for_up_down.
+  have H m : (m <= InBits.to_nat n)%nat ->
+    for_up m (fun i => f (InBits.of_nat i) (InBits.of_nat (InBits.to_nat n - 1 - i))) a
+    = for_up m (fun i => f (InBits.of_nat i) (tsub (tsub n InBits.one) (InBits.of_nat i))) a.
+  { elim: m => [| m IH] Hm //. rewrite !for_up_S (IH ltac:(lia)). congr (f _ _ _). lia. }
+  exact: H.
+Qed.
 
 (** [Z]'s order is decidable, hence [¬¬]-stable. The leaf the witness
     continuations bottom out at: a lemma that produces a member only through
@@ -130,71 +177,27 @@ End ZSum.
     Three facts the bit-level transfer functions all need, each of which had
     grown two or three separate copies across [Transfer_function/ZInterval] and
     [Transfer_function/ZIntervalCongruence]. They are stated on a [Z] exponent,
-    with the [nat]-indexed forms the bit recursions actually use derived just
-    below: those recursions count their fuel in [nat], so [Z.of_nat] is what
-    stands between the two. *)
+    with the [InBits.t]-indexed forms the bit recursions actually use derived just
+    below. *)
 
 Lemma pow2_succ (e : Z) : 0 <= e -> 2 ^ (e + 1) = 2 * 2 ^ e.
 Proof. move=> He. by rewrite Z.pow_add_r ?Z.pow_1_r //; lia. Qed.
 
-Lemma pow2_S (k : nat) : 2 ^ Z.of_nat (S k) = 2 * 2 ^ Z.of_nat k.
+Lemma pow2_0 : ZInBits.pow2 InBits.zero = 1.
+Proof. reflexivity. Qed.
+
+Lemma pow2S (k : InBits.t) : ZInBits.pow2 (InBits.succ k) = 2 * ZInBits.pow2 k.
 Proof.
-  rewrite Nat2Z.inj_succ -Z.add_1_r.
+  rewrite !ZInBits.pow2E.
+  have -> : InBits.to_Z (InBits.succ k) = InBits.to_Z k + 1 by lia.
   by apply: pow2_succ; lia.
 Qed.
 
 (** Halving the place value is stepping the bit index down: what the scans
     that thread [2^k] instead of recomputing it need at every step. *)
-Lemma pow2_of_nat_div2 (k : nat) : Z.div2 (2 ^ Z.of_nat (S k)) = 2 ^ Z.of_nat k.
-Proof. by rewrite pow2_S Z.div2_div Z.mul_comm Z.div_mul. Qed.
-
-(** The [nat]-exponent forms, on [Primitives.pow2_nat]. These are what the
-    bit recursions actually use once the exponent is a [nat]; they mirror the
-    [Z]-exponent lemmas above.
-
-    A caution that costs time to rediscover: [pow2_nat] is a definition, and
-    [lia] does not unfold, so it reads [pow2_nat k] and [2 ^ Z.of_nat k] as two
-    unrelated atoms. A proof whose context is stated in [pow2_nat] and which
-    applies one of the generic [2^n] lemmas therefore fails with "Cannot find
-    witness" even though the two are convertible. [unfold pow2_nat in *] at that
-    leaf puts goal and context back in one vocabulary; the truncation proofs in
-    [Transfer_function/ZInterval/BitwiseTheory.v] use it throughout. *)
-Lemma pow2_nat_S (k : nat) : pow2_nat (S k) = 2 * pow2_nat k.
-Proof. by rewrite /pow2_nat pow2_S. Qed.
-
-Lemma pow2_nat_div2 (k : nat) : Z.div2 (pow2_nat (S k)) = pow2_nat k.
-Proof. by rewrite /pow2_nat pow2_of_nat_div2. Qed.
-
-Lemma pow2_nat_pos (k : nat) : 0 < pow2_nat k.
-Proof. rewrite /pow2_nat. apply: Z.pow_pos_nonneg; lia. Qed.
-
-Lemma pow2_nat_nonneg (k : nat) : 0 <= pow2_nat k.
-Proof. have := pow2_nat_pos k. lia. Qed.
-
-Lemma pow2_nat_to_nat (k : Z) : 0 <= k -> pow2_nat (Z.to_nat k) = 2 ^ k.
-Proof.
-  move=> Hk. rewrite /pow2_nat. rewrite Z2Nat.id //.
-Qed.
-
-Lemma pow2_nat_succ (p : nat) : pow2_nat (p + 1) = 2 * pow2_nat p.
-Proof. rewrite /pow2_nat. rewrite Nat2Z.inj_add. rewrite pow2_succ; lia. Qed.
-
-Lemma pow2_nat_pred (W : nat) : (0 < W)%nat -> pow2_nat W = 2 * pow2_nat (W - 1).
-Proof.
-  move=> HW. case: W HW => [H0|W' _].
-  - by exfalso; exact: (Nat.lt_irrefl 0 H0).
-  - have -> : (S W' - 1)%nat = W' by lia.
-    rewrite /pow2_nat. rewrite (pow2_S W'). by rewrite /pow2_nat.
-Qed.
-
-(** Right shift by a [nat] count is floor division by the corresponding power
-    of two — the fast path [bound_shiftr] uses, since its divisor is always a
-    [pow2_nat]. *)
-Lemma shiftr_nat_div (x : Z) (k : nat) : shiftr_nat x k = x / pow2_nat k.
-Proof.
-  rewrite /shiftr_nat /pow2_nat.
-  exact: (Z.shiftr_div_pow2 x (Z.of_nat k) (Nat2Z.is_nonneg k)).
-Qed.
+Lemma pow2S_div2 (k : InBits.t) :
+  Z.div2 (ZInBits.pow2 (InBits.succ k)) = ZInBits.pow2 k.
+Proof. by rewrite pow2S Z.div2_div Z.mul_comm Z.div_mul. Qed.
 
 (** A value that fits in a [2^n] window has no bit at or above [n]. *)
 Lemma bits_above_window (n x i : Z) :
@@ -206,9 +209,9 @@ Proof.
   apply Z.bits_above_log2; lia.
 Qed.
 
-Lemma bits_high (W : nat) (x n : Z) :
-  0 <= x < 2 ^ Z.of_nat W -> Z.of_nat W <= n -> Z.testbit x n = false.
-Proof. move=> Hx Hn; apply: (bits_above_window (Z.of_nat W)) => //; lia. Qed.
+Lemma bits_high (W : InBits.t) (x n : Z) :
+  0 <= x < ZInBits.pow2 W -> InBits.to_Z W <= n -> Z.testbit x n = false.
+Proof. rewrite ZInBits.pow2E => Hx Hn. apply: (bits_above_window (InBits.to_Z W)) => //; lia. Qed.
 
 Lemma sign_bits_high (k v n : Z) :
   - 2 ^ k <= v < 2 ^ k -> 0 <= k -> k <= n -> Z.testbit v n = (v <? 0).
@@ -221,29 +224,97 @@ Proof.
   - exact: (bits_above_window k v n Hk (ltac:(lia)) Hn).
 Qed.
 
+Lemma testbit_sign_high (h : InBits.t) (v : Z) (n : InBits.t) :
+  - ZInBits.pow2 h <= v < ZInBits.pow2 h -> InBits.le h n -> v.[n] = (v <? 0).
+Proof.
+  move=> Hv Hn. rewrite ZInBits.testbitE. apply: (sign_bits_high (InBits.to_Z h)).
+  - by rewrite -ZInBits.pow2E.
+  - exact: InBits.to_Z_nonneg.
+  - lia.
+Qed.
+
 (** Two values that agree on every bit below [n] are congruent mod [2^n].
     Stated as an equality of remainders because that is what the [cong]
     membership proof consumes. *)
-Lemma mod_pow2_eq_of_bits (n : nat) (x y : Z) :
-  (forall p : nat, (p < n)%nat -> x.[p] = y.[p]) ->
-  x mod pow2_nat n = y mod pow2_nat n.
+Lemma mod_pow2_eq_of_bits (n : InBits.t) (x y : Z) :
+  (forall p : InBits.t, InBits.lt p n -> x.[p] = y.[p]) ->
+  x mod ZInBits.pow2 n = y mod ZInBits.pow2 n.
 Proof.
   move=> H. apply: Z.bits_inj' => i Hi.
-  rewrite /pow2_nat.
-  case: (Z_lt_le_dec i (Z.of_nat n)) => Hin.
+  rewrite ZInBits.pow2E.
+  case: (Z_lt_le_dec i (InBits.to_Z n)) => Hin.
   - rewrite !Z.mod_pow2_bits_low //.
-    have := H (Z.to_nat i) ltac:(lia).
-    by rewrite /testbit_nat Z2Nat.id.
+    have := H (InBits.const i Hi) ltac:(have := InBits.constE i Hi; lia).
+    by rewrite !ZInBits.testbitE !InBits.constE.
   - by rewrite !Z.mod_pow2_bits_high //; lia.
 Qed.
 
-Lemma land_ones_nat (x : Z) (k : nat) : Z.land x (ones_nat k) = x mod pow2_nat k.
-Proof. rewrite ones_nat_ones Z.land_ones; first lia. reflexivity. Qed.
+Lemma land_ones (x : Z) (k : InBits.t) : Z.land x (ZInBits.ones k) = x mod ZInBits.pow2 k.
+Proof. rewrite ZInBits.onesE ZInBits.pow2E Z.land_ones //; lia. Qed.
+
+Lemma testbit_ones (n j : InBits.t) : (ZInBits.ones n).[j] = InBits.ltb j n.
+Proof.
+  have Hj := InBits.to_Z_nonneg j.
+  rewrite ZInBits.testbitE ZInBits.onesE Z.testbit_ones; first exact: InBits.to_Z_nonneg.
+  have -> : (0 <=? InBits.to_Z j) = true by apply/Z.leb_le.
+  rewrite andTb. case: (InBits.ltP j n) => H; [apply/Z.ltb_lt | apply/Z.ltb_nlt]; lia.
+Qed.
+
+Lemma testbit_succ_div2 (c : Z) (i : InBits.t) :
+  c.[InBits.succ i] = (c / 2).[i].
+Proof.
+  rewrite !ZInBits.testbitE InBits.to_Z_succ Z.add_1_r.
+  by rewrite (Z.div2_bits c _ (InBits.to_Z_nonneg i)).
+Qed.
+
+(** Reading a prefix's own bits.
+
+   [2*p + b] is [p] with the digit [b] appended at the bottom, so its bit [0]
+   is [b] and its bit [S j] is [p]'s bit [j]. *)
+Lemma bitw_double_0 (p : Z) (b : bool) :
+  (2*p + (if b then 1 else 0)).[InBits.zero] = b.
+Proof.
+  rewrite ZInBits.testbitE InBits.to_Z_zero Z.bit0_odd Z.odd_add Z.odd_mul. by case: b.
+Qed.
+
+Lemma bitw_double_S (p : Z) (b : bool) (j : InBits.t) :
+  (2*p + (if b then 1 else 0)).[InBits.succ j] = p.[j].
+Proof.
+  rewrite !ZInBits.testbitE InBits.to_Z_succ. case: b.
+  - by rewrite Z.testbit_odd_succ //; exact: InBits.to_Z_nonneg.
+  - by rewrite Z.add_0_r Z.testbit_even_succ //; exact: InBits.to_Z_nonneg.
+Qed.
+
+(** Usual Z.testbit is defined on Z, which requires carrying the side
+condition that the index is positive. We don't need that if the index
+is a count of bits. We port all useful lemmas about ZInBits.testbit here. *)
+Section Testbit.
+  Lemma testbit_0 (i:InBits.t): 0.[i] = false.
+  Proof. rewrite ZInBits.testbitE. apply Z.bits_0. Qed.
+  
+  Lemma testbit_m1 (i:InBits.t): (-1).[i] = true.
+  Proof. rewrite ZInBits.testbitE. apply Z.bits_m1. exact: InBits.to_Z_nonneg. Qed.
+
+  (** Bitvector extensionality. *)
+  Lemma testbit_ext (a b : Z) :
+    (forall i : InBits.t, a.[i] = b.[i]) <-> a = b.
+  Proof.
+    split.
+    - move=> H. apply Z.bits_inj' => n Hn.
+      have := H (InBits.const n Hn). by rewrite !ZInBits.testbitE !InBits.constE.
+    - by move=> ->.
+  Qed.
+
+  Lemma Z_testbit_ext (a b : Z) :
+    (forall i : InBits.t, a.[i] = b.[i]) -> a = b.
+  Proof. by move/testbit_ext. Qed.
+End Testbit.
+
 
 
 (** * Integers as bit sequences
 
-    [x] read through [testbit_nat x] is its two's-complement bit sequence,
+    [x] read through [ZInBits.testbit x] is its two's-complement bit sequence,
     eventually equal to its sign. Lemmas are used qualified
     ([ZBitSeq.sign_tail]), as for [ZSum]. *)
 
@@ -259,100 +330,116 @@ Module ZBitSeq.
       [tail_start x] bits plus a sign bit. It is the bit length of [x], or of
       [lnot x] when [x < 0]; [-4 = …11100] has tail start 2, one less than
       the bit length of [|x|]. *)
-  Definition tail_start (x : Z) : nat :=
-    Z.to_nat (Z.log2_up (if x <? 0 then - x else x + 1)).
+  Definition tail_start (x : Z) : InBits.t :=
+    ZInBits.numbits (if x <? 0 then Z.lnot x else x).
 
-  Lemma tail_start_spec (x : Z) (n : nat) :
-    (tail_start x <= n)%nat <-> - 2 ^ Z.of_nat n <= x < 2 ^ Z.of_nat n.
+  Lemma tail_start_spec (x : Z) (n : InBits.t) :
+    InBits.le (tail_start x) n <-> - ZInBits.pow2 n <= x < ZInBits.pow2 n.
   Proof.
-    rewrite /tail_start.
-    have := Z.pow_pos_nonneg 2 (Z.of_nat n) ltac:(lia) ltac:(lia).
-    case: (Z.ltb_spec x 0) => Hx Hp.
-    - have := Z.log2_up_le_pow2 (- x) (Z.of_nat n) ltac:(lia).
-      have := Z.log2_up_nonneg (- x). lia.
-    - have := Z.log2_up_le_pow2 (x + 1) (Z.of_nat n) ltac:(lia).
-      have := Z.log2_up_nonneg (x + 1). lia.
+    have Hp := ZInBits.pow2_pos n.
+    have Hy (y : Z) : 0 <= y -> (InBits.le (ZInBits.numbits y) n <-> y < ZInBits.pow2 n).
+    { move=> Hy. have := ZInBits.pow2E n. case: (Z.eq_dec y 0) => [->|Hne].
+      - have := ZInBits.numbits_0. lia.
+      - have Hpos : 0 < y by lia.
+        have := ZInBits.numbits_pos y Hpos. have := Z.log2_lt_pow2 y (InBits.to_Z n) Hpos.
+        lia. }
+    rewrite /tail_start. case: (Z.ltb_spec x 0) => Hx.
+    - rewrite Hy; last by rewrite Z.lnot_eq_pred_opp; lia.
+      rewrite Z.lnot_eq_pred_opp. lia.
+    - rewrite Hy; lia.
   Qed.
 
-  Lemma sign_tail (x : Z) (i : nat) :
-    (tail_start x <= i)%nat -> x.[i] = (x <? 0).
-  Proof. move=> /tail_start_spec Hx. apply: (sign_bits_high (Z.of_nat i)); lia. Qed.
+  Lemma sign_tail (x : Z) (i : InBits.t) :
+    InBits.le (tail_start x) i -> x.[i] = (x <? 0).
+  Proof.
+    move=> /tail_start_spec Hx. apply: (testbit_sign_high i); [exact: Hx | lia].
+  Qed.
 
   (** [tail_start x] is the least such index. *)
-  Lemma tail_start_least (x : Z) (n : nat) :
-    (forall i : nat, (n <= i)%nat -> x.[i] = (x <? 0)) -> (tail_start x <= n)%nat.
+  Lemma tail_start_least (x : Z) (n : InBits.t) :
+    (forall i : InBits.t, InBits.le n i -> x.[i] = (x <? 0)) -> InBits.le (tail_start x) n.
   Proof.
-    move=> H. apply/tail_start_spec.
-    have Hp : 0 < 2 ^ Z.of_nat n by apply: Z.pow_pos_nonneg; lia.
-    have Hq : x / 2 ^ Z.of_nat n = if x <? 0 then -1 else 0.
+    move=> H. apply/tail_start_spec. rewrite ZInBits.pow2E.
+    have Hp : 0 < 2 ^ InBits.to_Z n by apply: Z.pow_pos_nonneg; lia.
+    have Hq : x / 2 ^ InBits.to_Z n = if x <? 0 then -1 else 0.
     { rewrite -Z.shiftr_div_pow2; first lia.
       apply: Z.bits_inj' => j Hj. rewrite Z.shiftr_spec //.
-      have := H (Z.to_nat j + n)%nat ltac:(lia). rewrite /testbit_nat.
-      have -> : Z.of_nat (Z.to_nat j + n) = j + Z.of_nat n by lia.
-      move=> ->. by case: (x <? 0); rewrite ?Z.bits_m1 ?Z.bits_0. }
-    have Hd := Z.div_mod x (2 ^ Z.of_nat n) ltac:(lia).
-    have := Z.mod_pos_bound x (2 ^ Z.of_nat n) Hp.
+      have Hjn : 0 <= j + InBits.to_Z n by lia.
+      have := H (InBits.const _ Hjn) ltac:(have := InBits.constE _ Hjn; lia).
+      rewrite ZInBits.testbitE InBits.constE => ->.
+      by case: (x <? 0); rewrite ?Z.bits_m1 ?Z.bits_0. }
+    have Hd := Z.div_mod x (2 ^ InBits.to_Z n) ltac:(lia).
+    have := Z.mod_pos_bound x (2 ^ InBits.to_Z n) Hp.
     case: (Z.ltb_spec x 0) Hq => _ Hq; rewrite Hq in Hd; lia.
   Qed.
 
   (** ** Windows: [low_bits n x], the bits below [n] *)
 
-  Lemma low_bits_mod (n : nat) (x : Z) : low_bits n x = x mod 2 ^ Z.of_nat n.
-  Proof. exact: land_ones_nat. Qed.
+  Lemma low_bits_mod (n : InBits.t) (x : Z) : low_bits n x = x mod 2 ^ InBits.to_Z n.
+  Proof. by rewrite /low_bits land_ones ZInBits.pow2E. Qed.
 
-  Lemma low_bits_0 (x : Z) : low_bits 0 x = 0.
-  Proof. by rewrite low_bits_mod Z.mod_1_r. Qed.
+  Lemma low_bits_0 (x : Z) : low_bits InBits.zero x = 0.
+  Proof. by rewrite /low_bits Z.land_0_r. Qed.
 
   (** [x] masked to the low [n] bits is a non-negative number below [2^n],
       whether or not [x] is non-negative. *)
-  Lemma low_bits_bounds (n : nat) {x : Z} : 0 <= low_bits n x < 2 ^ Z.of_nat n.
-  Proof. rewrite low_bits_mod. apply: Z.mod_pos_bound. apply: Z.pow_pos_nonneg; lia. Qed.
+  Lemma low_bits_bounds (n : InBits.t) {x : Z} : 0 <= low_bits n x < ZInBits.pow2 n.
+  Proof.
+    have := ZInBits.pow2_pos n. rewrite low_bits_mod ZInBits.pow2E => Hp.
+    exact: Z.mod_pos_bound.
+  Qed.
 
   (** Bit [k] of [v] is the parity of its block [v / 2^k]. *)
-  Lemma odd_div (k : nat) (v : Z) :
-    v.[k] = Z.odd (v / 2 ^ Z.of_nat k).
+  Lemma odd_div (k : InBits.t) (v : Z) :
+    v.[k] = Z.odd (v / ZInBits.pow2 k).
   Proof.
-    have H0 : 0 <= Z.of_nat k by lia.
-    rewrite /testbit_nat -Z.bit0_odd -(Z.shiftr_div_pow2 _ _ H0).
+    have H0 := InBits.to_Z_nonneg k.
+    rewrite ZInBits.testbitE -ZInBits.shiftr_div ZInBits.shiftrE -Z.bit0_odd.
     by rewrite (Z.shiftr_spec _ _ _ (Z.le_refl 0)) Z.add_0_l.
   Qed.
 
-  Lemma low_bits_spec (n : nat) (x : Z) (i : nat) :
-    (low_bits n x).[i] = (i <? n)%nat && x.[i].
+  Lemma low_bits_spec (n : InBits.t) (x : Z) (i : InBits.t) :
+    (low_bits n x).[i] = InBits.ltb i n && x.[i].
   Proof.
-    rewrite low_bits_mod /testbit_nat Z.testbit_mod_pow2; first lia.
-    by case: (Nat.ltb_spec i n); case: (Z.ltb_spec (Z.of_nat i) (Z.of_nat n)) => //; lia.
+    rewrite low_bits_mod !ZInBits.testbitE Z.testbit_mod_pow2; first exact: InBits.to_Z_nonneg.
+    by case: (InBits.ltP i n); case: (Z.ltb_spec (InBits.to_Z i) (InBits.to_Z n)) => //; lia.
   Qed.
 
-  Lemma low_bits_lt (n : nat) (x : Z) (i : nat) :
-    (i < n)%nat -> (low_bits n x).[i] = x.[i].
-  Proof. move=> /Nat.ltb_lt Hi. by rewrite low_bits_spec Hi. Qed.
+  Lemma low_bits_lt (n : InBits.t) (x : Z) (i : InBits.t) :
+    InBits.lt i n -> (low_bits n x).[i] = x.[i].
+  Proof.
+    by move=> /InBits.ltP Hi; rewrite low_bits_spec Hi.
+  Qed.
 
-  Lemma low_bits_small (n : nat) (x : Z) :
-    0 <= x < 2 ^ Z.of_nat n -> low_bits n x = x.
-  Proof. move=> Hx. by rewrite low_bits_mod Z.mod_small. Qed.
+  Lemma low_bits_small (n : InBits.t) (x : Z) :
+    0 <= x < ZInBits.pow2 n -> low_bits n x = x.
+  Proof. move=> Hx. rewrite low_bits_mod -ZInBits.pow2E. exact: Z.mod_small. Qed.
 
   (** Adding a multiple of [2^n] leaves the low [n] bits alone. *)
-  Lemma low_bits_add_mul (n : nat) (x q : Z) :
-    low_bits n (x + 2 ^ Z.of_nat n * q) = low_bits n x.
-  Proof. by rewrite !low_bits_mod Z.mul_comm Z_mod_plus_full. Qed.
+  Lemma low_bits_add_mul (n : InBits.t) (x q : Z) :
+    low_bits n (x + ZInBits.pow2 n * q) = low_bits n x.
+  Proof. by rewrite !low_bits_mod ZInBits.pow2E Z.mul_comm Z_mod_plus_full. Qed.
 
-  Lemma shiftr (x : Z) (s i : nat) :
-    (shiftr_nat x s).[i] = x.[i + s].
-  Proof. rewrite /testbit_nat /shiftr_nat Z.shiftr_spec; first lia. by rewrite Nat2Z.inj_add. Qed.
+  Lemma shiftr (x : Z) (s i : InBits.t) :
+    (ZInBits.shiftr x s).[i] = x.[InBits.add i s].
+  Proof.
+    rewrite !ZInBits.testbitE ZInBits.shiftrE Z.shiftr_spec; first lia.
+    congr Z.testbit. lia.
+  Qed.
 
   (** ** Reconstruction: [low_bits n x] is the sum of its bits *)
 
   (** Peeling the top bit off a residue. *)
-  Lemma low_bits_S (n : nat) (x : Z) :
-    low_bits (S n) x = low_bits n x + 2 ^ Z.of_nat n * Z.b2z x.[n].
+  Lemma low_bits_S (n : InBits.t) (x : Z) :
+    low_bits (InBits.succ n) x = low_bits n x + ZInBits.pow2 n * Z.b2z x.[n].
   Proof.
-    rewrite !low_bits_mod.
-    have HT : 0 < 2 ^ Z.of_nat n by apply: Z.pow_pos_nonneg; lia.
-    set T := 2 ^ Z.of_nat n in HT *.
-    have Hb : Z.b2z x.[n] = (x / T) mod 2
-      by rewrite /testbit_nat Z.testbit_spec'; [lia | reflexivity].
-    rewrite pow2_S -/T Hb.
+    have HT := ZInBits.pow2_pos n.
+    rewrite !low_bits_mod !ZInBits.pow2E ZInBits.testbitE InBits.to_Z_succ in HT *.
+    rewrite pow2_succ; first exact: InBits.to_Z_nonneg.
+    set T := 2 ^ InBits.to_Z n in HT *.
+    have Hb : Z.b2z (Z.testbit x (InBits.to_Z n)) = (x / T) mod 2
+      by rewrite Z.testbit_spec'; [lia | reflexivity].
+    rewrite Hb.
     symmetry. apply: (Z.mod_unique_pos _ _ (x / T / 2)).
     - have := Z.mod_pos_bound x T HT.
       have := Z.mod_pos_bound (x / T) 2 ltac:(lia). nia.
@@ -362,13 +449,23 @@ Module ZBitSeq.
   Qed.
 
   Lemma zsum_bits (n : nat) (x : Z) :
-    Σ_(i < n) Z.b2z x.[i] * 2 ^ Z.of_nat i = low_bits n x.
+    Σ_(i < n) Z.b2z x.[InBits.of_nat i] * ZInBits.pow2 (InBits.of_nat i)
+    = low_bits (InBits.of_nat n) x.
   Proof.
-    elim: n => [| n IH]; first by rewrite low_bits_0.
-    rewrite /= IH low_bits_S. lia.
+    elim: n => [| n IH]; first by symmetry; exact: low_bits_0.
+    rewrite /= IH InBits.of_nat_S low_bits_S. lia.
   Qed.
 
 End ZBitSeq.
+
+Lemma low_bits_mod_pow2 (n : InBits.t) (x : Z) : low_bits n x = x mod ZInBits.pow2 n.
+Proof. exact: land_ones. Qed.
+
+(** Residues only read the bits below the modulus. *)
+Lemma low_bits_ext (x x' : Z) (n : InBits.t) :
+  (forall i, InBits.lt i n -> x.[i] = x'.[i]) ->
+  low_bits n x = low_bits n x'.
+Proof. rewrite !ZBitSeq.low_bits_mod. exact: mod_pow2_eq_of_bits. Qed.
 
 (** * Bit-twiddling: identities on the individual bits.
 
@@ -486,58 +583,55 @@ Proof. exact: land_opp_odd. Qed.
 
 (** The recursion, run. Fuel rather than well-founded recursion because the
     descent is the odd/even one and [Z.log2] already bounds it. *)
-Lemma low_mask_pow2_fuel (n : nat) : forall m : Z,
-  0 < m -> Z.log2 m < Z.of_nat n ->
-  exists k : nat, low_mask m = pow2_nat k /\ (pow2_nat k | m)
-                  /\ ~ (pow2_nat (S k) | m).
+Lemma low_mask_pow2_fuel (n : InBits.t) : forall m : Z,
+  0 < m -> Z.log2 m < InBits.to_Z n ->
+  exists k : InBits.t, low_mask m = ZInBits.pow2 k /\ (ZInBits.pow2 k | m)
+                       /\ ~ (ZInBits.pow2 (InBits.succ k) | m).
 Proof.
-  elim: n => [|k IH] m Hm Hlog; first by have := Z.log2_nonneg m; cbn in Hlog; lia.
-  case E: (Z.even m); last first.
-  - exists 0%nat. rewrite /pow2_nat Z.pow_0_r.
-    split; first by apply: low_mask_odd; rewrite -Z.negb_even E.
-    split; first exact: Z.divide_1_l.
-    rewrite -/(pow2_nat 1) /pow2_nat /= => -[q Hq].
-    have : Z.even m = true by apply/Z.even_spec; exists q; lia.
-    by rewrite E.
-  - have Hd : m = 2 * Z.div2 m
-      by have := Z.div2_odd m; rewrite -Z.negb_even E /=; lia.
-    have Hpos : 0 < Z.div2 m by lia.
-    have Hbound : Z.log2 (Z.div2 m) < Z.of_nat k.
-    { have := Z.log2_double (Z.div2 m) Hpos. rewrite -Hd.
-      rewrite Nat2Z.inj_succ in Hlog. lia. }
-    have [j [Hj [Hdvd Hmax]]] := IH (Z.div2 m) Hpos Hbound.
-    exists (S j). rewrite pow2_nat_S. split; first by rewrite {1}Hd low_mask_double Hj.
-    split; first by case: Hdvd => [q Hq]; exists q; lia.
-    move=> [q Hq]. apply: Hmax. exists q.
-    move: Hq. rewrite pow2_nat_S {1}Hd. lia.
+  elim/InBits.ind: n => [|k IH] m Hm Hlog.
+  - by have := Z.log2_nonneg m; lia.
+  - case E: (Z.even m); last first.
+    + exists InBits.zero. rewrite pow2_0.
+      split; first by apply: low_mask_odd; rewrite -Z.negb_even E.
+      split; first exact: Z.divide_1_l.
+      rewrite pow2S pow2_0 => -[q Hq].
+      have : Z.even m = true by apply/Z.even_spec; exists q; lia.
+      by rewrite E.
+    + have Hd : m = 2 * Z.div2 m
+        by have := Z.div2_odd m; rewrite -Z.negb_even E /=; lia.
+      have Hpos : 0 < Z.div2 m by lia.
+      have Hbound : Z.log2 (Z.div2 m) < InBits.to_Z k.
+      { have := Z.log2_double (Z.div2 m) Hpos. rewrite -Hd.
+        lia. }
+      have [j [Hj [Hdvd Hmax]]] := IH (Z.div2 m) Hpos Hbound.
+      exists (InBits.succ j). rewrite pow2S. split; first by rewrite {1}Hd low_mask_double Hj.
+      split; first by case: Hdvd => [q Hq]; exists q; lia.
+      move=> [q Hq]. apply: Hmax. exists q.
+      move: Hq. rewrite pow2S {1}Hd. lia.
 Qed.
 
 (** [low_mask m] is not merely *a* power of two dividing [m], it is the
     largest; the maximality is what an introduction rule needs. *)
 Lemma low_mask_pow2 (m : Z) : 0 < m ->
-  exists k : nat, low_mask m = pow2_nat k /\ (pow2_nat k | m)
-                  /\ ~ (pow2_nat (S k) | m).
+  exists k : InBits.t, low_mask m = ZInBits.pow2 k /\ (ZInBits.pow2 k | m)
+                       /\ ~ (ZInBits.pow2 (InBits.succ k) | m).
 Proof.
-  move=> Hm.
-  have Hb : Z.log2 m < Z.of_nat (S (Z.to_nat (Z.log2 m))).
-  { have Hid : Z.of_nat (Z.to_nat (Z.log2 m)) = Z.log2 m
-      by exact: (Z2Nat.id _ (Z.log2_nonneg m)).
-    rewrite Nat2Z.inj_succ Hid. lia. }
-  exact: (low_mask_pow2_fuel (S (Z.to_nat (Z.log2 m)))).
+  move=> Hm. apply: (low_mask_pow2_fuel (ZInBits.numbits m)) => //.
+  have := ZInBits.numbits_pos m Hm. lia.
 Qed.
 
 Lemma low_mask_pos (m : Z) : 0 < m -> 0 < low_mask m.
-Proof. by move=> /low_mask_pow2 [k [-> _]]; exact: pow2_nat_pos. Qed.
+Proof. by move=> /low_mask_pow2 [k [-> _]]; exact: ZInBits.pow2_pos. Qed.
 
 Lemma low_mask_divides (m : Z) : 0 < m -> (low_mask m | m).
 Proof. by move=> /low_mask_pow2 [k [-> [Hdvd _]]]. Qed.
 
 (** A power of two is its own lowest set bit — the fixed point the
-    [pow2_nat]-modulus fragment lands on. *)
-Lemma low_mask_pow2_id (k : nat) : low_mask (pow2_nat k) = pow2_nat k.
+    [ZInBits.pow2]-modulus fragment lands on. *)
+Lemma low_mask_pow2_id (k : InBits.t) : low_mask (ZInBits.pow2 k) = ZInBits.pow2 k.
 Proof.
-  elim: k => [|k IH]; first by apply: low_mask_odd.
-  by rewrite pow2_nat_S low_mask_double IH.
+  elim/InBits.ind: k => [|k IH]; first by rewrite pow2_0; apply: low_mask_odd.
+  by rewrite pow2S low_mask_double IH.
 Qed.
 
 (** A mask [m] with [m + 1] its own lowest set bit is [2^k − 1], and [&]-ing
@@ -546,11 +640,10 @@ Lemma land_low_mask_mod (x m : Z) :
   0 <= m -> low_mask (Z.succ m) = Z.succ m -> Z.land x m = x mod Z.succ m.
 Proof.
   move=> Hm Hl. have [k [Hk _]] := low_mask_pow2 (Z.succ m) ltac:(lia).
-  have E : Z.succ m = 2 ^ Z.of_nat k by rewrite -Hl Hk.
-  have -> : Z.land x m = Z.land x (Z.ones (Z.of_nat k))
-    by rewrite Z.ones_equiv -E Z.pred_succ.
-  rewrite Z.land_ones; first exact: Nat2Z.is_nonneg.
-  by rewrite E.
+  have E : Z.succ m = ZInBits.pow2 k by rewrite -Hl Hk.
+  have -> : Z.land x m = Z.land x (ZInBits.ones k)
+    by rewrite ZInBits.ones_pred -E Z.pred_succ.
+  by rewrite land_ones E.
 Qed.
 
 (** [Z.land] against a low mask, as [Z_rem_char] for [Z.rem]: a class and a
@@ -569,18 +662,20 @@ Qed.
     callers reason through: the [Z.log2] its body is written with never has to
     be unfolded again. *)
 Lemma trailing_zeros_positive_E (m : Z) (Hm : 0 < m) :
-  pow2_nat (ZInBits.trailing_zeros_positive m Hm) = low_mask m.
+  ZInBits.pow2 (ZInBits.trailing_zeros_positive m Hm) = low_mask m.
 Proof.
   have [k [Hk _]] := low_mask_pow2 m Hm.
-  rewrite trailing_zeros_positive_as_nat Hk /pow2_nat.
-  by rewrite (Z.log2_pow2 (Z.of_nat k) (Nat2Z.is_nonneg k)) Nat2Z.id.
+  rewrite ZInBits.pow2E ZInBits.trailing_zeros_positiveE Hk ZInBits.pow2E.
+  by rewrite Z.log2_pow2; first exact: InBits.to_Z_nonneg.
 Qed.
 
-Lemma trailing_zeros_positive_pow2 (k : nat) (H : 0 < pow2_nat k) :
-  InBits.to_nat (ZInBits.trailing_zeros_positive (pow2_nat k) H) = k.
+Lemma trailing_zeros_positive_pow2 (k : InBits.t) (H : 0 < ZInBits.pow2 k) :
+  ZInBits.trailing_zeros_positive (ZInBits.pow2 k) H = k.
 Proof.
-  rewrite trailing_zeros_positive_as_nat low_mask_pow2_id /pow2_nat.
-  by rewrite (Z.log2_pow2 (Z.of_nat k) (Nat2Z.is_nonneg k)) Nat2Z.id.
+  have E := ZInBits.trailing_zeros_positiveE (ZInBits.pow2 k) H.
+  have E2 : Z.log2 (low_mask (ZInBits.pow2 k)) = InBits.to_Z k
+    by rewrite low_mask_pow2_id ZInBits.pow2E Z.log2_pow2; lia.
+  lia.
 Qed.
 
 (** ** The same count at either sign.
@@ -593,7 +688,7 @@ Lemma low_mask_opp (m : Z) : low_mask (- m) = low_mask m.
 Proof. by rewrite /low_mask Z.opp_involutive Z.land_comm. Qed.
 
 Lemma low_mask_pow2_nonzero (m : Z) : m <> 0 ->
-  exists k : nat, low_mask m = pow2_nat k /\ (pow2_nat k | m).
+  exists k : InBits.t, low_mask m = ZInBits.pow2 k /\ (ZInBits.pow2 k | m).
 Proof.
   move=> Hm. case: (Z.lt_trichotomy 0 m) => [Hpos|[Heq|Hneg]]; first last.
   - have Hpos : 0 < - m by lia.
@@ -608,69 +703,82 @@ Lemma low_mask_divides_nonzero (m : Z) : m <> 0 -> (low_mask m | m).
 Proof. by move=> /low_mask_pow2_nonzero [k [-> Hd]]; exact: Hd. Qed.
 
 Lemma trailing_zeros_nonzero_E (m : Z) (Hm : m <> 0) :
-  pow2_nat (ZInBits.trailing_zeros_nonzero m Hm) = low_mask m.
+  ZInBits.pow2 (ZInBits.trailing_zeros_nonzero m Hm) = low_mask m.
 Proof.
   have [k [Hk _]] := low_mask_pow2_nonzero m Hm.
-  rewrite trailing_zeros_nonzero_as_nat Hk /pow2_nat.
-  by rewrite (Z.log2_pow2 (Z.of_nat k) (Nat2Z.is_nonneg k)) Nat2Z.id.
+  rewrite ZInBits.pow2E ZInBits.trailing_zeros_nonzeroE Hk ZInBits.pow2E.
+  by rewrite Z.log2_pow2; first exact: InBits.to_Z_nonneg.
 Qed.
 
 (** Below the lowest set bit there is nothing. This is what a find-first-set is
     used for. *)
-Lemma trailing_zeros_nonzero_bits_low (m : Z) (Hm : m <> 0) (i : nat) :
-  (i < ZInBits.trailing_zeros_nonzero m Hm)%nat -> Z.testbit m (Z.of_nat i) = false.
+Lemma trailing_zeros_nonzero_bits_low (m : Z) (Hm : m <> 0) (i : InBits.t) :
+  InBits.lt i (ZInBits.trailing_zeros_nonzero m Hm) -> m.[i] = false.
 Proof.
   move=> Hi.
-  have [q Hq] : (pow2_nat (ZInBits.trailing_zeros_nonzero m Hm) | m)
+  have [q Hq] : (ZInBits.pow2 (ZInBits.trailing_zeros_nonzero m Hm) | m)
     by rewrite trailing_zeros_nonzero_E; exact: low_mask_divides_nonzero.
-  rewrite Hq /pow2_nat. apply: Z.mul_pow2_bits_low. lia.
+  rewrite ZInBits.testbitE Hq ZInBits.pow2E. apply: Z.mul_pow2_bits_low. lia.
 Qed.
 
 Lemma trailing_zeros_nonzero_bit (m : Z) (Hm : m <> 0) :
-  Z.testbit m (Z.of_nat (ZInBits.trailing_zeros_nonzero m Hm)) = true.
+  m.[ZInBits.trailing_zeros_nonzero m Hm] = true.
 Proof.
-  have := f_equal (fun w => Z.testbit w (Z.of_nat (ZInBits.trailing_zeros_nonzero m Hm)))
+  have := f_equal (fun w => Z.testbit w (InBits.to_Z (ZInBits.trailing_zeros_nonzero m Hm)))
                   (trailing_zeros_nonzero_E m Hm).
-  rewrite /low_mask /pow2_nat Z.land_spec Z.pow2_bits_eqb; first lia.
-  rewrite Z.eqb_refl. by case: (Z.testbit m _).
+  rewrite /low_mask ZInBits.pow2E Z.land_spec Z.pow2_bits_eqb; first exact: InBits.to_Z_nonneg.
+  rewrite Z.eqb_refl ZInBits.testbitE. by case: (Z.testbit m _).
 Qed.
 
-Lemma pow2_nat_add (a b : nat) : pow2_nat (a + b) = pow2_nat a * pow2_nat b.
+Lemma pow2_add (a b : InBits.t) :
+  ZInBits.pow2 (InBits.add a b) = ZInBits.pow2 a * ZInBits.pow2 b.
 Proof.
-  have H := Z.pow_add_r 2 (Z.of_nat a) (Z.of_nat b) ltac:(lia) ltac:(lia).
-  rewrite /pow2_nat Nat2Z.inj_add. exact: H.
+  have Ha := InBits.to_Z_nonneg a. have Hb := InBits.to_Z_nonneg b.
+  rewrite !ZInBits.pow2E. have -> : InBits.to_Z (InBits.add a b) = InBits.to_Z a + InBits.to_Z b by lia.
+  exact: Z.pow_add_r.
 Qed.
 
-Lemma pow2_nat_dvd_iff_le (a b : nat) :
-  (pow2_nat a | pow2_nat b) <-> (a <= b)%nat.
+Lemma pow2_dvd_iff_le (a b : InBits.t) :
+  (ZInBits.pow2 a | ZInBits.pow2 b) <-> InBits.le a b.
 Proof.
+  have Ha := InBits.to_Z_nonneg a. have Hb := InBits.to_Z_nonneg b.
   split=> [Hdvd|Hle].
-  - case: (Nat.le_gt_cases a b) => // Hgt. exfalso.
-    have Hle' : pow2_nat a <= pow2_nat b
-      by apply: Z.divide_pos_le; [exact: pow2_nat_pos | exact: Hdvd].
-    have : pow2_nat b < pow2_nat a
-      by rewrite /pow2_nat; apply: Z.pow_lt_mono_r; lia.
+  - case: (Z_le_gt_dec (InBits.to_Z a) (InBits.to_Z b)) => [|Hgt]; first lia.
+    exfalso.
+    have Hle' : ZInBits.pow2 a <= ZInBits.pow2 b
+      by apply: Z.divide_pos_le; [exact: ZInBits.pow2_pos | exact: Hdvd].
+    have : ZInBits.pow2 b < ZInBits.pow2 a
+      by rewrite !ZInBits.pow2E; apply: Z.pow_lt_mono_r; lia.
     lia.
-  - exists (2 ^ (Z.of_nat b - Z.of_nat a)).
-    rewrite /pow2_nat -Z.pow_add_r; try lia.
-    by have -> : Z.of_nat b - Z.of_nat a + Z.of_nat a = Z.of_nat b by lia.
+  - exists (2 ^ (InBits.to_Z b - InBits.to_Z a)).
+    rewrite !ZInBits.pow2E -Z.pow_add_r; try lia.
+    by have -> : InBits.to_Z b - InBits.to_Z a + InBits.to_Z a = InBits.to_Z b by lia.
+Qed.
+
+Lemma pow2_split (i k : InBits.t) :
+  InBits.le i k -> ZInBits.pow2 k = ZInBits.pow2 i * ZInBits.pow2 (tsub k i).
+Proof. move=> H. rewrite -pow2_add. congr ZInBits.pow2. lia. Qed.
+
+Lemma pow2_mono (n m : InBits.t) : InBits.le n m -> ZInBits.pow2 n <= ZInBits.pow2 m.
+Proof.
+  move=> H. rewrite !ZInBits.pow2E. apply: Z.pow_le_mono_r; lia.
 Qed.
 
 (** The reason the mask below needs no case split on the modulus: [2^p]
     divides [m] exactly when it divides [m]'s lowest set bit — at [m = 0]
     because both sides are vacuous, and above it by maximality. *)
-Lemma pow2_dvd_low_mask (m : Z) (p : nat) : 0 <= m ->
-  (pow2_nat p | m) <-> (pow2_nat p | low_mask m).
+Lemma pow2_dvd_low_mask (m : Z) (p : InBits.t) : 0 <= m ->
+  (ZInBits.pow2 p | m) <-> (ZInBits.pow2 p | low_mask m).
 Proof.
   move=> Hm. case: (Z.eq_dec m 0) => [->|Hne].
   - by rewrite /low_mask /=; split=> _; exact: Z.divide_0_r.
   - have Hpos : 0 < m by lia.
     have [k [Hk [Hdvd Hmax]]] := low_mask_pow2 m Hpos.
     rewrite Hk. split=> [Hp|Hp]; last exact: (Z.divide_trans _ _ _ Hp Hdvd).
-    apply/pow2_nat_dvd_iff_le. case: (Nat.le_gt_cases p k) => // Hgt.
+    apply/pow2_dvd_iff_le. case: (Z_le_gt_dec (InBits.to_Z p) (InBits.to_Z k)) => [|Hgt]; first lia.
     exfalso. apply: Hmax.
-    apply: (Z.divide_trans _ (pow2_nat p) _) => //.
-    by apply/pow2_nat_dvd_iff_le; lia.
+    apply: (Z.divide_trans _ (ZInBits.pow2 p) _) => //.
+    by apply/pow2_dvd_iff_le; lia.
 Qed.
 
 (** [m] factored at its lowest set bit. That the cofactor is odd *is*
@@ -678,45 +786,45 @@ Qed.
     with [q] odd means [2^i·q] is a multiple of [m] for every [i >= k], and
     an odd multiple of [2^i] flips bit [i]. *)
 Lemma low_mask_odd_cofactor (m : Z) : 0 < m ->
-  exists (k : nat) (q : Z),
-    low_mask m = pow2_nat k /\ m = pow2_nat k * q /\ Z.odd q = true.
+  exists (k : InBits.t) (q : Z),
+    low_mask m = ZInBits.pow2 k /\ m = ZInBits.pow2 k * q /\ Z.odd q = true.
 Proof.
   move=> Hm. have [k [Hk [[q Hq] Hmax]]] := low_mask_pow2 m Hm.
   exists k, q. split=> //. split; first by rewrite Hq; ring.
   case Eo: (Z.odd q) => //. exfalso. apply: Hmax.
   have [t Ht] : Z.Even q by apply/Z.even_spec; rewrite -Z.negb_odd Eo.
-  by exists t; rewrite pow2_nat_S Hq Ht; ring.
+  by exists t; rewrite pow2S Hq Ht; ring.
 Qed.
 
-Lemma testbit_add_pow2_odd (r q : Z) (i : nat) : Z.odd q = true ->
-  (r + pow2_nat i * q).[i] = negb r.[i].
+Lemma testbit_add_pow2_odd (r q : Z) (i : InBits.t) : Z.odd q = true ->
+  (r + ZInBits.pow2 i * q).[i] = negb r.[i].
 Proof.
   move=> Hq.
-  have Hnn : 0 <= Z.of_nat i by lia.
-  have Hne : 2 ^ Z.of_nat i <> 0 by have := pow2_nat_pos i; rewrite /pow2_nat; lia.
-  have Hsr : forall x : Z, Z.testbit x (Z.of_nat i) = Z.odd (x / 2 ^ Z.of_nat i)
+  have Hnn := InBits.to_Z_nonneg i.
+  have Hne : 2 ^ InBits.to_Z i <> 0 by have := ZInBits.pow2_pos i; have := ZInBits.pow2E i; lia.
+  have Hsr : forall x : Z, Z.testbit x (InBits.to_Z i) = Z.odd (x / 2 ^ InBits.to_Z i)
     by move=> x; rewrite Z.testbit_odd (Z.shiftr_div_pow2 x _ Hnn).
-  rewrite /testbit_nat !Hsr.
-  have -> : r + pow2_nat i * q = r + q * 2 ^ Z.of_nat i by rewrite /pow2_nat; ring.
+  rewrite !ZInBits.testbitE !Hsr.
+  have -> : r + ZInBits.pow2 i * q = r + q * 2 ^ InBits.to_Z i by rewrite ZInBits.pow2E; ring.
   rewrite (Z.div_add r q _ Hne) Z.odd_add Hq.
-  by case: (Z.odd (r / 2 ^ Z.of_nat i)).
+  by case: (Z.odd (r / 2 ^ InBits.to_Z i)).
 Qed.
 
 (** The mask [Z.pred (low_mask m)] read bit by bit: bit [p] is set exactly
     when [m] is a multiple of [2^(p+1)], i.e. when a class modulo [m] pins
     bit [p] of its members. Uniform in [m >= 0]: at [m = 0] the mask is [-1]
     and every bit is pinned, which is right — the class is a singleton. *)
-Lemma testbit_pred_low_mask (m : Z) (p : nat) : 0 <= m ->
-  (Z.pred (low_mask m)).[p] = true <-> (pow2_nat (S p) | m).
+Lemma testbit_pred_low_mask (m : Z) (p : InBits.t) : 0 <= m ->
+  (Z.pred (low_mask m)).[p] = true <-> (ZInBits.pow2 (InBits.succ p) | m).
 Proof.
   move=> Hm. case: (Z.eq_dec m 0) => [->|Hne].
-  - rewrite /low_mask /= /testbit_nat.
-    split=> _; [exact: Z.divide_0_r | by rewrite Z.bits_m1; lia].
+  - rewrite /low_mask /= ZInBits.testbitE.
+    split=> _; [exact: Z.divide_0_r | by apply: Z.bits_m1; exact: InBits.to_Z_nonneg].
   - have Hpos : 0 < m by lia.
     have [k [Hk _]] := low_mask_pow2 m Hpos.
-    rewrite Hk -/(ones_nat k) /testbit_nat ones_nat_ones.
+    rewrite Hk -ZInBits.ones_pred ZInBits.testbitE ZInBits.onesE.
     rewrite Z.testbit_ones_nonneg; [lia|lia|].
-    rewrite (pow2_dvd_low_mask m (S p) Hm) Hk pow2_nat_dvd_iff_le.
+    rewrite (pow2_dvd_low_mask m (InBits.succ p) Hm) Hk pow2_dvd_iff_le.
     split=> [/Z.ltb_lt|H]; first lia.
     by apply/Z.ltb_lt; lia.
 Qed.

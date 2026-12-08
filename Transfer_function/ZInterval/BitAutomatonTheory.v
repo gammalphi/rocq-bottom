@@ -14,7 +14,6 @@
 Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia ZArith List Bool.
 Require Import Primitives.
-Require Import NatBits.
 Require Import ZTheory.
 Require Import Transfer_function.ZInterval.BitAutomatonOps.
 
@@ -22,51 +21,58 @@ Open Scope Z_scope.
 
 (** * The digit-level link to the concrete operations. *)
 Definition bitop_agree (op : Z -> Z -> Z) (t : bool -> bool -> bool) : Prop :=
-  forall x y n, Z.testbit (op x y) n = t (Z.testbit x n) (Z.testbit y n).
+  forall x y n, (op x y).[n] = t x.[n] y.[n].
 
 Lemma andb_agree : bitop_agree Z.land andb.
-Proof. by move=> x y n; rewrite Z.land_spec. Qed.
+Proof. by move=> x y n; rewrite !ZInBits.testbitE Z.land_spec. Qed.
 Lemma orb_agree : bitop_agree Z.lor orb.
-Proof. by move=> x y n; rewrite Z.lor_spec. Qed.
+Proof. by move=> x y n; rewrite !ZInBits.testbitE Z.lor_spec. Qed.
 Lemma xorb_agree : bitop_agree Z.lxor xorb.
-Proof. by move=> x y n; rewrite Z.lxor_spec. Qed.
+Proof. by move=> x y n; rewrite !ZInBits.testbitE Z.lxor_spec. Qed.
 
-Definition prefix (k : nat) (x : Z) : Z := x / 2 ^ Z.of_nat k.
+(** The same at a [Z] position. *)
+Lemma bitop_agreeZ {opZ : Z -> Z -> Z} {op : bool -> bool -> bool} :
+  bitop_agree opZ op -> forall x y n, 0 <= n ->
+  Z.testbit (opZ x y) n = op (Z.testbit x n) (Z.testbit y n).
+Proof.
+  move=> Hag x y n Hn. have := Hag x y (InBits.const n Hn).
+  by rewrite !ZInBits.testbitE !InBits.constE.
+Qed.
 
-Lemma pow2_pos (k : nat) : 0 < 2 ^ Z.of_nat k.
-Proof. apply: Z.pow_pos_nonneg; lia. Qed.
+Definition prefix (k : InBits.t) (x : Z) : Z := x / ZInBits.pow2 k.
 
-Lemma prefix_0 (x : Z) : prefix 0 x = x.
-Proof. by rewrite /prefix /= Z.div_1_r. Qed.
+Lemma prefix_0 (x : Z) : prefix InBits.zero x = x.
+Proof. by rewrite /prefix pow2_0 Z.div_1_r. Qed.
 
 (** The recurrence that drives everything: one more bit consumed doubles the
    prefix and appends the bit. *)
-Lemma prefix_S (k : nat) (x : Z) :
-  prefix k x = 2 * prefix (S k) x + (if x.[k] then 1 else 0).
+Lemma prefix_S (k : InBits.t) (x : Z) :
+  prefix k x = 2 * prefix (InBits.succ k) x + (if x.[k] then 1 else 0).
 Proof.
-  have Hk : 0 <= Z.of_nat k by lia.
-  have Hp : 0 < 2 ^ Z.of_nat k := pow2_pos k.
-  have Hs : 2 ^ Z.of_nat (S k) = 2 ^ Z.of_nat k * 2.
-  { have H := Z.pow_succ_r 2 (Z.of_nat k) Hk. rewrite Nat2Z.inj_succ H. lia. }
-  have Hdd : x / 2 ^ Z.of_nat (S k) = x / 2 ^ Z.of_nat k / 2.
-  { have H := Z.div_div x (2 ^ Z.of_nat k) 2 (ltac:(lia)) (ltac:(lia)).
-    by rewrite Hs H. }
-  have Hbit : (if x.[k] then 1 else 0) = Z.b2z (Z.odd (x / 2 ^ Z.of_nat k)).
-  { rewrite /testbit_nat -Z.bit0_odd.
-    have H := Z.div_pow2_bits x (Z.of_nat k) 0 Hk (Z.le_refl 0).
-    rewrite Z.add_0_l in H. rewrite H. by case: (Z.testbit x (Z.of_nat k)). }
+  have Hp := ZInBits.pow2_pos k.
+  have Hdd : x / ZInBits.pow2 (InBits.succ k) = x / ZInBits.pow2 k / 2.
+  { have H := Z.div_div x (ZInBits.pow2 k) 2 (ltac:(lia)) (ltac:(lia)).
+    by rewrite pow2S Z.mul_comm H. }
+  have Hbit : (if x.[k] then 1 else 0) = Z.b2z (Z.odd (x / ZInBits.pow2 k)).
+  { have H := Z.div_pow2_bits x (InBits.to_Z k) 0 (InBits.to_Z_nonneg k) (Z.le_refl 0).
+    rewrite Z.add_0_l -ZInBits.pow2E in H.
+    rewrite -Z.bit0_odd H ZInBits.testbitE. by case: (Z.testbit x _). }
   rewrite /prefix Hdd Hbit -Z.div2_div. exact: Z.div2_odd.
 Qed.
 
+Lemma testbit_prefix (k : InBits.t) (x : Z) (i : InBits.t) :
+  (prefix k x).[i] = x.[InBits.add i k].
+Proof. by rewrite /prefix -ZInBits.shiftr_div ZBitSeq.shiftr. Qed.
+
 (** Above the window every prefix is [0], which is where the automaton starts. *)
-Lemma prefix_top (W : nat) (x : Z) : 0 <= x < 2 ^ Z.of_nat W -> prefix W x = 0.
+Lemma prefix_top (W : InBits.t) (x : Z) : 0 <= x < ZInBits.pow2 W -> prefix W x = 0.
 Proof. move=> [H1 H2]. by rewrite /prefix Z.div_small. Qed.
 
 (** Division is monotone, so a number inside the bounds has its prefix inside
    the bounds' prefixes, at every level. *)
-Lemma prefix_mono (k : nat) (x y : Z) : x <= y -> prefix k x <= prefix k y.
+Lemma prefix_mono (k : InBits.t) (x y : Z) : x <= y -> prefix k x <= prefix k y.
 Proof.
-  move=> H. rewrite /prefix. apply: Z.div_le_mono; [exact: pow2_pos | exact H].
+  move=> H. rewrite /prefix. apply: Z.div_le_mono; [exact: ZInBits.pow2_pos | exact H].
 Qed.
 
 (** * [one_step] is the prefix guard.
@@ -133,13 +139,13 @@ Proof.
 Qed.
 
 (** The instance for the prefixes of an actual number. *)
-#[local] Lemma one_step_char (lo hi x : Z) (k : nat) :
-  prefix (S k) lo <= prefix (S k) x -> prefix (S k) x <= prefix (S k) hi ->
+#[local] Lemma one_step_char (lo hi x : Z) (k : InBits.t) :
+  prefix (InBits.succ k) lo <= prefix (InBits.succ k) x -> prefix (InBits.succ k) x <= prefix (InBits.succ k) hi ->
   if (prefix k lo <=? prefix k x) && (prefix k x <=? prefix k hi)
-  then one_step (prefix (S k) x =? prefix (S k) lo) (prefix (S k) x =? prefix (S k) hi)
+  then one_step (prefix (InBits.succ k) x =? prefix (InBits.succ k) lo) (prefix (InBits.succ k) x =? prefix (InBits.succ k) hi)
                 (lo.[k]) hi.[k] x.[k]
        = Some (prefix k x =? prefix k lo, prefix k x =? prefix k hi)
-  else one_step (prefix (S k) x =? prefix (S k) lo) (prefix (S k) x =? prefix (S k) hi)
+  else one_step (prefix (InBits.succ k) x =? prefix (InBits.succ k) lo) (prefix (InBits.succ k) x =? prefix (InBits.succ k) hi)
                 (lo.[k]) hi.[k] x.[k]
        = None.
 Proof.
@@ -167,38 +173,19 @@ Qed.
 
 (** In-range specialisation: when the number really is between the bounds, the
    step always succeeds and reports the two equality flags. *)
-Lemma one_step_in (lo hi x : Z) (k : nat) : lo <= x -> x <= hi ->
-  one_step (prefix (S k) x =? prefix (S k) lo) (prefix (S k) x =? prefix (S k) hi)
+Lemma one_step_in (lo hi x : Z) (k : InBits.t) : lo <= x -> x <= hi ->
+  one_step (prefix (InBits.succ k) x =? prefix (InBits.succ k) lo) (prefix (InBits.succ k) x =? prefix (InBits.succ k) hi)
            (lo.[k]) hi.[k] x.[k]
   = Some (prefix k x =? prefix k lo, prefix k x =? prefix k hi).
 Proof.
   move=> H1 H2.
-  have HL : prefix (S k) lo <= prefix (S k) x := prefix_mono (S k) _ _ H1.
-  have HH : prefix (S k) x <= prefix (S k) hi := prefix_mono (S k) _ _ H2.
+  have HL : prefix (InBits.succ k) lo <= prefix (InBits.succ k) x := prefix_mono (InBits.succ k) _ _ H1.
+  have HH : prefix (InBits.succ k) x <= prefix (InBits.succ k) hi := prefix_mono (InBits.succ k) _ _ H2.
   have E1 : (prefix k lo <=? prefix k x) = true.
   { apply: (proj2 (Z.leb_le _ _)). exact: prefix_mono. }
   have E2 : (prefix k x <=? prefix k hi) = true.
   { apply: (proj2 (Z.leb_le _ _)). exact: prefix_mono. }
   have := one_step_char lo hi x k HL HH. by rewrite E1 E2.
-Qed.
-
-(** * Reading a prefix's own bits.
-
-   [2*p + b] is [p] with the digit [b] appended at the bottom, so its bit [0]
-   is [b] and its bit [S j] is [p]'s bit [j]. *)
-Lemma bitw_double_0 (p : Z) (b : bool) :
-  (2*p + (if b then 1 else 0)).[0] = b.
-Proof.
-  rewrite /testbit_nat. have -> : Z.of_nat 0 = 0 by [].
-  rewrite Z.bit0_odd Z.odd_add Z.odd_mul. by case: b.
-Qed.
-
-Lemma bitw_double_S (p : Z) (b : bool) (j : nat) :
-  (2*p + (if b then 1 else 0)).[S j] = p.[j].
-Proof.
-  rewrite /testbit_nat Nat2Z.inj_succ. case: b.
-  - by rewrite Z.testbit_odd_succ //; exact: Nat2Z.is_nonneg.
-  - by rewrite Z.add_0_r Z.testbit_even_succ //; exact: Nat2Z.is_nonneg.
 Qed.
 
 (** * From digit agreement to the concrete operation.
@@ -208,19 +195,19 @@ Qed.
    because it fits the window, [opZ c2 c1] because [op false false = false],
    which holds for all three tables. *)
 Lemma bits_determine (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
-  (W : nat) (x y z : Z) :
+  (W : InBits.t) (x y z : Z) :
   bitop_agree opZ op -> op false false = false ->
-  0 <= x < 2 ^ Z.of_nat W -> 0 <= y < 2 ^ Z.of_nat W -> 0 <= z < 2 ^ Z.of_nat W ->
-  (forall j, (j < W)%nat -> z.[j] = op x.[j] y.[j]) ->
+  0 <= x < ZInBits.pow2 W -> 0 <= y < ZInBits.pow2 W -> 0 <= z < ZInBits.pow2 W ->
+  (forall j, InBits.lt j W -> z.[j] = op x.[j] y.[j]) ->
   z = opZ x y.
 Proof.
   move=> Hag Hff Hx Hy Hz Hbits.
   apply: Z.bits_inj' => n Hn.
-  case: (Z_lt_le_dec n (Z.of_nat W)) => Hcmp.
-  - have Hj : n = Z.of_nat (Z.to_nat n) by rewrite Z2Nat.id.
-    have HjW : (Z.to_nat n < W)%nat by lia.
-    rewrite Hj Hag. have := Hbits (Z.to_nat n) HjW. by rewrite /testbit_nat.
-  - rewrite Hag (bits_high W x n Hx Hcmp) (bits_high W y n Hy Hcmp) Hff.
+  rewrite (bitop_agreeZ Hag _ _ n Hn).
+  case: (Z_lt_le_dec n (InBits.to_Z W)) => Hcmp.
+  - have := Hbits (InBits.const n Hn) ltac:(have := InBits.constE n Hn; lia).
+    by rewrite !ZInBits.testbitE !InBits.constE => ->.
+  - rewrite (bits_high W x n Hx Hcmp) (bits_high W y n Hy Hcmp) Hff.
     exact: (bits_high W z n Hz Hcmp).
 Qed.
 
@@ -230,15 +217,15 @@ Lemma orb_ff  : orb  false false = false. Proof. by []. Qed.
 Lemma xorb_ff : xorb false false = false. Proof. by []. Qed.
 
 (** One operand's known-bits constraint, on the bottom [W] bits. *)
-Definition kb_val (W : nat) (may mst x : Z) : Prop :=
-  forall k, (k < W)%nat -> digit_ok may.[k] mst.[k] x.[k] = true.
+Definition kb_val (W : InBits.t) (may mst x : Z) : Prop :=
+  forall k, InBits.lt k W -> digit_ok may.[k] mst.[k] x.[k] = true.
 
 (** The all-unknown mask pair constrains nothing, so a window built with
    [mkwin_itv] is the pure-interval problem and every statement below
    specialises to the one it replaces. *)
-Lemma kb_val_top (W : nat) (x : Z) : kb_val W (-1) 0 x.
+Lemma kb_val_top (W : InBits.t) (x : Z) : kb_val W (-1) 0 x.
 Proof.
-  move=> k _. have Hk : 0 <= Z.of_nat k by lia.
-  rewrite /digit_ok /testbit_nat (Z.bits_m1 _ Hk) Z.bits_0.
-  by case: (Z.testbit x (Z.of_nat k)).
+  move=> k _. have Hk := InBits.to_Z_nonneg k.
+  rewrite /digit_ok !ZInBits.testbitE (Z.bits_m1 _ Hk) Z.bits_0.
+  by case: (Z.testbit x _).
 Qed.
