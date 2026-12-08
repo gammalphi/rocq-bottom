@@ -6,6 +6,7 @@
 
 Require Import Abstraction.
 Require Import Primitives.
+Require Import NatBits.
 Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import Stdlib.ZArith.ZArith.
@@ -568,17 +569,17 @@ Qed.
     callers reason through: the [Z.log2] its body is written with never has to
     be unfolded again. *)
 Lemma trailing_zeros_positive_E (m : Z) (Hm : 0 < m) :
-  pow2_nat (trailing_zeros_positive m Hm) = low_mask m.
+  pow2_nat (ZInBits.trailing_zeros_positive m Hm) = low_mask m.
 Proof.
   have [k [Hk _]] := low_mask_pow2 m Hm.
-  rewrite /trailing_zeros_positive Hk /pow2_nat.
+  rewrite trailing_zeros_positive_as_nat Hk /pow2_nat.
   by rewrite (Z.log2_pow2 (Z.of_nat k) (Nat2Z.is_nonneg k)) Nat2Z.id.
 Qed.
 
 Lemma trailing_zeros_positive_pow2 (k : nat) (H : 0 < pow2_nat k) :
-  trailing_zeros_positive (pow2_nat k) H = k.
+  InBits.to_nat (ZInBits.trailing_zeros_positive (pow2_nat k) H) = k.
 Proof.
-  rewrite /trailing_zeros_positive low_mask_pow2_id /pow2_nat.
+  rewrite trailing_zeros_positive_as_nat low_mask_pow2_id /pow2_nat.
   by rewrite (Z.log2_pow2 (Z.of_nat k) (Nat2Z.is_nonneg k)) Nat2Z.id.
 Qed.
 
@@ -607,28 +608,28 @@ Lemma low_mask_divides_nonzero (m : Z) : m <> 0 -> (low_mask m | m).
 Proof. by move=> /low_mask_pow2_nonzero [k [-> Hd]]; exact: Hd. Qed.
 
 Lemma trailing_zeros_nonzero_E (m : Z) (Hm : m <> 0) :
-  pow2_nat (trailing_zeros_nonzero m Hm) = low_mask m.
+  pow2_nat (ZInBits.trailing_zeros_nonzero m Hm) = low_mask m.
 Proof.
   have [k [Hk _]] := low_mask_pow2_nonzero m Hm.
-  rewrite /trailing_zeros_nonzero Hk /pow2_nat.
+  rewrite trailing_zeros_nonzero_as_nat Hk /pow2_nat.
   by rewrite (Z.log2_pow2 (Z.of_nat k) (Nat2Z.is_nonneg k)) Nat2Z.id.
 Qed.
 
 (** Below the lowest set bit there is nothing. This is what a find-first-set is
     used for. *)
 Lemma trailing_zeros_nonzero_bits_low (m : Z) (Hm : m <> 0) (i : nat) :
-  (i < trailing_zeros_nonzero m Hm)%nat -> Z.testbit m (Z.of_nat i) = false.
+  (i < ZInBits.trailing_zeros_nonzero m Hm)%nat -> Z.testbit m (Z.of_nat i) = false.
 Proof.
   move=> Hi.
-  have [q Hq] : (pow2_nat (trailing_zeros_nonzero m Hm) | m)
+  have [q Hq] : (pow2_nat (ZInBits.trailing_zeros_nonzero m Hm) | m)
     by rewrite trailing_zeros_nonzero_E; exact: low_mask_divides_nonzero.
   rewrite Hq /pow2_nat. apply: Z.mul_pow2_bits_low. lia.
 Qed.
 
 Lemma trailing_zeros_nonzero_bit (m : Z) (Hm : m <> 0) :
-  Z.testbit m (Z.of_nat (trailing_zeros_nonzero m Hm)) = true.
+  Z.testbit m (Z.of_nat (ZInBits.trailing_zeros_nonzero m Hm)) = true.
 Proof.
-  have := f_equal (fun w => Z.testbit w (Z.of_nat (trailing_zeros_nonzero m Hm)))
+  have := f_equal (fun w => Z.testbit w (Z.of_nat (ZInBits.trailing_zeros_nonzero m Hm)))
                   (trailing_zeros_nonzero_E m Hm).
   rewrite /low_mask /pow2_nat Z.land_spec Z.pow2_bits_eqb; first lia.
   rewrite Z.eqb_refl. by case: (Z.testbit m _).

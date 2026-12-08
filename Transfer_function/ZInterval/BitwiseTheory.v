@@ -29,6 +29,7 @@
      is stated about arbitrary intervals, not about Z.lor. *)
 
 Require Import Primitives.
+Require Import NatBits.
 Require Import ZTheory.
 Require Import Abstraction AbstractLattice.
 Require Import ssreflect ssrbool ssrfun.
@@ -526,8 +527,7 @@ Section Lor_nonneg.
     max_lor_free B D = Z.lor (Z.lor B D) (Z.ones (Z.log2 (Z.land B D))).
   Proof.
     rewrite /max_lor_free. case: (Z_lt_le_dec 0 (Z.land B D)) => H.
-    - rewrite /ZInBits.ones ones_nat_ones /ZInBits.log2_positive /log2_nat_positive /=.
-      rewrite Z2Nat.id //. exact: Z.log2_nonneg.
+    - by rewrite ZInBits.onesE ZInBits.log2_positiveE.
     - by rewrite (Z.log2_nonpos _ H) Z.ones_equiv /= Z.lor_0_r.
   Qed.
 
@@ -1161,7 +1161,7 @@ Section Max_lor.
     InBits.to_nat (scan_fuel b d) = Z.to_nat (Z.log2 (Z.lor b d) + 1).
   Proof.
     rewrite /scan_fuel /scan_fuel_of. case: (Z_lt_le_dec 0 (Z.lor b d)) => H.
-    - rewrite (ZInBits.numbits_pos _ H) /log2_nat_positive Z2Nat.inj_add;
+    - rewrite (numbits_pos_nat _ H) /log2_nat_positive Z2Nat.inj_add;
         [exact: Z.log2_nonneg | done | lia].
     - by rewrite (Z.log2_nonpos _ H).
   Qed.
@@ -1173,7 +1173,7 @@ Section Max_lor.
              (Z.ones (Z.of_nat (max_lor_aux (scan_fuel b d) a b c d))).
   Proof.
     rewrite /max_lor. case: ((a =? 0) && (c =? 0))%bool => //.
-    by rewrite /ZInBits.ones ones_nat_ones.
+    by rewrite ?ones_as_nat ones_nat_ones.
   Qed.
 
   (** ** What the search returns. Everything below uses only these three
@@ -1192,7 +1192,7 @@ Section Max_lor.
     = (Z.testbit (Z.land b d) p
        && ((a <=? lower_at b (2^p)) || (c <=? lower_at d (2^p))))%bool.
   Proof.
-    by move=> Hp; rewrite /shared_feasible /ZInBits.testbit /testbit_nat /= Z2Nat.id.
+    by move=> Hp; rewrite /shared_feasible !ZInBits.testbitE !InBits.to_Z_of_nat Z2Nat.id.
   Qed.
 
   Lemma max_lor_aux_S (k : nat) (a b c d : Z) :
@@ -1201,7 +1201,7 @@ Section Max_lor.
       then InBits.of_nat k
       else max_lor_aux (InBits.of_nat k) a b c d.
   Proof.
-    rewrite /max_lor_aux /InBits.find_down find_down_S /lor_step /ZInBits.pow2 /pow2_nat.
+    rewrite /max_lor_aux /InBits.find_down InBits.to_nat_of_nat find_down_S /lor_step ?pow2_as_nat ?InBits.to_nat_of_nat /pow2_nat.
     by case: ifP.
   Qed.
 
@@ -1210,10 +1210,10 @@ Section Max_lor.
     shared_feasible a b c d (Z.land b d) (max_lor_aux fuel a b c d)
                     (2 ^ (Z.of_nat (max_lor_aux fuel a b c d))) = true.
   Proof.
-    case: fuel => fuel; elim: fuel => [|k IH]; first by left.
+    move: (InBits.to_nat fuel) (InBits.of_nat_to_nat fuel) => fuel' <-; elim: fuel' => [|k IH]; first by left.
     rewrite max_lor_aux_S.
     by case Hcase : (shared_feasible a b c d (Z.land b d) (InBits.of_nat k)
-                       (2 ^ Z.of_nat k)); [right|].
+                       (2 ^ Z.of_nat k)); [right; rewrite InBits.to_nat_of_nat|].
   Qed.
 
   (** Nothing feasible below the fuel is missed: the result really is the
@@ -1223,8 +1223,8 @@ Section Max_lor.
     shared_feasible a b c d (Z.land b d) (InBits.of_nat (Z.to_nat q)) (2^q) = true ->
     q <= Z.of_nat (max_lor_aux fuel a b c d).
   Proof.
-    case: fuel => fuel; elim: fuel => [|k IH].
-    - move=> Hq Hf. simpl in Hq. lia.
+    move: (InBits.to_nat fuel) (InBits.of_nat_to_nat fuel) => fuel' <-; elim: fuel' => [|k IH].
+    - move=> Hq Hf. lia.
     - move=> Hq Hf. rewrite max_lor_aux_S.
       case Hcase : (shared_feasible a b c d (Z.land b d) (InBits.of_nat k)
                       (2 ^ Z.of_nat k));
@@ -1507,7 +1507,7 @@ Section Max_land.
     rewrite /max_land_free. case: (Z_lt_le_dec 0 (Z.lxor B D)) => H.
     - have -> : (B =? D) = false.
       { apply/Z.eqb_neq => E. move: H. by rewrite E Z.lxor_nilpotent. }
-      rewrite /ZInBits.pow2 /pow2_nat /ZInBits.log2_positive /log2_nat_positive /= Z2Nat.id //.
+      rewrite ?pow2_as_nat /pow2_nat ?log2_positive_as_nat /log2_nat_positive /= Z2Nat.id //.
       exact: Z.log2_nonneg.
     - have E : B = D by apply/Z.lxor_eq; lia.
       by rewrite E Z.eqb_refl.
@@ -1527,14 +1527,14 @@ Section Max_land.
     lower_b_feasible a b d (InBits.of_nat (Z.to_nat p)) (2^p)
     = (Z.testbit b p && negb (Z.testbit d p) && (a <=? lower_at b (2^p)))%bool.
   Proof.
-    by move=> Hp; rewrite /lower_b_feasible /ZInBits.testbit /testbit_nat /= Z2Nat.id.
+    by move=> Hp; rewrite /lower_b_feasible !ZInBits.testbitE !InBits.to_Z_of_nat Z2Nat.id.
   Qed.
 
   Lemma lower_d_feasibleE (b c d p : Z) : 0 <= p ->
     lower_d_feasible b c d (InBits.of_nat (Z.to_nat p)) (2^p)
     = (negb (Z.testbit b p) && Z.testbit d p && (c <=? lower_at d (2^p)))%bool.
   Proof.
-    by move=> Hp; rewrite /lower_d_feasible /ZInBits.testbit /testbit_nat /= Z2Nat.id.
+    by move=> Hp; rewrite /lower_d_feasible !ZInBits.testbitE !InBits.to_Z_of_nat Z2Nat.id.
   Qed.
 
   Lemma max_land_aux_S (k : nat) (a b c d : Z) :
@@ -1545,7 +1545,7 @@ Section Max_land.
            then Z.land b (lower_at d (2 ^ Z.of_nat k))
            else max_land_aux (InBits.of_nat k) a b c d.
   Proof.
-    rewrite /max_land_aux /InBits.find_down find_down_S /land_step /ZInBits.pow2 /pow2_nat.
+    rewrite /max_land_aux /InBits.find_down InBits.to_nat_of_nat find_down_S /land_step ?pow2_as_nat ?InBits.to_nat_of_nat /pow2_nat.
     by do !case: ifP.
   Qed.
 
@@ -1565,13 +1565,13 @@ Section Max_land.
                   /\ c <= lower_at d (2^p)
                   /\ max_land_aux fuel a b c d = Z.land b (lower_at d (2^p))))).
   Proof.
-    case: fuel => fuel; cbn [InBits.to_nat]; elim: fuel => [|k IH].
+    move: (InBits.to_nat fuel) (InBits.of_nat_to_nat fuel) => fuel' <-; elim: fuel' => [|k IH].
     - left. split; [move=> q Hq; simpl in Hq; lia | done].
     - rewrite max_land_aux_S.
       case Hb : (lower_b_feasible a b d (InBits.of_nat k) (2^Z.of_nat k)).
       + right. exists (Z.of_nat k). split; first lia.
         split; first (move=> q Hq; lia).
-        move: (Hb); rewrite /lower_b_feasible /ZInBits.testbit /testbit_nat /=
+        move: (Hb); rewrite /lower_b_feasible ?ZInBits.testbitE ?InBits.to_ZE ?InBits.to_nat_of_nat /=
           => /andP [/andP [Hbp Hdp] Hle].
         left. repeat split.
         * exact Hbp.
@@ -1580,7 +1580,7 @@ Section Max_land.
       + case Hd : (lower_d_feasible b c d (InBits.of_nat k) (2^Z.of_nat k)).
         * right. exists (Z.of_nat k). split; first lia.
           split; first (move=> q Hq; lia).
-          move: (Hd); rewrite /lower_d_feasible /ZInBits.testbit /testbit_nat /=
+          move: (Hd); rewrite /lower_d_feasible ?ZInBits.testbitE ?InBits.to_ZE ?InBits.to_nat_of_nat /=
             => /andP [/andP [Hbp Hdp] Hle].
           right. repeat split.
           -- by move: Hbp; case: (Z.testbit b (Z.of_nat k)).
@@ -2103,7 +2103,7 @@ Section Windowed_complement.
   Definition wcompl_z (n x : Z) : Z := Z.lxor x (Z.ones n).
 
   Lemma wcompl_zE (k : InBits.t) (x : Z) : wcompl k x = wcompl_z (Z.of_nat k) x.
-  Proof. by rewrite /wcompl /wcompl_z /ZInBits.ones ones_nat_ones. Qed.
+  Proof. by rewrite /wcompl /wcompl_z ?ones_as_nat ones_nat_ones. Qed.
 
   (** Likewise for the three minima built on it: [BitwiseOps]' take the [InBits.t]
       window, these are the same functions read at [Z.of_nat] of it. *)
@@ -2411,7 +2411,7 @@ Section Quadrant.
   Lemma encb_shift (W : InBits.t) (a b x : Z) :
     (0 <= a \/ b < 0) -> a <= x <= b -> encb W x = x + qoff W a.
   Proof.
-    move=> Hsign Hx. rewrite /encb /qoff /ZInBits.pow2. case: Hsign => Hs.
+    move=> Hsign Hx. rewrite /encb /qoff ?pow2_as_nat. case: Hsign => Hs.
     - have -> : (0 <=? a) = true by apply/Z.leb_le; lia.
       have -> : (0 <=? x) = true by apply/Z.leb_le; lia. lia.
     - have -> : (0 <=? a) = false by apply/Z.leb_gt; lia.
@@ -2426,7 +2426,7 @@ Section Quadrant.
     move=> HW Hab Hb Hsign.
     have Hp1 : 0 < pow2_nat (W - 1) := pow2_nat_pos (W - 1).
     have Hpow : pow2_nat W = 2 * pow2_nat (W - 1) := pow2_nat_pred W HW.
-    rewrite /qoff /ZInBits.pow2. case: Hsign => Hs.
+    rewrite /qoff ?pow2_as_nat. case: Hsign => Hs.
     - have -> : (0 <=? a) = true by apply/Z.leb_le; lia. lia.
     - have -> : (0 <=? a) = false by apply/Z.leb_gt; lia. lia.
   Qed.
@@ -2446,7 +2446,7 @@ Section Quadrant.
     have Hyr : - pow2_nat (W - 1) <= y < pow2_nat (W - 1) by lia.
     have Hpw : 0 < pow2_nat W := pow2_nat_pos W.
     rewrite -(encb_shift W a b x Ha Hx) -(encb_shift W c d y Hc Hy)
-            (lor_encb W x y HW Hxr Hyr) /encb /qoff /ZInBits.pow2.
+            (lor_encb W x y HW Hxr Hyr) /encb /qoff ?pow2_as_nat.
     case: (Z.leb_spec 0 (Z.lor x y)) => Hs.
     - have [Hx0 Hy0] : 0 <= x /\ 0 <= y by move: Hs; rewrite Z.lor_nonneg.
       have -> : (0 <=? a) = true by apply/Z.leb_le; lia.
@@ -2471,7 +2471,7 @@ Section Quadrant.
     have Hyr : - pow2_nat (W - 1) <= y < pow2_nat (W - 1) by lia.
     have Hpw : 0 < pow2_nat W := pow2_nat_pos W.
     rewrite -(encb_shift W a b x Ha Hx) -(encb_shift W c d y Hc Hy)
-            (land_encb W x y HW Hxr Hyr) /encb /qoff /ZInBits.pow2.
+            (land_encb W x y HW Hxr Hyr) /encb /qoff ?pow2_as_nat.
     case: (Z.leb_spec 0 (Z.land x y)) => Hs.
     - have Hor : 0 <= x \/ 0 <= y by move: Hs; rewrite Z.land_nonneg.
       case: (Z.leb_spec 0 a) => Ha0; case: (Z.leb_spec 0 c) => Hc0; lia.
@@ -3148,15 +3148,17 @@ Section Trunc.
   (** The truncation edge, as the theory spells it. *)
   Lemma trunc_pow2E (p : InBits.t) :
     ZInBits.pow2_succ p = pow2_nat (p + 1).
-  Proof. by []. Qed.
+  Proof.
+    rewrite ZInBits.pow2_succE pow2_as_nat /pow2_nat Nat.add_1_r Nat2Z.inj_succ Z.pow_succ_r //; lia.
+  Qed.
 
   Lemma trunc_lo_top (p : InBits.t) (i : interval) :
     bound_topb (fst i) -> trunc_lo p (fst i) = - pow2_nat (p + 1).
-  Proof. by case: (fst i) => [|u]. Qed.
+  Proof. by case: (fst i) => [|u] //= _; rewrite trunc_pow2E. Qed.
 
   Lemma trunc_hi_top (p : InBits.t) (i : interval) :
     bound_topb (snd i) -> trunc_hi p (snd i) = pow2_nat (p + 1) - 1.
-  Proof. by case: (snd i) => [|v]. Qed.
+  Proof. by case: (snd i) => [|v] //= _; rewrite trunc_pow2E. Qed.
 
   Lemma trunc_lo_fit (p : InBits.t) (i : interval) :
     bounds_fit p i -> bound_topb (fst i) = false ->
@@ -3635,7 +3637,7 @@ Section Interval_lor.
   Lemma bitw_exp_E (i2 i1 : interval) :
     InBits.to_nat (bitw_exp i2 i1)
     = S (log2_nat_positive _ (bound_absmax_sum_pos i2 i1)).
-  Proof. exact: ZInBits.numbits_pos. Qed.
+  Proof. exact: numbits_pos_nat. Qed.
 
   Lemma bitw_exp_pos (i2 i1 : interval) : (0 < bitw_exp i2 i1)%nat.
   Proof. rewrite bitw_exp_E. lia. Qed.
@@ -4234,8 +4236,8 @@ Section Max_lxor.
               else max_lxor_aux (InBits.of_nat k) a b c d
        else max_lxor_aux (InBits.of_nat k) a b c d).
   Proof.
-    rewrite /max_lxor_aux /InBits.for_down for_down_S /lxor_step.
-    by rewrite /ZInBits.testbit /ZInBits.pow2 /pow2_nat; do !case: ifP.
+    rewrite /max_lxor_aux /InBits.for_down InBits.to_nat_of_nat for_down_S /lxor_step.
+    by rewrite ?testbit_as_nat ?pow2_as_nat ?InBits.to_nat_of_nat /pow2_nat; do !case: ifP.
   Qed.
 
   Lemma max_lxor_aux_range (fuel : InBits.t) (a c : Z) : 0 <= a -> 0 <= c ->
@@ -4243,7 +4245,7 @@ Section Max_lxor.
       a <= fst (max_lxor_aux fuel a b c d) <= b
       /\ c <= snd (max_lxor_aux fuel a b c d) <= d.
   Proof.
-    move=> Ha Hc. case: fuel => fuel. elim: fuel => [|k IH] b d Hab Hcd;
+    move=> Ha Hc. move: (InBits.to_nat fuel) (InBits.of_nat_to_nat fuel) => fuel' <-. elim: fuel' => [|k IH] b d Hab Hcd;
       first by rewrite max_lxor_aux_O /=; lia.
     have Hp : 0 <= Z.of_nat k by lia.
     rewrite max_lxor_aux_S.
@@ -4267,8 +4269,8 @@ Section Max_lxor.
       Z.lxor x y <= Z.lxor (fst (max_lxor_aux fuel a b c d))
                            (snd (max_lxor_aux fuel a b c d)).
   Proof.
-    move=> Ha Hc. case: fuel => fuel; cbn [InBits.to_nat].
-    elim: fuel => [|k IH] b d x y Hx Hy Hdx Hdy.
+    move=> Ha Hc. move: (InBits.to_nat fuel) (InBits.of_nat_to_nat fuel) => fuel' <-.
+    elim: fuel' => [|k IH] b d x y Hx Hy Hdx Hdy.
     - have Hxb : x = b by move: Hdx; rewrite /= !Z.div_1_r.
       have Hyd : y = d by move: Hdy; rewrite /= !Z.div_1_r.
       rewrite max_lxor_aux_O /= Hxb Hyd. lia.
@@ -4754,7 +4756,7 @@ Section Signed_lxor.
     have Hyr : - pow2_nat (W - 1) <= y < pow2_nat (W - 1) by lia.
     have Hpw : 0 < pow2_nat W := pow2_nat_pos W.
     rewrite -(encb_shift W a b x Ha Hx) -(encb_shift W c d y Hc Hy)
-            (lxor_encb W x y HW Hxr Hyr) /encb /xoff /qoff /ZInBits.pow2.
+            (lxor_encb W x y HW Hxr Hyr) /encb /xoff /qoff ?pow2_as_nat.
     case: (Z.leb_spec 0 a) => Ha0; case: (Z.leb_spec 0 c) => Hc0.
     - have Hs : 0 <= Z.lxor x y by rewrite Z.lxor_nonneg; lia.
       have -> : (0 <=? Z.lxor x y) = true by apply/Z.leb_le; lia.

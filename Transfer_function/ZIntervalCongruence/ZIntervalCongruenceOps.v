@@ -154,11 +154,11 @@ Definition lor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (r2, m2) := `c2 in
   let (r1, m1) := `c1 in
   let t := ZInBits.pow2 (lor_shift m2 m1) in
-  let c := Z.lor (mod_positive r2 t (pow2_nat_pos (lor_shift m2 m1)))
-                 (mod_positive r1 t (pow2_nat_pos (lor_shift m2 m1))) in
+  let c := Z.lor (mod_positive r2 t (ZInBits.pow2_pos (lor_shift m2 m1)))
+                 (mod_positive r1 t (ZInBits.pow2_pos (lor_shift m2 m1))) in
   (itv_scale t c (interval_lor (itv_shiftr (lor_shift m2 m1) i2)
                                (itv_shiftr (lor_shift m2 m1) i1)),
-   mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1))).
+   mk_cong c t (ZInBits.pow2_nonneg (lor_shift m2 m1))).
 
 (** [Z.lnot] is [-x-1], so it maps the class of [r] to the class of [lnot r]
     with the modulus unchanged — exact, like [interval_lnot]. That makes the
@@ -182,11 +182,11 @@ Definition lxor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (r2, m2) := `c2 in
   let (r1, m1) := `c1 in
   let t := ZInBits.pow2 (lor_shift m2 m1) in
-  let c := Z.lxor (mod_positive r2 t (pow2_nat_pos (lor_shift m2 m1)))
-                  (mod_positive r1 t (pow2_nat_pos (lor_shift m2 m1))) in
+  let c := Z.lxor (mod_positive r2 t (ZInBits.pow2_pos (lor_shift m2 m1)))
+                  (mod_positive r1 t (ZInBits.pow2_pos (lor_shift m2 m1))) in
   (itv_scale t c (interval_lxor (itv_shiftr (lor_shift m2 m1) i2)
                                 (itv_shiftr (lor_shift m2 m1) i1)),
-   mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1))).
+   mk_cong c t (ZInBits.pow2_nonneg (lor_shift m2 m1))).
 
 (** * Z.rem. See [RemTheory.v]. *)
 

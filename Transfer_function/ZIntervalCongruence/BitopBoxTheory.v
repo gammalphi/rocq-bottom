@@ -28,6 +28,7 @@ Require Import
   Transfer_function.ZInterval.BitAutomatonTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.BitopSplitOps.
+Require Import NatBits.
 Import ListNotations.
 
 Open Scope Z_scope.
@@ -222,7 +223,7 @@ Proof.
   move=> Hag Hff Hun
     [hlo2 [hhi2 [llo2 [lhi2 [r2 [m2 [Hm2 [-> [Hh2 [Hl2 [D2l [D2h [L20 [L2K F2]]]]]]]]]]]]]]
     [hlo1 [hhi1 [llo1 [lhi1 [r1 [m1 [Hm1 [-> [Hh1 [Hl1 [D1l [D1h [L10 [L1K F1]]]]]]]]]]]]]] Hv.
-  rewrite /box_gamma. cbn [fst snd] in Hv |- *.
+  rewrite /box_gamma /zic_box_pair pow2_as_nat. cbn [fst snd] in Hv |- *.
   have HL : forall l lo hi r m (Hm : 0 <= m), 0 <= lo -> hi < pow2_nat K ->
       l ∈ γ[rawzic] ((WithTop.NotTop lo, WithTop.NotTop hi), mk_cong r m Hm) ->
       0 <= l < pow2_nat K
@@ -361,9 +362,10 @@ Lemma zic_cut_gamma (K : InBits.t) (r m : Z) (Hm : 0 <= m) (l h : Z) :
 Proof.
   move=> Hlh Hl Hh HvK.
   have Hq := zic_val_dvd r m Hm.
-  rewrite /zic_cut /ZInBits.shiftr /ZInBits.ones /ZInBits.pow2. cbv zeta.
+  rewrite /zic_cut. cbv zeta. rewrite ?shiftr_as_nat ?ones_as_nat ?pow2_as_nat.
   cbn [fst snd proj1_sig mk_cong].
   move: Hq HvK. set v := zic_val (mk_cong r m Hm) => Hq HvK.
+  move: (ZInBits.pow2_nonneg v). rewrite !pow2_as_nat => Hpv.
   have HqP : (pow2_nat v | pow2_nat K) by apply/pow2_nat_dvd_iff_le.
   have HP := pow2_nat_pos K. have Hq0 := pow2_nat_pos v.
   have Hhl : (pow2_nat v | h - l).
@@ -391,7 +393,7 @@ Proof.
     { move/orP: Hs => [/Z.eqb_eq Hm0 | /InBits.leP HKv].
       - subst m. have [k1 Hk1] := Hl. have [k2 Hk2] := Hh.
         have -> : h = l by lia. reflexivity.
-      - have Ev : InBits.to_nat v = InBits.to_nat K by lia.
+      - have Ev : v = K by lia.
         have HPd : (P | h - l) by rewrite /P -Ev.
         have [t Ht] := HPd. have -> : h = l + t * P by lia.
         rewrite Z_mod_plus_full. reflexivity. }
@@ -403,7 +405,7 @@ Proof.
         { move/orP: Hs => [/Z.eqb_eq Hm0 | /InBits.leP HKv].
           - subst m. have [k1 Hk1] := Hl. have [k2 Hk2] := Hh.
             have -> : z = l by lia. reflexivity.
-          - have Ev : InBits.to_nat v = InBits.to_nat K by lia.
+          - have Ev : v = K by lia.
             have HPd : (P | z - l) by rewrite /P -Ev.
             have [t Ht] := HPd. have -> : z = l + t * P by lia.
             rewrite Z_mod_plus_full. reflexivity. }
@@ -430,7 +432,7 @@ Proof.
       split; first lia. split; first lia. by left.
     + by [].
   - (* the cut: fewer than [K] known bits *)
-    move/norP: (negbT Hs) => [/negbTE/Z.eqb_neq Hm0 /negbTE/Nat.leb_nle HKv].
+    move/norP: (negbT Hs) => [/negbTE/Z.eqb_neq Hm0 /InBits.leP HKv].
     clear Hs.
     set bot := l mod q.
     have Rb : 0 <= bot < q by apply: Z.mod_pos_bound; lia.
@@ -498,9 +500,9 @@ Proof.
           (q | llo - bot) -> (q | lhi - bot) -> 0 <= llo -> lhi < P ->
           box_ok K ((WithTop.NotTop hlo, WithTop.NotTop hhi),
                     ((WithTop.NotTop llo, WithTop.NotTop lhi),
-                     mk_cong bot q (pow2_nat_nonneg v))).
+                     mk_cong bot q Hpv)).
       { move=> hlo hhi llo lhi H1 H2 H3 H4 H5 H6.
-        exists hlo, hhi, llo, lhi, bot, q, (pow2_nat_nonneg v).
+        exists hlo, hhi, llo, lhi, bot, q, Hpv.
         split; first reflexivity. do 6 (split; first done). by right; exists v. }
       split; [|split]; last by case: (_ <? _).
       * apply/propset_equiv_iff => z. rewrite Hin_box /list_union. unfold_set. split.
@@ -574,8 +576,8 @@ Theorem zic_cut_cell_is_alpha
        (zic_relaxed (zic_val (mk_cong r1 m1 Hm1)) (l1, h1))).
 Proof.
   move=> Hag Hff Hun Hlh2 Hl2 Hh2 Hlh1 Hl1 Hh1 K.
-  have [E2 [Ok2 Ne2]] := zic_cut_gamma K r2 m2 Hm2 l2 h2 Hlh2 Hl2 Hh2 (Nat.le_max_l _ _).
-  have [E1 [Ok1 Ne1]] := zic_cut_gamma K r1 m1 Hm1 l1 h1 Hlh1 Hl1 Hh1 (Nat.le_max_r _ _).
+  have [E2 [Ok2 Ne2]] := zic_cut_gamma K r2 m2 Hm2 l2 h2 Hlh2 Hl2 Hh2 ltac:(rewrite /K; lia).
+  have [E1 [Ok1 Ne1]] := zic_cut_gamma K r1 m1 Hm1 l1 h1 Hlh1 Hl1 Hh1 ltac:(rewrite /K; lia).
   rewrite E2 E1.
   apply: zic_box_cell_is_alpha => // b2 b1 H2 H1.
   apply: zic_valuations_differ_zero.

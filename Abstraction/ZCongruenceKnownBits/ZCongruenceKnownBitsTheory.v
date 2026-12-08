@@ -20,6 +20,7 @@ Require Import
   Quadrivalent QuadrivalentTheory KnownBits KnownBitsTheory
   ZCongruence ZCongruenceTheory
   ZCongruenceKnownBits.
+Require Import NatBits.
 
 Open Scope Z_scope.
 
@@ -296,7 +297,7 @@ Proof.
       by rewrite Hu /testbit_nat Z.bits_0. }
     rewrite Hu /low_mask /= Z.land_m1_r Z.sub_diag. exact: Z.divide_0_r.
   - rewrite -(trailing_zeros_nonzero_E _ Hu).
-    apply: (cong_divides_of_bits_below (trailing_zeros_nonzero _ Hu)) => // k Hk.
+    apply: (cong_divides_of_bits_below (ZInBits.trailing_zeros_nonzero _ Hu)) => // k Hk.
     rewrite /testbit_nat /pow2_nat -Z.ones_equiv Z.land_spec Z.ones_spec_low;
       first lia.
     rewrite Bool.andb_true_r.
@@ -317,7 +318,7 @@ Proof.
   move=> Hnb. have Hm1 := kb_must1_member kb Hnb.
   case: (Z.eq_dec (unknown_bits kb) 0) => [Hu|Hu].
   { by rewrite Hu /low_mask /= Z.add_0_r. }
-  set T := trailing_zeros_nonzero _ Hu.
+  set T := ZInBits.trailing_zeros_nonzero _ Hu.
   have HT : kb_testbit kb T = QTop
     by apply/(kb_unknown kb T Hnb); exact: trailing_zeros_nonzero_bit.
   have H1 : kb.(must1).[T] = false

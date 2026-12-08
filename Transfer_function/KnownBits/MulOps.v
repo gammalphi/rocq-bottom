@@ -62,9 +62,7 @@ Record mul_width := {
 
 Definition mul_width_of (w : InBits.t) : mul_width :=
   {| width := w; ones := ZInBits.ones w; depth := mul_depth w;
-     ones_nonneg := ltac:(unfold ZInBits.ones, ones_nat, pow2_nat;
-                          pose proof (Z.pow_pos_nonneg 2 (Z.of_nat w) ltac:(lia) ltac:(lia));
-                          lia) |}.
+     ones_nonneg := ZInBits.ones_nonneg w |}.
 
 (** One packed diagonal column: bit [i] of the column is [x_{j-i} y_i]. The
     result is counted with popcount, hence the [w]-bit mask also makes it
@@ -90,7 +88,7 @@ Definition fast_block (kw : mul_width) (x rx y : Z) (k shift : InBits.t) : Z :=
   let recent := recent_columns kw rx y shift d in
   let mask := ZInBits.ones d in
   let residue :=
-    Z.land (ZInBits.shiftr (Z.mul x y) (InBits.sub k d (Nat.le_min_l _ _))) mask in
+    Z.land (ZInBits.shiftr (Z.mul x y) (InBits.sub k d (N.le_min_l _ _))) mask in
   let wrapped := Z.ltb residue (Z.land recent mask) in
   ZInBits.shiftr recent d + (if wrapped then 1 else 0)
     - InBits.to_Z (packed_col kw rx y shift).

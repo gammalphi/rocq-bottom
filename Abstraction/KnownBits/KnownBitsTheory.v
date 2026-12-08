@@ -22,6 +22,7 @@ Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 From Stdlib Require List.
 Require Import Primitives KnownBits.
+Require Import NatBits.
 Open Scope Z_scope.
 
 (** * Known-bits abstraction

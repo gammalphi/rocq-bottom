@@ -35,6 +35,7 @@ Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia ZArith List Bool.
 Require Import Abstraction AbstractLattice AbstractionCombination.
 Require Import Primitives.
+Require Import NatBits.
 Require Import ZIntervalKnownBits ZIntervalKnownBitsTheory.
 Require Import ZTheory.
 Require Import ZInterval.
@@ -477,13 +478,14 @@ Lemma ffold_S (op : bool -> bool -> bool) (k : nat) (w : FWin) (t : FTable) :
     | _ :: _ => ffold op k w (step_ftable op (fwdigits w k) (2 ^ Z.of_nat k) t)
     end.
 Proof.
-  rewrite /ffold /InBits.for_down /=. case: t => [| e tl] //.
-  by elim: k => [| k IH] //=.
+  rewrite /ffold /InBits.for_down !InBits.to_nat_of_nat /=. case: t => [| e tl].
+  - by elim: k => [| k IH] //=.
+  - by rewrite /fdp_step pow2_of_nat /pow2_nat.
 Qed.
 
 Lemma fdp_foldE (op : bool -> bool -> bool) (nbits : InBits.t) (w : FWin) :
   fdp_fold op nbits w = ffold op nbits w fdp_init.
-Proof. by case: nbits. Qed.
+Proof. by rewrite /ffold InBits.of_nat_to_nat. Qed.
 
 Lemma ffold_ok (op : bool -> bool -> bool) (w : FWin) (W : nat) :
   forall m t, (m <= W)%nat ->
@@ -635,7 +637,7 @@ Lemma two_step_in (w : FWin) (k : nat) (x2 x1 : Z) :
   = Some (fflags_at w k x2 x1).
 Proof.
   move=> [[L2 H2] [L1 H1]] Hkb.
-  move: Hkb. rewrite /fkb_digit /two_step /fflags_at /fprefix_flags /fwdigits /=.
+  move: Hkb. rewrite /fkb_digit /two_step /fflags_at /fprefix_flags /fwdigits /= !testbit_of_nat.
   move=> ->.
   by rewrite (one_step_in _ _ _ k L2 H2) (one_step_in _ _ _ k L1 H1).
 Qed.
@@ -655,7 +657,7 @@ Lemma two_step_inv (w : FWin) (k : nat) (p2 p1 : Z) (b2 b1 : bool)
                          (2*p1 + (if b1 then 1 else 0)).
 Proof.
   move=> [L2 H2] [L1 H1].
-  rewrite /two_step /fprefix_flags /fwdigits /=.
+  rewrite /two_step /fprefix_flags /fwdigits /= !testbit_of_nat.
   (* The known-bits guard must have passed, which is the first conclusion. *)
   case Hg: (digit_ok (fw_may2 w).[k] (fw_mst2 w).[k] b2
             && digit_ok (fw_may1 w).[k] (fw_mst1 w).[k] b1) => //=.
@@ -1111,7 +1113,7 @@ Qed.
 Lemma fwdigits_wlow (k : nat) (w : FWin) (j : nat) :
   (j < k)%nat -> fwdigits (wlow k w) j = fwdigits w j.
 Proof.
-  move=> Hj. by rewrite /fwdigits /wlow /ZInBits.testbit /= !ZBitSeq.low_bits_lt.
+  move=> Hj. by rewrite /fwdigits /wlow ?testbit_of_nat /= !ZBitSeq.low_bits_lt.
 Qed.
 
 Lemma bitop_forward_wlow (op : bool -> bool -> bool) (k : InBits.t) (w : FWin) :
@@ -1388,14 +1390,14 @@ Proof. reflexivity. Qed.
 Lemma lo_part_id (k : InBits.t) (x : Z) :
   0 <= x < 2 ^ Z.of_nat k -> lo_part k x = x.
 Proof.
-  move=> Hx. rewrite /lo_part /ZInBits.ones ones_nat_ones Z.land_ones; first lia.
+  move=> Hx. rewrite /lo_part ?ones_as_nat ones_nat_ones Z.land_ones; first lia.
   exact: Z.mod_small.
 Qed.
 
 Lemma fwin_weff_fits (nbits : InBits.t) (w : FWin) (Hfit : fwin_fits w nbits) :
   exists H2 H1,
     fwin_weff nbits w
-    = Nat.max (span_width (fw_lo2 w) (fw_hi2 w) H2) (span_width (fw_lo1 w) (fw_hi1 w) H1).
+    = InBits.max (span_width (fw_lo2 w) (fw_hi2 w) H2) (span_width (fw_lo1 w) (fw_hi1 w) H1).
 Proof.
   move: (Hfit) => [F1 [F2 [F3 F4]]].
   have H2 : 0 <= Z.lxor (fw_lo2 w) (fw_hi2 w) by apply/Z.lxor_nonneg; split; lia.
@@ -1419,7 +1421,7 @@ Qed.
 
 Lemma lo_part_bound (k : InBits.t) (x : Z) : 0 <= lo_part k x < 2 ^ Z.of_nat k.
 Proof.
-  rewrite /lo_part /ZInBits.ones ones_nat_ones Z.land_ones; first lia.
+  rewrite /lo_part ?ones_as_nat ones_nat_ones Z.land_ones; first lia.
   apply: Z.mod_pos_bound. apply: Z.pow_pos_nonneg; lia.
 Qed.
 
@@ -1438,7 +1440,7 @@ Qed.
 Lemma hi_partE (k : InBits.t) (x : Z) : hi_part k x = 2 ^ Z.of_nat k * prefix k x.
 Proof.
   have Hk : 0 <= Z.of_nat k by lia.
-  rewrite /hi_part /ZInBits.ones ones_nat_ones (Z.ldiff_ones_r x _ Hk).
+  rewrite /hi_part ?ones_as_nat ones_nat_ones (Z.ldiff_ones_r x _ Hk).
   rewrite (Z.shiftr_div_pow2 x _ Hk) (Z.shiftl_mul_pow2 _ _ Hk) /prefix. ring.
 Qed.
 

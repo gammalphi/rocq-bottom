@@ -27,6 +27,7 @@ Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import base Abstraction AbstractLattice AbstractionCombination autoreflect.
 Require Import Primitives Quadrivalent Transfer_function.Quadrivalent.QuadrivalentOps Transfer_function.Quadrivalent.OpsTheory KnownBits KnownBitsTheory.
+Require Import NatBits.
 Require Import Transfer_function.KnownBits.KnownBitsOps.
 Open Scope Z_scope.
 

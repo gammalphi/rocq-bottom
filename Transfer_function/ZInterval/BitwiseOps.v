@@ -225,7 +225,7 @@ Definition max_land (a b c d : Z) : Z :=
 Definition wcompl (k : InBits.t) (x : Z) : Z := Z.lxor x (ZInBits.ones k).
 
 (** The window is an [InBits.t] so that [ZInBits.ones] applies: [Z.ones] must not be
-    realized (see [Primitives.ones_nat]), and a [Z] width would have to be
+    realized, and a [Z] width would have to be
     converted and sign-tested on every call. [BitwiseTheory.v]'s [wcompl_zE]
     reads it back at a [Z] index, which is the vocabulary its lemmas use. *)
 

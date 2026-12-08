@@ -337,9 +337,9 @@ Definition lo_part (k : InBits.t) (x : Z) : Z := Z.land x (ZInBits.ones k).
 Lemma lo_part_lxor_nonneg (k : InBits.t) (l h : Z) :
   0 <= Z.lxor (lo_part k l) (lo_part k h).
 Proof.
-  unfold lo_part, ZInBits.ones, ones_nat, pow2_nat.
-  assert (Hm : 0 <= Z.pred (2 ^ Z.of_nat k)).
-  { assert (0 < 2 ^ Z.of_nat k) by (apply Z.pow_pos_nonneg; lia). lia. }
+  unfold lo_part.
+  assert (Hm : 0 <= ZInBits.ones k).
+  { apply ZInBits.ones_nonneg. }
   apply Z.lxor_nonneg. split; intros _; apply Z.land_nonneg; right; exact Hm.
 Qed.
 

@@ -13,6 +13,7 @@ From Stdlib Require Import ZArith Lia.
 From Stdlib Require Import ssreflect ssrbool.
 Require Import base Abstraction AbstractLattice Quadrivalent QuadrivalentTheory.
 Require Import Primitives ZTheory KnownBits KnownBitsTheory.
+Require Import NatBits.
 
 (** Proofs read bits as 0/1; statements spell out [Z.b2z]. *)
 #[local] Coercion Z.b2z : bool >-> Z.

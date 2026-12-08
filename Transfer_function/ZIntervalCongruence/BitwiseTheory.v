@@ -91,6 +91,7 @@ Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
 
 Require Import Primitives.
+Require Import NatBits.
 Require Import ZTheory.
 Open Scope Z_scope.
 
@@ -105,18 +106,18 @@ Section Two_adic.
   (** The spec form: on the branch that reads a modulus, the shift's power of
       two *is* the gcd's lowest set bit. *)
   Lemma lor_shift_E (m2 m1 : Z) : 0 < Z.gcd m2 m1 ->
-    pow2_nat (lor_shift m2 m1) = low_mask (Z.gcd m2 m1).
+    ZInBits.pow2 (lor_shift m2 m1) = low_mask (Z.gcd m2 m1).
   Proof.
     move=> Hg. rewrite /lor_shift.
     case: (Z_lt_le_dec 0 (Z.gcd m2 m1)) => H; last lia.
-    exact: trailing_zeros_positive_E.
+    rewrite pow2_as_nat. exact: trailing_zeros_positive_E.
   Qed.
 
-  Lemma lor_shift_pos (m2 m1 : Z) : 0 < pow2_nat (lor_shift m2 m1).
-  Proof. exact: pow2_nat_pos. Qed.
+  Lemma lor_shift_pos (m2 m1 : Z) : 0 < ZInBits.pow2 (lor_shift m2 m1).
+  Proof. exact: ZInBits.pow2_pos. Qed.
 
   Lemma lor_shift_divides_gcd (m2 m1 : Z) :
-    (pow2_nat (lor_shift m2 m1) | Z.gcd m2 m1).
+    (ZInBits.pow2 (lor_shift m2 m1) | Z.gcd m2 m1).
   Proof.
     case: (Z_lt_le_dec 0 (Z.gcd m2 m1)) => H.
     - rewrite (lor_shift_E m2 m1 H). exact: low_mask_divides.
@@ -124,13 +125,13 @@ Section Two_adic.
       exact: Z.divide_0_r.
   Qed.
 
-  Lemma lor_shift_divides_l (m2 m1 : Z) : (pow2_nat (lor_shift m2 m1) | m2).
+  Lemma lor_shift_divides_l (m2 m1 : Z) : (ZInBits.pow2 (lor_shift m2 m1) | m2).
   Proof.
     apply: (Z.divide_trans _ (Z.gcd m2 m1) _);
       [exact: lor_shift_divides_gcd | exact: Z.gcd_divide_l].
   Qed.
 
-  Lemma lor_shift_divides_r (m2 m1 : Z) : (pow2_nat (lor_shift m2 m1) | m1).
+  Lemma lor_shift_divides_r (m2 m1 : Z) : (ZInBits.pow2 (lor_shift m2 m1) | m1).
   Proof.
     apply: (Z.divide_trans _ (Z.gcd m2 m1) _);
       [exact: lor_shift_divides_gcd | exact: Z.gcd_divide_r].
@@ -184,23 +185,23 @@ Section Split_tools.
   Proof. exact: (op_split_shift Z.lxor lxor_div_pow2 lxor_mod_pow2). Qed.
 
   Lemma itv_shiftr_sound (k : InBits.t) (i : interval) (x : Z) :
-    x ∈ γ[itv] i -> x / pow2_nat k ∈ γ[itv] (itv_shiftr k i).
+    x ∈ γ[itv] i -> x / ZInBits.pow2 k ∈ γ[itv] (itv_shiftr k i).
   Proof.
     move=> Hx. rewrite /itv_shiftr /bound_shiftr.
     case: i Hx => [[|l] [|h]] Hx /=.
     - by unfold_set.
     - have Hh := gamma_itv_high WithTop.Top h x Hx.
-      have Hp : 0 < pow2_nat k := pow2_nat_pos k.
-      rewrite /ZInBits.shiftr !shiftr_nat_div.
+      have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
+      rewrite !ZInBits.shiftr_div.
       have := Z.div_le_mono _ _ _ Hp Hh. unfold_set; simpl; lia.
     - have Hl := gamma_itv_low l WithTop.Top x Hx.
-      have Hp : 0 < pow2_nat k := pow2_nat_pos k.
-      rewrite /ZInBits.shiftr !shiftr_nat_div.
+      have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
+      rewrite !ZInBits.shiftr_div.
       have := Z.div_le_mono _ _ _ Hp Hl. unfold_set; simpl; lia.
     - have Hl := gamma_itv_low l (WithTop.NotTop h) x Hx.
       have Hh := gamma_itv_high (WithTop.NotTop l) h x Hx.
-      have Hp : 0 < pow2_nat k := pow2_nat_pos k.
-      rewrite /ZInBits.shiftr !shiftr_nat_div.
+      have Hp : 0 < ZInBits.pow2 k := ZInBits.pow2_pos k.
+      rewrite !ZInBits.shiftr_div.
       have := Z.div_le_mono _ _ _ Hp Hl.
       have := Z.div_le_mono _ _ _ Hp Hh. unfold_set; simpl; lia.
   Qed.
@@ -236,12 +237,12 @@ Section Bitop_generic.
     let (i1, c1) := a1 in
     let (r2, m2) := `c2 in
     let (r1, m1) := `c1 in
-    let t := pow2_nat (lor_shift m2 m1) in
-    let c := op (mod_positive r2 t (pow2_nat_pos (lor_shift m2 m1)))
-                (mod_positive r1 t (pow2_nat_pos (lor_shift m2 m1))) in
+    let t := ZInBits.pow2 (lor_shift m2 m1) in
+    let c := op (mod_positive r2 t (ZInBits.pow2_pos (lor_shift m2 m1)))
+                (mod_positive r1 t (ZInBits.pow2_pos (lor_shift m2 m1))) in
     (itv_scale t c (iop (itv_shiftr (lor_shift m2 m1) i2)
                         (itv_shiftr (lor_shift m2 m1) i1)),
-     mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1))).
+     mk_cong c t (ZInBits.pow2_nonneg (lor_shift m2 m1))).
 
   Lemma lor_rawE : lor_raw = bitop_raw Z.lor interval_lor.
   Proof using. by []. Qed.
@@ -267,7 +268,7 @@ Section Bitop_sound.
     have [Hd2i Hd2c] := Hd2. have [Hd1i Hd1c] := Hd1.
     have Hk : 0 <= Z.of_nat (lor_shift m2 m1) := Nat2Z.is_nonneg _.
     have Ht := lor_shift_pos m2 m1.
-    set t := pow2_nat (lor_shift m2 m1) in Ht *.
+    set t := ZInBits.pow2 (lor_shift m2 m1) in Ht *.
     rewrite /mod_positive.
     set c := op (r2 mod t) (r1 mod t).
     have Hm2 : d2 mod t = r2 mod t
@@ -275,7 +276,7 @@ Section Bitop_sound.
     have Hm1 : d1 mod t = r1 mod t
       by apply: (cong_mod_const r1 m1 Hm1ge) => //; exact: lor_shift_divides_r.
     have Hsplit : op d2 d1 = t * op (d2 / t) (d1 / t) + c
-      by rewrite /c -Hm2 -Hm1; exact: (op_split_shift op Hdiv Hmod (Z.of_nat (lor_shift m2 m1)) d2 d1 Hk).
+      by rewrite /c -Hm2 -Hm1 /t pow2_as_nat /pow2_nat; exact: (op_split_shift op Hdiv Hmod (Z.of_nat (lor_shift m2 m1)) d2 d1 Hk).
     have Hval : c0 = t * op (d2 / t) (d1 / t) + c by rewrite -Hc0.
     (* the shifted high halves land in the shifted intervals *)
     have Hhigh : op (d2 / t) (d1 / t)
@@ -293,7 +294,7 @@ Section Bitop_sound.
       by rewrite Hval; apply: itv_scale_sound.
     (* the low part is exactly [c], so the result is [c] modulo [t] *)
     have Hlow : c0 - c = op (d2 / t) (d1 / t) * t by rewrite Hval; ring.
-    have Hcong : c0 ∈ γ[cong] (mk_cong c t (pow2_nat_nonneg (lor_shift m2 m1)))
+    have Hcong : c0 ∈ γ[cong] (mk_cong c t (ZInBits.pow2_nonneg (lor_shift m2 m1)))
       by exists (op (d2 / t) (d1 / t)).
     by split.
   Qed.
@@ -463,8 +464,7 @@ Section Aligned.
     rewrite /lor_shift Hg.
     case: (Z_lt_le_dec 0 (pow2_nat (Z.to_nat k))) => H;
       last by have := pow2_nat_pos (Z.to_nat k); lia.
-    rewrite /ZInBits.trailing_zeros_positive. congr InBits.of_nat.
-    exact: trailing_zeros_positive_pow2.
+    have := trailing_zeros_positive_pow2 _ H; lia.
   Qed.
 
   Lemma div_mod_affine (M u rr : Z) : 0 < M -> 0 <= rr < M ->
@@ -482,14 +482,14 @@ Section Aligned.
       interval. Both inclusions matter: [⊆] is soundness, [⊇] is what makes the
       abstraction of the shifted problem tight rather than merely sound. *)
   Lemma gamma_aligned (i : interval) (r : Z) (k : InBits.t) :
-    bound_reduced r (pow2_nat k) (fst i) -> bound_reduced r (pow2_nat k) (snd i) ->
-    γ[rawzic] (i, mk_cong r (pow2_nat k) (pow2_nat_nonneg k))
-      ⊆⊇ scale_set (pow2_nat k) (r mod pow2_nat k) (γ[itv] (itv_shiftr k i)).
+    bound_reduced r (ZInBits.pow2 k) (fst i) -> bound_reduced r (ZInBits.pow2 k) (snd i) ->
+    γ[rawzic] (i, mk_cong r (ZInBits.pow2 k) (ZInBits.pow2_nonneg k))
+      ⊆⊇ scale_set (ZInBits.pow2 k) (r mod ZInBits.pow2 k) (γ[itv] (itv_shiftr k i)).
   Proof.
     move=> Hlo Hhi.
-    set M := pow2_nat k.
-    have HM : 0 < M by rewrite /M; exact: pow2_nat_pos.
-    have HMge : 0 <= M by rewrite /M; exact: pow2_nat_nonneg.
+    set M := ZInBits.pow2 k.
+    have HM : 0 < M by rewrite /M; exact: ZInBits.pow2_pos.
+    have HMge : 0 <= M by rewrite /M; exact: ZInBits.pow2_nonneg.
     have Hrb : 0 <= r mod M < M by apply: Z.mod_pos_bound; lia.
     have Hmodof : forall v : Z, (M | v - r) -> v mod M = r mod M.
     { move=> v Hv. apply: (cong_mod_const r M HMge) => //. exact: Z.divide_refl. }
@@ -505,14 +505,14 @@ Section Aligned.
       case: i => [[|l] [|h]] /= Hlo Hhi Hw.
       + by unfold_set.
       + have Hhm := Hmodof h Hhi. have := Z.div_mod h M ltac:(lia).
-        move: Hw; rewrite /ZInBits.shiftr !shiftr_nat_div -/M; unfold_set; simpl => -[_ Hwh].
+        move: Hw; rewrite !ZInBits.shiftr_div -/M; unfold_set; simpl => -[_ Hwh].
         unfold_set; simpl; nia.
       + have Hlm := Hmodof l Hlo. have := Z.div_mod l M ltac:(lia).
-        move: Hw; rewrite /ZInBits.shiftr !shiftr_nat_div -/M; unfold_set; simpl => -[Hwl _].
+        move: Hw; rewrite !ZInBits.shiftr_div -/M; unfold_set; simpl => -[Hwl _].
         unfold_set; simpl; nia.
       + have Hlm := Hmodof l Hlo. have Hhm := Hmodof h Hhi.
         have := Z.div_mod l M ltac:(lia). have := Z.div_mod h M ltac:(lia).
-        move: Hw; rewrite /ZInBits.shiftr !shiftr_nat_div -/M; unfold_set; simpl => -[Hwl Hwh].
+        move: Hw; rewrite !ZInBits.shiftr_div -/M; unfold_set; simpl => -[Hwl Hwh].
         unfold_set; simpl; nia.
   Qed.
 
@@ -520,18 +520,18 @@ Section Aligned.
     (Hdiv : forall n x y, 0 <= n -> (op x y) / 2^n = op (x / 2^n) (y / 2^n))
     (Hmod : forall n x y, 0 <= n -> (op x y) mod 2^n = op (x mod 2^n) (y mod 2^n))
     (i2 i1 : interval) (r2 r1 : Z) (k : InBits.t) :
-    bound_reduced r2 (pow2_nat k) (fst i2) -> bound_reduced r2 (pow2_nat k) (snd i2) ->
-    bound_reduced r1 (pow2_nat k) (fst i1) -> bound_reduced r1 (pow2_nat k) (snd i1) ->
+    bound_reduced r2 (ZInBits.pow2 k) (fst i2) -> bound_reduced r2 (ZInBits.pow2 k) (snd i2) ->
+    bound_reduced r1 (ZInBits.pow2 k) (fst i1) -> bound_reduced r1 (ZInBits.pow2 k) (snd i1) ->
     collecting_binary_forward op
-      (γ[rawzic] (i2, mk_cong r2 (pow2_nat k) (pow2_nat_nonneg k)))
-      (γ[rawzic] (i1, mk_cong r1 (pow2_nat k) (pow2_nat_nonneg k)))
-    ⊆⊇ scale_set (pow2_nat k) (op (r2 mod pow2_nat k) (r1 mod pow2_nat k))
+      (γ[rawzic] (i2, mk_cong r2 (ZInBits.pow2 k) (ZInBits.pow2_nonneg k)))
+      (γ[rawzic] (i1, mk_cong r1 (ZInBits.pow2 k) (ZInBits.pow2_nonneg k)))
+    ⊆⊇ scale_set (ZInBits.pow2 k) (op (r2 mod ZInBits.pow2 k) (r1 mod ZInBits.pow2 k))
          (collecting_binary_forward op
             (γ[itv] (itv_shiftr k i2)) (γ[itv] (itv_shiftr k i1))).
   Proof.
     move=> H2l H2h H1l H1h.
-    set M := pow2_nat k.
-    have HM : 0 < M by rewrite /M; exact: pow2_nat_pos.
+    set M := ZInBits.pow2 k.
+    have HM : 0 < M by rewrite /M; exact: ZInBits.pow2_pos.
     have Hb2 : 0 <= r2 mod M < M by apply: Z.mod_pos_bound; lia.
     have Hb1 : 0 <= r1 mod M < M by apply: Z.mod_pos_bound; lia.
     have [A2 B2] := gamma_aligned i2 r2 k H2l H2h.
@@ -544,7 +544,7 @@ Section Aligned.
       have [Hyd Hym] := div_mod_affine M v (r1 mod M) HM Hb1.
       rewrite -Hxu in Hxd Hxm. rewrite -Hyv in Hyd Hym.
       exists (op u v). split; first by exists u, v.
-      rewrite -Hz (op_split_shift op Hdiv Hmod (Z.of_nat k) x y (Nat2Z.is_nonneg k))
+      rewrite -Hz (op_split_shift op Hdiv Hmod (InBits.to_Z k) x y (InBits.to_Z_nonneg k))
               Hxd Hxm Hyd Hym. reflexivity.
     - unfold_set => -[w [[u [v [Hu [Hv Hw]]]] Hz]].
       exists (M * u + r2 mod M), (M * v + r1 mod M).
@@ -552,18 +552,18 @@ Section Aligned.
       split; first by apply: B1; unfold_set; exists v.
       have [Hxd Hxm] := div_mod_affine M u (r2 mod M) HM Hb2.
       have [Hyd Hym] := div_mod_affine M v (r1 mod M) HM Hb1.
-      rewrite /M /pow2_nat in Hxd Hxm Hyd Hym *.
-      rewrite (op_split_shift op Hdiv Hmod (Z.of_nat k) _ _ (Nat2Z.is_nonneg k)).
+      rewrite /M ?ZInBits.pow2E in Hxd Hxm Hyd Hym *.
+      rewrite (op_split_shift op Hdiv Hmod (InBits.to_Z k) _ _ (InBits.to_Z_nonneg k)).
       rewrite Hxd Hxm Hyd Hym Hw -Hz. lia.
   Qed.
 
   Lemma collecting_aligned (i2 i1 : interval) (r2 r1 : Z) (k : InBits.t) :
-    bound_reduced r2 (pow2_nat k) (fst i2) -> bound_reduced r2 (pow2_nat k) (snd i2) ->
-    bound_reduced r1 (pow2_nat k) (fst i1) -> bound_reduced r1 (pow2_nat k) (snd i1) ->
+    bound_reduced r2 (ZInBits.pow2 k) (fst i2) -> bound_reduced r2 (ZInBits.pow2 k) (snd i2) ->
+    bound_reduced r1 (ZInBits.pow2 k) (fst i1) -> bound_reduced r1 (ZInBits.pow2 k) (snd i1) ->
     collecting_binary_forward Z.lor
-      (γ[rawzic] (i2, mk_cong r2 (pow2_nat k) (pow2_nat_nonneg k)))
-      (γ[rawzic] (i1, mk_cong r1 (pow2_nat k) (pow2_nat_nonneg k)))
-    ⊆⊇ scale_set (pow2_nat k) (Z.lor (r2 mod pow2_nat k) (r1 mod pow2_nat k))
+      (γ[rawzic] (i2, mk_cong r2 (ZInBits.pow2 k) (ZInBits.pow2_nonneg k)))
+      (γ[rawzic] (i1, mk_cong r1 (ZInBits.pow2 k) (ZInBits.pow2_nonneg k)))
+    ⊆⊇ scale_set (ZInBits.pow2 k) (Z.lor (r2 mod ZInBits.pow2 k) (r1 mod ZInBits.pow2 k))
          (collecting_binary_forward Z.lor
             (γ[itv] (itv_shiftr k i2)) (γ[itv] (itv_shiftr k i1))).
   Proof. exact: (collecting_aligned_gen Z.lor lor_div_pow2 lor_mod_pow2). Qed.
@@ -572,7 +572,7 @@ Section Aligned.
     non_bottom i -> non_bottom (itv_shiftr k i).
   Proof.
     rewrite /itv_shiftr /bound_shiftr. case: i => [[|l] [|h]] //= Hnb.
-    rewrite /ZInBits.shiftr !shiftr_nat_div. exact: (Z.div_le_mono _ _ _ (pow2_nat_pos k)).
+    rewrite !ZInBits.shiftr_div. exact: (Z.div_le_mono _ _ _ (ZInBits.pow2_pos k)).
   Qed.
 
   Lemma bound_reduced_divide (r m t : Z) (b : WithTop.with_top Z) :
@@ -600,14 +600,14 @@ Section Aligned.
     BestAbstraction (A:=itv)
       (fst (bitop_raw op iop (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)))
       (collecting_binary_forward op
-         (γ[rawzic] (i2, mk_cong r2 (pow2_nat (lor_shift m2 m1))
-                           (pow2_nat_nonneg (lor_shift m2 m1))))
-         (γ[rawzic] (i1, mk_cong r1 (pow2_nat (lor_shift m2 m1))
-                           (pow2_nat_nonneg (lor_shift m2 m1))))).
+         (γ[rawzic] (i2, mk_cong r2 (ZInBits.pow2 (lor_shift m2 m1))
+                           (ZInBits.pow2_nonneg (lor_shift m2 m1))))
+         (γ[rawzic] (i1, mk_cong r1 (ZInBits.pow2 (lor_shift m2 m1))
+                           (ZInBits.pow2_nonneg (lor_shift m2 m1))))).
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
     apply/is_alpha_iff_best_abstraction.
-    have Hk : 0 <= Z.of_nat (lor_shift m2 m1) := Nat2Z.is_nonneg _.
+    have Hk : 0 <= InBits.to_Z (lor_shift m2 m1) := InBits.to_Z_nonneg _.
     have HM := lor_shift_pos m2 m1.
     have D2 := lor_shift_divides_l m2 m1.
     have D1 := lor_shift_divides_r m2 m1.
@@ -615,12 +615,12 @@ Section Aligned.
     have K2h := bound_reduced_divide r2 m2 _ _ D2 H2h.
     have K1l := bound_reduced_divide r1 m1 _ _ D1 H1l.
     have K1h := bound_reduced_divide r1 m1 _ _ D1 H1h.
-    set k := Z.of_nat (lor_shift m2 m1) in Hk HM K2l K2h K1l K1h *.
+    set k := InBits.to_Z (lor_shift m2 m1) in Hk HM K2l K2h K1l K1h *.
     have Hraw : fst (bitop_raw op iop (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge))
                 = itv_scale (2^k) (op (r2 mod 2^k) (r1 mod 2^k))
                     (iop (itv_shiftr (lor_shift m2 m1) i2)
                                   (itv_shiftr (lor_shift m2 m1) i1))
-      by rewrite /k /pow2_nat.
+      by rewrite /k ?ZInBits.pow2E.
     have Hbase := Hialpha _ _ (nb_itv_shiftr (lor_shift m2 m1) i2 Hnb2)
                                         (nb_itv_shiftr (lor_shift m2 m1) i1 Hnb1).
     have Hscaled :=
@@ -641,10 +641,10 @@ Section Aligned.
     BestAbstraction (A:=itv)
       (fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)))
       (collecting_binary_forward Z.lor
-         (γ[rawzic] (i2, mk_cong r2 (pow2_nat (lor_shift m2 m1))
-                           (pow2_nat_nonneg (lor_shift m2 m1))))
-         (γ[rawzic] (i1, mk_cong r1 (pow2_nat (lor_shift m2 m1))
-                           (pow2_nat_nonneg (lor_shift m2 m1))))).
+         (γ[rawzic] (i2, mk_cong r2 (ZInBits.pow2 (lor_shift m2 m1))
+                           (ZInBits.pow2_nonneg (lor_shift m2 m1))))
+         (γ[rawzic] (i1, mk_cong r1 (ZInBits.pow2 (lor_shift m2 m1))
+                           (ZInBits.pow2_nonneg (lor_shift m2 m1))))).
   Proof.
     rewrite lor_rawE.
     exact: (bitop_raw_itv_best_gen Z.lor interval_lor lor_div_pow2 lor_mod_pow2
@@ -659,10 +659,10 @@ Section Aligned.
     BestAbstraction (A:=itv)
       (fst (lxor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)))
       (collecting_binary_forward Z.lxor
-         (γ[rawzic] (i2, mk_cong r2 (pow2_nat (lor_shift m2 m1))
-                           (pow2_nat_nonneg (lor_shift m2 m1))))
-         (γ[rawzic] (i1, mk_cong r1 (pow2_nat (lor_shift m2 m1))
-                           (pow2_nat_nonneg (lor_shift m2 m1))))).
+         (γ[rawzic] (i2, mk_cong r2 (ZInBits.pow2 (lor_shift m2 m1))
+                           (ZInBits.pow2_nonneg (lor_shift m2 m1))))
+         (γ[rawzic] (i1, mk_cong r1 (ZInBits.pow2 (lor_shift m2 m1))
+                           (ZInBits.pow2_nonneg (lor_shift m2 m1))))).
   Proof.
     rewrite lxor_rawE.
     exact: (bitop_raw_itv_best_gen Z.lxor interval_lxor lxor_div_pow2
@@ -672,43 +672,47 @@ Section Aligned.
   (** The aligned case: when the whole modulus is the [2^k], the relaxation is
       the identity. This is the analogue of
       [QuotTheory.quot_itv_envelope_alpha_complete]. *)
-  Corollary lor_raw_itv_best (i2 i1 : interval) (r2 r1 : Z) (n : nat) :
+  Corollary lor_raw_itv_best (i2 i1 : interval) (r2 r1 : Z) (n : InBits.t) :
     non_bottom i2 -> non_bottom i1 ->
-    bound_reduced r2 (pow2_nat n) (fst i2) -> bound_reduced r2 (pow2_nat n) (snd i2) ->
-    bound_reduced r1 (pow2_nat n) (fst i1) -> bound_reduced r1 (pow2_nat n) (snd i1) ->
+    bound_reduced r2 (ZInBits.pow2 n) (fst i2) -> bound_reduced r2 (ZInBits.pow2 n) (snd i2) ->
+    bound_reduced r1 (ZInBits.pow2 n) (fst i1) -> bound_reduced r1 (ZInBits.pow2 n) (snd i1) ->
     BestAbstraction (A:=itv)
-      (fst (lor_raw (i2, mk_cong r2 (pow2_nat n) (pow2_nat_nonneg n))
-                    (i1, mk_cong r1 (pow2_nat n) (pow2_nat_nonneg n))))
+      (fst (lor_raw (i2, mk_cong r2 (ZInBits.pow2 n) (ZInBits.pow2_nonneg n))
+                    (i1, mk_cong r1 (ZInBits.pow2 n) (ZInBits.pow2_nonneg n))))
       (collecting_binary_forward Z.lor
-         (γ[rawzic] (i2, mk_cong r2 (pow2_nat n) (pow2_nat_nonneg n)))
-         (γ[rawzic] (i1, mk_cong r1 (pow2_nat n) (pow2_nat_nonneg n)))).
+         (γ[rawzic] (i2, mk_cong r2 (ZInBits.pow2 n) (ZInBits.pow2_nonneg n)))
+         (γ[rawzic] (i1, mk_cong r1 (ZInBits.pow2 n) (ZInBits.pow2_nonneg n)))).
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
-    have H := lor_raw_itv_best_gen i2 i1 r2 r1 (pow2_nat n) (pow2_nat n)
-                (pow2_nat_nonneg n) (pow2_nat_nonneg n) Hnb2 Hnb1 H2l H2h H1l H1h.
-    rewrite /pow2_nat in H.
-    rewrite (lor_shift_pow2 (Z.of_nat n) (Nat2Z.is_nonneg n)) in H.
-    rewrite Nat2Z.id in H.
+    have H := lor_raw_itv_best_gen i2 i1 r2 r1 (ZInBits.pow2 n) (ZInBits.pow2 n)
+                (ZInBits.pow2_nonneg n) (ZInBits.pow2_nonneg n) Hnb2 Hnb1 H2l H2h H1l H1h.
+    rewrite ?ZInBits.pow2E in H.
+    rewrite (lor_shift_pow2 (InBits.to_Z n) (InBits.to_Z_nonneg n)) in H.
+    have E : InBits.of_nat (Z.to_nat (InBits.to_Z n)) = n
+      by rewrite InBits.to_ZE Nat2Z.id InBits.of_nat_to_nat.
+    rewrite E in H.
     exact: H.
   Qed.
 
-  Corollary lxor_raw_itv_best (i2 i1 : interval) (r2 r1 : Z) (n : nat) :
+  Corollary lxor_raw_itv_best (i2 i1 : interval) (r2 r1 : Z) (n : InBits.t) :
     non_bottom i2 -> non_bottom i1 ->
-    bound_reduced r2 (pow2_nat n) (fst i2) -> bound_reduced r2 (pow2_nat n) (snd i2) ->
-    bound_reduced r1 (pow2_nat n) (fst i1) -> bound_reduced r1 (pow2_nat n) (snd i1) ->
+    bound_reduced r2 (ZInBits.pow2 n) (fst i2) -> bound_reduced r2 (ZInBits.pow2 n) (snd i2) ->
+    bound_reduced r1 (ZInBits.pow2 n) (fst i1) -> bound_reduced r1 (ZInBits.pow2 n) (snd i1) ->
     BestAbstraction (A:=itv)
-      (fst (lxor_raw (i2, mk_cong r2 (pow2_nat n) (pow2_nat_nonneg n))
-                     (i1, mk_cong r1 (pow2_nat n) (pow2_nat_nonneg n))))
+      (fst (lxor_raw (i2, mk_cong r2 (ZInBits.pow2 n) (ZInBits.pow2_nonneg n))
+                     (i1, mk_cong r1 (ZInBits.pow2 n) (ZInBits.pow2_nonneg n))))
       (collecting_binary_forward Z.lxor
-         (γ[rawzic] (i2, mk_cong r2 (pow2_nat n) (pow2_nat_nonneg n)))
-         (γ[rawzic] (i1, mk_cong r1 (pow2_nat n) (pow2_nat_nonneg n)))).
+         (γ[rawzic] (i2, mk_cong r2 (ZInBits.pow2 n) (ZInBits.pow2_nonneg n)))
+         (γ[rawzic] (i1, mk_cong r1 (ZInBits.pow2 n) (ZInBits.pow2_nonneg n)))).
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
-    have H := lxor_raw_itv_best_gen i2 i1 r2 r1 (pow2_nat n) (pow2_nat n)
-                (pow2_nat_nonneg n) (pow2_nat_nonneg n) Hnb2 Hnb1 H2l H2h H1l H1h.
-    rewrite /pow2_nat in H.
-    rewrite (lor_shift_pow2 (Z.of_nat n) (Nat2Z.is_nonneg n)) in H.
-    rewrite Nat2Z.id in H.
+    have H := lxor_raw_itv_best_gen i2 i1 r2 r1 (ZInBits.pow2 n) (ZInBits.pow2 n)
+                (ZInBits.pow2_nonneg n) (ZInBits.pow2_nonneg n) Hnb2 Hnb1 H2l H2h H1l H1h.
+    rewrite ?ZInBits.pow2E in H.
+    rewrite (lor_shift_pow2 (InBits.to_Z n) (InBits.to_Z_nonneg n)) in H.
+    have E : InBits.of_nat (Z.to_nat (InBits.to_Z n)) = n
+      by rewrite InBits.to_ZE Nat2Z.id InBits.of_nat_to_nat.
+    rewrite E in H.
     exact: H.
   Qed.
 

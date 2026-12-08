@@ -5,8 +5,8 @@
     Ocaml, which implies that the function takes a precondition that the
     arguments are in the domain.
 
-    We use [Z] for arguments that extract to [Z.t], and [nat] to those that
-    extract to positive [int] (like bit indexes).
+    We use [Z] for arguments that extract to [Z.t], and [InBits.t] for those
+    that extract to a non-negative [int] (bit indexes, widths, counts).
 
     TODO: bitvector types corresponding to [int], [Int64.t] etc.; and make sure
     we check all overflows. *)
@@ -15,11 +15,6 @@ From Stdlib Require Import ZArith NArith Lia Znumtheory ssreflect.
 
 Open Scope Z_scope.
 
-(** [Z.testbit] at a bit index counted in [nat]. *)
-Definition testbit_nat (x : Z) (k : nat) : bool := Z.testbit x (Z.of_nat k).
-
-(** Bit [k] of [x], as Stdlib writes [a.[n]] for [testbit]. *)
-Notation "x .[ k ]" := (testbit_nat x k) (at level 1, format "x .[ k ]").
 
 (** * Loops
 
@@ -71,26 +66,12 @@ Lemma find_down_S {B} (n : nat) (f : nat -> option B) (dflt : B) :
   = match f n with Some b => b | None => find_down n f dflt end.
 Proof. reflexivity. Qed.
 
-(** [2^k] at an exponent counted in [nat]. *)
-Definition pow2_nat (k : nat) : Z := Z.pow 2 (Z.of_nat k).
-
 (** * Numeric literals
 
     Under the [positive] realization ([PrimitiveExtraction.v]) a literal is not
     a constant in the extracted code: [2] comes out as [Z.shift_left Z.one 1].
     To avoid this, we explicitly extract some constants. *)
 Definition two : Z := 2.
-
-Definition ones_nat (k : nat) : Z := Z.pred (pow2_nat k).
-
-Lemma ones_nat_ones (k : nat) : ones_nat k = Z.ones (Z.of_nat k).
-Proof. unfold ones_nat, pow2_nat. rewrite Z.ones_equiv. reflexivity. Qed.
-
-(** [low_bits n x] is [x] restricted to its low [n] bits, a number in
-    [[0, 2^n)]. It has three spellings: [Z.land x (ones_nat n)],
-    [x mod pow2_nat n] and [x mod 2 ^ Z.of_nat n] ([ZBitSeq.low_bits_mod]);
-    the mask is the definition, being the cheapest to compute. *)
-Definition low_bits (n : nat) (x : Z) : Z := Z.land x (ones_nat n).
 
 (** [m]'s lowest set bit, with every other bit cleared: [m & -m]. For [0 < m]
     that is the largest power of two dividing [m]; for [m = 0] it is [0].
@@ -102,57 +83,12 @@ Definition low_mask (m : Z) : Z := Z.land m (Z.opp m).
 Lemma low_mask_nonneg (m : Z) : 0 <= low_mask m.
 Proof. apply Z.land_nonneg. lia. Qed.
 
-(** [m]'s 2-adic valuation: the number of trailing zero bits, i.e. the
-    exponent of [low_mask m]. zarith answers [max_int] at [0], so 
-    we add the [> 0] precondition. We return an [nat] as this is the typed
-    used for bit indices. *)
-Definition trailing_zeros_positive (m : Z) (Hm : 0 < m) : nat :=
-  Z.to_nat (Z.log2 (low_mask m)).
-
-Arguments trailing_zeros_positive : simpl never.
-
-(** The same count on a possibly negative argument. [low_mask] is sign-blind —
-    [Z.land] is commutative, so [low_mask (- m) = low_mask m] — which is why
-    weakening the precondition to [m <> 0] costs nothing and why zarith's
-    answer is the same on both signs. [0] is still excluded: that is the
-    [max_int] case.
-
-    Both forms exist because the positive callers have [0 < m] available and
-    routing them through a sign test would be noise. *)
-Definition trailing_zeros_nonzero (m : Z) (Hm : m <> 0) : nat :=
-  Z.to_nat (Z.log2 (low_mask m)).
-
-Arguments trailing_zeros_nonzero : simpl never.
-
 (** * [Z.log2] *)
 
 Definition log2_positive (x : Z) (Hx : 0 < x) : Z := Z.log2 x.
-Definition log2_nat_positive (x : Z) (Hx : 0 < x) : nat := Z.to_nat (Z.log2 x).
 
 (* Do not automatically simplify. *)
 Arguments log2_positive : simpl never.
-Arguments log2_nat_positive : simpl never.
-
-(** Truncating [nat] subtraction where it does not truncate: realized by
-    native [-], on the [Z.log2] rule. *)
-Definition sub_le (x y : nat) (H : (y <= x)%nat) : nat := Nat.sub x y.
-
-(** * Popcount
-
-    [popcount_nonneg x] is the number of set bits of [x], realized by zarith's
-    [Z.popcount] in [PrimitiveExtraction.v] under the same precondition: a
-    negative number has infinitely many. *)
-Fixpoint pos_popcount (p : positive) : nat :=
-  match p with
-  | xH => 1
-  | xO q => pos_popcount q
-  | xI q => S (pos_popcount q)
-  end.
-
-Definition popcount_nonneg (x : Z) (_ : 0 <= x) : nat :=
-  match x with Zpos p => pos_popcount p | _ => 0%nat end.
-
-Arguments popcount_nonneg : simpl never.
 
 (** The two ways a sign becomes the [<> 0] the divisions below ask for.
     [Z.lt_neq] covers the negative case on the nose but yields [0 <> c] in the
@@ -372,17 +308,8 @@ Proof. lia. Qed.
 Arguments shiftl_positive_or_zero : simpl never.
 Arguments shiftr_positive_or_zero : simpl never.
 
-(** Right shift by a [nat] count. The count is a [nat] so it extracts to an
-    [int] and is non-negative by construction — zarith's [Z.shift_right]
-    raises on a negative count, and a right shift never allocates, so no cap
-    is needed. This is the fast floor division by a power of two:
-    [Z.shiftr x (Z.of_nat k) = x / 2^(Z.of_nat k) = x / pow2_nat k]. *)
-Definition shiftr_nat (x : Z) (k : nat) : Z := Z.shiftr x (Z.of_nat k).
-
-Arguments shiftr_nat : simpl never.
-
 (** [Z.ones] with its precondition in the type: [Z.ones] is [-1] below [0],
-    and is not extracted. The [nat]-exponent sibling is [ones_nat]. *)
+    and is not extracted. The number-of-bits sibling is [ZInBits.ones]. *)
 Definition ones_capped (m : Z) (Hm : 0 <= m <= shiftl_alloc_limit) : Z :=
   Z.pred (shiftl_positive_or_zero 1 m Hm).
 
@@ -472,8 +399,8 @@ Coercion Fuel.to_nat : Fuel.t >-> nat.
 (** * Numbers of bits
 
     A quantity in bits, as Codex's [In_bits.t]: a bitvector's size
-    ([~size]), a bit index, a shift count, a loop counter. Its own type, a
-    [nat] in a record, so that it is never confused with another count; it
+    ([~size]), a bit index, a shift count, a loop counter. Its own type, an
+    [N] in a record, so that it is never confused with another count; it
     extracts to [int]. The constructor is proof-only, as [Fuel]'s
     [of_N_unchecked] is: a number of bits is built by [const], an addition,
     or read off a [Z] ([ZInBits]).
@@ -484,46 +411,50 @@ Coercion Fuel.to_nat : Fuel.t >-> nat.
     [int], exactly, and [add] raises where the sum would not. *)
 Module InBits.
 
-Record t := of_nat { to_nat : nat }.
+Record t := of_N { to_N : N }.
 
-Definition add (a b : t) : t := of_nat (to_nat a + to_nat b).
+(** Proof-only readings in [nat]: [nat] does not extract. *)
+Definition to_nat (a : t) : nat := N.to_nat (to_N a).
+Definition of_nat (n : nat) : t := of_N (N.of_nat n).
+
+Definition add (a b : t) : t := of_N (to_N a + to_N b).
 
 (** [add] checked statically: the sum is bounded by a number of bits [c].
     [c] is an argument, not an existential: it is computed at run time, so
-    it is an [int], and so is any sum below it ([of_nat] does not compile).
+    it is an [int], and so is any sum below it ([of_N] does not compile).
     Realized without a test, which in a tight loop also spares the stack
     frame the test's [failwith] costs. *)
-Definition add_checked (a b c : t) (H : (to_nat a + to_nat b <= to_nat c)%nat) : t :=
+Definition add_checked (a b c : t) (H : (to_N a + to_N b <= to_N c)%N) : t :=
   add a b.
 
 (** Subtraction where it does not truncate: the result is a number of bits again. *)
-Definition sub (a b : t) (H : (to_nat b <= to_nat a)%nat) : t :=
-  of_nat (to_nat a - to_nat b).
+Definition sub (a b : t) (H : (to_N b <= to_N a)%N) : t :=
+  of_N (to_N a - to_N b).
 
-Definition max (a b : t) : t := of_nat (Nat.max (to_nat a) (to_nat b)).
-Definition min (a b : t) : t := of_nat (Nat.min (to_nat a) (to_nat b)).
+Definition max (a b : t) : t := of_N (N.max (to_N a) (to_N b)).
+Definition min (a b : t) : t := of_N (N.min (to_N a) (to_N b)).
 
 (** A number of bits as an integer. *)
-Definition to_Z (a : t) : Z := Z.of_nat (to_nat a).
+Definition to_Z (a : t) : Z := Z.of_N (to_N a).
 
-Definition eqb (a b : t) : bool := Nat.eqb (to_nat a) (to_nat b).
-Definition leb (a b : t) : bool := Nat.leb (to_nat a) (to_nat b).
-Definition ltb (a b : t) : bool := Nat.ltb (to_nat a) (to_nat b).
+Definition eqb (a b : t) : bool := N.eqb (to_N a) (to_N b).
+Definition leb (a b : t) : bool := N.leb (to_N a) (to_N b).
+Definition ltb (a b : t) : bool := N.ltb (to_N a) (to_N b).
 
 (** A number of bits from an integer. *)
-Definition const (z : Z) (H : 0 <= z) : t := of_nat (Z.to_nat z).
+Definition const (z : Z) (H : 0 <= z) : t := of_N (Z.to_N z).
 
-Definition zero : t := of_nat 0.
-Definition one : t := of_nat 1.
-Definition two : t := of_nat 2.
-Definition six : t := of_nat 6.
+Definition zero : t := of_N 0.
+Definition one : t := of_N 1.
+Definition two : t := of_N 2.
+Definition six : t := of_N 6.
 
-Definition succ (a : t) : t := of_nat (S (to_nat a)).
+Definition succ (a : t) : t := of_N (N.succ (to_N a)).
 
 (** [z ()] at [0], [s p] at [p + 1]: a case on a number of bits, which a
-    [match] on [to_nat] would compute in [nat]. *)
+    [match] on [to_N] would compute in [N]. *)
 Definition pred_case {A} (n : t) (z : unit -> A) (s : t -> A) : A :=
-  match to_nat n with O => z tt | S p => s (of_nat p) end.
+  match to_N n with N0 => z tt | Npos p => s (of_N (Pos.pred_N p)) end.
 
 (** Kept folded by [simpl]: numbers of bits appear in types, where an
     unfolded sum is noise. Proofs go through [lia], by the [Zify] instances
@@ -539,60 +470,93 @@ Arguments to_Z : simpl never.
 Arguments eqb : simpl never.
 Arguments leb : simpl never.
 Arguments ltb : simpl never.
+Arguments to_nat : simpl never.
+Arguments of_nat : simpl never.
+Arguments pred_case : simpl never.
 
 (** The comparisons are read by [case:] on these, not by [lia]: a [Zify]
     instance would need [ZifyBool], which, once loaded, makes every [lia]
     downstream case-split on boolean hypotheses: a full build went from 15 s
     to over 200 s. They reflect the [nat]s, which [lia] reads. *)
 Lemma eqP (a b : t) : reflect (to_nat a = to_nat b) (eqb a b).
-Proof. exact: Nat.eqb_spec. Qed.
+Proof. apply: Bool.iff_reflect. rewrite N.eqb_eq /to_nat. lia. Qed.
 
 Lemma leP (a b : t) : reflect (to_nat a <= to_nat b)%nat (leb a b).
-Proof. exact: Nat.leb_spec0. Qed.
+Proof. apply: Bool.iff_reflect. rewrite N.leb_le /to_nat. lia. Qed.
 
 Lemma ltP (a b : t) : reflect (to_nat a < to_nat b)%nat (ltb a b).
-Proof. exact: Nat.ltb_spec0. Qed.
+Proof. apply: Bool.iff_reflect. rewrite N.ltb_lt /to_nat. lia. Qed.
 
 Lemma of_nat_to_nat (a : t) : of_nat (to_nat a) = a.
-Proof. by case: a. Qed.
+Proof. by case: a => n; rewrite /of_nat /to_nat /= N2Nat.id. Qed.
+
+Lemma to_nat_of_nat (n : nat) : to_nat (of_nat n) = n.
+Proof. exact: Nat2N.id. Qed.
+
+Lemma to_N_inj (a b : t) : to_N a = to_N b -> a = b.
+Proof. by case: a; case: b => ? ? /= ->. Qed.
 
 Lemma to_nat_inj (a b : t) : to_nat a = to_nat b -> a = b.
-Proof. by case: a; case: b => ? ? /= ->. Qed.
+Proof. by move=> /N2Nat.inj; apply: to_N_inj. Qed.
 
 Lemma add_checkedE (a b c : t) H : add_checked a b c H = add a b.
 Proof. reflexivity. Qed.
 
 Lemma subE (a b : t) H : to_nat (sub a b H) = (to_nat a - to_nat b)%nat.
+Proof. exact: N2Nat.inj_sub. Qed.
+
+Lemma constE (z : Z) H : to_Z (const z H) = z.
+Proof. exact: Z2N.id. Qed.
+
+Lemma to_Z_of_nat (n : nat) : to_Z (of_nat n) = Z.of_nat n.
+Proof. exact: nat_N_Z. Qed.
+
+Lemma to_ZE (a : t) : to_Z a = Z.of_nat (to_nat a).
+Proof. by rewrite /to_Z /to_nat N_nat_Z. Qed.
+
+Lemma to_Z_nonneg (a : t) : 0 <= to_Z a.
+Proof. exact: N2Z.is_nonneg. Qed.
+
+Lemma pred_case_zero {A} (z : unit -> A) (s : t -> A) : pred_case zero z s = z tt.
 Proof. reflexivity. Qed.
 
-Lemma constE (z : Z) H : Z.of_nat (to_nat (const z H)) = z.
-Proof. rewrite /const /=; lia. Qed.
+Lemma pred_case_succ {A} (k : t) (z : unit -> A) (s : t -> A) :
+  pred_case (succ k) z s = s k.
+Proof. by case: k => [[|p]] //=; rewrite /pred_case /= Pos.pred_N_succ. Qed.
 
-(** [lia] reads a number of bits as its [nat]: [to_nat] and [of_nat] are the
+(** [lia] reads a number of bits as its [N]: [to_N] and [of_N] are the
     identity, [add] is [+]. *)
 #[global] Instance Inj_inbits : ZifyClasses.InjTyp t Z :=
-  ZifyClasses.mkinj _ _ (fun w => Z.of_nat (to_nat w)) (fun z => 0 <= z)
-    (fun w => Nat2Z.is_nonneg _).
+  ZifyClasses.mkinj _ _ (fun w => Z.of_N (to_N w)) (fun z => 0 <= z)
+    (fun w => N2Z.is_nonneg _).
 Add Zify InjTyp Inj_inbits.
 
-#[global] Instance Op_to_nat : ZifyClasses.UnOp to_nat :=
+#[global] Instance Op_to_N : ZifyClasses.UnOp to_N :=
   { TUOp := fun z => z; TUOpInj := fun _ => eq_refl }.
+Add Zify UnOp Op_to_N.
+
+#[global] Instance Op_of_N : ZifyClasses.UnOp of_N :=
+  { TUOp := fun z => z; TUOpInj := fun _ => eq_refl }.
+Add Zify UnOp Op_of_N.
+
+#[global] Instance Op_to_nat : ZifyClasses.UnOp to_nat :=
+  { TUOp := fun z => z; TUOpInj := fun a => N_nat_Z (to_N a) }.
 Add Zify UnOp Op_to_nat.
 
 #[global] Instance Op_of_nat : ZifyClasses.UnOp of_nat :=
-  { TUOp := fun z => z; TUOpInj := fun _ => eq_refl }.
+  { TUOp := fun z => z; TUOpInj := nat_N_Z }.
 Add Zify UnOp Op_of_nat.
 
 #[global] Instance Op_add : ZifyClasses.BinOp add :=
-  { TBOp := Z.add; TBOpInj := fun a b => Nat2Z.inj_add (to_nat a) (to_nat b) }.
+  { TBOp := Z.add; TBOpInj := fun a b => N2Z.inj_add (to_N a) (to_N b) }.
 Add Zify BinOp Op_add.
 
 #[global] Instance Op_max : ZifyClasses.BinOp max :=
-  { TBOp := Z.max; TBOpInj := fun a b => Nat2Z.inj_max (to_nat a) (to_nat b) }.
+  { TBOp := Z.max; TBOpInj := fun a b => N2Z.inj_max (to_N a) (to_N b) }.
 Add Zify BinOp Op_max.
 
 #[global] Instance Op_min : ZifyClasses.BinOp min :=
-  { TBOp := Z.min; TBOpInj := fun a b => Nat2Z.inj_min (to_nat a) (to_nat b) }.
+  { TBOp := Z.min; TBOpInj := fun a b => N2Z.inj_min (to_N a) (to_N b) }.
 Add Zify BinOp Op_min.
 
 #[global] Instance Op_to_Z : ZifyClasses.UnOp to_Z :=
@@ -609,8 +573,21 @@ Add Zify CstOp Op_two.
 Add Zify CstOp Op_six.
 
 #[global] Instance Op_succ : ZifyClasses.UnOp succ :=
-  { TUOp := Z.succ; TUOpInj := fun a => Nat2Z.inj_succ (to_nat a) }.
+  { TUOp := fun z => z + 1; TUOpInj := fun a => N2Z.inj_succ (to_N a) }.
 Add Zify UnOp Op_succ.
+
+#[global] Instance Op_eq : ZifyClasses.BinRel (@eq t) :=
+  { TR := @eq Z;
+    TRInj := fun a b => iff_trans (conj (@f_equal _ _ to_N a b) (to_N_inj a b))
+                                  (iff_sym (N2Z.inj_iff _ _)) }.
+Add Zify BinRel Op_eq.
+
+Lemma of_nat_S (p : nat) : of_nat (S p) = succ (of_nat p).
+Proof. apply: to_N_inj. exact: Nat2N.inj_succ. Qed.
+
+Lemma pred_case_of_nat_S {A} (p : nat) (z : unit -> A) (s : t -> A) :
+  pred_case (of_nat (S p)) z s = s (of_nat p).
+Proof. by rewrite of_nat_S pred_case_succ. Qed.
 
 (** * Loops over numbers of bits
 
@@ -640,58 +617,81 @@ Definition for_down_until {A} (n : t) (stop : A -> bool) (f : t -> A -> A)
 
 End InBits.
 
-(** Outside [InBits], so that importing [Primitives] activates it. *)
-Coercion InBits.to_nat : InBits.t >-> nat.
-
 (** * [Z] operations at a number of bits
 
-    The [_nat] primitives above, at an [InBits.t] count: each is the [_nat]
-    one at [to_nat], so the [_nat] lemmas apply as they stand. They are
-    realized on their own, so that [nat] need not be. [numbits] and
-    [log2_positive] read a count off a [Z]. *)
+    [Z]'s operations at an [InBits.t] count, read through [InBits.to_Z].
+    They are realized on their own. [numbits], [log2_positive], [popcount]
+    and the trailing-zero counts read a count off a [Z]. *)
 Module ZInBits.
 
-Definition testbit (x : Z) (k : InBits.t) : bool := testbit_nat x k.
-Definition shiftr (x : Z) (k : InBits.t) : Z := shiftr_nat x k.
-Definition pow2 (k : InBits.t) : Z := pow2_nat k.
-Definition ones (k : InBits.t) : Z := ones_nat k.
+Definition testbit (x : Z) (k : InBits.t) : bool := Z.testbit x (InBits.to_Z k).
+
+(** Right shift by a number of bits. The count is an [InBits.t] so it
+    extracts to an [int] and is non-negative by construction — zarith's
+    [Z.shift_right] raises on a negative count, and a right shift never
+    allocates, so no cap is needed. This is the fast floor division by a
+    power of two: [shiftr x k = x / pow2 k] ([shiftr_div]). *)
+Definition shiftr (x : Z) (k : InBits.t) : Z := Z.shiftr x (InBits.to_Z k).
+
+(** [2^k]. *)
+Definition pow2 (k : InBits.t) : Z := 2 ^ InBits.to_Z k.
+Definition ones (k : InBits.t) : Z := Z.pred (pow2 k).
 
 (** [2 ^ (k + 1)] in one shift: spares the [k + 1] the overflow check of
     [InBits.add]. *)
-Definition pow2_succ (k : InBits.t) : Z := pow2_nat (k + 1).
+Definition pow2_succ (k : InBits.t) : Z := pow2 (InBits.add k InBits.one).
 
+#[local] Lemma numbits_nonneg (x : Z) :
+  0 <= if x =? 0 then 0 else Z.log2 (Z.abs x) + 1.
+Proof. case: (x =? 0); have := Z.log2_nonneg (Z.abs x); lia. Qed.
 
 (** The number of significant bits of [|x|], [0] at [0], as zarith's
     [Z.numbits]. *)
-Definition size (x : Z) : nat :=
-  if x =? 0 then O else S (Z.to_nat (Z.log2 (Z.abs x))).
-
-Definition numbits (x : Z) : InBits.t := InBits.of_nat (size x).
+Definition numbits (x : Z) : InBits.t :=
+  InBits.const (if x =? 0 then 0 else Z.log2 (Z.abs x) + 1) (numbits_nonneg x).
 
 Definition log2_positive (x : Z) (Hx : 0 < x) : InBits.t :=
-  InBits.of_nat (log2_nat_positive x Hx).
+  InBits.const (Z.log2 x) (Z.log2_nonneg x).
 
-(** The number of set bits of a non-negative [x]. *)
-Definition popcount (x : Z) (Hx : 0 <= x) : InBits.t :=
-  InBits.of_nat (popcount_nonneg x Hx).
+(** * Popcount
 
-Definition trailing_zeros_positive (m : Z) (Hm : 0 < m) : InBits.t :=
-  InBits.of_nat (trailing_zeros_positive m Hm).
+    [popcount x] is the number of set bits of [x], realized by zarith's
+    [Z.popcount] in [PrimitiveExtraction.v] under the same precondition: a
+    negative number has infinitely many. *)
+Fixpoint pos_popcount (p : positive) : Z :=
+  match p with
+  | xH => 1
+  | xO q => pos_popcount q
+  | xI q => Z.succ (pos_popcount q)
+  end.
 
-Definition trailing_zeros_nonzero (m : Z) (Hm : m <> 0) : InBits.t :=
-  InBits.of_nat (trailing_zeros_nonzero m Hm).
+Definition popcount_Z (x : Z) : Z :=
+  match x with Zpos p => pos_popcount p | _ => 0 end.
 
-(** On a positive [x], one more than its [log2]. *)
-Lemma numbits_pos (x : Z) (Hx : 0 < x) :
-  InBits.to_nat (numbits x) = S (log2_nat_positive x Hx).
+#[local] Lemma popcount_Z_nonneg (x : Z) : 0 <= popcount_Z x.
 Proof.
-  rewrite /numbits /size /log2_nat_positive /=.
-  have -> : (x =? 0) = false by apply/Z.eqb_neq; lia.
-  by have -> : Z.abs x = x by lia.
+  case: x => [|p|p] //=. elim: p => [q IH|q IH|] /=; lia.
 Qed.
 
-Lemma numbits_0 : InBits.to_nat (numbits 0) = O.
-Proof. reflexivity. Qed.
+Definition popcount (x : Z) (Hx : 0 <= x) : InBits.t :=
+  InBits.const (popcount_Z x) (popcount_Z_nonneg x).
+
+(** [m]'s 2-adic valuation: the number of trailing zero bits, i.e. the
+    exponent of [low_mask m]. zarith answers [max_int] at [0], so 
+    we add the [> 0] precondition. *)
+Definition trailing_zeros_positive (m : Z) (Hm : 0 < m) : InBits.t :=
+  InBits.const (Z.log2 (low_mask m)) (Z.log2_nonneg _).
+
+(** The same count on a possibly negative argument. [low_mask] is sign-blind —
+    [Z.land] is commutative, so [low_mask (- m) = low_mask m] — which is why
+    weakening the precondition to [m <> 0] costs nothing and why zarith's
+    answer is the same on both signs. [0] is still excluded: that is the
+    [max_int] case.
+
+    Both forms exist because the positive callers have [0 < m] available and
+    routing them through a sign test would be noise. *)
+Definition trailing_zeros_nonzero (m : Z) (Hm : m <> 0) : InBits.t :=
+  InBits.const (Z.log2 (low_mask m)) (Z.log2_nonneg _).
 
 (** The plain [Z] reading of each operation: proofs go through these, not
     by unfolding. *)
@@ -705,7 +705,10 @@ Lemma pow2E (k : InBits.t) : pow2 k = 2 ^ InBits.to_Z k.
 Proof. reflexivity. Qed.
 
 Lemma onesE (k : InBits.t) : ones k = Z.ones (InBits.to_Z k).
-Proof. by rewrite /ones /ones_nat /pow2_nat Z.ones_equiv. Qed.
+Proof. by rewrite /ones /pow2 Z.ones_equiv. Qed.
+
+Lemma ones_pred (k : InBits.t) : ones k = Z.pred (pow2 k).
+Proof. reflexivity. Qed.
 
 Lemma pow2_pos (k : InBits.t) : 0 < pow2 k.
 Proof. rewrite pow2E. apply: Z.pow_pos_nonneg; lia. Qed.
@@ -713,10 +716,14 @@ Proof. rewrite pow2E. apply: Z.pow_pos_nonneg; lia. Qed.
 Lemma ones_nonneg (k : InBits.t) : 0 <= ones k.
 Proof. rewrite onesE Z.ones_equiv -pow2E. have := pow2_pos k. lia. Qed.
 
+Lemma pow2_nonneg (k : InBits.t) : 0 <= pow2 k.
+Proof. have := pow2_pos k. lia. Qed.
+
 Lemma pow2_succE (k : InBits.t) : pow2_succ k = 2 * pow2 k.
 Proof.
-  rewrite /pow2_succ /pow2 /pow2_nat /InBits.to_Z Nat2Z.inj_add -Z.pow_succ_r //.
-  lia.
+  rewrite /pow2_succ !pow2E.
+  have -> : InBits.to_Z (InBits.add k InBits.one) = Z.succ (InBits.to_Z k) by lia.
+  apply: Z.pow_succ_r. lia.
 Qed.
 
 Lemma shiftr_div (x : Z) (k : InBits.t) : shiftr x k = x / pow2 k.
@@ -724,31 +731,34 @@ Proof. rewrite shiftrE pow2E. apply: Z.shiftr_div_pow2. lia. Qed.
 
 Lemma numbitsE (x : Z) :
   InBits.to_Z (numbits x) = if x =? 0 then 0 else Z.log2 (Z.abs x) + 1.
+Proof. exact: InBits.constE. Qed.
+
+(** On a positive [x], one more than its [log2]. *)
+Lemma numbits_pos (x : Z) : 0 < x -> InBits.to_Z (numbits x) = Z.log2 x + 1.
 Proof.
-  rewrite /numbits /size /InBits.to_Z /=.
-  case: (x =? 0) => //. have := Z.log2_nonneg (Z.abs x). lia.
+  move=> Hx. rewrite numbitsE.
+  have -> : (x =? 0) = false by apply/Z.eqb_neq; lia.
+  by have -> : Z.abs x = x by lia.
 Qed.
+
+Lemma numbits_0 : InBits.to_Z (numbits 0) = 0.
+Proof. exact: numbitsE. Qed.
 
 Lemma log2_positiveE (x : Z) (Hx : 0 < x) :
   InBits.to_Z (log2_positive x Hx) = Z.log2 x.
-Proof.
-  rewrite /log2_positive /log2_nat_positive /InBits.to_Z /=.
-  have := Z.log2_nonneg x. lia.
-Qed.
+Proof. exact: InBits.constE. Qed.
+
+Lemma popcountE (x : Z) (Hx : 0 <= x) :
+  InBits.to_Z (popcount x Hx) = popcount_Z x.
+Proof. exact: InBits.constE. Qed.
 
 Lemma trailing_zeros_positiveE (m : Z) (Hm : 0 < m) :
   InBits.to_Z (trailing_zeros_positive m Hm) = Z.log2 (low_mask m).
-Proof.
-  rewrite /trailing_zeros_positive /Primitives.trailing_zeros_positive /InBits.to_Z /=.
-  have := Z.log2_nonneg (low_mask m). lia.
-Qed.
+Proof. exact: InBits.constE. Qed.
 
 Lemma trailing_zeros_nonzeroE (m : Z) (Hm : m <> 0) :
   InBits.to_Z (trailing_zeros_nonzero m Hm) = Z.log2 (low_mask m).
-Proof.
-  rewrite /trailing_zeros_nonzero /Primitives.trailing_zeros_nonzero /InBits.to_Z /=.
-  have := Z.log2_nonneg (low_mask m). lia.
-Qed.
+Proof. exact: InBits.constE. Qed.
 
 Arguments testbit : simpl never.
 Arguments shiftr : simpl never.

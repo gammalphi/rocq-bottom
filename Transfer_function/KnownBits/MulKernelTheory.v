@@ -13,6 +13,7 @@ From Stdlib Require Import ZArith Lia.
 From Stdlib Require Import ssreflect ssrbool ssrfun.
 Require Import base Abstraction AbstractLattice Quadrivalent QuadrivalentTheory.
 Require Import Primitives ZTheory KnownBits KnownBitsTheory.
+Require Import NatBits.
 Require Import Transfer_function.KnownBits.MulOps Transfer_function.KnownBits.MulColumnTheory.
 
 (** Proofs read bits as 0/1; statements spell out [Z.b2z]. *)
@@ -30,9 +31,9 @@ Proof. by []. Qed.
 Lemma testbit_reverse_bits (w : nat) (x : Z) (p : nat) :
   (reverse_bits w x).[p] = (p <? w)%nat && x.[w - 1 - p].
 Proof.
-  rewrite /reverse_bits /InBits.for_up; cbn [InBits.to_nat].
+  rewrite /reverse_bits /InBits.for_up InBits.to_nat_of_nat.
   elim: w p => [| n IH] p; first by rewrite testbit_0.
-  rewrite for_up_S. set R := for_up n _ 0.
+  rewrite for_up_S testbit_of_nat. set R := for_up n _ 0.
   have E : (if x.[n] then Z.succ (Z.double R) else Z.double R) = 2 * R + Z.b2z x.[n]
     by case: (x.[n]); rewrite Z.double_spec /=; lia.
   rewrite E. case: p => [| q].
@@ -56,10 +57,10 @@ Proof.
   - by have -> : (i + (w - 1 - k)%nat <? w)%nat = false by apply/Nat.ltb_ge; lia.
 Qed.
 
-Lemma popcount_nonneg_zsum (n : nat) {x : Z} {H : 0 <= x} :
-  x < pow2_nat n -> Z.of_nat (popcount_nonneg x H) = Σ_(i < n) Z.b2z x.[i].
+Lemma popcount_zsum (n : nat) {x : Z} :
+  0 <= x -> x < pow2_nat n -> ZInBits.popcount_Z x = Σ_(i < n) Z.b2z x.[i].
 Proof.
-  rewrite /popcount_nonneg. elim: n x H => [| n IH] x H Hlt.
+  elim: n x => [| n IH] x H Hlt.
   - have -> : x = 0 by move: Hlt; rewrite /pow2_nat /=; lia.
     by [].
   - have Hx2 : 0 <= Z.div2 x < pow2_nat n.
@@ -71,8 +72,9 @@ Proof.
     rewrite -(IH _ Hx2.1 Hx2.2).
     clear IH Hlt Hx2. case: x H => [| p | p] H //=.
     rewrite /testbit_nat.
-    case: p {H} => [q | q |]; cbn [pos_popcount Z.div2 Pos.div2 Z.testbit Z.odd Z.b2z Z.of_nat];
-      rewrite ?Zpos_P_of_succ_nat; lia.
+    case: p {H} => [q | q |];
+      cbn [ZInBits.popcount_Z ZInBits.pos_popcount Z.div2 Pos.div2 Z.testbit Z.odd Z.b2z Z.of_nat];
+      lia.
 Qed.
 
 (** * Columns *)
@@ -87,8 +89,9 @@ Lemma packed_col_col (w j : nat) (x y : Z) :
   (j < w)%nat ->
   InBits.to_Z (packed_col (mul_width_of w) (reverse_bits w x) y (w - 1 - j)%nat) = col j x y.
 Proof.
-  move=> Hj. rewrite /packed_col /InBits.to_Z /ZInBits.popcount /ZInBits.shiftr; cbn [InBits.to_nat].
-  rewrite (popcount_nonneg_zsum w (ZBitSeq.low_bits_bounds w).2).
+  move=> Hj. rewrite /packed_col ZInBits.popcountE. cbn [ones mul_width_of].
+  rewrite ones_of_nat shiftr_of_nat.
+  rewrite (popcount_zsum w (ZBitSeq.low_bits_bounds w).1 (ZBitSeq.low_bits_bounds w).2).
   have -> : w = (S j + (w - S j))%nat by lia.
   rewrite ZSum.split.
   rewrite (ZSum.zero (w - S j)).
@@ -112,8 +115,10 @@ Lemma recent_columns_col (w : nat) (x y : Z) (s d : nat) :
   recent_columns (mul_width_of w) (reverse_bits w x) y s d
   = Σ_(u < d) col (w - 1 - s - d + u) x y * 2 ^ Z.of_nat u.
 Proof.
-  rewrite /recent_columns /InBits.for_range /InBits.add /InBits.succ.
-  cbn [InBits.to_nat]. rewrite (_ : (S s + d - S s = d)%nat); first lia.
+  rewrite /recent_columns /InBits.for_range.
+  have -> : InBits.to_nat (InBits.succ (InBits.of_nat s)) = S s by lia.
+  have -> : (InBits.to_nat (InBits.add (InBits.succ (InBits.of_nat s)) (InBits.of_nat d)) - S s
+             = d)%nat by lia.
   elim: d => [| d IH] Hds //.
   rewrite for_up_S IH; first lia.
   have -> : (S s + d = w - 1 - (w - 1 - S (s + d)))%nat by lia.
@@ -136,7 +141,7 @@ Qed.
 
 Lemma mul_depth_bound (w : nat) : Z.of_nat w <= 2 ^ Z.of_nat (mul_depth w).
 Proof.
-  rewrite /mul_depth /ZInBits.log2_positive /log2_nat_positive /InBits.to_Z /= Z.double_spec.
+  rewrite /mul_depth ?log2_positive_as_nat /log2_nat_positive /InBits.to_Z /= Z.double_spec.
   set v := Z.max 1 _. have Hv : 0 < v by rewrite /v; lia.
   have Ev : 2 * Z.of_nat w - 1 <= v by rewrite /v; lia.
   have Hl := Z.log2_nonneg v. have [_ H] := Z.log2_spec v Hv.
@@ -166,9 +171,12 @@ Theorem fast_block_hstar (w k : nat) (x y : Z) :
   fast_block (mul_width_of w) x (reverse_bits w x) y k (w - 1 - k)%nat = hstar k x y / 2 ^ Z.of_nat k.
 Proof.
   move=> Hk.
-  rewrite /fast_block /InBits.sub /InBits.min /ZInBits.shiftr /ZInBits.ones.
-  cbn [InBits.to_nat depth mul_width_of].
+  rewrite /fast_block. cbn [depth mul_width_of].
+  have -> : forall a b H, InBits.sub a b H = InBits.of_nat (a - b)
+    by move=> a b H; have := InBits.subE a b H; lia.
   set d := Nat.min k (mul_depth w).
+  have -> : InBits.min k (mul_depth w) = d by rewrite /d; lia.
+  rewrite !InBits.to_nat_of_nat ?shiftr_of_nat ?ones_of_nat.
   have Hdk : (d <= k)%nat by rewrite /d; lia.
   set m := (k - d)%nat.
   rewrite recent_columns_col; first lia.
@@ -312,13 +320,13 @@ Lemma unknown_bit (kb : must0_must1) (i : nat) :
   kb_non_bottom kb ->
   (mul_operand_of w kb).(unknown).[i] = (i <? w)%nat && free (kb_testbit kb i).
 Proof.
-  move=> Hnb. rewrite /mul_operand_of /kb_unknown_w /= ZBitSeq.low_bits_spec.
+  move=> Hnb. rewrite /mul_operand_of /kb_unknown_w /= ones_of_nat ZBitSeq.low_bits_spec.
   congr andb. apply/idP/freeP => /(kb_unknown kb i Hnb) //.
 Qed.
 
 Lemma known1_bit (kb : must0_must1) (i : nat) :
   (mul_operand_of w kb).(known1).[i] = (i <? w)%nat && kb.(must1).[i].
-Proof. by rewrite /mul_operand_of /kb_value_w /= ZBitSeq.low_bits_spec. Qed.
+Proof. by rewrite /mul_operand_of /kb_value_w /= ones_of_nat ZBitSeq.low_bits_spec. Qed.
 
 Lemma unknown_diag (kb : must0_must1) (i : nat) :
   (k < w)%nat -> kb_non_bottom kb ->
@@ -409,7 +417,7 @@ Theorem config_cases :
   | Some e => extremes e
   end.
 Proof using Hnb2 Hnb1 Hk.
-  rewrite /kb_mul_config /ZInBits.shiftr /ZInBits.ones /ZInBits.pow2.
+  rewrite /kb_mul_config ?shiftr_of_nat ?ones_of_nat ?pow2_of_nat.
   set o2 := mul_operand_of w a2. set o1 := mul_operand_of w a1.
   set ams := shiftr_nat o2.(unknown_rev) _. set avs := shiftr_nat o2.(known1_rev) _.
   set bms := shiftr_nat o1.(unknown_rev) _. set bvs := shiftr_nat o1.(known1_rev) _.
@@ -487,7 +495,7 @@ Proof using Hnb2 Hnb1 Hk.
       by clear Hx Hy; case: up; case: (a2.(must1).[k - q]). }
   have Hda_nonneg : 0 <= da.
   { apply/Z.land_nonneg. left. rewrite /o2 /mul_operand_of /kb_unknown_w /=.
-    apply/Z.land_nonneg. right. rewrite /ZInBits.ones /ones_nat /pow2_nat; cbn [InBits.to_nat].
+    apply/Z.land_nonneg. right. rewrite ?ones_as_nat /ones_nat /pow2_nat; cbn [InBits.to_nat].
     have := pow2_pos w. lia. }
   case: (Z.eqb_spec da 0) => Hda0.
   - (* no double-unknown pair *)
@@ -640,12 +648,12 @@ Lemma config_rev (a2 a1 : must0_must1) (w k : nat) (e : mul_extremes) :
   reverse_bits w e.(min2) = e.(min2_rev) /\ reverse_bits w e.(max2) = e.(max2_rev).
 Proof.
   move=> Hk.
-  rewrite /kb_mul_config /ZInBits.shiftr /ZInBits.ones /ZInBits.pow2.
+  rewrite /kb_mul_config ?shiftr_of_nat ?ones_of_nat ?pow2_of_nat.
   set o2 := mul_operand_of w a2. set o1 := mul_operand_of w a1.
   have Hd u p : (p < w)%nat ->
-    (shiftr_nat (Z.div2 (u * pow2_nat w)) k).[p]
+    (shiftr_nat (Z.div2 (u * ZInBits.pow2 w)) k).[p]
     = (shiftr_nat (reverse_bits w u) (w - 1 - k)%nat).[w - 1 - p].
-  { move=> Hp. by rewrite shiftr_nat_div2 testbit_hi // testbit_diagonal. }
+  { move=> Hp. by rewrite pow2_of_nat shiftr_nat_div2 testbit_hi // testbit_diagonal. }
   have Hbms p : (p < w)%nat ->
     (shiftr_nat o1.(unknown_hi) k).[p] = (shiftr_nat o1.(unknown_rev) (w - 1 - k)%nat).[w - 1 - p]
     by exact: Hd.

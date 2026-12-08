@@ -1,10 +1,11 @@
 (* KnownBits.v - Computational core of the known-bits abstraction: the
-   [must0_must1] carrier, its non-bottom subset type, the [testbit_nat] /
+   [must0_must1] carrier, its non-bottom subset type, the [ZInBits.testbit] /
    [setbit_to] toolkit and the computational lattice operations. This is the
    executable core, destined to be extracted 1:1 to OCaml. Its proofs are in
    [KnownBitsTheory.v]. *)
 
 Require Import Quadrivalent Primitives.
+Require Import NatBits.
 Require Import Stdlib.ZArith.ZArith.
 Open Scope Z_scope.
 

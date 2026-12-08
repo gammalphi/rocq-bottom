@@ -34,6 +34,7 @@ Require Import base Abstraction AbstractLattice AbstractionCombination
   BoundAbstraction Quadrivalent QuadrivalentTheory
   ZInterval ZIntervalTheory KnownBits KnownBitsTheory ZTheory
   ZIntervalKnownBits Split SplitTheory Primitives.
+Require Import NatBits.
 
 Open Scope Z_scope.
 
@@ -455,8 +456,8 @@ Lemma span_width_E (l h : Z) (H : 0 <= Z.lxor l h) :
     | right _ => O
     end.
 Proof.
-  rewrite /span_width. case: Z_lt_le_dec => Hd; first exact: ZInBits.numbits_pos.
-  have -> : Z.lxor l h = 0 by lia. exact: ZInBits.numbits_0.
+  rewrite /span_width. case: Z_lt_le_dec => Hd; first exact: numbits_pos_nat.
+  have -> : Z.lxor l h = 0 by lia. exact: numbits_0_nat.
 Qed.
 
 Lemma lxor_lt_span (l h : Z) (H : 0 <= Z.lxor l h) :
@@ -520,7 +521,7 @@ Proof.
     move: Hxq; rewrite Z.lxor_spec.
     by case: (Z.testbit l (q + Z.of_nat n)); case: (Z.testbit h (q + Z.of_nat n)). }
   apply/kb_gammaE => j. apply/kb_testbit_gamma_iff. cbn [must0 must1].
-  rewrite /ZInBits.ones /testbit_nat Z.lor_spec Z.ldiff_spec ones_nat_ones.
+  rewrite ?ones_as_nat /testbit_nat Z.lor_spec Z.ldiff_spec ones_nat_ones.
   case: (Nat.lt_ge_cases j n) => Hj.
   - have -> : Z.testbit (Z.ones (Z.of_nat n)) (Z.of_nat j) = true
       by apply: Z.ones_spec_low; lia.
@@ -550,11 +551,11 @@ Qed.
 
 (** A bit [kb_of_itv] leaves unknown is below [span_width]. *)
 Lemma span_width_unknown_lt (l h : Z) (H : 0 <= Z.lxor l h) (j : nat) :
-  kb_testbit {| must0 := Z.lor l (ones_nat (span_width l h H));
-                must1 := Z.ldiff l (ones_nat (span_width l h H)) |} j = QTop ->
+  kb_testbit {| must0 := Z.lor l (ZInBits.ones (span_width l h H));
+                must1 := Z.ldiff l (ZInBits.ones (span_width l h H)) |} j = QTop ->
   (j < span_width l h H)%nat.
 Proof.
-  set n := span_width l h H => Htop.
+  rewrite ones_as_nat. set n := span_width l h H => Htop.
   case: (Nat.lt_ge_cases j n) => // Hj. move: Htop.
   rewrite /kb_testbit /= /testbit_nat Z.lor_spec Z.ldiff_spec ones_nat_ones.
   rewrite (Z.ones_spec_high (Z.of_nat n)); first lia.
@@ -726,8 +727,7 @@ Theorem kb_snap_upP : kb_least_above kb l (kb_snap_up kb l).
 Proof.
   rewrite /kb_snap_up. case: (kb_non_bottomP kb) => Hnb /=; last first.
   { move=> c Hc. exfalso. apply: Hnb. apply/kb_non_bottom_non_empty. by exists c. }
-  rewrite /kb_snap_up_ne /ZInBits.ones /ZInBits.log2_positive /ZInBits.trailing_zeros_nonzero.
-  cbn [InBits.to_nat]. set viol := kb_violations kb l.
+  rewrite /kb_snap_up_ne. set viol := kb_violations kb l.
   case: (Z_lt_le_dec 0 viol) => Hv; last first.
   { case: (Z.eqb_spec viol 0) => Hv0.
     - split; last by split; [lia | done].
@@ -742,7 +742,7 @@ Proof.
       + split=> //. case: (Z.leb_spec 0 c) => // Hc0.
         have := kb_must0_neg kb c Hc Hc0. lia.
       + have := kb_must1_nonneg kb c Hc ltac:(lia). lia. }
-  set t := log2_nat_positive viol Hv.
+  rewrite ones_as_nat log2_positive_as_nat. set t := log2_nat_positive viol Hv.
   have Ht : viol.[t] = true.
   { rewrite /testbit_nat /t /log2_nat_positive Z2Nat.id; first exact: Z.log2_nonneg.
     exact: Z.bit_log2. }
@@ -778,11 +778,11 @@ Proof.
     - exfalso. apply: (snap_up_violation t c Hc Hlc _ Ht); first by split; lia.
       move=> q Hq Hcq Hlq. have := Hmem_cand c q Hc Hq Hcq Hlq.
       by rewrite Hc0 /testbit_nat Z.bits_0. }
-  set p := trailing_zeros_nonzero cand Hc0.
+  set p := ZInBits.trailing_zeros_nonzero cand Hc0.
   have [Hm0p [Hlp Htp]] := Hcand p (trailing_zeros_nonzero_bit cand Hc0).
   have Hbelow : forall q, (q < p)%nat -> cand.[q] = false
     by move=> q Hq; exact: trailing_zeros_nonzero_bits_low.
-  rewrite /kb_raise_at /ZInBits.ones /ZInBits.pow2. cbn [InBits.to_nat].
+  rewrite /kb_raise_at ?ones_as_nat ?pow2_as_nat. cbn [InBits.to_nat].
   set P := pow2_nat p. set M := Z.land kb.(must1) (ones_nat p).
   set A := Z.ldiff l (ones_nat p).
   have HP : 0 < P by exact: pow2_nat_pos.

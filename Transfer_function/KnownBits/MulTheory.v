@@ -17,6 +17,7 @@ From Stdlib Require Import ZArith Lia.
 From Stdlib Require Import ssreflect ssrbool.
 Require Import base Abstraction AbstractLattice Quadrivalent QuadrivalentTheory.
 Require Import Primitives ZTheory KnownBits KnownBitsTheory.
+Require Import NatBits.
 Require Import Transfer_function.KnownBits.MulOps.
 Require Import Transfer_function.KnownBits.MulColumnTheory.
 Require Import Transfer_function.KnownBits.MulKernelTheory.
@@ -51,7 +52,7 @@ Definition clear_from (kb : must0_must1) (k : nat) : Prop :=
 
 (** The first [m] columns of the kernel. *)
 #[local] Definition kb_mul_upto (w : nat) (o2 o1 : mul_operand) (m : nat) : must0_must1 :=
-  for_up m (fun k acc => kb_or_mask acc (pow2_nat k) (kb_mul_bit (mul_width_of w) o2 o1 k (w - 1 - k)%nat))
+  for_up m (fun k acc => kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit (mul_width_of w) o2 o1 k (w - 1 - k)%nat))
     {| must0 := 0; must1 := 0 |}.
 
 Lemma kb_mul_upto_bits (w : nat) (o2 o1 : mul_operand) (m : nat) :
@@ -63,11 +64,11 @@ Proof.
   - split => p; first by rewrite !testbit_0.
     by rewrite /kb_testbit /qv_of_bits !testbit_0.
   - rewrite for_up_S. set acc := for_up k _ _ in Hacc Hb *.
-    set acc' := kb_or_mask acc (pow2_nat k) (kb_mul_bit (mul_width_of w) o2 o1 k (w - 1 - k)%nat).
-    have Hpk p : (pow2_nat k).[p] = Nat.eqb p k by rewrite pow2_nat_pow2 testbit_pow2.
+    set acc' := kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit (mul_width_of w) o2 o1 k (w - 1 - k)%nat).
+    have Hpk p : (ZInBits.pow2 k).[p] = Nat.eqb p k by rewrite pow2_of_nat pow2_nat_pow2 testbit_pow2.
     split.
     { move=> p Hp. have [H0 H1] := Hacc p ltac:(lia).
-      have Hm : (pow2_nat k).[p] = false by rewrite Hpk; apply/Nat.eqb_neq; lia.
+      have Hm : (ZInBits.pow2 k).[p] = false by rewrite Hpk; apply/Nat.eqb_neq; lia.
       rewrite /acc' /kb_or_mask.
       by case: (kb_mul_bit _ _ _ _ _); cbn [must0 must1]; rewrite ?testbit_lor ?Hm ?H0 ?H1. }
     move=> p. case: (Nat.ltb_spec p (S k)) => Hp.
@@ -77,7 +78,7 @@ Proof.
       * rewrite /acc' kb_testbit_or_mask_out; first by rewrite Hpk; apply/Nat.eqb_neq.
         rewrite Hb. by have -> : (p <? k)%nat = true by apply/Nat.ltb_lt; lia.
     + have [H0 H1] := Hacc p ltac:(lia).
-      have Hm : (pow2_nat k).[p] = false by rewrite Hpk; apply/Nat.eqb_neq; lia.
+      have Hm : (ZInBits.pow2 k).[p] = false by rewrite Hpk; apply/Nat.eqb_neq; lia.
       rewrite /acc' kb_testbit_or_mask_out ?Hm // Hb.
       by have -> : (p <? k)%nat = false by apply/Nat.ltb_ge; lia.
 Qed.
@@ -89,6 +90,8 @@ Lemma kb_mul_w_bits (w : nat) (a2 a1 : must0_must1) :
               then kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) p (w - 1 - p)%nat
               else QFalse.
 Proof.
+  have -> : kb_mul_w w a2 a1 = kb_mul_upto w (mul_operand_of w a2) (mul_operand_of w a1) w
+    by rewrite /kb_mul_w /InBits.for_up_down InBits.to_nat_of_nat.
   have [Hc Hb] := kb_mul_upto_bits w (mul_operand_of w a2) (mul_operand_of w a1) w.
   split; [exact: Hc | exact: Hb].
 Qed.
@@ -101,7 +104,7 @@ Proof.
   set M := Z.max (Z.abs m) (Z.abs (Z.lnot m)).
   have HM : 0 <= M by rewrite /M; lia.
   have -> : InBits.to_nat (mask_start m) = S (Z.to_nat (Z.log2 (M + 1)))
-    by apply: (ZInBits.numbits_pos (M + 1)); lia.
+    by rewrite /mask_start -/M (numbits_pos_nat (M + 1) ltac:(lia)).
   move=> Hi.
   have Hl : Z.log2 (M + 1) < Z.of_nat i.
   { have := Z.log2_nonneg (M + 1). lia. }
@@ -368,8 +371,10 @@ Proof.
   - move/norP: Hz => [/negbTE Hz2 /negbTE Hz1].
     set w := (tail_start a2 + tail_start a1 + 2)%nat.
     have [Hclear Hbits] := kb_mul_w_bits w a2 a1.
-    have Hhigh p : (Z.lnot (ones_nat w)).[p] = (w <=? p)%nat.
-    { rewrite testbit_lnot -(Z.land_m1_l (ones_nat w)) ZBitSeq.low_bits_spec testbit_m1 andbT.
+    have -> : InBits.add (InBits.add (tail_start a2) (tail_start a1)) InBits.two = w
+      by rewrite /w; lia.
+    have Hhigh p : (Z.lnot (ZInBits.ones w)).[p] = (w <=? p)%nat.
+    { rewrite ones_of_nat testbit_lnot -(Z.land_m1_l (ones_nat w)) ZBitSeq.low_bits_spec testbit_m1 andbT.
       case: (Nat.ltb_spec p w); case: (Nat.leb_spec w p) => //; lia. }
     case: (Nat.ltb_spec k w) => Hk.
     + rewrite kb_testbit_or_mask_out; first by rewrite Hhigh; apply/Nat.leb_gt.

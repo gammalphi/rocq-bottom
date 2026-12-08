@@ -130,12 +130,9 @@ Extraction Inline ZCongruenceOps.cong_shiftl_gcd.
     closures. *)
 Extraction Inline BitopSplitOps.zic_bitop_split_raw BitopSplitOps.zic_bitop_cong.
 
-(** [Primitives.ones_nat] is an ordinary Rocq definition, not a realized
-    primitive — it is [Z.pred (pow2_nat k)]. *)
-Extraction Inline Primitives.ones_nat.
-
-(** [Primitives.ones_capped] likewise: [Z.pred (shiftl_positive_or_zero 1 m)],
-    whose shift *is* realized. *)
+(** [Primitives.ones_capped] is an ordinary Rocq definition, not a realized
+    primitive: [Z.pred (shiftl_positive_or_zero 1 m)], whose shift *is*
+    realized. *)
 Extraction Inline Primitives.ones_capped.
 
 (** [Primitives.low_mask] likewise: [Z.land m (Z.opp m)], both realized. It is

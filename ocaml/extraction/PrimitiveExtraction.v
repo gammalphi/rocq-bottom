@@ -206,16 +206,16 @@ Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
 (** [InBits.t] is an [int]. Its constructor is proof-only, as
     [Fuel.of_N_unchecked] is. [InBits.add] raises where the sum leaves the
     [int]s, the finite resource behind them, instead of returning a sum
-    [Nat.add] would not; the test is rearranged as [a <= max_int - b], so
+    [N.add] would not; the test is rearranged as [a <= max_int - b], so
     that it cannot overflow itself. *)
-Extract Inductive InBits.t => "int" [ "inbits_of_nat_is_proof_only" ]
+Extract Inductive InBits.t => "int" [ "inbits_of_N_is_proof_only" ]
  "(fun f w -> f w)".
 Extract Inlined Constant InBits.add =>
   "(fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith ""InBits.add: overflow"")".
 (** [InBits.add_checked]'s sum is at most its third argument, an [int]:
     native [+] is exact. *)
 Extract Inlined Constant InBits.add_checked => "(fun a b _ -> a + b)".
-(** [InBits.sub a b] carries [b <= a], where native [-] agrees with [Nat.sub]. *)
+(** [InBits.sub a b] carries [b <= a], where native [-] agrees with [N.sub]. *)
 Extract Inlined Constant InBits.sub => "(-)".
 Extract Inlined Constant InBits.max => "Int.max".
 Extract Inlined Constant InBits.min => "Int.min".
@@ -223,7 +223,7 @@ Extract Inlined Constant InBits.to_Z => "Z.of_int".
 Extract Inlined Constant InBits.eqb => "(fun (a:int) (b:int) -> a = b)".
 Extract Inlined Constant InBits.leb => "(fun (a:int) (b:int) -> a <= b)".
 Extract Inlined Constant InBits.ltb => "(fun (a:int) (b:int) -> a < b)".
-(** [Z.to_int] raises above [max_int], where [Z.to_nat] would not; within
+(** [Z.to_int] raises above [max_int], where [Z.to_N] would not; within
     it, it is exact on the non-negative [z] [const] requires. *)
 Extract Inlined Constant InBits.const => "Z.to_int".
 Extract Inlined Constant InBits.zero => "0".
@@ -254,8 +254,8 @@ Extract Inlined Constant InBits.find_down =>
 (** [Z.testbit] is realized only at an [InBits.t] index, through
     [ZInBits.testbit]: this makes it efficient, and guarantees that the
     right argument is positive, which ZArith requires. zarith's [Z.numbits]
-    is [ZInBits.size], and its [Z.log2] is [log2_nat_positive] on a positive
-    argument: both exact, on any [Z] in memory. [Z.trailing_zeros] is
+    is [ZInBits.numbits], and its [Z.log2] is [ZInBits.log2_positive] on a
+    positive argument: both exact, on any [Z] in memory. [Z.trailing_zeros] is
     [max_int] at [0], which is why the argument carries [0 < m] or [m <> 0];
     [Z.popcount] carries zarith's own precondition [0 <= x]. *)
 Extract Inlined Constant ZInBits.testbit => "Z.testbit".
@@ -265,25 +265,16 @@ Extract Inlined Constant ZInBits.pow2 => "(fun k -> Z.shift_left Z.one k)".
 Remark zinbits_ones_pow2 (k : InBits.t) : ZInBits.ones k = Z.pred (ZInBits.pow2 k).
 Proof. reflexivity. Qed.
 Remark zinbits_pow2_succ_two (k : InBits.t) :
-  ZInBits.pow2_succ k = Z.shiftl 2 (Z.of_nat k).
-Proof.
-  unfold ZInBits.pow2_succ, pow2_nat.
-  rewrite Z.shiftl_mul_pow2, Nat2Z.inj_add, Z.pow_add_r by apply Nat2Z.is_nonneg.
-  rewrite Z.mul_comm. reflexivity.
-Qed.
+  ZInBits.pow2_succ k = Z.shiftl 2 (InBits.to_Z k).
+Proof. rewrite ZInBits.pow2_succE, ZInBits.pow2E, Z.shiftl_mul_pow2 by apply InBits.to_Z_nonneg. ring. Qed.
 Extract Inlined Constant ZInBits.pow2_succ => "(fun k -> Z.shift_left (Z.of_int 2) k)".
 Extract Inlined Constant ZInBits.ones => "(fun k -> Z.pred (Z.shift_left Z.one k))".
-Extract Inlined Constant ZInBits.size => "zinbits_size_is_proof_only".
 Extract Inlined Constant ZInBits.numbits => "Z.numbits".
 Extract Inlined Constant ZInBits.log2_positive => "Z.log2".
 Extract Inlined Constant ZInBits.trailing_zeros_positive => "Z.trailing_zeros".
 Extract Inlined Constant ZInBits.trailing_zeros_nonzero => "Z.trailing_zeros".
-Remark zinbits_pow2_shiftl (k : InBits.t) : ZInBits.pow2 k = Z.shiftl 1 (Z.of_nat k).
-Proof.
-  unfold ZInBits.pow2, pow2_nat.
-  rewrite Z.shiftl_mul_pow2 by apply Nat2Z.is_nonneg.
-  symmetry. apply Z.mul_1_l.
-Qed.
+Remark zinbits_pow2_shiftl (k : InBits.t) : ZInBits.pow2 k = Z.shiftl 1 (InBits.to_Z k).
+Proof. rewrite ZInBits.pow2E, Z.shiftl_mul_pow2 by apply InBits.to_Z_nonneg. ring. Qed.
 
 (** On the closure of [Z.compare]; same caveat about unqualified
     [Eq]/[Lt]/[Gt] as there. *)

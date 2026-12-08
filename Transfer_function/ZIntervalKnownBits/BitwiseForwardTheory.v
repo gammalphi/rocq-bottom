@@ -32,6 +32,7 @@ Require Import
   Transfer_function.ZInterval.BitAutomatonTheory
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardTheory.
+Require Import NatBits.
 
 Open Scope Z_scope.
 
@@ -140,7 +141,7 @@ Section Bitop_sign.
       by rewrite -Esx -Esy (bitop_sign W x y HW Hxr Hyr).
     rewrite -(encb_shift W a b x Ha Hx) -(encb_shift W c d y Hc Hy).
     rewrite (encb_mod W x HW Hxr) (encb_mod W y HW Hyr).
-    rewrite -(bitop_mod opZ op W x y Hag Hff) -(encb_mod W _ HW Hrr) /ooff /encb /ZInBits.pow2 Hsign.
+    rewrite -(bitop_mod opZ op W x y Hag Hff) -(encb_mod W _ HW Hrr) /ooff /encb ?pow2_as_nat Hsign.
     case: (Z.leb_spec 0 (opZ x y)) => H0.
     - have -> : (opZ x y <? 0) = false by apply/Z.ltb_ge; lia.
       lia.
@@ -222,7 +223,7 @@ Definition fwin_quadrant (w : FWin) : Prop :=
   (0 <= fw_lo2 w \/ fw_hi2 w < 0) /\ (0 <= fw_lo1 w \/ fw_hi1 w < 0).
 
 Lemma qoff_cases (W : InBits.t) (a : Z) : qoff W a = 0 \/ qoff W a = pow2_nat W.
-Proof. rewrite /qoff /ZInBits.pow2. by case: (Z.leb_spec 0 a) => _; [left | right]. Qed.
+Proof. rewrite /qoff ?pow2_as_nat. by case: (Z.leb_spec 0 a) => _; [left | right]. Qed.
 
 Lemma fwin_enc_fits (W : InBits.t) (w : FWin) : (0 < W)%nat ->
   fwin_sfits W w -> fwin_quadrant w -> fwin_fits (fwin_enc W w) W.

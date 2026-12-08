@@ -14,6 +14,7 @@
 Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia ZArith List Bool.
 Require Import Primitives.
+Require Import NatBits.
 Require Import ZTheory.
 Require Import Transfer_function.ZInterval.BitAutomatonOps.
 

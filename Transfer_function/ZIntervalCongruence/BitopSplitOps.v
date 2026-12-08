@@ -86,7 +86,7 @@ Definition zic_cut (K : InBits.t) (c : zcongruence) (p : Z * Z) : list zic_box :
     let k := zic_val c in
     let bot := Z.land (fst p) (ZInBits.ones k) in
     let top := bot + (ZInBits.pow2 K - ZInBits.pow2 k) in
-    let cls := mk_cong bot (ZInBits.pow2 k) (pow2_nat_nonneg k) in
+    let cls := mk_cong bot (ZInBits.pow2 k) (ZInBits.pow2_nonneg k) in
     let box hlo hhi llo lhi : zic_box :=
       ((WithTop.NotTop hlo, WithTop.NotTop hhi),
        ((WithTop.NotTop llo, WithTop.NotTop lhi), cls)) in

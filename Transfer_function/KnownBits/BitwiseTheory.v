@@ -14,6 +14,7 @@ From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms
 Require Import base autoreflect Abstraction AbstractLattice AbstractionCombination
   Quadrivalent KnownBits KnownBitsTheory.
 Require Import Primitives Transfer_function.KnownBits.KnownBitsOps.
+Require Import NatBits.
 Open Scope Z_scope.
 
 (** ** Bitwise transfer functions *)

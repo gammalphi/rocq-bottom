@@ -43,6 +43,7 @@ Require Import
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardTheory
   Transfer_function.ZIntervalKnownBits.BitwiseForwardTheory
   Transfer_function.ZIntervalKnownBits.BitwiseForwardProductOps.
+Require Import NatBits.
 
 Open Scope Z_scope.
 
