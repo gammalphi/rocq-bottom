@@ -102,24 +102,15 @@ of its sub-expressions.
 | binary =C2→C1→C0= | =collecting_binary_forward f=           | =collecting_binary_backward_left f= / =..._right f= |
 | partial binary  | =collecting_binary_forward_partial P f= | —                                               |
 
-Examples:
-- /unary forward/ — =interval_opp= against =collecting_forward Z.opp=;
-  =abs_negb= against =collecting_forward negb=.
-- /binary forward/ — =interval_add= against =collecting_binary_forward Z.add=;
-  =abs_andb= against =collecting_binary_forward andb=.
-- /backward/ — =backward_abs_negb= against =collecting_backward negb=;
-  =backward_abs_andb_left= / =_right= against =collecting_binary_backward_left= /
-  =_right=.
-- /partial/ — quotient: the guard rules out division by zero. =ZTheory.v=
-  defines a hand-written =collecting_quot S2 S1 = {c0 | ∃ c2 c1, c2 ∈ S2 ∧ c1 ∈ S1
-  ∧ c1 ≠ 0 ∧ Z.quot c2 c1 = c0}=, the concrete instance of the generic
-  =collecting_binary_forward_partial P f=. Without the guard the collecting
-  semantics would include divide-by-zero results and lose precision.
+For a partial operation such as quotient, the guard rules out division by
+zero: =ZTheory.v= defines a hand-written =collecting_quot S2 S1 = {c0 | ∃ c2 c1, c2 ∈ S2 ∧ c1 ∈ S1
+∧ c1 ≠ 0 ∧ Z.quot c2 c1 = c0}=, an instance of
+=collecting_binary_forward_partial P f=.
 
 Functions may be multi-sorted: e.g. =collecting_binary_forward Z.leb= takes
 integer abstractions and returns a boolean abstraction.
 
-*** What to prove
+** What to prove
 
 State the spec with the strongest precision predicate you can establish,
 following the recipe above. =spec_n R= asserts the precision relation =R= holds
@@ -133,20 +124,17 @@ between the abstract output and the collecting output, for all inputs.
    Requires every domain involved to be an =abstract_domain= with α-relations
    set up (see =BoundAbstraction.v=). E.g. =interval_quot_best=, stating
    =BestAbstraction (interval_quot i2 i1) (collecting_quot …)=.
-3. *Most precise* — =unary/binary_most_precise=. Only useful when there is no
-   abstract order (rare here), but other work states precision this way.
+3. *Most precise* — =unary/binary_most_precise=. Other works state precision
+   this way; we do not, because without =ExactOrder= it is weaker than best
+   (see the recipe above).
 4. *Sound* — =unary/binary_overapproximation=. State this when you only need
    correctness for now. Even when aiming for optimality, prove soundness first:
    it is easier, and the proof is reused later (e.g. for preservation of
    non-emptiness). E.g. =interval_add_sound : binary_overapproximation itv itv
    itv interval_add (collecting_binary_forward Z.add)=.
 
-Whether a transfer function is /exact/ is independent of how it is written: it
-is a statement about how well the *abstraction* characterises the concrete
-operation. It is worth recording the negative results too — they justify the
-domain design. =interval_add_not_exact= proves addition is /not/ exact on plain
-intervals (=4 ∈ [1,0] + [3,8]= even though =γ[1,0]= is empty), whereas
-=nb_interval_add_exact= shows it /is/ exact once bottom intervals are excluded.
+Record the negative results too; they justify the domain design
+(=interval_add_not_exact=: addition is not exact on intervals that may be empty).
 
 *Aim for =_alpha_complete=, not just =_best=.* =binary_best= fixes the operand
 sets to concretizations; =binary_alpha_complete= holds for /any/ sets the
@@ -157,64 +145,54 @@ product or a split of α-complete pieces is α-complete. It can fail where
 
 ** How to prove
 
+The preferred style is Cousot's calculational design: derive the result from
+the collecting semantics by a chain of steps (equalities for exactness and
+α-completeness, =⊆= / =⊑= for soundness), each a published lemma or a
+set equation, rather than guessing a result and checking it case by case.
+=split_join_is_alpha= (=SplitTheory.v=) is the model: the collecting set is
+rewritten as a union of pieces (a set equation under =⊆⊇=), each piece has an
+α-complete abstraction, and =is_alpha_join_split= joins them; no bound is
+inspected. Stay at that level (=IsAlpha=, =⊑γ=, set equations under =⊆⊇=), where
+the =Proper= instances let a =rewrite= reach nested sets, and descend to elements
+with =unfold_set= only for the arithmetic.
+
 - /Finite domains/ (=QuadrivalentTheory=): mechanical — =move=>= the abstract args,
-  unfold to set form (=to_set=, or =rewrite /ExactlyRepresents; unfold_set=),
+  unfold to set form (=rewrite /ExactlyRepresents; unfold_set=),
   =move:= the args back into the goal, then =solve_with_autoreflect= does
   exhaustive boolean case analysis.
 - /Forward soundness/: the =overapproximation_proof= tactic introduces the
   abstract and concrete elements and their membership hypotheses with proper
   names for the unary/binary forward cases. =interval_add_sound= is then a
   single case split on the bound shapes (=[|l] [|h]=) closed by =lia=.
-- /Infinite domains/ (=ZIntervalTheory=): the set reasoning is done by hand,
-  following the recipe — case-split on the bound shapes, =unfold_set= /
-  =to_set=, discharge arithmetic with =lia=. An =_exact= proof typically
+- /Base cases on infinite domains/ (=ZIntervalTheory=): the lemmas a
+  calculation bottoms out in are proved by hand — case-split on the bound
+  shapes, =unfold_set=, discharge arithmetic with =lia=. An =_exact= proof typically
   splits into the soundness half and an =_gamma_complete= (underapproximation)
   half, as in =nb_interval_add_exact=.
 
-*** Extraction and the backward-function interface
+** Extraction of partial functions: prefer static proofs over runtime guards
+
+Only the =*Ops.v= files are extracted. Where Zarith is partial (=_ / 0=,
+=Z.log2= of a non-positive), do not guard in an =Extract Constant= string, which
+nothing checks: put the precondition in the type, as the primitives of
+=fast-extraction/ZPrimitives.v= do (=quot_non_zero=). The bare operations are
+left unrealized, so an unguarded use fails the OCaml build with
+=Unbound module "BinInt"=. Use =InBits.t= for widths and shift amounts, and
+=13%inbits= / =64%fuel= literals for counts.
+
+** Backward functions
 
 The =_exact= / =_best= lemmas above use the /declarative/ backward function
 (all arguments present, result is the refined element of the wide domain,
 possibly γ-empty). For execution, wrap it in the packaged interface of
-=Backward.v=: =Bot= means the constraint is
-unsatisfiable — reported once for the whole step, since the two refinements
-are the two projections of one relation and are empty together — and
+=Backward.v=: =Bot= means the constraint is unsatisfiable, and
 =NotBot (o2, o1)= carries one =option= per operand, =None= for "nothing
-learned" and =Some a'= for a strictly smaller element. Because ⊥ is hoisted,
-the surviving refinements are never empty and are typed in the operand's own
-non-bottom domain (=nb_interval=, =nb_quadrivalent=).
+learned" and =Some a'= for a strictly smaller element. =Backward.v= explains
+the shape; =Transfer_function/ZInterval/BackwardInterface.v= and
+=Transfer_function/Quadrivalent/OpsTheory.v= are the two instantiations, and
+=BackwardTheory.pair_spec= states what the packaging preserves.
 
-Wrapping has two steps, and only the second is shared. Producing /one
-operand's/ answer is the abstraction's job, because it takes a γ-emptiness
-test and a comparison of the operand with its refinement:
-=ZIntervalBackwardOps.operand_result= for intervals,
-=operand_result_qv= (=Transfer_function/Quadrivalent/OpsTheory.v=) for
-booleans. Intervals have a second, faster entry point,
-=ZIntervalBackwardOps.refine_operand=, taking the /solve set/ instead of the
-refinement: on a lattice whose meet is computed bound by bound, the comparison
-that answers "was anything learned?" also /selects/ the meet (=meet_lb_E= /
-=meet_ub_E=), and when nothing was learned the operand is returned untouched,
-so neither the meet nor the emptiness test is performed. Every operation whose
-backward step ends in a plain meet uses it. Each takes the declarative function's soundness at the matching
-=ternary_*= spec plus "it never grows its operand". Pairing the two answers
-and hoisting =Bot= out /is/ shared — =Backward.pair= and
-=BackwardTheory.pair_spec= — and its one hypothesis is that the two backward
-sets are empty together (=collecting_binary_backward_empty_iff=), which
-mentions no abstraction. In the unary case there is nothing to pair, so
-=unary_spec= /is/ the per-operand statement. Which of the three precisions
-you can prove /is/ the precision statement: the refinements live in a domain
-with no bottom element, so =binary_most_precise= holds only of a function
-that answers =Bot= exactly when the constraint is unsatisfiable. See
-=BackwardInterfaceTheory.v= (intervals) and
-=Transfer_function/Quadrivalent/OpsTheory.v= (booleans) for the two
-instantiations.
-
-"Nothing learned" is decided by the abstract /order/ and not by equality of
-representations: =is_included ⌜a⌝ r= returning =false= is exactly the
-=¬ (⌜a⌝ ⊑ r)= half of the =⊏= that =Some= promises. Deciding =r = ⌜a⌝=
-instead would need antisymmetry of the domain order to recover that half, and
-a backward interface has no business requiring it — the two tests cost the
-same.
+** Exporting
 
 Finally, collect the forward/backward functions into named modules
 (=Boolean_Forward= / =Boolean_Backward= in =Transfer_function/Quadrivalent/QuadrivalentOps.v=) so consumers and
@@ -227,8 +205,8 @@ core), =<D>Theory.v= (proofs only, never extracted) and =<D>API.v= (the export
 layer); see =README.org=.
 
 1. *Carrier + concretization → =abstraction=.* Define the carrier type and
-   =gamma : car -> ℘ C=, then =BuildAbstraction gamma=. Add a =Hint Unfold= for
-   your gamma into =unfold_gamma= so the set tactics can see through it. If the
+   =gamma : car -> ℘ C=, then =BuildAbstraction gamma=. State membership as a
+   lemma (=nbitv_gammaE=) and reason through it rather than unfolding =gamma=. If the
    domain is finite, also provide the =AutoReflect= instance for membership —
    that is what unlocks =solve_with_autoreflect= later. At this layer you can
    already state all the concrete-precision notions and compare elements with
@@ -258,29 +236,14 @@ layer); see =README.org=.
      from a =ConcreteLattice= (see =ZIntervalTheory.v=).
    - /Lattice/: add a meet =⊓= over-approximating intersection
      (=γ a1 ∩ γ a2 ⊆ γ (a1 ⊓ a2)=) and discharge the =abstract_lattice= laws.
-   - /Galois insertion — get =ExactOrder=/: the goal of this step is to prove
-     =ExactOrder=, because it makes =ExactlyRepresents= the strongest spec and
-     collapses =MostPrecise= and =BestAbstraction= (see the recipe above). The
-     route to it goes through the α-relation machinery: define an =IsAlpha=
-     (α) relation for your domain, show every element is its own best
-     abstraction (=MaximallyReduced=), and you have a /Galois insertion/, which
-     implies =ExactOrder=. If a domain is /not/ a Galois insertion as defined
-     (e.g. a reduced product, where distinct elements share a concretization),
-     restore it with a =Reduction= function that maps each element to a
-     maximally-reduced one — or, more simply, by composing the combinators in
-     step 4, which are built to do exactly this. =BoundAbstraction.v= is the
-     worked example for the α-relations; =ZIntervalCongruenceTheory.v= for reductions.
+   - /Galois insertion/: aim for =ExactOrder= (see the recipe above), through an
+     =IsAlpha= relation and =MaximallyReduced= elements; a reduced product gets
+     there by a =Reduction=. =ZIntervalCongruenceTheory.v= is the worked example.
 
 4. *Trim with combinators instead of hand-rolling.* =AbstractionCombination.v=
-   builds new domains from existing ones, and most exist specifically to
-   re-establish =ExactOrder= / a Galois insertion — prefer these over
-   redefining structure: =WithTop= / =WithBottom= (adjoin a fresh ⊤/⊥;
-   =WithTop.lift2= lifts a binary op through it), =Subset= / =NonEmpty= (restrict
-   to a sub-predicate of elements), =Conjunction= (reduced product),
-   =CollapsedBottom= / =CanonicalBottom= / =MaximallyReducedSubset= (normalise
-   redundant representations, e.g. the multiple empty-set
-   elements). =ZIntervalTheory.v= is assembled as a conjunction of =WithTop.ad glb=
-   and =WithTop.ad lub= rather than defined from scratch.
+   (=WithTop=, =WithBottom=, =Subset=, =NonEmpty=, =Conjunction=, …) builds
+   domains from existing ones and re-establishes =ExactOrder=; =ZIntervalTheory.v=
+   is a conjunction of =WithTop.ad glb= and =WithTop.ad lub=.
 
 5. *Verify the interface for extraction.* If the domain is meant to be
    extracted, expose =t=, =concr=, =ad=, =is_included= and the =ad_car_ad_eq_t=
