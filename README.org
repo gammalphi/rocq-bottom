@@ -122,7 +122,7 @@ We define it as a pair =(must0, must1)=, where at each bit index w =must0[w] = 0
 |-----------------+---------------------------------------------------------+-------------|
 | =lor=, =land=, =lxor= | O(1), exact; α-complete on non-bottom operands          | O(1), exact |
 | =add=, =sub=        | O(1), best; provably neither exact nor α-complete       | —           |
-| [[file:Transfer_function/KnownBits/MulOps.v][=mul=]] | O(w log w), best; provably neither exact nor α-complete | —           |
+| [[file:Transfer_function/KnownBits/MulOps.v][mul]]   | O(w log w), best; provably neither exact nor α-complete | —           |
 
 =add= and =sub= are the closed forms of Vishwanathan, Shachnai, Narayana and
 Nagarakatte, /Sound, Precise, and Fast Abstract Interpretation with Tristate
@@ -136,7 +136,6 @@ bit widths.
 *** Interval × known bits
 
 The product of the two domains above, an interval paired with a =(must0, must1)= mask, with γ the intersection of the components'. We maintain the invariant that elements of the product are maximally reduced. =reduce= is best in one pass of two Granger halves: the interval snapped to the mask, then the mask refined by the snapped interval.
-The =API.v= layer is thus incomplete.
 
 | Operation       | Forward                                                             |
 |-----------------+---------------------------------------------------------------------|
@@ -216,7 +215,7 @@ This has no consequence on the trustworthiness of the results: the main framewor
 
 ** Building
 
-This project can be built with *Rocq 9.0* and *Rocq 9.1*. The build is driven by *dune*; the =Makefile= is a convenience wrapper that forwards to it.
+This project can be built with *Rocq 9.0* to *Rocq 9.3*. The build is driven by *dune*; the =Makefile= is a convenience wrapper that forwards to it.
 
 *** Normal build
 
