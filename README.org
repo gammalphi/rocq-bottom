@@ -118,16 +118,20 @@ We have defined a reduced product of the interval × congruence domain, where a 
 
 We define it as a pair =(must0, must1)=, where at each bit index w =must0[w] = 0= if  all bits in the set that it represents is unset, and =must1[w] = 1= if  all bits in the set that it represents is set. This representation has nice theoretical and practical properties (each of =must0=, =must1= is meaningful on its own; =must1= is the smallest /non-negative/ element of the set and =must0= the greatest /negative/ one; and the unknown bits are obtained by =must0 lxor must1=). Other representation are isomorphic to this one.
 
-| Operation       | Forward                                           |
-|-----------------+---------------------------------------------------|
-| =lor=, =land=, =lxor= | O(1), exact; α-complete on non-bottom operands    |
-| =add=, =sub=        | O(1), best; provably neither exact nor α-complete |
-| [[file:Transfer_function/KnownBits/MulOps.v][=mul=]] | O(w log w), best; provably neither exact nor α-complete |
+| Operation       | Forward                                                 | Backward    |
+|-----------------+---------------------------------------------------------+-------------|
+| =lor=, =land=, =lxor= | O(1), exact; α-complete on non-bottom operands          | O(1), exact |
+| =add=, =sub=        | O(1), best; provably neither exact nor α-complete       | —           |
+| [[file:Transfer_function/KnownBits/MulOps.v][=mul=]] | O(w log w), best; provably neither exact nor α-complete | —           |
 
-=add= and =sub= are Vishwanathan et al.'s (CGO 2022) closed forms. =mul= is
-Onderka and Ratschan's algorithm (VMCAI 2022) with the popcount reconstruction
-of cfbolz's [[https://gist.github.com/cfbolz/763ffaf6e40f54d7cc7a346b6a082f51][gist]],
-extended from bit-vectors to arbitrary integers.
+=add= and =sub= are the closed forms of Vishwanathan, Shachnai, Narayana and
+Nagarakatte, /Sound, Precise, and Fast Abstract Interpretation with Tristate
+Numbers/ (CGO 2022). =mul= is Algorithm 2 of Onderka and Ratschan, /Fast
+Three-Valued Abstract Bit-Vector Arithmetic/ (VMCAI 2022), with the popcount
+reconstruction of Carl Friedrich Bolz-Tereick (cfbolz)'s
+[[https://gist.github.com/cfbolz/763ffaf6e40f54d7cc7a346b6a082f51][gist]],
+extended from bit-vectors to arbitrary integers; =w= is the sum of the operands'
+bit widths.
 
 *** Interval × known bits
 
