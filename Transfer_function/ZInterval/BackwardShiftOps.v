@@ -234,8 +234,8 @@ Definition backward_interval_shiftr_value (i2 i1 i0 : nb_interval) : interval :=
     [shiftl_pre_lo] and [shiftl_pre_hi] above are the mathematics; they are
     not runnable — they shift a value bound *by* a bound of the count
     interval, and zarith raises on a large one. The capped endpoints below are
-    those expressions with the count dispatched to [shiftl_positive_or_zero] /
-    [shiftr_positive_or_zero] — nothing that can raise — and a fallback used
+    those expressions with the count dispatched to [ZInBits.shiftl] /
+    [ZInBits.shiftr] — nothing that can raise — and a fallback used
     when it is out of range.
 
     Both endpoints were already split on the sign of [n] ([shiftl_pre_hi]
@@ -254,24 +254,24 @@ Definition backward_interval_shiftr_value (i2 i1 i0 : nb_interval) : interval :=
     The count refinement is untouched: it is built from [Z.log2] and division
     and never shifts. *)
 Definition shiftl_pre_lo_at_limit (l : Z) : Z :=
-  - shiftr_positive_or_zero (- l) z_to_int_limit (ltac:(unfold z_to_int_limit; lia)).
+  - ZInBits.shiftr (- l) ZInBits.int_limit.
 
 Definition shiftl_pre_hi_at_limit (h : Z) : Z :=
-  shiftr_positive_or_zero h z_to_int_limit (ltac:(unfold z_to_int_limit; lia)).
+  ZInBits.shiftr h ZInBits.int_limit.
 
 Definition shiftl_pre_lo_capped (l n : Z)
   (fallback_lshift fallback_rshift : WithTop.with_top Z) : WithTop.with_top Z :=
   match Z_le_dec 0 n with
   | left Hnn =>
       match Z_le_dec n z_to_int_limit with
-      | left Hlim => WithTop.NotTop (- shiftr_positive_or_zero (- l) n (conj Hnn Hlim))
+      | left Hlim => WithTop.NotTop (- ZInBits.shiftr (- l) (ZInBits.of_Z n (conj Hnn Hlim)))
       | right _ => fallback_rshift
       end
   | right Hneg =>
       match Z_le_dec (- n) shiftl_alloc_limit with
       | left Hlim =>
           WithTop.NotTop
-            (- shiftl_positive_or_zero (- l) (- n) (conj (not_nonneg_opp_nonneg n Hneg) Hlim))
+            (- ZInBits.shiftl (- l) (ZInBits.of_Z (- n) (shift_count_to_int (- n) (conj (not_nonneg_opp_nonneg n Hneg) Hlim))))
       | right _ => fallback_lshift
       end
   end.
@@ -281,15 +281,14 @@ Definition shiftl_pre_hi_capped (h n : Z)
   match Z_le_dec 0 n with
   | left Hnn =>
       match Z_le_dec n z_to_int_limit with
-      | left Hlim => WithTop.NotTop (shiftr_positive_or_zero h n (conj Hnn Hlim))
+      | left Hlim => WithTop.NotTop (ZInBits.shiftr h (ZInBits.of_Z n (conj Hnn Hlim)))
       | right _ => fallback_rshift
       end
   | right Hneg =>
       match Z_le_dec (- n) shiftl_alloc_limit with
       | left Hlim =>
           WithTop.NotTop
-            (shiftl_positive_or_zero (h + 1) (- n)
-               (conj (not_nonneg_opp_nonneg n Hneg) Hlim) - 1)
+            (ZInBits.shiftl (h + 1) (ZInBits.of_Z (- n) (shift_count_to_int (- n) (conj (not_nonneg_opp_nonneg n Hneg) Hlim))) - 1)
       | right _ => fallback_lshift
       end
   end.

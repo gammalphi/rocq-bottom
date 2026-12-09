@@ -131,11 +131,6 @@ Extraction Inline ZCongruenceOps.cong_shiftl_gcd.
     closures. *)
 Extraction Inline BitopSplitOps.zic_bitop_split_raw BitopSplitOps.zic_bitop_cong.
 
-(** [ZPrimitives.ones_capped] is an ordinary Rocq definition, not a realized
-    primitive: [Z.pred (shiftl_positive_or_zero 1 m)], whose shift *is*
-    realized. *)
-Extraction Inline ZPrimitives.ones_capped.
-
 (** [ZPrimitives.low_mask] likewise: [Z.land m (Z.opp m)], both realized. It is
     the only Rocq-level definition in the trailing-mask path, so inlining it
     keeps the extraction from emitting a [ZPrimitives] module of its own. *)

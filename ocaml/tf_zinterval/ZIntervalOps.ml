@@ -104,7 +104,7 @@ let interval_mul i2 i1 = match i1 with
 (** val shiftr_at_limit : Z.t -> Z.t **)
 
 let shiftr_at_limit x =
-  (fun x n -> Z.shift_right x (Z.to_int n)) x (Z.of_int max_int)
+  Z.shift_right x max_int
 
 (** val shiftl_capped_bound :
     Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t
@@ -113,11 +113,10 @@ let shiftr_at_limit x =
 let shiftl_capped_bound x n fallback_left fallback_right =
   if Z.leq Z.zero n
   then if Z.leq n (Z.of_int 65536)
-       then WithTop.NotTop ((fun x n -> Z.shift_left x (Z.to_int n)) x n)
+       then WithTop.NotTop (Z.shift_left x (Z.to_int n))
        else fallback_left
   else if Z.leq (Z.neg n) (Z.of_int max_int)
-       then WithTop.NotTop
-              ((fun x n -> Z.shift_right x (Z.to_int n)) x (Z.neg n))
+       then WithTop.NotTop (Z.shift_right x (Z.to_int (Z.neg n)))
        else fallback_right
 
 (** val bound_shiftl_hi_capped :

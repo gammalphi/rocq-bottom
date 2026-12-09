@@ -261,10 +261,6 @@ Definition shift_count_fuel : Fuel.t := Fuel.of_N 64 eq_refl.
 (** How many counts a side [shift_count_fuel] covers. *)
 Definition shift_count_span : Z := 65.
 
-Lemma pow2_count_pos (n : Z) (Hn : 0 <= n <= shiftl_alloc_limit) :
-  0 < shiftl_positive_or_zero 1 n Hn.
-Proof. unfold shiftl_positive_or_zero. rewrite Z.shiftl_1_l. apply Z.pow_pos_nonneg; lia. Qed.
-
 (** The counts [e + m·t <= e + k] fit the fuel and stay under the
     allocation cap: checked before the scan, which would otherwise build
     [2^(e + k)] and drop its work when the fuel runs out. *)
@@ -280,9 +276,10 @@ Definition shiftl_nonneg_class (c2 c0 : zcongruence) (r : Z * Z) (m1 : Z)
   | left He =>
       if scan_fits e k (Z.max 1 m1) then
         cong_times_progression_preimage shift_count_fuel c2 c0
-          (shiftl_positive_or_zero 1 e (count_in_range e He)) (shiftl_positive_or_zero 1 m1 Hm)
-          (strictly_positive_non_zero _ (pow2_count_pos e (count_in_range e He)))
-          (strictly_positive_non_zero _ (pow2_count_pos m1 Hm)) k (Z.max 1 m1)
+          (ZInBits.pow2 (ZInBits.of_Z e (shift_count_to_int e (count_in_range e He))))
+          (ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)))
+          (strictly_positive_non_zero _ (ZInBits.pow2_pos _))
+          (strictly_positive_non_zero _ (ZInBits.pow2_pos _)) k (Z.max 1 m1)
       else WithBottom.NotBot c2
   | right _ => WithBottom.NotBot c2
   end.
@@ -294,8 +291,9 @@ Definition shiftr_nonneg_class (c2 c0 : zcongruence) (r : Z * Z) (m1 : Z)
   | left He =>
       if scan_fits e k (Z.max 1 m1) then
         cong_div_progression_preimage shift_count_fuel c2 c0
-          (shiftl_positive_or_zero 1 e (count_in_range e He)) (shiftl_positive_or_zero 1 m1 Hm)
-          (pow2_count_pos e (count_in_range e He)) (pow2_count_pos m1 Hm) k (Z.max 1 m1)
+          (ZInBits.pow2 (ZInBits.of_Z e (shift_count_to_int e (count_in_range e He))))
+          (ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)))
+          (ZInBits.pow2_pos _) (ZInBits.pow2_pos _) k (Z.max 1 m1)
       else WithBottom.NotBot c2
   | right _ => WithBottom.NotBot c2
   end.
@@ -358,7 +356,7 @@ Definition impl_backward_zic_shiftl (a2 a1 a0 : non_empty) : zic_binary_result :
       match Sumbool.sumbool_of_bool ((0 <=? n) && (n <=? shiftl_alloc_limit)) with
       | left Hn =>
           Backward.pair
-            (impl_backward_zic_times (shiftl_positive_or_zero 1 n (count_in_range n Hn)) a2 a0)
+            (impl_backward_zic_times (ZInBits.pow2 (ZInBits.of_Z n (shift_count_to_int n (count_in_range n Hn)))) a2 a0)
             (WithBottom.NotBot None)
       | right _ => shiftl_counts a2 a1 a0
       end

@@ -1757,7 +1757,7 @@ Proof.
                (bitw_high_sign m m y Hy ltac:(lia))
                (bitw_high_sign m m z Hz ltac:(lia)). }
   apply: Z.bits_inj' => n Hn. rewrite (bitop_agreeZ Hag _ _ n Hn).
-  have := Hall (InBits.const n Hn). by rewrite !ZInBits.testbitE !InBits.constE.
+  have := Hall (InBits.of_Z_unchecked n Hn). by rewrite !ZInBits.testbitE !InBits.of_Z_uncheckedE.
 Qed.
 
 (** * The signed backward transfer function.
@@ -1956,8 +1956,8 @@ Lemma bit_reindex_op (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   opZ y2 y1 = y0.
 Proof.
   move=> Hag Heq H2 H1 H0. apply: Z.bits_inj' => n Hn.
-  have E (z : Z) : Z.testbit z n = z.[InBits.const n Hn]
-    by rewrite ZInBits.testbitE InBits.constE.
+  have E (z : Z) : Z.testbit z n = z.[InBits.of_Z_unchecked n Hn]
+    by rewrite ZInBits.testbitE InBits.of_Z_uncheckedE.
   rewrite !E Hag H2 H1 H0 -Hag Heq. done.
 Qed.
 

@@ -36,9 +36,7 @@ let mul_width_of w =
 (** val packed_col : mul_width -> Z.t -> Z.t -> int -> int **)
 
 let packed_col kw rx y shift =
-  let bits =
-    Z.logand (Z.logand ((fun x k -> Z.shift_right x k) rx shift) y) kw.ones
-  in
+  let bits = Z.logand (Z.logand (Z.shift_right rx shift) y) kw.ones in
   Z.popcount bits
 
 (** val recent_columns : mul_width -> Z.t -> Z.t -> int -> int -> Z.t **)
@@ -62,13 +60,9 @@ let fast_block kw x rx y k shift =
   let d = Int.min k kw.depth in
   let recent = recent_columns kw rx y shift d in
   let mask = (fun k -> Z.pred (Z.shift_left Z.one k)) d in
-  let residue =
-    Z.logand ((fun x k -> Z.shift_right x k) (Z.mul x y) ((-) k d)) mask
-  in
+  let residue = Z.logand (Z.shift_right (Z.mul x y) ((-) k d)) mask in
   let wrapped = Z.lt residue (Z.logand recent mask) in
-  Z.sub
-    (Z.add ((fun x k -> Z.shift_right x k) recent d)
-      (if wrapped then Z.one else Z.zero))
+  Z.sub (Z.add (Z.shift_right recent d) (if wrapped then Z.one else Z.zero))
     (Z.of_int (packed_col kw rx y shift))
 
 type mul_operand = { unknown : Z.t; known1 : Z.t; unknown_rev : Z.t;
@@ -104,24 +98,24 @@ let fill_rev a pm target =
     mul_operand -> mul_operand -> int -> int -> mul_extremes option **)
 
 let kb_mul_config a2 a1 k shift =
-  let bms = (fun x k -> Z.shift_right x k) a1.unknown_rev shift in
+  let bms = Z.shift_right a1.unknown_rev shift in
   let da = Z.logand a2.unknown bms in
   if Z.equal da Z.zero
-  then let avs = (fun x k -> Z.shift_right x k) a2.known1_rev shift in
-       let ams = (fun x k -> Z.shift_right x k) a2.unknown_rev shift in
-       let bvs = (fun x k -> Z.shift_right x k) a1.known1_rev shift in
-       let rbms = (fun x k -> Z.shift_right x k) a1.unknown_hi k in
-       let rbvs = (fun x k -> Z.shift_right x k) a1.known1_hi k in
+  then let avs = Z.shift_right a2.known1_rev shift in
+       let ams = Z.shift_right a2.unknown_rev shift in
+       let bvs = Z.shift_right a1.known1_rev shift in
+       let rbms = Z.shift_right a1.unknown_hi k in
+       let rbvs = Z.shift_right a1.known1_hi k in
        Some { min2 = (fill a2 bms bvs); min1 = (fill a1 ams avs); max2 =
        (fill a2 bms (Z.lognot bvs)); max1 = (fill a1 ams (Z.lognot avs));
        min2_rev = (fill_rev a2 rbms rbvs); max2_rev =
        (fill_rev a2 rbms (Z.lognot rbvs)) }
   else if Z.equal (Z.logand da (Z.pred da)) Z.zero
-       then let avs = (fun x k -> Z.shift_right x k) a2.known1_rev shift in
-            let ams = (fun x k -> Z.shift_right x k) a2.unknown_rev shift in
-            let bvs = (fun x k -> Z.shift_right x k) a1.known1_rev shift in
-            let rbms = (fun x k -> Z.shift_right x k) a1.unknown_hi k in
-            let rbvs = (fun x k -> Z.shift_right x k) a1.known1_hi k in
+       then let avs = Z.shift_right a2.known1_rev shift in
+            let ams = Z.shift_right a2.unknown_rev shift in
+            let bvs = Z.shift_right a1.known1_rev shift in
+            let rbms = Z.shift_right a1.unknown_hi k in
+            let rbvs = Z.shift_right a1.known1_hi k in
             let amin0 = fill a2 bms bvs in
             let amax0 = fill a2 bms (Z.lognot bvs) in
             let bmin0 = fill a1 ams avs in

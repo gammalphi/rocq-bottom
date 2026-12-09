@@ -219,16 +219,17 @@ Arguments sqrt_positive_or_zero : simpl never.
       [Z.shift_left Z.one (1 lsl 30)] returns, after allocating 134 MB;
       [1 lsl 40] gets as far as [Out_of_memory].
 
-    To cleanly extract to OCaml without issue, we add as a precondition that the
-    shift is positive and not too large. The two directions fail differently, so
-    there are two limits:
+    The extracted shifts are [ZInBits.shiftl] / [ZInBits.shiftr], at an
+    [InBits.t] count: non-negative by construction, and an [int] already. A
+    count computed as a [Z] reaches them through [ZInBits.of_Z], which
+    carries the theoretical limit, [z_to_int_limit]. [Z.shiftl] / [Z.shiftr]
+    themselves stay unrealized, on the [Z.log2] rule.
 
-    - a left shift allocates, so its count is capped at [shiftl_alloc_limit],
-      which should suffice for the widest integers anyone models, like a
-      16384-bit RSA modulus, or an 8192-bit Diffie-Hellman group, and costs at
-      worst a few kb of allocation;
-    - a right shift never allocates, so its count only has to fit in an OCaml
-      [int] for [Z.to_int], i.e. [z_to_int_limit]. *)
+    The practical limit is a convention, not a precondition: a left shift
+    allocates, and [shiftl_alloc_limit] names the count past which a caller
+    should not ask for it. It should suffice for the widest integers anyone
+    models, like a 16384-bit RSA modulus, or an 8192-bit Diffie-Hellman group,
+    and costs at worst a few kb of allocation. *)
 Definition shiftl_alloc_limit : Z := 65536.
 
 (** [2 ^ 62 - 1] is OCaml's [max_int] on a 64-bit host, which is what
@@ -244,36 +245,16 @@ Proof. reflexivity. Qed.
 Lemma shiftl_alloc_limit_le_z_to_int : shiftl_alloc_limit <= z_to_int_limit.
 Proof. unfold shiftl_alloc_limit, z_to_int_limit. lia. Qed.
 
-Definition shiftl_positive_or_zero (x n : Z) (_ : 0 <= n <= shiftl_alloc_limit) : Z :=
-  Z.shiftl x n.
-
-Definition shiftr_positive_or_zero (x n : Z) (_ : 0 <= n <= z_to_int_limit) : Z :=
-  Z.shiftr x n.
+(** The right shift's limit is the larger of the two, so one hypothesis
+    serves both directions. *)
+Lemma shift_count_to_int (k : Z) (Hk : 0 <= k <= shiftl_alloc_limit) :
+  0 <= k <= z_to_int_limit.
+Proof. pose proof shiftl_alloc_limit_le_z_to_int. lia. Qed.
 
 (** The obligation a caller discharges to shift the *other* way: a count that
     fails [0 <= n] is a right shift by [- n]. *)
 Lemma not_nonneg_opp_nonneg (n : Z) : ~ (0 <= n) -> 0 <= - n.
 Proof. lia. Qed.
-
-Arguments shiftl_positive_or_zero : simpl never.
-Arguments shiftr_positive_or_zero : simpl never.
-
-(** [Z.ones] with its precondition in the type: [Z.ones] is [-1] below [0],
-    and is not extracted. The number-of-bits sibling is [ZInBits.ones]. *)
-Definition ones_capped (m : Z) (Hm : 0 <= m <= shiftl_alloc_limit) : Z :=
-  Z.pred (shiftl_positive_or_zero 1 m Hm).
-
-Lemma ones_capped_ones (m : Z) (Hm : 0 <= m <= shiftl_alloc_limit) :
-  ones_capped m Hm = Z.ones m.
-Proof.
-  rewrite /ones_capped /shiftl_positive_or_zero Z.ones_equiv.
-  have H : Z.shiftl 1 m = 2 ^ m by rewrite Z.shiftl_mul_pow2; lia.
-  by rewrite H.
-Qed.
-
-Lemma ones_capped_E (m : Z) (Hm : 0 <= m <= shiftl_alloc_limit) :
-  ones_capped m Hm = 2 ^ m - 1.
-Proof. rewrite ones_capped_ones Z.ones_equiv. lia. Qed.
 
 (** * [Z] operations at a number of bits
 
@@ -283,6 +264,19 @@ Proof. rewrite ones_capped_ones Z.ones_equiv. lia. Qed.
 Module ZInBits.
 
 Definition testbit (x : Z) (k : InBits.t) : bool := Z.testbit x (InBits.to_Z k).
+
+(** A count computed as a [Z], as a number of bits: [Z.to_int], exact within
+    [z_to_int_limit]. The one place a [Z] becomes an [int]. *)
+Definition of_Z (z : Z) (H : 0 <= z <= z_to_int_limit) : InBits.t :=
+  InBits.of_Z_unchecked z (proj1 H).
+
+(** [z_to_int_limit] as a count, so that shifting by it converts nothing. *)
+Definition int_limit : InBits.t :=
+  of_Z z_to_int_limit (conj (Z.lt_le_incl _ _ z_to_int_limit_pos) (Z.le_refl _)).
+
+(** Left shift by a number of bits. No cap: [shiftl_alloc_limit] is the
+    caller's convention. *)
+Definition shiftl (x : Z) (k : InBits.t) : Z := Z.shiftl x (InBits.to_Z k).
 
 (** Right shift by a number of bits. The count is an [InBits.t] so it
     extracts to an [int] and is non-negative by construction — zarith's
@@ -306,10 +300,10 @@ Proof. case: (x =? 0); have := Z.log2_nonneg (Z.abs x); lia. Qed.
 (** The number of significant bits of [|x|], [0] at [0], as zarith's
     [Z.numbits]. *)
 Definition numbits (x : Z) : InBits.t :=
-  InBits.const (if x =? 0 then 0 else Z.log2 (Z.abs x) + 1) (numbits_nonneg x).
+  InBits.of_Z_unchecked (if x =? 0 then 0 else Z.log2 (Z.abs x) + 1) (numbits_nonneg x).
 
 Definition log2_positive (x : Z) (Hx : 0 < x) : InBits.t :=
-  InBits.const (Z.log2 x) (Z.log2_nonneg x).
+  InBits.of_Z_unchecked (Z.log2 x) (Z.log2_nonneg x).
 
 (** * Popcount
 
@@ -332,13 +326,13 @@ Proof.
 Qed.
 
 Definition popcount (x : Z) (Hx : 0 <= x) : InBits.t :=
-  InBits.const (popcount_Z x) (popcount_Z_nonneg x).
+  InBits.of_Z_unchecked (popcount_Z x) (popcount_Z_nonneg x).
 
 (** [m]'s 2-adic valuation: the number of trailing zero bits, i.e. the
     exponent of [low_mask m]. zarith answers [max_int] at [0], so 
     we add the [> 0] precondition. *)
 Definition trailing_zeros_positive (m : Z) (Hm : 0 < m) : InBits.t :=
-  InBits.const (Z.log2 (low_mask m)) (Z.log2_nonneg _).
+  InBits.of_Z_unchecked (Z.log2 (low_mask m)) (Z.log2_nonneg _).
 
 (** The same count on a possibly negative argument. [low_mask] is sign-blind —
     [Z.land] is commutative, so [low_mask (- m) = low_mask m] — which is why
@@ -349,7 +343,7 @@ Definition trailing_zeros_positive (m : Z) (Hm : 0 < m) : InBits.t :=
     Both forms exist because the positive callers have [0 < m] available and
     routing them through a sign test would be noise. *)
 Definition trailing_zeros_nonzero (m : Z) (Hm : m <> 0) : InBits.t :=
-  InBits.const (Z.log2 (low_mask m)) (Z.log2_nonneg _).
+  InBits.of_Z_unchecked (Z.log2 (low_mask m)) (Z.log2_nonneg _).
 
 (** The plain [Z] reading of each operation: proofs go through these, not
     by unfolding. *)
@@ -358,6 +352,27 @@ Proof. reflexivity. Qed.
 
 Lemma shiftrE (x : Z) (k : InBits.t) : shiftr x k = Z.shiftr x (InBits.to_Z k).
 Proof. reflexivity. Qed.
+
+Lemma of_ZE (z : Z) H : InBits.to_Z (of_Z z H) = z.
+Proof. exact: InBits.of_Z_uncheckedE. Qed.
+
+Lemma int_limitE : InBits.to_Z int_limit = z_to_int_limit.
+Proof. exact: of_ZE. Qed.
+
+Lemma shiftlE (x : Z) (k : InBits.t) : shiftl x k = Z.shiftl x (InBits.to_Z k).
+Proof. reflexivity. Qed.
+
+Lemma shiftl_of_Z (x z : Z) H : shiftl x (of_Z z H) = Z.shiftl x z.
+Proof. by rewrite shiftlE of_ZE. Qed.
+
+Lemma shiftr_of_Z (x z : Z) H : shiftr x (of_Z z H) = Z.shiftr x z.
+Proof. by rewrite shiftrE of_ZE. Qed.
+
+Lemma shiftl_nonneg (x : Z) (k : InBits.t) : 0 <= x -> 0 <= shiftl x k.
+Proof. by rewrite shiftlE Z.shiftl_nonneg. Qed.
+
+Lemma shiftr_nonneg (x : Z) (k : InBits.t) : 0 <= x -> 0 <= shiftr x k.
+Proof. by rewrite shiftrE Z.shiftr_nonneg. Qed.
 
 Lemma pow2E (k : InBits.t) : pow2 k = 2 ^ InBits.to_Z k.
 Proof. reflexivity. Qed.
@@ -374,6 +389,12 @@ Proof. rewrite pow2E. apply: Z.pow_pos_nonneg; lia. Qed.
 Lemma ones_nonneg (k : InBits.t) : 0 <= ones k.
 Proof. rewrite onesE Z.ones_equiv -pow2E. have := pow2_pos k. lia. Qed.
 
+Lemma ones_of_Z (z : Z) H : ones (of_Z z H) = 2 ^ z - 1.
+Proof. rewrite onesE of_ZE Z.ones_equiv. lia. Qed.
+
+Lemma pow2_of_Z (z : Z) H : pow2 (of_Z z H) = 2 ^ z.
+Proof. by rewrite pow2E of_ZE. Qed.
+
 Lemma pow2_nonneg (k : InBits.t) : 0 <= pow2 k.
 Proof. have := pow2_pos k. lia. Qed.
 
@@ -389,7 +410,7 @@ Proof. rewrite shiftrE pow2E. apply: Z.shiftr_div_pow2. lia. Qed.
 
 Lemma numbitsE (x : Z) :
   InBits.to_Z (numbits x) = if x =? 0 then 0 else Z.log2 (Z.abs x) + 1.
-Proof. exact: InBits.constE. Qed.
+Proof. exact: InBits.of_Z_uncheckedE. Qed.
 
 (** On a positive [x], one more than its [log2]. *)
 Lemma numbits_pos (x : Z) : 0 < x -> InBits.to_Z (numbits x) = Z.log2 x + 1.
@@ -404,21 +425,24 @@ Proof. exact: numbitsE. Qed.
 
 Lemma log2_positiveE (x : Z) (Hx : 0 < x) :
   InBits.to_Z (log2_positive x Hx) = Z.log2 x.
-Proof. exact: InBits.constE. Qed.
+Proof. exact: InBits.of_Z_uncheckedE. Qed.
 
 Lemma popcountE (x : Z) (Hx : 0 <= x) :
   InBits.to_Z (popcount x Hx) = popcount_Z x.
-Proof. exact: InBits.constE. Qed.
+Proof. exact: InBits.of_Z_uncheckedE. Qed.
 
 Lemma trailing_zeros_positiveE (m : Z) (Hm : 0 < m) :
   InBits.to_Z (trailing_zeros_positive m Hm) = Z.log2 (low_mask m).
-Proof. exact: InBits.constE. Qed.
+Proof. exact: InBits.of_Z_uncheckedE. Qed.
 
 Lemma trailing_zeros_nonzeroE (m : Z) (Hm : m <> 0) :
   InBits.to_Z (trailing_zeros_nonzero m Hm) = Z.log2 (low_mask m).
-Proof. exact: InBits.constE. Qed.
+Proof. exact: InBits.of_Z_uncheckedE. Qed.
 
 Arguments testbit : simpl never.
+Arguments of_Z : simpl never.
+Arguments shiftl : simpl never.
+Arguments int_limit : simpl never.
 Arguments shiftr : simpl never.
 Arguments pow2 : simpl never.
 Arguments ones : simpl never.

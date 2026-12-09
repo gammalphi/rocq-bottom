@@ -75,9 +75,11 @@ Proof.
 Qed.
 
 Lemma pow2_progression (l1 m1 t : Z) (Hl : 0 <= l1 <= shiftl_alloc_limit) (Hm : 0 <= m1 <= shiftl_alloc_limit) :
-  0 <= t -> shiftl_positive_or_zero 1 l1 Hl * shiftl_positive_or_zero 1 m1 Hm ^ t = 2 ^ (l1 + m1 * t).
+  0 <= t ->
+  ZInBits.pow2 (ZInBits.of_Z l1 (shift_count_to_int l1 Hl))
+  * ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)) ^ t = 2 ^ (l1 + m1 * t).
 Proof.
-  move=> Ht. rewrite /shiftl_positive_or_zero !Z.shiftl_1_l -Z.pow_mul_r -?Z.pow_add_r; nia.
+  move=> Ht. rewrite !ZInBits.pow2_of_Z -Z.pow_mul_r -?Z.pow_add_r; nia.
 Qed.
 
 (** * The class steps. *)
@@ -291,8 +293,8 @@ Proof.
   rewrite shift_count_span_E in Hk.
   apply: (best_abstraction_equiv _ (progression_preimage c2 c0 _ _ k (Z.max 1 m1))).
   { apply: cong_times_progression_preimage_best; lia. }
-  have E x t : 0 <= t -> x * (shiftl_positive_or_zero 1 e (count_in_range e He')
-                              * shiftl_positive_or_zero 1 m1 Hm ^ t) = Z.shiftl x (e + m1 * t).
+  have E x t : 0 <= t -> x * (ZInBits.pow2 (ZInBits.of_Z e (shift_count_to_int e (count_in_range e He')))
+                              * ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)) ^ t) = Z.shiftl x (e + m1 * t).
   { move=> Ht. rewrite pow2_progression // Z.shiftl_mul_pow2 //. move: Hm => [? _]; nia. }
   apply/propset_equiv_iff => x.
   split=> -[Hx [t [Ht [Htk H]]]]; split=> //; exists t; do 2 (split=> //); by rewrite ?E // -?E.
@@ -309,8 +311,8 @@ Proof.
   rewrite shift_count_span_E in Hk.
   apply: (best_abstraction_equiv _ (div_progression c2 c0 _ _ k (Z.max 1 m1))).
   { apply: cong_div_progression_preimage_best; lia. }
-  have E x t : 0 <= t -> x / (shiftl_positive_or_zero 1 e (count_in_range e He')
-                              * shiftl_positive_or_zero 1 m1 Hm ^ t) = Z.shiftr x (e + m1 * t).
+  have E x t : 0 <= t -> x / (ZInBits.pow2 (ZInBits.of_Z e (shift_count_to_int e (count_in_range e He')))
+                              * ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)) ^ t) = Z.shiftr x (e + m1 * t).
   { move=> Ht. rewrite pow2_progression // Z.shiftr_div_pow2 //. move: Hm => [? _]; nia. }
   apply/propset_equiv_iff => x.
   split=> -[Hx [t [Ht [Htk H]]]]; split=> //; exists t; do 2 (split=> //); by rewrite ?E // -?E.
@@ -410,7 +412,7 @@ Section Shiftl.
   Theorem impl_backward_zic_shiftl_exact_at_count (n : Z) (Hn : 0 <= n <= shiftl_alloc_limit) :
     ZInterval.is_singleton (fst (nb_car a1)) = Some n ->
     BackwardTheory.binary_spec_at (ExactlyRepresents (A:=nbzic)) (ExactlyRepresents (A:=nbzic))
-      (Backward.pair (impl_backward_zic_times (shiftl_positive_or_zero 1 n Hn) a2 a0)
+      (Backward.pair (impl_backward_zic_times (ZInBits.pow2 (ZInBits.of_Z n (shift_count_to_int n Hn))) a2 a0)
          (WithBottom.NotBot None)) a2 a1 S2 S1.
   Proof using.
     move=> /nbzic_singleton_gamma Hk.
@@ -418,13 +420,13 @@ Section Shiftl.
               (proj1 (collecting_binary_backward_inhabited_iff _ _ _ _))).
     - apply: times_answer_exact. rewrite /S2 Hk.
       apply/propset_equiv_iff => x.
-      have E : Z.shiftl x n = x * shiftl_positive_or_zero 1 n Hn.
-      { by rewrite /shiftl_positive_or_zero Z.shiftl_1_l Z.shiftl_mul_pow2; lia. }
+      have E : Z.shiftl x n = x * ZInBits.pow2 (ZInBits.of_Z n (shift_count_to_int n Hn)).
+      { by rewrite ZInBits.pow2_of_Z Z.shiftl_mul_pow2; lia. }
       split=> -[y [c0 [Hx [Hy [Hc0 Ec0]]]]].
       + have Ey : y = n := Hy. subst y.
-        exists (shiftl_positive_or_zero 1 n Hn), c0. rewrite -E.
+        exists (ZInBits.pow2 (ZInBits.of_Z n (shift_count_to_int n Hn))), c0. rewrite -E.
         by split=> //; split=> //; split.
-      + have Ey : y = shiftl_positive_or_zero 1 n Hn := Hy. subst y.
+      + have Ey : y = ZInBits.pow2 (ZInBits.of_Z n (shift_count_to_int n Hn)) := Hy. subst y.
         exists n, c0. rewrite E.
         by split=> //; split=> //; split.
     - move=> Hne. split=> //. apply: (exactly_represents_point _ n) => //; first by rewrite Hk.

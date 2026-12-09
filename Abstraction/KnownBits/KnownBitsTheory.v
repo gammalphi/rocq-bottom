@@ -707,7 +707,7 @@ Proof.
   apply/propset_equiv_iff => z. split.
   - move=> H. have Hb := proj1 (kb_gamma_impl kb z) H.
     split; apply: Z.bits_inj' => n Hn; rewrite Z.bits_0 Z.ldiff_spec;
-      have [H0 H1] := Hb (InBits.const n Hn); move: H0 H1; rewrite !ZInBits.testbitE !InBits.constE;
+      have [H0 H1] := Hb (InBits.of_Z_unchecked n Hn); move: H0 H1; rewrite !ZInBits.testbitE !InBits.of_Z_uncheckedE;
       by case: (Z.testbit z _); case: (Z.testbit kb.(must0) _);
          case: (Z.testbit kb.(must1) _) => //=; intuition.
   - move=> [H0 H1]. apply/kb_gamma_impl => i.
@@ -851,7 +851,7 @@ Proof.
   apply propset_equiv_iff => v. split.
   - move/kb_gammaE => Hv. apply/propset_elem_of_iff.
     apply: Z.bits_inj' => n Hn.
-    have := Hv (InBits.const n Hn). rewrite kb_singleton_testbit !ZInBits.testbitE !InBits.constE.
+    have := Hv (InBits.of_Z_unchecked n Hn). rewrite kb_singleton_testbit !ZInBits.testbitE !InBits.of_Z_uncheckedE.
     by case: (Z.testbit k n); case: (Z.testbit v n); unfold_set.
   - move/propset_elem_of_iff => ->. apply/kb_gammaE => i.
     rewrite kb_singleton_testbit. by case: (k.[i]); unfold_set.

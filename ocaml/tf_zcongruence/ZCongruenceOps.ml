@@ -28,26 +28,25 @@ let cong_mul a1 a2 =
 
 let cong_shiftl_at c2 k m1 =
   let (r2, m2) = c2 in
-  (((fun x n -> Z.shift_left x (Z.to_int n)) r2 k),
-  ((fun x n -> Z.shift_left x (Z.to_int n))
+  ((Z.shift_left r2 (Z.to_int k)),
+  (Z.shift_left
     (Z.gcd m2
-      (Z.mul r2 (Z.pred ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1))))
-    k))
+      (Z.mul r2 ((fun k -> Z.pred (Z.shift_left Z.one k)) (Z.to_int m1))))
+    (Z.to_int k)))
 
 (** val cong_shiftl_at_coarse : zcongruence -> Z.t -> zcongruence **)
 
 let cong_shiftl_at_coarse c2 k =
   let (r2, m2) = c2 in
-  (((fun x n -> Z.shift_left x (Z.to_int n)) r2 k),
-  ((fun x n -> Z.shift_left x (Z.to_int n)) (Z.gcd m2 r2) k))
+  ((Z.shift_left r2 (Z.to_int k)), (Z.shift_left (Z.gcd m2 r2) (Z.to_int k)))
 
 (** val cong_shiftr_at : zcongruence -> Z.t -> zcongruence **)
 
 let cong_shiftr_at c2 k =
   let (r2, m2) = c2 in
-  let mk = (fun x n -> Z.shift_right x (Z.to_int n)) m2 k in
-  if Z.equal ((fun x n -> Z.shift_left x (Z.to_int n)) mk k) m2
-  then (((fun x n -> Z.shift_right x (Z.to_int n)) r2 k), mk)
+  let mk = Z.shift_right m2 (Z.to_int k) in
+  if Z.equal (Z.shift_left mk (Z.to_int k)) m2
+  then ((Z.shift_right r2 (Z.to_int k)), mk)
   else top_cong
 
 (** val modulus_quot : Z.t -> Z.t -> Z.t **)

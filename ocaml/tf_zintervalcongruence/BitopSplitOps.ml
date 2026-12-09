@@ -32,8 +32,8 @@ type zic_box = interval * ZIntervalCongruence.t
 (** val zic_cut : int -> zcongruence -> (Z.t * Z.t) -> zic_box list **)
 
 let zic_cut k c p =
-  let lh = (fun x k -> Z.shift_right x k) (fst p) k in
-  let hh = (fun x k -> Z.shift_right x k) (snd p) k in
+  let lh = Z.shift_right (fst p) k in
+  let hh = Z.shift_right (snd p) k in
   let mK = (fun k -> Z.pred (Z.shift_left Z.one k)) k in
   let ll = Z.logand (fst p) mK in
   let hl = Z.logand (snd p) mK in

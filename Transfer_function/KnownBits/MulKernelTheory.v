@@ -574,9 +574,9 @@ Proof using Hnb2 Hnb1 Hks.
       move: Hcase => [p [q [[Hp0 Hpq] [Hp Hq]]]].
       have Hb n : 0 <= n -> Z.testbit da n ->
         exists i, InBits.to_Z i = n /\ InBits.le i k /\ double a2 a1 k i.
-      { move=> Hn Hbit. exists (InBits.const n Hn). have := InBits.constE n Hn.
-        have := Hda (InBits.const n Hn). rewrite ZInBits.testbitE InBits.constE Hbit.
-        by case: (InBits.leP (InBits.const n Hn) k) => //= Hnk <-. }
+      { move=> Hn Hbit. exists (InBits.of_Z_unchecked n Hn). have := InBits.of_Z_uncheckedE n Hn.
+        have := Hda (InBits.of_Z_unchecked n Hn). rewrite ZInBits.testbitE InBits.of_Z_uncheckedE Hbit.
+        by case: (InBits.leP (InBits.of_Z_unchecked n Hn) k) => //= Hnk <-. }
       have [i [Ei [Hik Hdi]]] := Hb p Hp0 Hp. have [i' [Ei' [Hik' Hdi']]] := Hb q ltac:(lia) Hq.
       exists i, i'. repeat split => //. lia.
 Qed.

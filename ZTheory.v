@@ -245,8 +245,8 @@ Proof.
   rewrite ZInBits.pow2E.
   case: (Z_lt_le_dec i (InBits.to_Z n)) => Hin.
   - rewrite !Z.mod_pow2_bits_low //.
-    have := H (InBits.const i Hi) ltac:(have := InBits.constE i Hi; lia).
-    by rewrite !ZInBits.testbitE !InBits.constE.
+    have := H (InBits.of_Z_unchecked i Hi) ltac:(have := InBits.of_Z_uncheckedE i Hi; lia).
+    by rewrite !ZInBits.testbitE !InBits.of_Z_uncheckedE.
   - by rewrite !Z.mod_pow2_bits_high //; lia.
 Qed.
 
@@ -302,7 +302,7 @@ Section Testbit.
   Proof.
     split.
     - move=> H. apply Z.bits_inj' => n Hn.
-      have := H (InBits.const n Hn). by rewrite !ZInBits.testbitE !InBits.constE.
+      have := H (InBits.of_Z_unchecked n Hn). by rewrite !ZInBits.testbitE !InBits.of_Z_uncheckedE.
     - by move=> ->.
   Qed.
 
@@ -366,8 +366,8 @@ Module ZBitSeq.
     { rewrite -Z.shiftr_div_pow2; first lia.
       apply: Z.bits_inj' => j Hj. rewrite Z.shiftr_spec //.
       have Hjn : 0 <= j + InBits.to_Z n by lia.
-      have := H (InBits.const _ Hjn) ltac:(have := InBits.constE _ Hjn; lia).
-      rewrite ZInBits.testbitE InBits.constE => ->.
+      have := H (InBits.of_Z_unchecked _ Hjn) ltac:(have := InBits.of_Z_uncheckedE _ Hjn; lia).
+      rewrite ZInBits.testbitE InBits.of_Z_uncheckedE => ->.
       by case: (x <? 0); rewrite ?Z.bits_m1 ?Z.bits_0. }
     have Hd := Z.div_mod x (2 ^ InBits.to_Z n) ltac:(lia).
     have := Z.mod_pos_bound x (2 ^ InBits.to_Z n) Hp.

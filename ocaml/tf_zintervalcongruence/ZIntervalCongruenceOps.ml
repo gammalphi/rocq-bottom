@@ -57,7 +57,7 @@ let lor_shift m2 m1 =
 
 let bound_shiftr k = function
 | WithTop.Top -> WithTop.Top
-| WithTop.NotTop z -> WithTop.NotTop ((fun x k -> Z.shift_right x k) z k)
+| WithTop.NotTop z -> WithTop.NotTop (Z.shift_right z k)
 
 (** val bound_scale :
     Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top **)

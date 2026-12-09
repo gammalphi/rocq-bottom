@@ -781,7 +781,7 @@ Proof.
       Z.lor x y = x + y.
   { move=> x y Hxy. rewrite -Z.lxor_lor ?Z.add_nocarry_lxor //;
       apply: Z.bits_inj' => n Hn; rewrite Z.land_spec Z.bits_0;
-      have := Hxy (InBits.const n Hn); by rewrite !ZInBits.testbitE InBits.constE. }
+      have := Hxy (InBits.of_Z_unchecked n Hn); by rewrite !ZInBits.testbitE InBits.of_Z_uncheckedE. }
   have EPM : Z.lor P M = P + M.
   { apply: bits_disjoint => i. rewrite HPbit HMbit.
     case: (InBits.eqP i p) => Hi //=. subst i.

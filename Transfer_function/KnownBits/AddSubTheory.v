@@ -1419,7 +1419,7 @@ Proof.
     apply/kb_gammaP; by vm_compute. }
   have H16' : 16 ∈ γ[knownbits] kb_sum_best.
   { exact: (kb_sqsubseteq_sound _ _ Hle _ H16). }
-  move/kb_gamma_impl/(_ (InBits.const 5 ltac:(lia))): H16' => [_ H1].
+  move/kb_gamma_impl/(_ (InBits.of_Z_unchecked 5 ltac:(lia))): H16' => [_ H1].
   by move: (H1 (eq_refl _)).
 Qed.
 

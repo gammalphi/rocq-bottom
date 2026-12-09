@@ -1,5 +1,5 @@
 (** ExtrOcamlInt.v - [Fuel] and [InBits], mapped onto native [int]. An
-    [InBits.t] meets [Z] only through [InBits.to_Z] and [InBits.const], which
+    [InBits.t] meets [Z] only through [InBits.to_Z] and [ZInBits.of_Z], which
     assume [ExtrOcamlZarith.v]'s [Z.t]. *)
 
 From Stdlib Require Import ZArith NArith Extraction.
@@ -36,9 +36,9 @@ Extract Inlined Constant InBits.to_Z => "Z.of_int".
 Extract Inlined Constant InBits.eqb => "(fun (a:int) (b:int) -> a = b)".
 Extract Inlined Constant InBits.leb => "(fun (a:int) (b:int) -> a <= b)".
 Extract Inlined Constant InBits.ltb => "(fun (a:int) (b:int) -> a < b)".
-(** [Z.to_int] raises above [max_int], where [Z.to_N] would not; within
-    it, it is exact on the non-negative [z] [const] requires. *)
-Extract Inlined Constant InBits.const => "Z.to_int".
+(** [of_Z_unchecked] is proof-only: a [Z] becomes an [int] through [ZInBits.of_Z],
+    which carries the bound [Z.to_int] needs. *)
+Extract Inlined Constant InBits.of_Z_unchecked => "inbits_of_Z_unchecked_is_proof_only".
 Extract Inlined Constant InBits.zero => "0".
 Extract Inlined Constant InBits.one => "1".
 Extract Inlined Constant InBits.two => "2".

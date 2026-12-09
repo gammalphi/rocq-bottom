@@ -38,11 +38,7 @@ Require Import
 
 Open Scope Z_scope.
 
-(** * The congruence half.
-
-    [ZPrimitives.shiftl_positive_or_zero] is shadowed here by the *lemma* of
-    the same name in the interval [ShiftTheory], so every unfolding below
-    names it qualified. *)
+(** * The congruence half. *)
 
 Section Cong_shift.
 
@@ -53,8 +49,7 @@ Lemma cong_shiftl_at_E (c2 : zcongruence) (k m1 : Z)
      Z.gcd (snd (`c2)) (fst (`c2) * (2 ^ m1 - 1)) * 2 ^ k).
 Proof.
   case: c2 => [[r2 m2] Hm2].
-  rewrite /cong_shiftl_at (ones_capped_E m1 Hm1)
-          /ZPrimitives.shiftl_positive_or_zero /=.
+  rewrite /cong_shiftl_at /= ZInBits.ones_of_Z !ZInBits.shiftl_of_Z.
   have Hr : Z.shiftl r2 k = r2 * 2 ^ k by apply: Z.shiftl_mul_pow2; lia.
   have Hg : Z.shiftl (Z.gcd m2 (r2 * (2 ^ m1 - 1))) k
             = Z.gcd m2 (r2 * (2 ^ m1 - 1)) * 2 ^ k
@@ -78,7 +73,7 @@ Lemma cong_shiftl_at_sound (c2 : zcongruence) (k m1 : Z)
 Proof.
   case: c2 => [[r2 m2] Hm2] Hx Hks Hdvd.
   move: Hx => /cong_gammaE Hxr. apply/cong_gammaE.
-  rewrite (ones_capped_E m1 Hm1) /ZPrimitives.shiftl_positive_or_zero.
+  rewrite ZInBits.ones_of_Z !ZInBits.shiftl_of_Z.
   have Hgs : Z.shiftl (Z.gcd m2 (r2 * (2 ^ m1 - 1))) k
              = Z.gcd m2 (r2 * (2 ^ m1 - 1)) * 2 ^ k
     by apply: Z.shiftl_mul_pow2; lia.
@@ -98,7 +93,7 @@ Proof.
     apply: Z.mul_divide_mono_l. apply: pow2_ones_divide => //; lia.
 Qed.
 
-(** The [m1] cap, at the carrier: [ones_capped 1] is 1, so the rule at
+(** The [m1] cap, at the carrier: [ZInBits.ones] at 1 is 1, so the rule at
     [m1 = 1] and [cong_shiftl_at_coarse] are the same pair. *)
 Lemma cong_shiftl_at_coarse_E (c2 : zcongruence) (k : Z)
       (Hk : 0 <= k <= shiftl_alloc_limit) :
@@ -106,7 +101,7 @@ Lemma cong_shiftl_at_coarse_E (c2 : zcongruence) (k : Z)
   = (fst (`c2) * 2 ^ k, Z.gcd (snd (`c2)) (fst (`c2)) * 2 ^ k).
 Proof.
   case: c2 => [[r2 m2] Hm2].
-  rewrite /cong_shiftl_at_coarse /ZPrimitives.shiftl_positive_or_zero /=.
+  rewrite /cong_shiftl_at_coarse /= !ZInBits.shiftl_of_Z.
   have Hr : Z.shiftl r2 k = r2 * 2 ^ k by apply: Z.shiftl_mul_pow2; lia.
   have Hg : Z.shiftl (Z.gcd m2 r2) k = Z.gcd m2 r2 * 2 ^ k
     by apply: Z.shiftl_mul_pow2; lia.
@@ -122,7 +117,7 @@ Lemma cong_shiftl_at_coarse_sound (c2 : zcongruence) (k : Z)
 Proof.
   case: c2 => [[r2 m2] Hm2] Hx Hks.
   move: Hx => /cong_gammaE Hxr. apply/cong_gammaE.
-  rewrite /ZPrimitives.shiftl_positive_or_zero.
+  rewrite !ZInBits.shiftl_of_Z.
   have Hgs : Z.shiftl (Z.gcd m2 r2) k = Z.gcd m2 r2 * 2 ^ k
     by apply: Z.shiftl_mul_pow2; lia.
   have Hrs : Z.shiftl r2 k = r2 * 2 ^ k by apply: Z.shiftl_mul_pow2; lia.
@@ -156,12 +151,12 @@ Qed.
 (** [cong_shiftr_at]'s guard, read as divisibility: the round trip through
     the two shifts returns [m2] exactly when [2^k] divides it. *)
 Lemma cong_shiftr_guard (m2 k : Z) (Hk : 0 <= k <= shiftl_alloc_limit) :
-  Z.eqb (ZPrimitives.shiftl_positive_or_zero
-           (ZPrimitives.shiftr_positive_or_zero m2 k (shift_count_to_int k Hk)) k Hk) m2
+  Z.eqb (ZInBits.shiftl (ZInBits.shiftr m2 (ZInBits.of_Z k (shift_count_to_int k Hk)))
+                        (ZInBits.of_Z k (shift_count_to_int k Hk))) m2
   = true ->
   (2 ^ k | m2) /\ Z.shiftr m2 k = m2 / 2 ^ k.
 Proof.
-  rewrite /ZPrimitives.shiftl_positive_or_zero /ZPrimitives.shiftr_positive_or_zero.
+  rewrite !ZInBits.shiftl_of_Z !ZInBits.shiftr_of_Z.
   move=> /Z.eqb_eq H.
   have Hd : Z.shiftr m2 k = m2 / 2 ^ k by apply: Z.shiftr_div_pow2; lia.
   split; last exact: Hd.
@@ -179,7 +174,7 @@ Proof.
   move: Hx => /cong_gammaE Hxr.
   rewrite /cong_shiftr_at. case E: (Z.eqb _ _); last exact: cong_gamma_top.
   have [Hdvd Hm2d] := cong_shiftr_guard m2 k Hk E.
-  apply/cong_gammaE. rewrite /shiftr_positive_or_zero.
+  apply/cong_gammaE. rewrite !ZInBits.shiftr_of_Z.
   have Hpk : 0 < 2 ^ k by apply: Z.pow_pos_nonneg; lia.
   have Hxd : Z.shiftr x k = x / 2 ^ k by apply: Z.shiftr_div_pow2; lia.
   have Hrd : Z.shiftr r2 k = r2 / 2 ^ k by apply: Z.shiftr_div_pow2; lia.
@@ -202,7 +197,7 @@ Proof.
   move: H0 => /cong_gammaE H0. move: Hx => /cong_gammaE Hxr.
   rewrite /cong_shiftr_at. case E: (Z.eqb _ _); last exact: cong_gamma_top.
   have [Hdvd Hm2d] := cong_shiftr_guard m2 h Hh E.
-  apply/cong_gammaE. rewrite /shiftr_positive_or_zero Hm2d.
+  apply/cong_gammaE. rewrite !ZInBits.shiftr_of_Z Hm2d.
   have Hps : 0 < 2 ^ s by apply: Z.pow_pos_nonneg; lia.
   have Hph : 0 < 2 ^ h by apply: Z.pow_pos_nonneg; lia.
   have Hxd : Z.shiftr x s = x / 2 ^ s by apply: Z.shiftr_div_pow2; lia.

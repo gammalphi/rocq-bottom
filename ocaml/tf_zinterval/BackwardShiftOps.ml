@@ -105,13 +105,12 @@ let shiftl_count_neg_side i2 i0 =
 (** val shiftl_pre_lo_at_limit : Z.t -> Z.t **)
 
 let shiftl_pre_lo_at_limit l =
-  Z.neg
-    ((fun x n -> Z.shift_right x (Z.to_int n)) (Z.neg l) (Z.of_int max_int))
+  Z.neg (Z.shift_right (Z.neg l) max_int)
 
 (** val shiftl_pre_hi_at_limit : Z.t -> Z.t **)
 
 let shiftl_pre_hi_at_limit h =
-  (fun x n -> Z.shift_right x (Z.to_int n)) h (Z.of_int max_int)
+  Z.shift_right h max_int
 
 (** val shiftl_pre_lo_capped :
     Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t
@@ -120,13 +119,11 @@ let shiftl_pre_hi_at_limit h =
 let shiftl_pre_lo_capped l n fallback_lshift fallback_rshift =
   if Z.leq Z.zero n
   then if Z.leq n (Z.of_int max_int)
-       then WithTop.NotTop
-              (Z.neg ((fun x n -> Z.shift_right x (Z.to_int n)) (Z.neg l) n))
+       then WithTop.NotTop (Z.neg (Z.shift_right (Z.neg l) (Z.to_int n)))
        else fallback_rshift
   else if Z.leq (Z.neg n) (Z.of_int 65536)
        then WithTop.NotTop
-              (Z.neg
-                ((fun x n -> Z.shift_left x (Z.to_int n)) (Z.neg l) (Z.neg n)))
+              (Z.neg (Z.shift_left (Z.neg l) (Z.to_int (Z.neg n))))
        else fallback_lshift
 
 (** val shiftl_pre_hi_capped :
@@ -136,13 +133,11 @@ let shiftl_pre_lo_capped l n fallback_lshift fallback_rshift =
 let shiftl_pre_hi_capped h n fallback_lshift fallback_rshift =
   if Z.leq Z.zero n
   then if Z.leq n (Z.of_int max_int)
-       then WithTop.NotTop ((fun x n -> Z.shift_right x (Z.to_int n)) h n)
+       then WithTop.NotTop (Z.shift_right h (Z.to_int n))
        else fallback_rshift
   else if Z.leq (Z.neg n) (Z.of_int 65536)
        then WithTop.NotTop
-              (Z.sub
-                ((fun x n -> Z.shift_left x (Z.to_int n)) (Z.add h Z.one)
-                  (Z.neg n))
+              (Z.sub (Z.shift_left (Z.add h Z.one) (Z.to_int (Z.neg n)))
                 Z.one)
        else fallback_lshift
 

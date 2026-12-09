@@ -527,7 +527,7 @@ End Interval_shiftr.
 
 Section Interval_shiftl_capped.
 
-  (** [shiftr_positive_or_zero] is applied to [- n], and that is [Z.shiftl x n] again:
+  (** [ZInBits.shiftr] is applied to [- n], and that is [Z.shiftl x n] again:
       Rocq's [Z.shiftr a n] is [Z.shiftl a (- n)], so the negation cancels.
       This is the only place the two primitives have to be reconciled. *)
   Lemma shiftr_opp_shiftl (x n : Z) : Z.shiftr x (- n) = Z.shiftl x n.
@@ -543,9 +543,9 @@ Section Interval_shiftl_capped.
     rewrite /shiftl_capped_bound.
     case: (Z_le_dec 0 n) => Hnn.
     - case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by right; left.
-      left. by rewrite /ZPrimitives.shiftl_positive_or_zero.
+      left. by rewrite !ZInBits.shiftl_of_Z.
     - case: (Z_le_dec (- n) z_to_int_limit) => Hlim; last by right; right.
-      left. by rewrite /ZPrimitives.shiftr_positive_or_zero shiftr_opp_shiftl.
+      left. by rewrite !ZInBits.shiftr_of_Z shiftr_opp_shiftl.
   Qed.
 
   (** A count bound is *in range* when it is [Top] — an unbounded count was
@@ -579,9 +579,9 @@ Section Interval_shiftl_capped.
     move=> [Hl Hr]. rewrite /shiftl_capped_bound.
     case: (Z_le_dec 0 n) => Hnn.
     - case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by exfalso; apply: Hlim; apply: Hl; lia.
-      by rewrite /ZPrimitives.shiftl_positive_or_zero.
+      by rewrite !ZInBits.shiftl_of_Z.
     - case: (Z_le_dec (- n) z_to_int_limit) => Hlim; last by exfalso; apply: Hlim; apply: Hr; lia.
-      by rewrite /ZPrimitives.shiftr_positive_or_zero shiftr_opp_shiftl.
+      by rewrite !ZInBits.shiftr_of_Z shiftr_opp_shiftl.
   Qed.
 
   (** The right-shift fallback [x >> z_to_int_limit] is a sound bound of
@@ -599,7 +599,7 @@ Section Interval_shiftl_capped.
     Z.shiftl x n <= shiftr_at_limit x.
   Proof.
     move=> Hx Hn.
-    rewrite /shiftr_at_limit /ZPrimitives.shiftr_positive_or_zero -Z.shiftl_opp_r.
+    rewrite /shiftr_at_limit !ZInBits.shiftr_of_Z -Z.shiftl_opp_r.
     exact: (shiftl_mono_count_nonneg x n (- z_to_int_limit) Hx Hn).
   Qed.
 
@@ -607,7 +607,7 @@ Section Interval_shiftl_capped.
     shiftr_at_limit x <= Z.shiftl x n.
   Proof.
     move=> Hx Hn.
-    rewrite /shiftr_at_limit /ZPrimitives.shiftr_positive_or_zero -Z.shiftl_opp_r.
+    rewrite /shiftr_at_limit !ZInBits.shiftr_of_Z -Z.shiftl_opp_r.
     exact: (shiftl_mono_count_nonpos x n (- z_to_int_limit) Hx Hn).
   Qed.
 
@@ -629,9 +629,9 @@ Section Interval_shiftl_capped.
       rewrite /shiftl_capped_bound.
       case: (Z_le_dec 0 n) => Hnn.
       + case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by unfold_set.
-        by rewrite /ZPrimitives.shiftl_positive_or_zero.
+        by rewrite !ZInBits.shiftl_of_Z.
       + case: (Z_le_dec (- n) z_to_int_limit) => Hlim.
-        * by rewrite /ZPrimitives.shiftr_positive_or_zero shiftr_opp_shiftl.
+        * by rewrite !ZInBits.shiftr_of_Z shiftr_opp_shiftl.
         * have Hn : n <= - z_to_int_limit by lia.
           have := shiftr_at_limit_hi x n ltac:(lia) Hn.
           unfold_set. lia.
@@ -657,9 +657,9 @@ Section Interval_shiftl_capped.
       rewrite /shiftl_capped_bound.
       case: (Z_le_dec 0 n) => Hnn.
       + case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by unfold_set.
-        by rewrite /ZPrimitives.shiftl_positive_or_zero.
+        by rewrite !ZInBits.shiftl_of_Z.
       + case: (Z_le_dec (- n) z_to_int_limit) => Hlim.
-        * by rewrite /ZPrimitives.shiftr_positive_or_zero shiftr_opp_shiftl.
+        * by rewrite !ZInBits.shiftr_of_Z shiftr_opp_shiftl.
         * have Hn : n <= - z_to_int_limit by lia.
           have := shiftr_at_limit_lo x n ltac:(lia) Hn.
           unfold_set. lia.

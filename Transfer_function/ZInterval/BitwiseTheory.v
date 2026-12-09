@@ -688,8 +688,8 @@ Section Lor_nonneg.
     move=> Hx Hy.
     have HlB := Z.log2_nonneg B. have HlD := Z.log2_nonneg D.
     have Hm : 0 <= Z.max (Z.log2 B) (Z.log2 D) + 1 by lia.
-    set n := InBits.const _ Hm.
-    have Hn : InBits.to_Z n = Z.max (Z.log2 B) (Z.log2 D) + 1 by exact: InBits.constE.
+    set n := InBits.of_Z_unchecked _ Hm.
+    have Hn : InBits.to_Z n = Z.max (Z.log2 B) (Z.log2 D) + 1 by exact: InBits.of_Z_uncheckedE.
     have Hbound : forall a, 0 <= a -> Z.log2 a <= Z.max (Z.log2 B) (Z.log2 D) ->
                             a < ZInBits.pow2 n.
     { move=> a Ha Hla. rewrite ZInBits.pow2E Hn.
@@ -760,8 +760,8 @@ Section Lor_nonneg.
     move=> HB HD.
     have HlB := Z.log2_nonneg B. have HlD := Z.log2_nonneg D.
     have Hm : 0 <= Z.max (Z.log2 B) (Z.log2 D) + 1 by lia.
-    set n := InBits.const _ Hm.
-    have Hn : InBits.to_Z n = Z.max (Z.log2 B) (Z.log2 D) + 1 by exact: InBits.constE.
+    set n := InBits.of_Z_unchecked _ Hm.
+    have Hn : InBits.to_Z n = Z.max (Z.log2 B) (Z.log2 D) + 1 by exact: InBits.of_Z_uncheckedE.
     have Hbound : forall a, 0 <= a -> Z.log2 a <= Z.max (Z.log2 B) (Z.log2 D) ->
                             a < ZInBits.pow2 n.
     { move=> a Ha Hla. rewrite ZInBits.pow2E Hn.
@@ -1177,7 +1177,7 @@ Section Max_lor.
   (** The scans index bits by the [InBits.t] they count down, so that
       [ZInBits.testbit] extracts to a bare [Z.testbit]; the theory
       reads them at [InBits.to_Z], because that is what [le_highest_diff] and
-      friends hand it. [InBits.const] / [InBits.to_Z] are the whole
+      friends hand it. [InBits.of_Z_unchecked] / [InBits.to_Z] are the whole
       difference, and this lemma is where it is paid. *)
   Lemma shared_feasibleE (a b c d : Z) (k : InBits.t) :
     shared_feasible a b c d (Z.land b d) k (ZInBits.pow2 k)
@@ -1297,11 +1297,11 @@ Section Max_lor.
     have Hyr : Z.testbit y r = true by move: Hxyr; rewrite Z.lor_spec Hxr.
     case Hdr : (Z.testbit d r).
     - have Hle := le_lower_at x b r Hr0 Hxnn Hbnn Hxr Hbr Hagr.
-      have Hfr : shared_feasible a b c d (Z.land b d) (InBits.const r Hr0)
-                   (ZInBits.pow2 (InBits.const r Hr0)) = true.
-      { rewrite shared_feasibleE InBits.constE Z.land_spec Hbr Hdr /=.
+      have Hfr : shared_feasible a b c d (Z.land b d) (InBits.of_Z_unchecked r Hr0)
+                   (ZInBits.pow2 (InBits.of_Z_unchecked r Hr0)) = true.
+      { rewrite shared_feasibleE InBits.of_Z_uncheckedE Z.land_spec Hbr Hdr /=.
         apply/orP; left. apply/Z.leb_le. lia. }
-      have := Hfeas _ Hfr. have := InBits.constE r Hr0. lia.
+      have := Hfeas _ Hfr. have := InBits.of_Z_uncheckedE r Hr0. lia.
     - have [s [Hrs [Hds [Hys Hags]]]] := le_highest_diff y d r Hynn Hyd Hr0 Hyr Hdr.
       have Hs0 : 0 <= s by lia.
       have Hxys : Z.testbit (Z.lor x y) s = true.
@@ -1309,11 +1309,11 @@ Section Max_lor.
       have Hxs : Z.testbit x s = true by move: Hxys; rewrite Z.lor_spec Hys orbF.
       have Hbs : Z.testbit b s = true by rewrite -(Hagr s ltac:(lia)).
       have Hle := le_lower_at y d s Hs0 Hynn Hdnn Hys Hds Hags.
-      have Hfs : shared_feasible a b c d (Z.land b d) (InBits.const s Hs0)
-                   (ZInBits.pow2 (InBits.const s Hs0)) = true.
-      { rewrite shared_feasibleE InBits.constE Z.land_spec Hbs Hds /=.
+      have Hfs : shared_feasible a b c d (Z.land b d) (InBits.of_Z_unchecked s Hs0)
+                   (ZInBits.pow2 (InBits.of_Z_unchecked s Hs0)) = true.
+      { rewrite shared_feasibleE InBits.of_Z_uncheckedE Z.land_spec Hbs Hds /=.
         apply/orP; right. apply/Z.leb_le. lia. }
-      have := Hfeas _ Hfs. have := InBits.constE s Hs0. lia.
+      have := Hfeas _ Hfs. have := InBits.of_Z_uncheckedE s Hs0. lia.
   Qed.
 
   Lemma max_lor_bound (a b c d x y : Z) :
@@ -1429,8 +1429,8 @@ Section Max_lor.
           by apply Z.log2_le_mono; lia.
         lia. }
       have HLr : Z.log2 (Z.land B D) <= InBits.to_Z (max_lor_aux fuel 0 B 0 D).
-      { have HC := InBits.constE _ HL0.
-        have := max_lor_aux_ge fuel 0 B 0 D (InBits.const _ HL0)
+      { have HC := InBits.of_Z_uncheckedE _ HL0.
+        have := max_lor_aux_ge fuel 0 B 0 D (InBits.of_Z_unchecked _ HL0)
                   ltac:(lia) ltac:(by rewrite shared_feasible_free // HC).
         lia. }
       have HrL : InBits.to_Z (max_lor_aux fuel 0 B 0 D) <= Z.log2 (Z.land B D).

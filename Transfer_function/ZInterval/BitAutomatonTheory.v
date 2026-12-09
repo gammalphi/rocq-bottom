@@ -36,8 +36,8 @@ Lemma bitop_agreeZ {opZ : Z -> Z -> Z} {op : bool -> bool -> bool} :
   bitop_agree opZ op -> forall x y n, 0 <= n ->
   Z.testbit (opZ x y) n = op (Z.testbit x n) (Z.testbit y n).
 Proof.
-  move=> Hag x y n Hn. have := Hag x y (InBits.const n Hn).
-  by rewrite !ZInBits.testbitE !InBits.constE.
+  move=> Hag x y n Hn. have := Hag x y (InBits.of_Z_unchecked n Hn).
+  by rewrite !ZInBits.testbitE !InBits.of_Z_uncheckedE.
 Qed.
 
 Definition prefix (k : InBits.t) (x : Z) : Z := x / ZInBits.pow2 k.
@@ -206,8 +206,8 @@ Proof.
   apply: Z.bits_inj' => n Hn.
   rewrite (bitop_agreeZ Hag _ _ n Hn).
   case: (Z_lt_le_dec n (InBits.to_Z W)) => Hcmp.
-  - have := Hbits (InBits.const n Hn) ltac:(have := InBits.constE n Hn; lia).
-    by rewrite !ZInBits.testbitE !InBits.constE => ->.
+  - have := Hbits (InBits.of_Z_unchecked n Hn) ltac:(have := InBits.of_Z_uncheckedE n Hn; lia).
+    by rewrite !ZInBits.testbitE !InBits.of_Z_uncheckedE => ->.
   - rewrite (bits_high W x n Hx Hcmp) (bits_high W y n Hy Hcmp) Hff.
     exact: (bits_high W z n Hz Hcmp).
 Qed.

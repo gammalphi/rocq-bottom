@@ -2,8 +2,8 @@
     ([~size]), a bit index, a shift count, a loop counter. Its own type, an
     [N] in a record, so that it is never confused with another count; it
     extracts to [int]. The constructor is proof-only, as [Fuel]'s
-    [of_N_unchecked] is: a number of bits is built by [const], an addition,
-    or read off a [Z] ([ZInBits]).
+    [of_N_unchecked] is, and so is [of_Z_unchecked]: a number of bits is
+    a named constant, an addition, or read off a [Z] ([ZInBits]).
 
     The math is total and unbounded; an [int] is finite, a resource limit
     rather than a partiality of the operation. So the check is in the
@@ -103,7 +103,7 @@ Definition le (a b : t) : Prop := (to_N a <= to_N b)%N.
 Definition lt (a b : t) : Prop := (to_N a < to_N b)%N.
 
 (** A number of bits from an integer. *)
-Definition const (z : Z) (H : 0 <= z) : t := of_N (Z.to_N z).
+Definition of_Z_unchecked (z : Z) (H : 0 <= z) : t := of_N (Z.to_N z).
 
 Definition zero : t := of_N 0.
 Definition one : t := of_N 1.
@@ -122,7 +122,7 @@ Definition pred_case {A} (n : t) (z : unit -> A) (s : t -> A) : A :=
     below, and the [_E] lemmas. *)
 Arguments add : simpl never.
 Arguments add_checked : simpl never.
-Arguments const : simpl never.
+Arguments of_Z_unchecked : simpl never.
 Arguments sub : simpl never.
 Arguments max : simpl never.
 Arguments succ : simpl never.
@@ -175,7 +175,7 @@ Proof. reflexivity. Qed.
 Lemma subE (a b : t) H : to_nat (sub a b H) = (to_nat a - to_nat b)%nat.
 Proof. exact: N2Nat.inj_sub. Qed.
 
-Lemma constE (z : Z) H : to_Z (const z H) = z.
+Lemma of_Z_uncheckedE (z : Z) H : to_Z (of_Z_unchecked z H) = z.
 Proof. exact: Z2N.id. Qed.
 
 Lemma to_Z_of_nat (n : nat) : to_Z (of_nat n) = Z.of_nat n.
@@ -277,7 +277,7 @@ Add Zify BinRel Op_lt.
 Lemma lt_exists_succ (n j : t) : lt j n -> exists p, n = succ p.
 Proof.
   move=> Hj. have H : 0 <= to_Z n - 1 by have := to_Z_nonneg j; lia.
-  exists (const _ H). have := constE _ H. lia.
+  exists (of_Z_unchecked _ H). have := of_Z_uncheckedE _ H. lia.
 Qed.
 
 Lemma of_nat_S (p : nat) : of_nat (S p) = succ (of_nat p).

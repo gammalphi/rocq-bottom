@@ -237,8 +237,8 @@ let shiftl_nonneg_class c2 c0 r m1 =
   if (&&) (Z.leq Z.zero e) (Z.leq e (Z.of_int 65536))
   then if scan_fits e k (Z.max Z.one m1)
        then cong_times_progression_preimage 64 c2 c0
-              ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one e)
-              ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1) k
+              ((fun k -> Z.shift_left Z.one k) (Z.to_int e))
+              ((fun k -> Z.shift_left Z.one k) (Z.to_int m1)) k
               (Z.max Z.one m1)
        else WithBottom.NotBot c2
   else WithBottom.NotBot c2
@@ -252,8 +252,8 @@ let shiftr_nonneg_class c2 c0 r m1 =
   if (&&) (Z.leq Z.zero e) (Z.leq e (Z.of_int 65536))
   then if scan_fits e k (Z.max Z.one m1)
        then cong_div_progression_preimage 64 c2 c0
-              ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one e)
-              ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one m1) k
+              ((fun k -> Z.shift_left Z.one k) (Z.to_int e))
+              ((fun k -> Z.shift_left Z.one k) (Z.to_int m1)) k
               (Z.max Z.one m1)
        else WithBottom.NotBot c2
   else WithBottom.NotBot c2
@@ -345,7 +345,7 @@ let impl_backward_zic_shiftl a2 a1 a0 =
     if (&&) (Z.leq Z.zero n) (Z.leq n (Z.of_int 65536))
     then pair
            (impl_backward_zic_times
-             ((fun x n -> Z.shift_left x (Z.to_int n)) Z.one n) a2 a0)
+             ((fun k -> Z.shift_left Z.one k) (Z.to_int n)) a2 a0)
            (WithBottom.NotBot None)
     else shiftl_counts a2 a1 a0
   | None -> shiftl_counts a2 a1 a0

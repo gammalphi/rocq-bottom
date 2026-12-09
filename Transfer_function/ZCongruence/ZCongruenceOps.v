@@ -67,22 +67,6 @@ Definition cong_mul (a1 a2 : zcongruence) : zcongruence :=
     caller at [shiftl_alloc_limit], which is what makes the shifts
     runnable. *)
 
-(** The right shift's limit is the larger of the two, so one hypothesis
-    serves both directions. *)
-Lemma shift_count_to_int (k : Z) (Hk : 0 <= k <= shiftl_alloc_limit) :
-  0 <= k <= z_to_int_limit.
-Proof. pose proof shiftl_alloc_limit_le_z_to_int. lia. Qed.
-
-Lemma shiftl_positive_or_zero_nonneg (x k : Z)
-      (Hk : 0 <= k <= shiftl_alloc_limit) :
-  0 <= x -> 0 <= shiftl_positive_or_zero x k Hk.
-Proof. unfold shiftl_positive_or_zero. apply Z.shiftl_nonneg. Qed.
-
-Lemma shiftr_positive_or_zero_nonneg (x k : Z)
-      (Hk : 0 <= k <= z_to_int_limit) :
-  0 <= x -> 0 <= shiftr_positive_or_zero x k Hk.
-Proof. unfold shiftr_positive_or_zero. apply Z.shiftr_nonneg. Qed.
-
 (** γ(r2, m2) shifted left by a count set [S1] of minimum [k] and modulus [m1]:
 
       (r2·2^k,  2^k · gcd(m2, r2·(2^m1 − 1)))
@@ -124,23 +108,23 @@ Definition cong_shiftl_at (c2 : zcongruence) (k m1 : Z)
     (Hk : 0 <= k <= shiftl_alloc_limit) (Hm1 : 0 <= m1 <= shiftl_alloc_limit)
   : zcongruence :=
   let (r2, m2) := `c2 in
-  mk_cong (shiftl_positive_or_zero r2 k Hk)
-          (shiftl_positive_or_zero (Z.gcd m2 (r2 * ones_capped m1 Hm1)) k Hk)
-          (shiftl_positive_or_zero_nonneg _ k Hk (Z.gcd_nonneg _ _)).
+  mk_cong (ZInBits.shiftl r2 (ZInBits.of_Z k (shift_count_to_int k Hk)))
+          (ZInBits.shiftl (Z.gcd m2 (r2 * ZInBits.ones (ZInBits.of_Z m1 (shift_count_to_int m1 Hm1)))) (ZInBits.of_Z k (shift_count_to_int k Hk)))
+          (ZInBits.shiftl_nonneg _ _ (Z.gcd_nonneg _ _)).
 
 (** The [m1] cap: at [m1 = 1] the rule above reads [(r2·2^k, 2^k·gcd(m2, r2))],
     since [2^1 − 1 = 1]. It is sound at *any* count modulus — [1] divides
     every one ([cong_shiftl_at_sound]) — so it is what a caller answers when
     the count's modulus is out of range, instead of ⊤. Spelled out rather
     than [cong_shiftl_at c2 k 1]: that would rebuild [2^1 − 1] through
-    [ones_capped] at run time, and the literal [1] is no constant under the
+    [ZInBits.ones] at run time, and the literal [1] is no constant under the
     [positive] extraction. *)
 Definition cong_shiftl_at_coarse (c2 : zcongruence) (k : Z)
     (Hk : 0 <= k <= shiftl_alloc_limit) : zcongruence :=
   let (r2, m2) := `c2 in
-  mk_cong (shiftl_positive_or_zero r2 k Hk)
-          (shiftl_positive_or_zero (Z.gcd m2 r2) k Hk)
-          (shiftl_positive_or_zero_nonneg _ k Hk (Z.gcd_nonneg _ _)).
+  mk_cong (ZInBits.shiftl r2 (ZInBits.of_Z k (shift_count_to_int k Hk)))
+          (ZInBits.shiftl (Z.gcd m2 r2) (ZInBits.of_Z k (shift_count_to_int k Hk)))
+          (ZInBits.shiftl_nonneg _ _ (Z.gcd_nonneg _ _)).
 
 (** The [k] cap: past [shiftl_alloc_limit] no [2^k] can be computed, but
     [gcd(r2, m2)] divides every point of the class and survives every
@@ -161,10 +145,10 @@ Definition cong_shiftl_gcd (c2 : zcongruence) : zcongruence :=
 Definition cong_shiftr_at (c2 : zcongruence) (k : Z)
     (Hk : 0 <= k <= shiftl_alloc_limit) : zcongruence :=
   let '(exist _ (r2, m2) Hm2) := c2 in
-  let mk := shiftr_positive_or_zero m2 k (shift_count_to_int k Hk) in
-  if Z.eqb (shiftl_positive_or_zero mk k Hk) m2
-  then mk_cong (shiftr_positive_or_zero r2 k (shift_count_to_int k Hk)) mk
-               (shiftr_positive_or_zero_nonneg m2 k (shift_count_to_int k Hk) Hm2)
+  let mk := ZInBits.shiftr m2 (ZInBits.of_Z k (shift_count_to_int k Hk)) in
+  if Z.eqb (ZInBits.shiftl mk (ZInBits.of_Z k (shift_count_to_int k Hk))) m2
+  then mk_cong (ZInBits.shiftr r2 (ZInBits.of_Z k (shift_count_to_int k Hk))) mk
+               (ZInBits.shiftr_nonneg m2 _ Hm2)
   else top_cong.
 
 (** * Z.div (floor division). See [DivTheory.v]. *)

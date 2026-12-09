@@ -166,8 +166,6 @@ Remark z_to_int_limit_pinned : z_to_int_limit = 2 ^ 62 - 1.
 Proof. reflexivity. Qed.
 Extract Inlined Constant shiftl_alloc_limit => "(Z.of_int 65536)".
 Extract Inlined Constant z_to_int_limit => "(Z.of_int max_int)".
-Extract Inlined Constant shiftl_positive_or_zero => "(fun x n -> Z.shift_left x (Z.to_int n))".
-Extract Inlined Constant shiftr_positive_or_zero => "(fun x n -> Z.shift_right x (Z.to_int n))".
 (** [Z.div2] is the arithmetic shift, i.e. floor: [div2 (-1) = -1]. *)
 Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)".
 Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
@@ -180,7 +178,10 @@ Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
     [Z.popcount] carries zarith's own precondition [0 <= x]. *)
 Extract Inlined Constant ZInBits.testbit => "Z.testbit".
 Extract Inlined Constant ZInBits.popcount => "Z.popcount".
-Extract Inlined Constant ZInBits.shiftr => "(fun x k -> Z.shift_right x k)".
+Extract Inlined Constant ZInBits.of_Z => "Z.to_int".
+Extract Inlined Constant ZInBits.int_limit => "max_int".
+Extract Inlined Constant ZInBits.shiftl => "Z.shift_left".
+Extract Inlined Constant ZInBits.shiftr => "Z.shift_right".
 Extract Inlined Constant ZInBits.pow2 => "(fun k -> Z.shift_left Z.one k)".
 Remark zinbits_ones_pow2 (k : InBits.t) : ZInBits.ones k = Z.pred (ZInBits.pow2 k).
 Proof. reflexivity. Qed.

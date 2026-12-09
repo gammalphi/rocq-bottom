@@ -1414,9 +1414,9 @@ Proof.
   rewrite /shiftl_pre_lo_capped /shiftl_pre_lo.
   case: (Z_le_dec 0 n) => Hnn.
   - case: (Z_le_dec n z_to_int_limit) => Hlim; last by right; right.
-    left. by rewrite /ZPrimitives.shiftr_positive_or_zero.
+    left. by rewrite !ZInBits.shiftr_of_Z.
   - case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim; last by right; left.
-    left. by rewrite /ZPrimitives.shiftl_positive_or_zero Z.shiftl_opp_r.
+    left. by rewrite !ZInBits.shiftl_of_Z Z.shiftl_opp_r.
 Qed.
 
 Lemma shiftl_pre_hi_capped_cases (h n : Z) (fl fr : WithTop.with_top Z) :
@@ -1427,10 +1427,10 @@ Proof.
   rewrite /shiftl_pre_hi_capped /shiftl_pre_hi.
   case: (Z_le_dec 0 n) => Hnn.
   - case: (Z_le_dec n z_to_int_limit) => Hlim; last by right; right.
-    left. rewrite /ZPrimitives.shiftr_positive_or_zero.
+    left. rewrite !ZInBits.shiftr_of_Z.
     by have -> : (0 <=? n) = true by apply/Z.leb_spec0.
   - case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim; last by right; left.
-    left. rewrite /ZPrimitives.shiftl_positive_or_zero.
+    left. rewrite !ZInBits.shiftl_of_Z.
     by have -> : (0 <=? n) = false by apply/Z.leb_spec0; lia.
 Qed.
 
@@ -1448,7 +1448,7 @@ Lemma shiftl_pre_lo_at_limit_le (l n : Z) :
   shiftl_pre_lo_at_limit l <= shiftl_pre_lo l n.
 Proof.
   move=> Hl Hn.
-  rewrite /shiftl_pre_lo_at_limit /shiftl_pre_lo /ZPrimitives.shiftr_positive_or_zero.
+  rewrite /shiftl_pre_lo_at_limit /shiftl_pre_lo !ZInBits.shiftr_of_Z.
   have H := shiftl_mono_count_nonneg (- l) (- n) (- z_to_int_limit)
               ltac:(lia) ltac:(lia).
   rewrite !Z.shiftl_opp_r in H. lia.
@@ -1460,7 +1460,7 @@ Lemma shiftl_pre_hi_at_limit_ge (h n : Z) :
 Proof.
   move=> Hh Hn.
   have Hn0 : 0 <= n by have := z_to_int_limit_pos; lia.
-  rewrite /shiftl_pre_hi_at_limit /shiftl_pre_hi /ZPrimitives.shiftr_positive_or_zero.
+  rewrite /shiftl_pre_hi_at_limit /shiftl_pre_hi !ZInBits.shiftr_of_Z.
   have -> : (0 <=? n) = true by apply/Z.leb_spec0.
   have H := shiftl_mono_count_nonneg h (- n) (- z_to_int_limit)
               Hh ltac:(lia).
@@ -1482,12 +1482,12 @@ Proof.
     rewrite /shiftl_pre_lo_capped.
     case: (Z_le_dec 0 n) => Hnn.
     + case: (Z_le_dec n z_to_int_limit) => Hlim.
-      * by rewrite /shiftl_pre_lo /ZPrimitives.shiftr_positive_or_zero.
+      * by rewrite /shiftl_pre_lo !ZInBits.shiftr_of_Z.
       * have Hn : z_to_int_limit <= n by lia.
         have := shiftl_pre_lo_at_limit_le l n ltac:(lia) Hn.
         unfold_set. lia.
     + case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim; last by unfold_set.
-      by rewrite /shiftl_pre_lo /ZPrimitives.shiftl_positive_or_zero Z.shiftl_opp_r.
+      by rewrite /shiftl_pre_lo !ZInBits.shiftl_of_Z Z.shiftl_opp_r.
 Qed.
 
 Lemma shiftl_value_hi_capped_widens (H0 : WithTop.with_top Z) (C : interval) (z : Z) :
@@ -1500,13 +1500,13 @@ Proof.
     rewrite /shiftl_pre_hi_capped.
     case: (Z_le_dec 0 n) => Hnn.
     + case: (Z_le_dec n z_to_int_limit) => Hlim.
-      * rewrite /shiftl_pre_hi /ZPrimitives.shiftr_positive_or_zero.
+      * rewrite /shiftl_pre_hi !ZInBits.shiftr_of_Z.
         by have -> : (0 <=? n) = true by apply/Z.leb_spec0.
       * have Hn : z_to_int_limit <= n by lia.
         have := shiftl_pre_hi_at_limit_ge h n Hhs Hn.
         unfold_set. lia.
     + case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim; last by unfold_set.
-      rewrite /shiftl_pre_hi /ZPrimitives.shiftl_positive_or_zero.
+      rewrite /shiftl_pre_hi !ZInBits.shiftl_of_Z.
       by have -> : (0 <=? n) = false by apply/Z.leb_spec0; lia.
   - case: (snd C) => [|n] //=.
     case: (shiftl_pre_hi_capped_cases h n (WithTop.NotTop (-1)) (WithTop.NotTop (-1)))
@@ -1652,10 +1652,10 @@ Proof.
   move=> [Hr Hl]. rewrite /shiftl_pre_lo_capped /shiftl_pre_lo.
   case: (Z_le_dec 0 n) => Hnn.
   - case: (Z_le_dec n z_to_int_limit) => Hlim; last by exfalso; apply: Hlim; apply: Hr.
-    by rewrite /ZPrimitives.shiftr_positive_or_zero.
+    by rewrite !ZInBits.shiftr_of_Z.
   - case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim;
       last by exfalso; apply: Hlim; apply: Hl; lia.
-    by rewrite /ZPrimitives.shiftl_positive_or_zero Z.shiftl_opp_r.
+    by rewrite !ZInBits.shiftl_of_Z Z.shiftl_opp_r.
 Qed.
 
 Lemma shiftl_pre_hi_capped_eq (h n : Z) (fl fr : WithTop.with_top Z) :
@@ -1665,11 +1665,11 @@ Proof.
   move=> [Hr Hl]. rewrite /shiftl_pre_hi_capped /shiftl_pre_hi.
   case: (Z_le_dec 0 n) => Hnn.
   - case: (Z_le_dec n z_to_int_limit) => Hlim; last by exfalso; apply: Hlim; apply: Hr.
-    rewrite /ZPrimitives.shiftr_positive_or_zero.
+    rewrite !ZInBits.shiftr_of_Z.
     by have -> : (0 <=? n) = true by apply/Z.leb_spec0.
   - case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim;
       last by exfalso; apply: Hlim; apply: Hl; lia.
-    rewrite /ZPrimitives.shiftl_positive_or_zero.
+    rewrite !ZInBits.shiftl_of_Z.
     by have -> : (0 <=? n) = false by apply/Z.leb_spec0; lia.
 Qed.
 
