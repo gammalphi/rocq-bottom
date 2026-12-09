@@ -53,14 +53,7 @@ Qed.
 Lemma for_up_downE {A} (n : InBits.t) (f : InBits.t -> InBits.t -> A -> A) (a : A) :
   InBits.for_up_down n f a
   = InBits.for_up n (fun i => f i (tsub (tsub n InBits.one) i)) a.
-Proof.
-  rewrite /InBits.for_up_down /InBits.for_up /InBits.OnNat.for_up_down.
-  have H m : (m <= InBits.to_nat n)%nat ->
-    InBits.OnNat.for_up m (fun i => f (InBits.of_nat i) (InBits.of_nat (InBits.to_nat n - 1 - i))) a
-    = InBits.OnNat.for_up m (fun i => f (InBits.of_nat i) (tsub (tsub n InBits.one) (InBits.of_nat i))) a.
-  { elim: m => [| m IH] Hm //. rewrite !InBits.OnNat.for_up_S (IH ltac:(lia)). congr (f _ _ _). lia. }
-  exact: H.
-Qed.
+Proof. reflexivity. Qed.
 
 (** [Z]'s order is decidable, hence [¬¬]-stable. The leaf the witness
     continuations bottom out at: a lemma that produces a member only through

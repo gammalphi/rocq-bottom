@@ -14,61 +14,6 @@ From FastExtraction Require Literals.
 
 Open Scope Z_scope.
 
-Module OnNat.
-
-(** * Loops on [nat]
-
-    A structural recursion on [nat] extracts to a match function applied to
-    two branch closures, which allocate at every step. These iterations are
-    realized as native loops instead ([ExtrOcamlInt.v]); proofs
-    see the plain recursion. *)
-
-(** [f 0] first, [f (n-1)] last. *)
-Fixpoint for_up {A} (n : nat) (f : nat -> A -> A) (a : A) : A :=
-  match n with O => a | S n' => f n' (for_up n' f a) end.
-
-(** [f (n-1)] first, [f 0] last. *)
-Fixpoint for_down {A} (n : nat) (f : nat -> A -> A) (a : A) : A :=
-  match n with O => a | S n' => for_down n' f (f n' a) end.
-
-(** [f i (n - 1 - i)] for [i] from [0] up to [n - 1]: an index counted up
-    and its mirror counted down, with no subtraction in the extracted loop
-    body beyond the one [i < n] makes exact. *)
-Definition for_up_down {A} (n : nat) (f : nat -> nat -> A -> A) (a : A) : A :=
-  for_up n (fun i => f i (n - 1 - i)%nat) a.
-
-(** The first [Some] of [f (n-1)], …, [f 0], else [dflt]. *)
-Fixpoint find_down {B} (n : nat) (f : nat -> option B) (dflt : B) : B :=
-  match n with
-  | O => dflt
-  | S n' => match f n' with Some b => b | None => find_down n' f dflt end
-  end.
-
-(** [f (n-1)], ..., [f 0] in turn, stopping before the first step at which
-    [stop] holds of the accumulator. *)
-Fixpoint for_down_until {A} (n : nat) (stop : A -> bool) (f : nat -> A -> A)
-  (a : A) : A :=
-  match n with
-  | O => a
-  | S n' => if stop a then a else for_down_until n' stop f (f n' a)
-  end.
-
-Lemma for_up_S {A} (n : nat) (f : nat -> A -> A) (a : A) :
-  for_up (S n) f a = f n (for_up n f a).
-Proof. reflexivity. Qed.
-
-Lemma for_down_S {A} (n : nat) (f : nat -> A -> A) (a : A) :
-  for_down (S n) f a = for_down n f (f n a).
-Proof. reflexivity. Qed.
-
-Lemma find_down_S {B} (n : nat) (f : nat -> option B) (dflt : B) :
-  find_down (S n) f dflt
-  = match f n with Some b => b | None => find_down n f dflt end.
-Proof. reflexivity. Qed.
-
-End OnNat.
-
-
 Record t := of_N { to_N : N }.
 
 (** Proof-only readings in [nat]: [nat] does not extract. *)
@@ -286,37 +231,46 @@ Qed.
 Lemma of_nat_S (p : nat) : of_nat (S p) = succ (of_nat p).
 Proof. apply: to_N_inj. exact: Nat2N.inj_succ. Qed.
 
-Lemma pred_case_of_nat_S {A} (p : nat) (z : unit -> A) (s : t -> A) :
-  pred_case (of_nat (S p)) z s = s (of_nat p).
-Proof. by rewrite of_nat_S pred_case_succ. Qed.
-
 (** * Loops over numbers of bits
 
-    The [nat] loops, with an index that is a number of bits. Realized as the
-    [nat] loops are. *)
+    A loop recurses on its count as [N.peano_rect] does, which proofs see
+    through [_zero] / [_succ] below. It is realized as a native loop instead
+    ([ExtrOcamlInt.v]): a recursion extracts to a match function applied to
+    branch closures, which allocate at every step. *)
+
+(** [f 0] first, [f (n-1)] last. *)
+Definition for_up {A} (n : t) (f : t -> A -> A) (a : A) : A :=
+  N.peano_rect (fun _ => A) a (fun k acc => f (of_N k) acc) (to_N n).
+
+(** [f (n-1)] first, [f 0] last. *)
+Definition for_down {A} (n : t) (f : t -> A -> A) (a : A) : A :=
+  N.peano_rect (fun _ => A -> A) (fun a => a) (fun k g a => g (f (of_N k) a))
+    (to_N n) a.
 
 (** [f lo] first, [f (hi-1)] last: a loop over an index range, which
     computes no index. *)
 Definition for_range {A} (lo hi : t) (f : t -> A -> A) (a : A) : A :=
-  OnNat.for_up (to_nat hi - to_nat lo)%nat (fun i => f (of_nat (to_nat lo + i)%nat)) a.
+  for_up (of_N (to_N hi - to_N lo)) (fun i => f (of_N (to_N lo + to_N i))) a.
 
-Definition for_up {A} (n : t) (f : t -> A -> A) (a : A) : A :=
-  OnNat.for_up (to_nat n) (fun i => f (of_nat i)) a.
-
-Definition for_down {A} (n : t) (f : t -> A -> A) (a : A) : A :=
-  OnNat.for_down (to_nat n) (fun i => f (of_nat i)) a.
-
+(** [f i (n - 1 - i)] for [i] from [0] up to [n - 1]: an index counted up
+    and its mirror counted down, with no subtraction in the extracted loop
+    body beyond the one [i < n] makes exact. *)
 Definition for_up_down {A} (n : t) (f : t -> t -> A -> A) (a : A) : A :=
-  OnNat.for_up_down (to_nat n) (fun i j => f (of_nat i) (of_nat j)) a.
+  for_up n (fun i => f i (of_N (to_N n - 1 - to_N i))) a.
 
+(** The first [Some] of [f (n-1)], …, [f 0], else [dflt]. *)
 Definition find_down {B} (n : t) (f : t -> option B) (dflt : B) : B :=
-  OnNat.find_down (to_nat n) (fun i => f (of_nat i)) dflt.
+  N.peano_rect (fun _ => B) dflt
+    (fun k r => match f (of_N k) with Some b => b | None => r end) (to_N n).
 
+(** [f (n-1)], ..., [f 0] in turn, stopping before the first step at which
+    [stop] holds of the accumulator. *)
 Definition for_down_until {A} (n : t) (stop : A -> bool) (f : t -> A -> A)
   (a : A) : A :=
-  OnNat.for_down_until (to_nat n) stop (fun i => f (of_nat i)) a.
+  N.peano_rect (fun _ => A -> A) (fun a => a)
+    (fun k g a => if stop a then a else g (f (of_N k) a)) (to_N n) a.
 
-(** The loops unfold as the [nat] ones do, on [zero] and [succ]. *)
+(** The loops unfold on [zero] and [succ]. *)
 Lemma to_nat_succ (k : t) : to_nat (succ k) = S (to_nat k).
 Proof. exact: N2Nat.inj_succ. Qed.
 
@@ -325,14 +279,14 @@ Proof. reflexivity. Qed.
 
 Lemma for_up_succ {A} (n : t) (f : t -> A -> A) (a : A) :
   for_up (succ n) f a = f n (for_up n f a).
-Proof. by rewrite /for_up to_nat_succ /= of_nat_to_nat. Qed.
+Proof. by case: n => n; rewrite /for_up /succ /= N.peano_rect_succ. Qed.
 
 Lemma for_down_zero {A} (f : t -> A -> A) (a : A) : for_down zero f a = a.
 Proof. reflexivity. Qed.
 
 Lemma for_down_succ {A} (n : t) (f : t -> A -> A) (a : A) :
   for_down (succ n) f a = for_down n f (f n a).
-Proof. by rewrite /for_down to_nat_succ /= of_nat_to_nat. Qed.
+Proof. by case: n => n; rewrite /for_down /succ /= N.peano_rect_succ. Qed.
 
 Lemma find_down_zero {B} (f : t -> option B) (dflt : B) : find_down zero f dflt = dflt.
 Proof. reflexivity. Qed.
@@ -340,7 +294,7 @@ Proof. reflexivity. Qed.
 Lemma find_down_succ {B} (n : t) (f : t -> option B) (dflt : B) :
   find_down (succ n) f dflt
   = match f n with Some b => b | None => find_down n f dflt end.
-Proof. by rewrite /find_down to_nat_succ /= of_nat_to_nat. Qed.
+Proof. by case: n => n; rewrite /find_down /succ /= N.peano_rect_succ. Qed.
 
 Lemma for_down_until_zero {A} (stop : A -> bool) (f : t -> A -> A) (a : A) :
   for_down_until zero stop f a = a.
@@ -349,15 +303,14 @@ Proof. reflexivity. Qed.
 Lemma for_down_until_succ {A} (n : t) (stop : A -> bool) (f : t -> A -> A) (a : A) :
   for_down_until (succ n) stop f a
   = if stop a then a else for_down_until n stop f (f n a).
-Proof. by rewrite /for_down_until to_nat_succ /= of_nat_to_nat. Qed.
+Proof. by case: n => n; rewrite /for_down_until /succ /= N.peano_rect_succ. Qed.
 
 Lemma for_range_add {A} (lo d : t) (f : t -> A -> A) (a : A) :
   for_range lo (add lo d) f a = for_up d (fun i => f (add lo i)) a.
 Proof.
-  rewrite /for_range /for_up.
-  have -> : (to_nat (add lo d) - to_nat lo)%nat = to_nat d by lia.
-  elim: (to_nat d) => [| n IH] //=.
-  rewrite IH. congr (f _ _). lia.
+  rewrite /for_range.
+  have -> : of_N (to_N (add lo d) - to_N lo) = d by apply: to_N_inj; rewrite /add /=; lia.
+  reflexivity.
 Qed.
 
 
