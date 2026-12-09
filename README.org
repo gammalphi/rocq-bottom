@@ -53,16 +53,16 @@ We have the best operators for interval abstraction of unbounded integers, for a
 
 | Operation       | Forward                    | Backward                   |
 |-----------------+----------------------------+----------------------------|
-| =const=           | O(1), exact                | —                          |
-| =add=             | O(1), exact,α-complete     | O(1), exact                |
-| =sub=             | O(1), exact,α-complete     | O(1), exact                |
-| =mul(unfueled)=   | O(1), α-complete           | O(√(magnitude)) best       |
-| =quot=            | O(1), best                 | O(1), best                 |
-| =rem(unfueled)=   | O(cardinal dividend)       | O(cardinal dividend),best  |
-| =land=, =lor=, =lxor= | O(W), best                 | O(W), best                 |
-| =shiftl=, =shiftr=  | O(1), α-complete (if fits) | O(1), α-complete (if fits) |
-| =eqb=             | O(1), exact                | O(1), best                 |
-| =leb=, =ltb=        | O(1), exact,α-complete     | O(1), exact,α-complete     |
+| =const=           | O(1), [[file:Abstraction/ZInterval/ZIntervalTheory.v][exact]]                | —                          |
+| =add=             | O(1), [[file:Transfer_function/ZInterval/AddTheory.v][exact]],[[file:Transfer_function/ZInterval/AddTheory.v][α-complete]]     | O(1), [[file:Transfer_function/ZInterval/AddBackwardTheory.v][exact]]                |
+| =sub=             | O(1), [[file:Transfer_function/ZInterval/AddTheory.v][exact]],[[file:Transfer_function/ZInterval/AddTheory.v][α-complete]]     | O(1), [[file:Transfer_function/ZInterval/AddBackwardTheory.v][exact]]                |
+| =mul(unfueled)=   | O(1), [[file:Transfer_function/ZInterval/MulTheory.v][α-complete]]           | O(√(magnitude)) [[file:Transfer_function/ZInterval/MulBackwardTheory.v][best]]       |
+| =quot=            | O(1), [[file:Transfer_function/ZInterval/QuotTheory.v][best]]                 | O(1), [[file:Transfer_function/ZInterval/QuotBackwardTheory.v][best]]                 |
+| =rem(unfueled)=   | O(cardinal dividend)       | O(cardinal dividend),[[file:Transfer_function/ZInterval/RemBackwardTheory.v][best]]  |
+| =land=, =lor=, =lxor= | O(W), [[file:Transfer_function/ZInterval/BitwiseTheory.v][best]]                 | O(W), [[file:Transfer_function/ZInterval/BitOpBackwardTheory.v][best]]                 |
+| =shiftl=, =shiftr=  | O(1), [[file:Transfer_function/ZInterval/ShiftTheory.v][α-complete]] (if fits) | O(1), [[file:Transfer_function/ZInterval/ShiftBackwardTheory.v][best]] (if fits) |
+| =eqb=             | O(1), [[file:Transfer_function/ZInterval/EqbTheory.v][exact]]                | O(1), [[file:Transfer_function/ZInterval/EqbBackwardTheory.v][best]]                 |
+| =leb=, =ltb=        | O(1), [[file:Transfer_function/ZInterval/LeTheory.v][exact]],[[file:Transfer_function/ZIntervalCongruence/CompareTheory.v][α-complete]]     | O(1), [[file:Transfer_function/ZInterval/LeBackwardTheory.v][exact]]                |
 
 - For operation that are not O(1) or O(W), the given complexity is the worst-case complexity to obtain the best result. If we give insufficient fuel, then the result is sound, but may not be best. Scanning is unescapable as some of these algorithms can be used to factorize integers.
    Note that the scan is a worst case: there are O(1) detectors that return early if we are not in a complicated case, plus early exit during the scan that often activates.  Thus in general, the algorithm should not be too costly.
@@ -77,16 +77,16 @@ We have defined Granger's congruence domain that pairs =(r, m)= with the class =
 
 | Operation     | Forward                                  | Backward                           |
 |---------------+------------------------------------------+------------------------------------|
-| =add=, =opp=, =sub= | O(1), exact and α-complete               | —                                  |
-| =mul=           | O(1), α-complete (hence best); not exact | O(1), exact at a singleton         |
-| =div=           | O(1), best                               | O(1), best at a positive singleton |
-| =quot=          | O(1), best                               | O(1), best at a singleton, dividend not crossing zero |
-| =shiftl=        | O(1), best                               | O(\vert{}shift amount\vert{}), best (fueled)   |
-| =shiftr=        | O(1), best at a singleton                | O(\vert{}shift amount\vert{}), best (fueled)   |
-| =le=, =eqb=       | O(1), exact                              | —                                  |
+| =add=, =opp=, =sub= | O(1), [[file:Transfer_function/ZCongruence/AddTheory.v][exact]] and [[file:Transfer_function/ZCongruence/AddTheory.v][α-complete]]               | —                                  |
+| =mul=           | O(1), [[file:Transfer_function/ZCongruence/MulTheory.v][α-complete]] (hence [[file:Transfer_function/ZCongruence/MulTheory.v][best]]); not [[file:Transfer_function/ZCongruence/MulTheory.v][exact]] | O(1), [[file:Transfer_function/ZCongruence/DivTheory.v][exact]] at a singleton         |
+| =div=           | O(1), [[file:Transfer_function/ZCongruence/DivTheory.v][best]]                               | O(1), [[file:Transfer_function/ZCongruence/DivTheory.v][best]] at a positive singleton |
+| =quot=          | O(1), [[file:Transfer_function/ZCongruence/QuotTheory.v][best]]                               | O(1), [[file:Transfer_function/ZCongruence/DivTheory.v][sound]] |
+| =shiftl=        | O(1), [[file:Transfer_function/ZIntervalCongruence/ShiftTheory.v][best]]                               | O(\vert{}shift amount\vert{}), [[file:Transfer_function/ZCongruence/TimesProgressionTheory.v][best]] (fueled)   |
+| =shiftr=        | O(1), [[file:Transfer_function/ZIntervalCongruence/ShiftTheory.v][sound]], single shift amount | O(\vert{}shift amount\vert{}), [[file:Transfer_function/ZCongruence/TimesProgressionTheory.v][best]] (fueled)   |
+| =le=, =eqb=       | O(1), [[file:Transfer_function/ZCongruence/LeTheory.v][exact]]                              | —                                  |
 
 - We have verified two different divisions: quot (truncated division), and div (untruncated).
-- Backward =quot= is backward =div= on each sign of the dividend (negated below zero), hence best when the dividend's interval does not cross zero; otherwise the two answers are joined, which is not best on its own (e.g. =x ≡ 1 [3]=, =x ÷ 3 = −1=).
+- Backward =quot= is backward =div= on each sign of the dividend (negated below zero), the two answers joined when the dividend's interval crosses zero; that join is not best on its own (e.g. =x ≡ 1 [3]=, =x ÷ 3 = −1=).
 - The shifts take their shift amount as interval facts: its minimum and modulus for forward =shiftl=; backward, the amounts =l, l+s, …, h=, joining one answer per amount, which is best when the fuel covers them all.
 - There is no packaged backward interface for congruences alone: these steps need what only the interval knows, the sign of the dividend and a bounded set of shift amounts. A class alone would refine little beyond =add=, =sub= and multiplication or division by a singleton.
 
@@ -96,20 +96,21 @@ We have defined a reduced product of the interval × congruence domain, where a 
 
 | Operation       | Forward                    | Backward                                   |
 |-----------------+----------------------------+--------------------------------------------|
-| =add=, =sub=        | O(1), α-complete           | O(1), exact at a singleton                 |
-| =mul=             | O(1), α-complete           | exact at a singleton; else as on intervals |
-| =times=           | O(1), α-complete           | O(1), exact                                |
-| =quot=            | O(log m), see below        | O(1), sound                                |
-| =rem=             | O(1), sound                | exact at singletons; else as on intervals  |
-| =lor=, =land=, =lxor= | O(W), sound                | O(W), sound                                |
-| =shiftl=, =shiftr=  | O(1), α-complete (if fits) | O(\vert{}shift amount\vert{}), class best (if fits)    |
-| =eqb=             | O(1), best                 | O(1), best                                 |
-| =leb=, =ltb=        | O(1), α-complete           | O(1), exact                                |
+| =add=, =sub=        | O(1), [[file:Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v][α-complete]]           | O(1), [[file:Transfer_function/ZIntervalCongruence/AddBackwardTheory.v][exact]] at a singleton                 |
+| =mul=             | O(1), [[file:Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v][α-complete]]           | [[file:Transfer_function/ZIntervalCongruence/MulBackwardTheory.v][exact]] at a singleton; else as on intervals |
+| =times=           | O(1), [[file:Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v][α-complete]]           | O(1), [[file:Transfer_function/ZIntervalCongruence/MulBackwardTheory.v][exact]]                                |
+| =quot=            | O(log m), see below        | O(1), [[file:Transfer_function/ZIntervalCongruence/QuotBackwardTheory.v][sound]]                                |
+| =rem=             | O(1), [[file:Transfer_function/ZIntervalCongruence/RemTheory.v][sound]]                | [[file:Transfer_function/ZIntervalCongruence/RemBackwardTheory.v][exact]] at singletons; else as on intervals  |
+| =lor=, =land=, =lxor= | O(W), [[file:Transfer_function/ZIntervalCongruence/BitopSplitTheory.v][sound]]                | O(W), [[file:Transfer_function/ZIntervalCongruence/ZIntervalCongruenceTransferAPI.v][sound]]                                |
+| =shiftl=          | O(1), [[file:Transfer_function/ZIntervalCongruence/ShiftTheory.v][α-complete]] (if fits) | O(\vert{}shift amount\vert{}), class [[file:Transfer_function/ZIntervalCongruence/ShiftBackwardTheory.v][best]] (if fits) |
+| =shiftr=          | O(1), [[file:Transfer_function/ZIntervalCongruence/ShiftTheory.v][sound]]; provably not [[file:Transfer_function/ZIntervalCongruence/ShiftTheory.v][α-complete]] | O(\vert{}shift amount\vert{}), class [[file:Transfer_function/ZIntervalCongruence/ShiftBackwardTheory.v][best]] (if fits) |
+| =eqb=             | O(1), [[file:Transfer_function/ZIntervalCongruence/CompareTheory.v][best]]                 | O(1), [[file:Transfer_function/ZIntervalCongruence/EqbBackwardTheory.v][best]]                                 |
+| =leb=, =ltb=        | O(1), [[file:Transfer_function/ZIntervalCongruence/CompareTheory.v][α-complete]]           | O(1), [[file:Transfer_function/ZIntervalCongruence/LeBackwardTheory.v][exact]]                                |
 
 - Forward =add= is not γ-exact; =eqb= is provably not α-complete, since a set with a hole abstracts to one without it.
 - Forward =quot=: the interval is best for every nonzero divisor. The congruence walks the divisor's values and is proved best whenever the walk ends within its fuel (=4·numbits m + 65= steps, =m= the dividend's modulus), which is proved when every divisor divides =m=, or the divisor is a singleton; it was always best in random testing.
 - Forward =lor=, =land=, =lxor=, with power-of-two moduli and finite bounds: the interval is best, the congruence best among power-of-two moduli (an odd one can do better: =zic_lor_cong_not_best=).
-- Forward =rem='s interval is best in three detected cases; =shiftr= is exact in two regimes.
+- Forward =rem='s interval is best in three detected cases.
 - Backward, the singleton is an operand or the result for =add= and =sub=, an operand for =mul=, the divisor and the result for =rem=. Off it, "as on intervals" is the interval domain's backward step, at its cost, reading no congruence.
 - Backward =add= and =sub= are not best (=backward_zic_add_left_not_best_{cong,bounds}=). =quot= refines the dividend's class at a singleton divisor; the bitwise operations run at most four rounds of O(W); the shifts refine the class per shift amount, at most =shift_count_fuel + 1= a side.
 - "If fits" is the same cap as on intervals. The operations are extracted in =ZIntervalCongruenceTransferAPI=.
@@ -120,9 +121,9 @@ We define it as a pair =(must0, must1)=, where at each bit index w =must0[w] = 0
 
 | Operation       | Forward                                                 | Backward    |
 |-----------------+---------------------------------------------------------+-------------|
-| =lor=, =land=, =lxor= | O(1), exact; α-complete on non-bottom operands          | O(1), exact |
-| =add=, =sub=        | O(1), best; provably neither exact nor α-complete       | —           |
-| [[file:Transfer_function/KnownBits/MulOps.v][mul]]   | O(w log w), best; provably neither exact nor α-complete | —           |
+| =lor=, =land=, =lxor= | O(1), [[file:Transfer_function/KnownBits/BitwiseTheory.v][exact]]; [[file:Transfer_function/KnownBits/BitwiseTheory.v][α-complete]] on non-bottom operands          | O(1), [[file:Transfer_function/KnownBits/BackwardBitwiseTheory.v][exact]] |
+| =add=, =sub=        | O(1), [[file:Transfer_function/KnownBits/AddSubTheory.v][best]]; =add= provably neither [[file:Transfer_function/KnownBits/AddSubTheory.v][exact]] nor [[file:Transfer_function/KnownBits/AddSubTheory.v][α-complete]] | —           |
+| [[file:Transfer_function/KnownBits/MulOps.v][mul]]   | O(w log w), [[file:Transfer_function/KnownBits/MulTheory.v][best]]; provably neither [[file:Transfer_function/KnownBits/MulTheory.v][exact]] nor [[file:Transfer_function/KnownBits/MulTheory.v][α-complete]] | —           |
 
 =add= and =sub= are the closed forms of Vishwanathan, Shachnai, Narayana and
 Nagarakatte, /Sound, Precise, and Fast Abstract Interpretation with Tristate
@@ -139,7 +140,7 @@ The product of the two domains above, an interval paired with a =(must0, must1)=
 
 | Operation       | Forward                                                             |
 |-----------------+---------------------------------------------------------------------|
-| =lor=, =land=, =lxor= | O(W), best on finite bounds; sound with a =Top= bound; provably not α-complete |
+| =lor=, =land=, =lxor= | O(W), [[file:Transfer_function/ZIntervalKnownBits/BitwiseForwardProductTheory.v][best]] on finite bounds; [[file:Transfer_function/ZIntervalKnownBits/BitwiseForwardProductTheory.v][sound]] with a =Top= bound; provably not [[file:Transfer_function/ZIntervalKnownBits/BitwiseForwardProductTheory.v][α-complete]] |
 
 The algorithm is a digit dynamic programming over the =W= low bits, run on each sign-uniform quadrant of the operand pair and joined, with optimization for the high bits that are determined. There may be faster algorithms in some cases that may be worth implementing. With an infinite bound, the result is sound but not proved best.
 
@@ -150,8 +151,8 @@ The four-valued booleans =QBottom=, =QFalse=, =QTrue=, =QTop=, exactly represent
 
 | Operation       | Forward     | Backward    |
 |-----------------+-------------+-------------|
-| =negb=            | O(1), exact | O(1), exact |
-| =andb=, =orb=, =xorb= | O(1), exact | O(1), exact |
+| =negb=            | O(1), [[file:Transfer_function/Quadrivalent/OpsTheory.v][exact]] | O(1), [[file:Transfer_function/Quadrivalent/OpsTheory.v][exact]] |
+| =andb=, =orb=, =xorb= | O(1), [[file:Transfer_function/Quadrivalent/OpsTheory.v][exact]] | O(1), [[file:Transfer_function/Quadrivalent/OpsTheory.v][exact]] |
 
 *** Negative results
 
@@ -199,9 +200,9 @@ The repository mirrors the layering of the library:
 
 ** Contributing
 
-Contributions are welcome. Our effort concentrates on the algorithms and on the statements of their precision (the code and the spec). Proofs we try to keep short and to fold into shared lemmas where we can, but this is a large development and we have certainly missed things. If you see a proof that could be shorter, a statement that could be stronger, an algorithm that could be simpler, or new abstraction and transfer functions, do not hesitate to propose it. We have some =TODO= comments remain in the sources: they record possible refactorings, possible generalisations, alternative proof routes, and results that are conjectured but not yet verified. None of them indicates an unproven result or a soundness gap: they describe work that /could/ be done, not work that is missing.
+Contributions are welcome. Our effort concentrates on the algorithms and on the statements of their precision (the code and the spec). Proofs we try to keep short and to fold into shared lemmas where we can, but this is a large development and we have certainly missed things. If you see a proof that could be shorter, a statement that could be stronger, an algorithm that could be simpler, or new abstraction and transfer functions, do not hesitate to propose it. Some =TODO= comments remain in the sources: they record possible refactorings, possible generalisations, alternative proof routes, and results that are conjectured but not yet verified. None of them indicates an unproven result or a soundness gap: they describe work that /could/ be done, not work that is missing.
 
-=CONTRIBUTING.org= explains how to extend the library: the precision notions, the proof recipe, and how to add a transfer function or a domain.
+=CONTRIBUTING.org= explains how to extend the library: the precision notions and what to prove, the calculational proof style, the extraction rules (proofs instead of runtime guards), and how to add a transfer function or a domain.
 
 The development is dependency and axiom free, so that it can easily be reused. =make validate= checks that everything has been proved, and no axiom is required; it should return =OK: library is axiom-independent= on success.
 
