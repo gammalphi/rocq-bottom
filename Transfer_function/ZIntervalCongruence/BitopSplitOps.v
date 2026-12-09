@@ -25,8 +25,10 @@
 
 From Stdlib Require Import ZArith Bool Lia List.
 Import ListNotations.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import
-  base Primitives Split AbstractLattice
+  base Split AbstractLattice
   AbstractionCombination BoundAbstraction
   ZInterval ZCongruence ZIntervalCongruence ZTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.

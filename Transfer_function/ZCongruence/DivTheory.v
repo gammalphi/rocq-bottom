@@ -21,7 +21,7 @@ From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms
 Require Import Stdlib.ZArith.ZArith.
 Require Import Stdlib.ZArith.Znumtheory.
 Require Import ZTheory.
-Require Import Primitives.
+From FastExtraction Require Import ZPrimitives.
 Require Import ZCongruence.
 Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
@@ -90,7 +90,7 @@ Proof.
     have Hma_eq : ma = rb * (ma / rb) by have := Z.div_mod ma rb Hrb; lia.
     have Hc2 : c2 = ra + (k * (ma / rb)) * rb by nia.
     move: Hc0 => <-. rewrite Hc2 Hb (Z.div_add _ _ _ Hrb).
-    rewrite /Primitives.fdiv_non_zero. unfold_set.
+    rewrite /ZPrimitives.fdiv_non_zero. unfold_set.
     have Hkey : (ma / rb | ra / rb + k * (ma / rb) - ra / rb) by exists k; lia.
     exact (proj2 (modulus_quot_divide ma rb Hrb Hma
                     (divide_mod_eq ma rb Hrb Hma_mod)

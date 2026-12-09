@@ -5,7 +5,8 @@
     Extracted 1:1, so nothing here goes through the [abstraction] coercion. *)
 
 From Stdlib Require Import ZArith.
-Require Import Primitives AbstractionCombination Split
+From FastExtraction Require InBits.
+Require Import AbstractionCombination Split
   ZInterval KnownBits ZIntervalKnownBits
   Transfer_function.KnownBits.KnownBitsOps
   Transfer_function.ZInterval.BitwiseOps

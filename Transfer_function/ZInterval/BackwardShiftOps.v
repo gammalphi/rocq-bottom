@@ -15,10 +15,10 @@
     section header in [ZIntervalOps.v] has the rest of the background. *)
 
 From Stdlib Require Import ZArith Lia.
+From FastExtraction Require Import ZPrimitives.   (* [fdiv_non_zero] / [cdiv_non_zero], for shift *)
 Require Import
-  base                       (* the [`x] notation for [proj1_sig] *)
+  base (* the [`x] notation for [proj1_sig] *)
   AbstractionCombination
-  Primitives                 (* [fdiv_non_zero] / [cdiv_non_zero], for shift *)
   ZInterval.                 (* [bound_succ] / [bound_pred] *)
 Require Import Transfer_function.ZInterval.ZIntervalOps.   (* [interval_opp] *)
 Require Import Transfer_function.ZInterval.BackwardInterface.

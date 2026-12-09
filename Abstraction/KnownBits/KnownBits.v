@@ -4,7 +4,9 @@
    executable core, destined to be extracted 1:1 to OCaml. Its proofs are in
    [KnownBitsTheory.v]. *)
 
-Require Import Quadrivalent Primitives.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
+Require Import Quadrivalent.
 Require Import Stdlib.ZArith.ZArith.
 Open Scope Z_scope.
 

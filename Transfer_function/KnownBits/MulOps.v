@@ -15,7 +15,9 @@
 
 From Stdlib Require Import ZArith.
 From Stdlib Require Import Lia.
-Require Import Quadrivalent KnownBits Primitives ZTheory.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
+Require Import Quadrivalent KnownBits ZTheory.
 
 Open Scope Z_scope.
 

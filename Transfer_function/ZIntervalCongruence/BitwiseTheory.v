@@ -90,7 +90,8 @@ Require Import
   Transfer_function.ZInterval.BitwiseTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
 
-Require Import Primitives.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import ZTheory.
 Open Scope Z_scope.
 

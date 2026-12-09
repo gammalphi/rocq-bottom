@@ -9,7 +9,8 @@
    eqb (EqbTheory). *)
 
 From Stdlib Require Import ZArith Bool Lia.
-Require Import Primitives.
+From FastExtraction Require Import Fuel.
+From FastExtraction Require Import ZPrimitives.
 Require Import AbstractionCombination Quadrivalent.
 Require Import base. (* [`x] notation on [proj1_sig]. *)
 

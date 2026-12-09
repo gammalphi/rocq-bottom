@@ -47,8 +47,9 @@
     interval. "Free" (as in [max_lor_free]) means both lower bounds pinned at 0. *)
 
 From Stdlib Require Import ZArith Lia.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import
-  Primitives
   AbstractionCombination
   ZInterval.
 

@@ -26,7 +26,7 @@ Require Import Stdlib.Bool.Bool.
 Require Import Quadrivalent.
 (* From Hammer Require Import Hammer. *)
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
-Require Import Primitives.
+From FastExtraction Require Import ZPrimitives.
 Require Import ZCongruence.
 Require Import ZTheory.
 Require Import Stdlib.ZArith.ZArith.

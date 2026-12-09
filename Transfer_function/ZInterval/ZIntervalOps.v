@@ -13,9 +13,9 @@
    shiftl, shiftr (ShiftTheory). *)
 
 From Stdlib Require Import ZArith Lia.
+From FastExtraction Require Import ZPrimitives.   (* [quot_non_zero], for quot *)
 Require Import
   Abstraction AbstractionCombination
-  Primitives                 (* [quot_non_zero], for quot *)
   Quadrivalent
   ZInterval.
 Require Import Transfer_function.Quadrivalent.QuadrivalentOps. (* [abs_negb], for ltb *)

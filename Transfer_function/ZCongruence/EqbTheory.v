@@ -16,7 +16,7 @@ Require Import Stdlib.ZArith.ZArith.
 Require Import Stdlib.ZArith.Znumtheory.
 Require Import ZCongruence.
 Require Import ZCongruenceTheory.
-Require Import Primitives.
+From FastExtraction Require Import ZPrimitives.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Open Scope Z_scope.
 

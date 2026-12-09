@@ -10,7 +10,8 @@
    proofs are in [ZCongruenceKnownBitsTheory.v]. *)
 
 From Stdlib Require Import ZArith Lia.
-Require Import Primitives ZCongruence Quadrivalent KnownBits.
+From FastExtraction Require Import ZPrimitives.
+Require Import ZCongruence Quadrivalent KnownBits.
 Open Scope Z_scope.
 
 (** The [must1] field: the value is 1 exactly where the class knows the bit to

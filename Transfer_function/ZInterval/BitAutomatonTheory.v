@@ -13,7 +13,8 @@
 
 Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia ZArith List Bool.
-Require Import Primitives.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import ZTheory.
 Require Import Transfer_function.ZInterval.BitAutomatonOps.
 

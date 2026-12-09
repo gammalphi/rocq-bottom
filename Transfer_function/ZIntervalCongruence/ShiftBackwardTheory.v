@@ -14,8 +14,10 @@
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool ssrfun.
+From FastExtraction Require Import Fuel.
+From FastExtraction Require Import ZPrimitives.
 Require Import
-  base Abstraction AbstractLattice AbstractionCombination Primitives
+  base Abstraction AbstractLattice AbstractionCombination
   ZInterval ZIntervalTheory ZCongruence ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory
   Transfer_function.ZCongruence.ZCongruenceOps

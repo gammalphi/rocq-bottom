@@ -45,7 +45,8 @@
    and is not extracted. *)
 
 Require Import Abstraction AbstractLattice.
-Require Import Primitives.
+From FastExtraction Require Import Fuel.
+From FastExtraction Require Import ZPrimitives.
 Require Import ssreflect ssrbool ssrfun.
 Require Import BoundAbstraction.
 Require Import AbstractionCombination.
@@ -1315,7 +1316,7 @@ Qed.
     ([backward_interval_mul_not_best_at_default_fuel]), so the bestness theorem
     has to be stated at a fuel that provably covers the halves. This is that
     fuel. It stays in theorem-land: it is a [Z.to_nat] of an operand magnitude,
-    which is exactly the value position [PrimitiveExtraction.v] warns
+    which is exactly the value position [ExtrOcamlNatProofOnly.v] warns
     [nat = int] must stay out of, and nothing extracted refers to it.
 
     One number covers every scan in the pipeline, including the one over the
@@ -3277,7 +3278,7 @@ Qed.
 
     [_exhaustive] is theorem-land only and **must not be extracted**:
     [mul_snap_fuel_for] is a [Z.to_nat] of an operand magnitude, which is
-    exactly the value position [ocaml/extraction/PrimitiveExtraction.v] keeps
+    exactly the value position [fast-extraction/ExtrOcamlNatProofOnly.v] keeps
     [nat = int] out of. It is not a second algorithm — it is
     [backward_interval_mul_right_unopt_at] at a fuel that always covers, so the
     "sufficient fuel and the two agree" bridge is the same lemma instantiated

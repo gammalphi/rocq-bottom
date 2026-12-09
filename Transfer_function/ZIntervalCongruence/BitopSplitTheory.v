@@ -15,10 +15,12 @@
 
 From Stdlib Require Import ZArith Lia Bool.
 Require Import ssreflect ssrbool.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import
   base Abstraction AbstractLattice AbstractionCombination BoundAbstraction
   Split SplitTheory
-  Primitives ZTheory
+  ZTheory
   ZInterval ZIntervalTheory
   ZCongruence ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory

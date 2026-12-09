@@ -66,7 +66,7 @@ Definition join (a2 a1 : t) : t :=
   (ZInterval.join i2 i1, ZCongruence.cong_join c2 c1).
 
 (** A failed singleton test is exactly a positive modulus, the carrier's [0 <= m]
-    doing the rest. This is what discharges [Primitives.mod_positive]'s
+    doing the rest. This is what discharges [ZPrimitives.mod_positive]'s
     obligation below, whose only guard against a zero modulus is that test. *)
 Lemma modulus_pos (m : Z) : 0 <= m -> Z.eqb m 0 = false -> 0 < m.
 Proof. intros Hge Hnz. apply Z.eqb_neq in Hnz. lia. Qed.
@@ -78,7 +78,7 @@ Proof. intros Hge Hnz. apply Z.eqb_neq in Hnz. lia. Qed.
     is [hz - (hz - r) mod m'].
 
     The [0 < m'] side condition is in the type, not tested at run time: it is
-    what [Primitives.mod_positive] wants, and the two callers below establish
+    what [ZPrimitives.mod_positive] wants, and the two callers below establish
     it once, from the zero-modulus test they already perform. That test is
     dispatched through [Sumbool.sumbool_of_bool] so that the branch *carries*
     its equation without a dependent [match] on the boolean: the match stays
@@ -86,9 +86,9 @@ Proof. intros Hge Hnz. apply Z.eqb_neq in Hnz. lia. Qed.
     sumbool is inlined away at extraction. *)
 
 Definition low_bound_reduce_z (lz r m' : Z) (Hm : 0 < m') : Z :=
-  lz + Primitives.mod_positive (r - lz) m' Hm.
+  lz + ZPrimitives.mod_positive (r - lz) m' Hm.
 Definition high_bound_reduce_z (hz r m' : Z) (Hm : 0 < m') : Z :=
-  hz - Primitives.mod_positive (hz - r) m' Hm.
+  hz - ZPrimitives.mod_positive (hz - r) m' Hm.
 
 (** ** WithTop-lifted bound reduction. *)
 
@@ -243,7 +243,7 @@ Definition disjointb (a2 a1 : t) : bool :=
 Definition bound_reducedb (r m : Z) (Hm : m <> 0) (b : WithTop.with_top Z) : bool :=
   match b with
   | WithTop.Top => true
-  | WithTop.NotTop z => Primitives.divisible (z - r) m Hm
+  | WithTop.NotTop z => ZPrimitives.divisible (z - r) m Hm
   end.
 
 Definition lt_with_topb (l h : WithTop.with_top Z) : bool :=

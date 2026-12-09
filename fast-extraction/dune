@@ -1,0 +1,10 @@
+; FastExtraction: Rocq definitions over Z that extract 1:1 to zarith and
+; native OCaml. A hyphen in the directory name keeps it out of the root
+; theory's load-path walk ((include_subdirs qualified), -R . RocqBottom),
+; which would otherwise rebind it to RocqBottom.fast-extraction.
+
+(include_subdirs no)
+
+(coq.theory
+ (name FastExtraction)
+ (theories Stdlib))

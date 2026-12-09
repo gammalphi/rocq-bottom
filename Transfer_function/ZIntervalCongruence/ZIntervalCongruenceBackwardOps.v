@@ -16,8 +16,10 @@
 
 From Stdlib Require Import ZArith Bool Lia.
 From Stdlib Require Import ssreflect.
+From FastExtraction Require Import Fuel.
+From FastExtraction Require Import ZPrimitives.
 Require Import
-  base AbstractionCombination Primitives
+  base AbstractionCombination
   ZInterval
   Quadrivalent
   ZCongruence ZIntervalCongruence KnownBits ZCongruenceKnownBits

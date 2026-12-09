@@ -60,7 +60,8 @@
 From Stdlib Require Import Bool ZArith Lia List.
 (* [WithTop.with_top], for the [Top] layer at the end of the file. [ZInterval]
    already goes through this module, so it costs the extraction nothing. *)
-Require Import Primitives.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import AbstractionCombination.
 Require Import ZInterval.
 Require Import Transfer_function.ZInterval.BitwiseOps.

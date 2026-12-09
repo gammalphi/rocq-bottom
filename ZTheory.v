@@ -5,7 +5,8 @@
     over abstractions of [Z] (like splitting at zero). *)
 
 Require Import Abstraction.
-Require Import Primitives.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import ssreflect ssrbool ssrfun.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import Stdlib.ZArith.ZArith.
@@ -53,11 +54,11 @@ Lemma for_up_downE {A} (n : InBits.t) (f : InBits.t -> InBits.t -> A -> A) (a : 
   InBits.for_up_down n f a
   = InBits.for_up n (fun i => f i (tsub (tsub n InBits.one) i)) a.
 Proof.
-  rewrite /InBits.for_up_down /InBits.for_up /for_up_down.
+  rewrite /InBits.for_up_down /InBits.for_up /InBits.OnNat.for_up_down.
   have H m : (m <= InBits.to_nat n)%nat ->
-    for_up m (fun i => f (InBits.of_nat i) (InBits.of_nat (InBits.to_nat n - 1 - i))) a
-    = for_up m (fun i => f (InBits.of_nat i) (tsub (tsub n InBits.one) (InBits.of_nat i))) a.
-  { elim: m => [| m IH] Hm //. rewrite !for_up_S (IH ltac:(lia)). congr (f _ _ _). lia. }
+    InBits.OnNat.for_up m (fun i => f (InBits.of_nat i) (InBits.of_nat (InBits.to_nat n - 1 - i))) a
+    = InBits.OnNat.for_up m (fun i => f (InBits.of_nat i) (tsub (tsub n InBits.one) (InBits.of_nat i))) a.
+  { elim: m => [| m IH] Hm //. rewrite !InBits.OnNat.for_up_S (IH ltac:(lia)). congr (f _ _ _). lia. }
   exact: H.
 Qed.
 
@@ -1011,10 +1012,10 @@ Proof.
     + by exists c1.
 Qed.
 
-(** The primitives in [Primitives.v] are partial: each requires a non-zero
+(** The primitives in [ZPrimitives.v] are partial: each requires a non-zero
     divisor.  Their forward collecting semantics are all the same generic
     [collecting_binary_forward_partial] instance: the "divisor is non-zero"
-    predicate, the one that makes [Primitives.quot_non_zero] extraction sound;
+    predicate, the one that makes [ZPrimitives.quot_non_zero] extraction sound;
     differing only in the concrete operation [f].  [is_nonzero] names that
     shared predicate, and [collecting_non_zero_r] packages it with the
     collecting semantics; the three primitives are its instantiations. *)

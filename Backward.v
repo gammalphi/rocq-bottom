@@ -19,7 +19,7 @@
    - an operand is *refined*, [Some a'] with [a'] strictly below it. *)
 
 Require Import AbstractionCombination.   (* [WithBottom.with_bottom] *)
-Require Import Primitives.               (* [Fuel] *)
+From FastExtraction Require Import Fuel.
 
 (** * The two result types. *)
 

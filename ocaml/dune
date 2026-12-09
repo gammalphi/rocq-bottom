@@ -4,7 +4,6 @@
 ; stanza below, the RocqBottom theory would try to claim extraction/
 ; extract.v as one of its modules and dune would abort on directory load.
 ;
-;   extraction/PrimitiveExtraction.v: Rocq primitives -> OCaml primitives
 ;   extraction/driver/       the single (coq.extraction)
 ;   abstractioncombination/  \
 ;   backward/                 |

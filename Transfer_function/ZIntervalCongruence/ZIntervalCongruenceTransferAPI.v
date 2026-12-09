@@ -37,7 +37,8 @@
 
 From Stdlib Require Import ZArith.
 From Stdlib Require Import ssreflect ssrbool.
-Require Import Abstraction AbstractLattice AbstractionCombination Quadrivalent ZTheory Primitives
+From FastExtraction Require Import ZPrimitives.
+Require Import Abstraction AbstractLattice AbstractionCombination Quadrivalent ZTheory
   ZInterval ZCongruence ZIntervalCongruence ZIntervalCongruenceTheory
   ZIntervalCongruenceAPI.
 Require Import Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.

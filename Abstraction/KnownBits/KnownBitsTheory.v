@@ -21,7 +21,9 @@ From Stdlib Require Import ssreflect ssrbool.
 Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 From Stdlib Require List.
-Require Import Primitives KnownBits.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
+Require Import KnownBits.
 Open Scope Z_scope.
 
 (** * Known-bits abstraction

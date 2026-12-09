@@ -17,7 +17,7 @@
 Require Import Abstraction AbstractLattice AbstractionCombination Backward.
 Require Import ssreflect ssrbool ssrfun.
 Require Import base.
-Require Import Primitives.   (* [Fuel] *)
+From FastExtraction Require Import Fuel.
 
 Generalizable All Variables.
 

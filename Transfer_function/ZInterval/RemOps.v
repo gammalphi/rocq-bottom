@@ -6,10 +6,11 @@
    forward operations. *)
 
 From Stdlib Require Import ZArith Lia.
+From FastExtraction Require Import Fuel.
+From FastExtraction Require Import ZPrimitives.   (* [quot_non_zero] / [rem_non_zero] *)
 Require Import
-  Abstraction               (* the [`x] notation for [proj1_sig] *)
+  Abstraction (* the [`x] notation for [proj1_sig] *)
   AbstractionCombination
-  Primitives                (* [quot_non_zero] / [rem_non_zero] *)
   ZInterval.
 Require Import Transfer_function.ZInterval.ZIntervalOps.
    (* [interval_opp], [bound_opp]. *)
@@ -162,7 +163,7 @@ Program Fixpoint rem_min_scan (fuel : Fuel.t) (l2 h2 h1 c1 acc : Z) (Hc1 : 0 < c
     operands — the honest bound is the divisor range width, which is where the
     scans live, and there is nowhere to pass one in the envelope.  A derived
     fuel would also be a [Z.to_nat] of an operand magnitude, and [nat] is
-    realized as OCaml [int] ([PrimitiveExtraction.v:112]), which does not
+    realized as OCaml [int] ([ExtrOcamlNatProofOnly.v]), which does not
     detect overflow — the [Z.log2] rule's value-position ban.  Exhaustion is
     sound at any value, so these only ever cost precision.
 
@@ -177,8 +178,8 @@ Definition rem_max_fuel : Fuel.t := rem_min_fuel.
     and its low edge are where the maximum sits: [RemTheory]'s "O(1) top-block
     maximum" section. *)
 Program Definition rem_max_top (h2 l1 : Z) : Z :=
-  (* [Primitives.two], not the literal [2]: a literal is rebuilt from its bits
-     on every call ([PrimitiveExtraction.v]). *)
+  (* [ZPrimitives.two], not the literal [2]: a literal is rebuilt from its bits
+     on every call ([ExtrOcamlZarith.v]). *)
   h2 - Z.max l1 (quot_non_zero h2 two _ + 1).
 
 (** The residual maximum: [rem_max_top] when the divisor range reaches [h2]'s

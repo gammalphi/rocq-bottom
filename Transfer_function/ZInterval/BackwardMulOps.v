@@ -8,10 +8,11 @@
    operations lives in [BackwardInterface.v]. *)
 
 From Stdlib Require Import ZArith Lia.
+From FastExtraction Require Import Fuel.
+From FastExtraction Require Import ZPrimitives.   (* [fdiv_non_zero] / [cdiv_non_zero], for mul *)
 Require Import
-  base                       (* the [`x] notation for [proj1_sig] *)
+  base (* the [`x] notation for [proj1_sig] *)
   AbstractionCombination
-  Primitives                 (* [fdiv_non_zero] / [cdiv_non_zero], for mul *)
   ZInterval.
 Require Import Transfer_function.ZInterval.ZIntervalOps.   (* [interval_opp] *)
 Require Import Transfer_function.ZInterval.BackwardInterface.
@@ -130,7 +131,7 @@ Definition mul_solve_is_top (i2 i0 : interval) : bool :=
 
     an interval rounded *inward* — floor and ceiling, not the outward rounding
     of a quotient hull — and with no holes. Both operations come from the
-    [Primitives] module: [fdiv_non_zero] (floor) and [cdiv_non_zero]
+    [ZPrimitives] module: [fdiv_non_zero] (floor) and [cdiv_non_zero]
     (ceiling).
 
     Here the divisor is a constant value — a specific multiplier endpoint —
@@ -657,7 +658,7 @@ Qed.
     ([Transfer_function/ZInterval/ZIntervalTransferAPI.v]), so there is nowhere to pass one
     in. A derived fuel would also be a [Z.to_nat] of an operand magnitude,
     and [nat] is realized as OCaml's [int] here
-    ([PrimitiveExtraction.v], rule 3), which detects no overflow — hence
+    ([ExtrOcamlZarith.v], rule 3), which detects no overflow — hence
     its instruction to keep [nat] out of any *value* position. A policy
     constant is exactly what respects that.
 

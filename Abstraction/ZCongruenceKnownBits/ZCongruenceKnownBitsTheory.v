@@ -14,9 +14,11 @@
 
 From Stdlib Require Import ZArith Lia Bool.
 Require Import ssreflect ssrbool.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import
   base Abstraction AbstractLattice AbstractionCombination
-  Primitives ZTheory
+  ZTheory
   Quadrivalent QuadrivalentTheory KnownBits KnownBitsTheory
   ZCongruence ZCongruenceTheory
   ZCongruenceKnownBits.

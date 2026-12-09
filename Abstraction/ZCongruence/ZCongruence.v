@@ -5,7 +5,8 @@
    STATUS: join, meet (CRT), is_included, gammab, equiv. *)
 
 From Stdlib Require Import ZArith Lia Znumtheory.
-Require Import Primitives base AbstractionCombination.
+From FastExtraction Require Import ZPrimitives.
+Require Import base AbstractionCombination.
 Open Scope Z_scope.
 
 (** Carrier: the pair (r, m) denotes the class { z | m | z - r }. The modulus is

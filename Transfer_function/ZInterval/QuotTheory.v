@@ -58,7 +58,7 @@ Section Interval_quot.
     semantics excludes division by zero; the result is empty when every divisor
     is zero.  [collecting_quot] and the set-level facts that are not specific
     to this transfer function live in [ZTheory.v], beside the
-    [Primitives.quot_non_zero] they collect.  What follows here is only what
+    [ZPrimitives.quot_non_zero] they collect.  What follows here is only what
     the sign splits and the α-completeness proofs need. *)
 
 (** * Negation transport: [collecting_quot] commutes with [Z.opp].
@@ -335,7 +335,7 @@ Definition interval_quot_unopt (i2 : interval) (d : divisor_snap) : interval :=
     [quot_bound a b Hb] carries a proof that [b] is not [NotTop 0].  That proof
     is what makes extraction to OCaml's raising [Z.div] safe, so it must stay in
     the definition — but no proof below ever looks at it: it is consumed only by
-    the transparent [Primitives.quot_non_zero], which drops it.  So
+    the transparent [ZPrimitives.quot_non_zero], which drops it.  So
     [quot_bound a b Hb] is convertible to the proof-free [qb a b], whatever
     proof it carries.
 
@@ -361,7 +361,7 @@ Local Lemma quot_bound_qb (a b : WithTop.with_top Z) (Hb : b <> WithTop.NotTop 0
   quot_bound a b Hb = qb a b.
 Proof.
   by move: Hb; rewrite /quot_bound /qb; case: b; case: a => * //=;
-     rewrite /Primitives.quot_non_zero.
+     rewrite /ZPrimitives.quot_non_zero.
 Qed.
 
 Local Lemma qb_neg_l (a b : WithTop.with_top Z) : qb (bound_opp a) b = bound_opp (qb a b).
@@ -580,13 +580,13 @@ Qed.
     been split into constructors: there [simpl] reduces [quot_bound] on its own,
     stopping at [quot_non_zero] (which is [simpl never], so that the non-zero
     obligation cannot be stepped past by accident), and an explicit
-    [rewrite /Primitives.quot_non_zero] takes the last step.  Where the
+    [rewrite /ZPrimitives.quot_non_zero] takes the last step.  Where the
     bounds are still variables [simpl] can do nothing and [quot_bound_qb] is the
     only way through. *)
 Local Ltac quot_join_compute :=
   rewrite /ZInterval.join /Conjunction.join
           /ZInterval.join_lb /ZInterval.join_ub /interval_opp /bound_opp /=;
-  rewrite /Primitives.quot_non_zero ?Z.quot_1_r //.
+  rewrite /ZPrimitives.quot_non_zero ?Z.quot_1_r //.
 
 (** The sign counterpart of [Z.quot_pos], which the standard library does not
     provide: truncation towards zero is odd, so a non-positive dividend over a
@@ -1256,7 +1256,7 @@ Proof.
   set d := (WithTop.NotTop 4, WithTop.NotTop 4) : interval.
   set q := pos_itv 1 (WithTop.NotTop 2) ltac:(lia) ltac:(by simpl; lia).
   have Hq : interval_quot_pos d q = (WithTop.NotTop 2, WithTop.NotTop 4)
-    by rewrite /interval_quot_pos /d /q /= !/Primitives.quot_non_zero.
+    by rewrite /interval_quot_pos /d /q /= !/ZPrimitives.quot_non_zero.
   have Hk : 3 ∈ γ[itv] (interval_quot_pos d q)
     by rewrite Hq; unfold_set; simpl; lia.
   move: (Hex d q 3 Hk) => [c2 [c1 [Hc2 [Hc1 [_ Heq]]]]].

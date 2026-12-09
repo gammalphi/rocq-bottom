@@ -10,10 +10,11 @@
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool ssrfun.
+From FastExtraction Require Import ZPrimitives.
 Require Import
   base Abstraction AbstractLattice AbstractionCombination
   ZInterval ZIntervalTheory ZCongruence ZCongruenceTheory
-  ZIntervalCongruence ZIntervalCongruenceTheory Primitives ZTheory
+  ZIntervalCongruence ZIntervalCongruenceTheory ZTheory
   KnownBits KnownBitsTheory ZCongruenceKnownBits ZCongruenceKnownBitsTheory
   Transfer_function.KnownBits.KnownBitsOps
   Transfer_function.KnownBits.BackwardBitwiseTheory

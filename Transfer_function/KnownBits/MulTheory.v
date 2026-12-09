@@ -16,7 +16,9 @@
 From Stdlib Require Import ZArith Lia.
 From Stdlib Require Import ssreflect ssrbool.
 Require Import base Abstraction AbstractLattice Quadrivalent QuadrivalentTheory.
-Require Import Primitives ZTheory KnownBits KnownBitsTheory.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
+Require Import ZTheory KnownBits KnownBitsTheory.
 Require Import Transfer_function.KnownBits.MulOps.
 Require Import Transfer_function.KnownBits.MulColumnTheory.
 Require Import Transfer_function.KnownBits.MulKernelTheory.

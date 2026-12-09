@@ -123,7 +123,8 @@
       [_fin] variants). *)
 
 From Stdlib Require Import Bool ZArith Lia List.
-Require Import Primitives.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 (* For [span_width]. *)
 Require Import ZIntervalKnownBits.
 Require Import Transfer_function.ZInterval.BitwiseOps.

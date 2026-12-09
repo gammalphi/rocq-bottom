@@ -9,7 +9,9 @@
    [ZIntervalKnownBitsTheory.v] needs no bridging lemmas. *)
 
 From Stdlib Require Import ZArith.
-Require Import Primitives ZInterval KnownBits Split AbstractionCombination.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
+Require Import ZInterval KnownBits Split AbstractionCombination.
 
 Open Scope Z_scope.
 

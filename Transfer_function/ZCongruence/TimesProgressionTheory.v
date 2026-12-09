@@ -8,7 +8,7 @@
 From Stdlib Require Import ZArith Znumtheory Lia.
 Require Import ssreflect ssrbool ssrfun.
 Require Import base Abstraction AbstractLattice AbstractionCombination.
-Require Import Primitives.   (* [Fuel] *)
+From FastExtraction Require Import Fuel.
 Require Import ZCongruence ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Require Import Transfer_function.ZCongruence.DivTheory.

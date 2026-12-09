@@ -17,7 +17,8 @@
 
 From Stdlib Require Import ZArith Lia Zquot.
 Require Import ssreflect ssrbool ssrfun.
-Require Import Primitives.
+From FastExtraction Require Import Fuel.
+From FastExtraction Require Import ZPrimitives.
 Require Import
   base Abstraction AbstractLattice
   BoundAbstraction AbstractionCombination BoundLattice
@@ -165,7 +166,7 @@ Proof.
     have Hmem2 : forall k, 0 <= k -> l2 + k <= H2 ->
       (l2 + k) ∈ γ[itv] (WithTop.NotTop l2, WithTop.NotTop H2)
       by move=> k Hk Hd; apply: Hmem.
-    rewrite /rem_img_pieces /Primitives.rem_non_zero.
+    rewrite /rem_img_pieces /ZPrimitives.rem_non_zero.
     case: (Z.leb_spec (c1 - 1) (H2 - l2)) => Hspan.
     + (* the dividend spans a full residue system *)
       rewrite /rem_in_pieces. split.
@@ -251,7 +252,7 @@ Proof.
   have Hb : forall x, 0 <= x -> 0 <= Z.rem x c1 < c1.
   { move=> x Hx. have -> : Z.rem x c1 = x mod c1 by apply: rem_is_mod; lia.
     apply: Z.mod_pos_bound; lia. }
-  rewrite /rem_img_pieces /rem_pieces_ok /Primitives.rem_non_zero.
+  rewrite /rem_img_pieces /rem_pieces_ok /ZPrimitives.rem_non_zero.
   case: h2 Hok => [|H2] Hok; first lia.
   have Hok2 : l2 <= H2 := Hok.
   case: (Z.leb_spec (c1 - 1) (H2 - l2)) => Hspan; first lia.
@@ -4460,7 +4461,7 @@ Qed.
 
     [_exhaustive] is theorem-land only and **must not be extracted**:
     [rem_bwd_fuel_for] is a [Z.to_nat] of an operand magnitude, which is
-    exactly the value position [ocaml/extraction/PrimitiveExtraction.v] keeps
+    exactly the value position [fast-extraction/ExtrOcamlNatProofOnly.v] keeps
     [nat = int] out of. *)
 
 (** The fuel one leaf needs, as a number rather than a proposition. *)
@@ -4711,7 +4712,7 @@ Local Lemma rem_nbf_meetsb (x : Z) : 200001 <= x <= 399999 -> forall Hpos : 0 < 
 Proof.
   move=> Hx Hpos. rewrite /rem_img_meetsb /rem_img_pieces.
   have -> : (x - 1 <=? 400000 - 400000) = false by apply/Z.leb_gt; lia.
-  rewrite /Primitives.rem_non_zero. cbn beta. rewrite (rem_nbf_rem x Hx).
+  rewrite /ZPrimitives.rem_non_zero. cbn beta. rewrite (rem_nbf_rem x Hx).
   have -> : (400000 - x <=? 400000 - x) = true by apply/Z.leb_le; lia.
   rewrite /rem_piece_meetsb. cbn beta.
   have -> : (0 <=? 400000 - x) = true by apply/Z.leb_le; lia.
@@ -4725,7 +4726,7 @@ Local Lemma rem_nbf_first (x : Z) : 200001 <= x <= 399999 -> forall Hpos : 0 < x
   rem_block_first 400000 (WithTop.NotTop 400000) x 0 (WithTop.NotTop 0) Hpos = None.
 Proof.
   move=> Hx Hpos. rewrite /rem_block_first (rem_nbf_window x Hx)
-                   /Primitives.quot_non_zero /Primitives.rem_non_zero. cbn beta.
+                   /ZPrimitives.quot_non_zero /ZPrimitives.rem_non_zero. cbn beta.
   have -> : (0 <? 0) = false by [].
   rewrite (rem_nbf_quot x Hx) (rem_nbf_rem x Hx).
   have -> : (400000 - x <? 0) = false by apply/Z.ltb_ge; lia.
@@ -4738,7 +4739,7 @@ Local Lemma rem_nbf_last (x : Z) : 200001 <= x <= 399999 -> forall Hpos : 0 < x,
   rem_block_last 400000 (WithTop.NotTop 400000) x 0 (WithTop.NotTop 0) Hpos = None.
 Proof.
   move=> Hx Hpos. rewrite /rem_block_last (rem_nbf_window x Hx)
-                  /Primitives.quot_non_zero /Primitives.rem_non_zero. cbn beta.
+                  /ZPrimitives.quot_non_zero /ZPrimitives.rem_non_zero. cbn beta.
   have -> : (0 <? 0) = false by [].
   rewrite (rem_nbf_quot x Hx) (rem_nbf_rem x Hx).
   have -> : (0 <? 400000 - x) = true by apply/Z.ltb_lt; lia.

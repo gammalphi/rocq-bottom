@@ -37,7 +37,7 @@ Require Import Stdlib.ZArith.ZArith.
 Require Import Stdlib.ZArith.Znumtheory.
 Require Import Stdlib.ZArith.Zquot.
 Require Import ZTheory.
-Require Import Primitives.
+From FastExtraction Require Import ZPrimitives.
 Require Import ZCongruence.
 Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
@@ -177,7 +177,7 @@ Proof.
   have Hc_form : c = q * m2 + rm by rewrite Hq.
   have Hac_pos : 0 < Z.abs c by case: (Z.abs_spec c); lia.
   rewrite /quot_gcd_compute -/ar -/rm.
-  rewrite /Primitives.mod_positive.
+  rewrite /ZPrimitives.mod_positive.
   case: (Z.eq_dec (r2 mod m2) 0) => Hrm_zero.
   - (* rm = 0: |c| = |q|*m2 where q ≠ 0 (since c ≠ 0). *)
     have Habsm2 : Z.abs m2 = m2 by apply: Z.abs_eq; lia.
@@ -253,7 +253,7 @@ Proof.
     (m' | Z.abs r1 / Z.abs c).
   { move=> c Hc Hnz. rewrite -abs_quot //. apply/Z.divide_abs_r. exact: Hall. }
   rewrite /quot_gcd_compute -/ar -/rm.
-  rewrite /Primitives.mod_positive.
+  rewrite /ZPrimitives.mod_positive.
   case: (Z.eq_dec (r2 mod m2) 0) => Hrm_zero.
   - (* rm = 0: elements of γ are (i+1)*m2 for i ≥ 0. *)
     apply: (quot_gcd_progression_optimal ar m2 m2 m' _ _).
@@ -351,13 +351,13 @@ Proof.
             [by left | right].
           split; by apply/Z.mod_divide. }
         simpl. move: Hc0 => <-. rewrite Hc2 Hc1_eq.
-        rewrite /Primitives.quot_non_zero.
+        rewrite /ZPrimitives.quot_non_zero.
         rewrite (cong_quot_const_divides_eq _ _ _ _ Hrb Hdivs).
         unfold_set.
         (* The emitted modulus is the magnitude of [ma ÷ rb], and
            divisibility is blind to that — no divisibility fact needed. *)
         have -> : ra ÷ rb + k * (ma ÷ rb) - ra ÷ rb = k * (ma ÷ rb) by lia.
-        rewrite /modulus_quot /Primitives.quot_non_zero.
+        rewrite /modulus_quot /ZPrimitives.quot_non_zero.
         apply/Z.divide_abs_l. by exists k.
   - (* mb ≠ 0: gcd case or top. *)
     case Hma_z : (ma =? 0); last first.
@@ -463,16 +463,16 @@ Proof.
     exists (r1 + k * m1), r2.
     split; [by exists k; lia|].
     split; [by exists 0; lia|]. split; first exact Hr2.
-    rewrite /Primitives.quot_non_zero.
+    rewrite /ZPrimitives.quot_non_zero.
     rewrite (cong_quot_const_divides_eq _ _ _ _ Hr2 Hdivs').
-    rewrite /Primitives.quot_non_zero in Hk. lia.
+    rewrite /ZPrimitives.quot_non_zero in Hk. lia.
   - (* S ⊆ γ *)
     move=> c [c2 [c1 [Ha [Hb [Hne Hd]]]]].
     unfold_set in Ha. move/gamma_singleton in Hb.
     case: Ha => [k Hk].
     have Hc2_eq : c2 = r1 + k * m1 by lia.
     subst c. rewrite Hc2_eq Hb.
-    rewrite /Primitives.quot_non_zero.
+    rewrite /ZPrimitives.quot_non_zero.
     rewrite (cong_quot_const_divides_eq _ _ _ _ Hr2 Hdivs').
     apply: (proj2 (Hbridge _)). by exists k; lia.
 Qed.
@@ -1229,7 +1229,7 @@ Proof.
   (* The emitted modulus is [±(m ÷ d)]; [|d|] times it is [m] whichever
      sign [d] has, which is the form [cong_alpha_affine_iff] wants. *)
   have HM : m = Z.abs d * modulus_quot m d Hd.
-  { rewrite /modulus_quot /Primitives.quot_non_zero Hqd.
+  { rewrite /modulus_quot /ZPrimitives.quot_non_zero Hqd.
     case: (Z.ltb_spec d 0) => Hdlt.
     - rewrite (Z.abs_neq d ltac:(lia)). nia.
     - rewrite (Z.abs_eq d ltac:(lia)). nia. }

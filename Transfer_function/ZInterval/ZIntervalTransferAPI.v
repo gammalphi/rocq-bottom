@@ -268,8 +268,8 @@ Module Forward.
 
       O(1). These are the **capped** forms: a count past its direction's limit
       takes an O(1) fallback rather than a shift zarith cannot run: a shift
-      that allocates is capped at [Primitives.shiftl_alloc_limit], or one that
-      only has to fit an OCaml [int] at [Primitives.z_to_int_limit].
+      that allocates is capped at [ZPrimitives.shiftl_alloc_limit], or one that
+      only has to fit an OCaml [int] at [ZPrimitives.z_to_int_limit].
 
       Sound unconditionally ([interval_shift{l,r}_capped_sound]); α-complete,
       hence best, when both count bounds are within their direction's limit,

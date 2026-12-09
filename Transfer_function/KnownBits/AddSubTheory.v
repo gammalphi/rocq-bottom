@@ -26,7 +26,9 @@ From Stdlib Require Import ssreflect ssrbool.
 Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import base Abstraction AbstractLattice AbstractionCombination autoreflect.
-Require Import Primitives Quadrivalent Transfer_function.Quadrivalent.QuadrivalentOps Transfer_function.Quadrivalent.OpsTheory KnownBits KnownBitsTheory.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
+Require Import Quadrivalent Transfer_function.Quadrivalent.QuadrivalentOps Transfer_function.Quadrivalent.OpsTheory KnownBits KnownBitsTheory.
 Require Import ZTheory.
 Require Import Transfer_function.KnownBits.KnownBitsOps.
 Open Scope Z_scope.

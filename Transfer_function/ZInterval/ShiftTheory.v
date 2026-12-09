@@ -30,7 +30,7 @@ Require Import AbstractionCombination.
 Require Import BoundLattice.
 Require Import autoreflect.
 Require Import Quadrivalent.
-Require Import Primitives. (* the two shift limits, for the capped shifts *)
+From FastExtraction Require Import ZPrimitives. (* the two shift limits, for the capped shifts *)
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import Stdlib.ZArith.ZArith.
 Require Import ZInterval.
@@ -506,7 +506,7 @@ End Interval_shiftr.
     [Z.shiftl x n] replaced by [shiftl_capped_bound x n fl fr] — that shift
     while the count is within its direction's limit, and outside it the
     fallback [fl] (the branch's unbounded-count answer) or the sharper [fr]
-    (the branch at [z_to_int_limit]). [Primitives.v] says why the uncapped
+    (the branch at [z_to_int_limit]). [ZPrimitives.v] says why the uncapped
     form cannot be run, and why the limits differ.
 
     STATUS: capped shiftl, shiftr: sound
@@ -543,9 +543,9 @@ Section Interval_shiftl_capped.
     rewrite /shiftl_capped_bound.
     case: (Z_le_dec 0 n) => Hnn.
     - case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by right; left.
-      left. by rewrite /Primitives.shiftl_positive_or_zero.
+      left. by rewrite /ZPrimitives.shiftl_positive_or_zero.
     - case: (Z_le_dec (- n) z_to_int_limit) => Hlim; last by right; right.
-      left. by rewrite /Primitives.shiftr_positive_or_zero shiftr_opp_shiftl.
+      left. by rewrite /ZPrimitives.shiftr_positive_or_zero shiftr_opp_shiftl.
   Qed.
 
   (** A count bound is *in range* when it is [Top] — an unbounded count was
@@ -579,9 +579,9 @@ Section Interval_shiftl_capped.
     move=> [Hl Hr]. rewrite /shiftl_capped_bound.
     case: (Z_le_dec 0 n) => Hnn.
     - case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by exfalso; apply: Hlim; apply: Hl; lia.
-      by rewrite /Primitives.shiftl_positive_or_zero.
+      by rewrite /ZPrimitives.shiftl_positive_or_zero.
     - case: (Z_le_dec (- n) z_to_int_limit) => Hlim; last by exfalso; apply: Hlim; apply: Hr; lia.
-      by rewrite /Primitives.shiftr_positive_or_zero shiftr_opp_shiftl.
+      by rewrite /ZPrimitives.shiftr_positive_or_zero shiftr_opp_shiftl.
   Qed.
 
   (** The right-shift fallback [x >> z_to_int_limit] is a sound bound of
@@ -599,7 +599,7 @@ Section Interval_shiftl_capped.
     Z.shiftl x n <= shiftr_at_limit x.
   Proof.
     move=> Hx Hn.
-    rewrite /shiftr_at_limit /Primitives.shiftr_positive_or_zero -Z.shiftl_opp_r.
+    rewrite /shiftr_at_limit /ZPrimitives.shiftr_positive_or_zero -Z.shiftl_opp_r.
     exact: (shiftl_mono_count_nonneg x n (- z_to_int_limit) Hx Hn).
   Qed.
 
@@ -607,7 +607,7 @@ Section Interval_shiftl_capped.
     shiftr_at_limit x <= Z.shiftl x n.
   Proof.
     move=> Hx Hn.
-    rewrite /shiftr_at_limit /Primitives.shiftr_positive_or_zero -Z.shiftl_opp_r.
+    rewrite /shiftr_at_limit /ZPrimitives.shiftr_positive_or_zero -Z.shiftl_opp_r.
     exact: (shiftl_mono_count_nonpos x n (- z_to_int_limit) Hx Hn).
   Qed.
 
@@ -629,9 +629,9 @@ Section Interval_shiftl_capped.
       rewrite /shiftl_capped_bound.
       case: (Z_le_dec 0 n) => Hnn.
       + case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by unfold_set.
-        by rewrite /Primitives.shiftl_positive_or_zero.
+        by rewrite /ZPrimitives.shiftl_positive_or_zero.
       + case: (Z_le_dec (- n) z_to_int_limit) => Hlim.
-        * by rewrite /Primitives.shiftr_positive_or_zero shiftr_opp_shiftl.
+        * by rewrite /ZPrimitives.shiftr_positive_or_zero shiftr_opp_shiftl.
         * have Hn : n <= - z_to_int_limit by lia.
           have := shiftr_at_limit_hi x n ltac:(lia) Hn.
           unfold_set. lia.
@@ -657,9 +657,9 @@ Section Interval_shiftl_capped.
       rewrite /shiftl_capped_bound.
       case: (Z_le_dec 0 n) => Hnn.
       + case: (Z_le_dec n shiftl_alloc_limit) => Hlim; last by unfold_set.
-        by rewrite /Primitives.shiftl_positive_or_zero.
+        by rewrite /ZPrimitives.shiftl_positive_or_zero.
       + case: (Z_le_dec (- n) z_to_int_limit) => Hlim.
-        * by rewrite /Primitives.shiftr_positive_or_zero shiftr_opp_shiftl.
+        * by rewrite /ZPrimitives.shiftr_positive_or_zero shiftr_opp_shiftl.
         * have Hn : n <= - z_to_int_limit by lia.
           have := shiftr_at_limit_lo x n ltac:(lia) Hn.
           unfold_set. lia.

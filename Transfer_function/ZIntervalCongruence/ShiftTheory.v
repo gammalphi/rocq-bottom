@@ -25,8 +25,9 @@
    a left shift and its maximum a right one. *)
 From Stdlib Require Import ZArith Lia Znumtheory.
 Require Import ssreflect ssrbool.
+From FastExtraction Require Import ZPrimitives.
 Require Import
-  base Primitives Abstraction AbstractLattice AbstractionCombination ZTheory
+  base Abstraction AbstractLattice AbstractionCombination ZTheory
   ZInterval ZIntervalTheory
   ZCongruence ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory
@@ -39,7 +40,7 @@ Open Scope Z_scope.
 
 (** * The congruence half.
 
-    [Primitives.shiftl_positive_or_zero] is shadowed here by the *lemma* of
+    [ZPrimitives.shiftl_positive_or_zero] is shadowed here by the *lemma* of
     the same name in the interval [ShiftTheory], so every unfolding below
     names it qualified. *)
 
@@ -53,7 +54,7 @@ Lemma cong_shiftl_at_E (c2 : zcongruence) (k m1 : Z)
 Proof.
   case: c2 => [[r2 m2] Hm2].
   rewrite /cong_shiftl_at (ones_capped_E m1 Hm1)
-          /Primitives.shiftl_positive_or_zero /=.
+          /ZPrimitives.shiftl_positive_or_zero /=.
   have Hr : Z.shiftl r2 k = r2 * 2 ^ k by apply: Z.shiftl_mul_pow2; lia.
   have Hg : Z.shiftl (Z.gcd m2 (r2 * (2 ^ m1 - 1))) k
             = Z.gcd m2 (r2 * (2 ^ m1 - 1)) * 2 ^ k
@@ -77,7 +78,7 @@ Lemma cong_shiftl_at_sound (c2 : zcongruence) (k m1 : Z)
 Proof.
   case: c2 => [[r2 m2] Hm2] Hx Hks Hdvd.
   move: Hx => /cong_gammaE Hxr. apply/cong_gammaE.
-  rewrite (ones_capped_E m1 Hm1) /Primitives.shiftl_positive_or_zero.
+  rewrite (ones_capped_E m1 Hm1) /ZPrimitives.shiftl_positive_or_zero.
   have Hgs : Z.shiftl (Z.gcd m2 (r2 * (2 ^ m1 - 1))) k
              = Z.gcd m2 (r2 * (2 ^ m1 - 1)) * 2 ^ k
     by apply: Z.shiftl_mul_pow2; lia.
@@ -105,7 +106,7 @@ Lemma cong_shiftl_at_coarse_E (c2 : zcongruence) (k : Z)
   = (fst (`c2) * 2 ^ k, Z.gcd (snd (`c2)) (fst (`c2)) * 2 ^ k).
 Proof.
   case: c2 => [[r2 m2] Hm2].
-  rewrite /cong_shiftl_at_coarse /Primitives.shiftl_positive_or_zero /=.
+  rewrite /cong_shiftl_at_coarse /ZPrimitives.shiftl_positive_or_zero /=.
   have Hr : Z.shiftl r2 k = r2 * 2 ^ k by apply: Z.shiftl_mul_pow2; lia.
   have Hg : Z.shiftl (Z.gcd m2 r2) k = Z.gcd m2 r2 * 2 ^ k
     by apply: Z.shiftl_mul_pow2; lia.
@@ -121,7 +122,7 @@ Lemma cong_shiftl_at_coarse_sound (c2 : zcongruence) (k : Z)
 Proof.
   case: c2 => [[r2 m2] Hm2] Hx Hks.
   move: Hx => /cong_gammaE Hxr. apply/cong_gammaE.
-  rewrite /Primitives.shiftl_positive_or_zero.
+  rewrite /ZPrimitives.shiftl_positive_or_zero.
   have Hgs : Z.shiftl (Z.gcd m2 r2) k = Z.gcd m2 r2 * 2 ^ k
     by apply: Z.shiftl_mul_pow2; lia.
   have Hrs : Z.shiftl r2 k = r2 * 2 ^ k by apply: Z.shiftl_mul_pow2; lia.
@@ -155,12 +156,12 @@ Qed.
 (** [cong_shiftr_at]'s guard, read as divisibility: the round trip through
     the two shifts returns [m2] exactly when [2^k] divides it. *)
 Lemma cong_shiftr_guard (m2 k : Z) (Hk : 0 <= k <= shiftl_alloc_limit) :
-  Z.eqb (Primitives.shiftl_positive_or_zero
-           (Primitives.shiftr_positive_or_zero m2 k (shift_count_to_int k Hk)) k Hk) m2
+  Z.eqb (ZPrimitives.shiftl_positive_or_zero
+           (ZPrimitives.shiftr_positive_or_zero m2 k (shift_count_to_int k Hk)) k Hk) m2
   = true ->
   (2 ^ k | m2) /\ Z.shiftr m2 k = m2 / 2 ^ k.
 Proof.
-  rewrite /Primitives.shiftl_positive_or_zero /Primitives.shiftr_positive_or_zero.
+  rewrite /ZPrimitives.shiftl_positive_or_zero /ZPrimitives.shiftr_positive_or_zero.
   move=> /Z.eqb_eq H.
   have Hd : Z.shiftr m2 k = m2 / 2 ^ k by apply: Z.shiftr_div_pow2; lia.
   split; last exact: Hd.

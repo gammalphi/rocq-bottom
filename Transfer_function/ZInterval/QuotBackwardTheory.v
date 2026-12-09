@@ -1915,10 +1915,10 @@ Proof.
   rewrite /quot_divisor_pos_qlow /quot_window_low /quot_bound_nz.
   case: l0 => [|z] //=.
   case: (Z_lt_le_dec 0 z) => Hz; case: h2 => [|x] //=; unfold_set; simpl; move=> [H1 H2].
-  - rewrite /Primitives.quot_non_zero in H2.
+  - rewrite /ZPrimitives.quot_non_zero in H2.
     have := proj1 (quot_ge_iff_pos z b x Hz Hb) H2.
     nia.
-  - rewrite /Primitives.quot_non_zero in H1.
+  - rewrite /ZPrimitives.quot_non_zero in H1.
     have Hk : 0 < 1 - z by lia.
     have Hne : 1 - z <> 0 by lia.
     have Hopp : x ÷ (z - 1) = - (x ÷ (1 - z)).
@@ -1938,7 +1938,7 @@ Proof.
   rewrite /quot_divisor_pos_qhigh /quot_window_high /quot_bound_nz.
   case: h0 => [|z]; first by case: l2.
   case: (Z_lt_le_dec z 0) => Hz; case: l2 => [|x] //=; unfold_set; simpl; move=> [H1 H2].
-  - rewrite /Primitives.quot_non_zero in H2.
+  - rewrite /ZPrimitives.quot_non_zero in H2.
     have Hk : 0 < - z by lia.
     have Hne : - z <> 0 by lia.
     have Hopp : x ÷ z = - (x ÷ (- z)).
@@ -1948,7 +1948,7 @@ Proof.
     } have Hq : x ÷ (- z) <= - b by lia.
     have := proj1 (quot_le_iff_neg (- z) (- b) x Hk (ltac:(lia) : - b < 0)) Hq.
     nia.
-  - rewrite /Primitives.quot_non_zero in H1.
+  - rewrite /ZPrimitives.quot_non_zero in H1.
     have Hk : 0 < z + 1 by lia.
     have Hq : x ÷ (z + 1) <= b - 1 by lia.
     have := proj1 (quot_le_iff_nonneg (z + 1) (b - 1) x Hk (ltac:(lia) : 0 <= b - 1)) Hq.
@@ -2054,7 +2054,7 @@ Lemma quot_bound_nz_quot (a : WithTop.with_top Z) (z : Z) (H : z <> 0) :
 
 Proof.
   rewrite /quot_bound_nz; case: a => [|x] /=; first done.
-  by rewrite /Primitives.quot_non_zero.
+  by rewrite /ZPrimitives.quot_non_zero.
 Qed.
 
 (**

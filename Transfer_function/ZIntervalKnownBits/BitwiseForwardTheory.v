@@ -22,9 +22,11 @@
 
 From Stdlib Require Import Bool ZArith Lia List.
 Require Import ssreflect ssrbool ssrfun.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import
   base Abstraction AbstractLattice AbstractionCombination BoundAbstraction
-  Primitives ZTheory
+  ZTheory
   ZInterval ZIntervalTheory
   Transfer_function.ZInterval.BitwiseOps
   Transfer_function.ZInterval.BitwiseTheory

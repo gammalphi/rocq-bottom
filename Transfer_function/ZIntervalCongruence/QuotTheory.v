@@ -51,10 +51,10 @@
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool ssrfun.
+From FastExtraction Require Import ZPrimitives.
 Require Import
   base Abstraction AbstractLattice
   AbstractionCombination
-  Primitives
   ZInterval ZIntervalTheory ZCongruence ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory
   ZTheory
@@ -625,7 +625,7 @@ Qed.
 
 (** Two payloads with the same carrier give the same quotient.  Not proof
     irrelevance: the sign proofs are consumed only by the transparent
-    [Primitives.quot_non_zero] the chain divides through, so once the carriers
+    [ZPrimitives.quot_non_zero] the chain divides through, so once the carriers
     are substituted the two terms are *convertible*. *)
 Lemma snap_neg_carrier (i2 : interval) (n n' : strictly_negative_interval) :
   `n = `n' -> interval_quot_unopt i2 (SnapNeg n) = interval_quot_unopt i2 (SnapNeg n').
@@ -988,7 +988,7 @@ Proof.
                      (γ[rawzic] (rd_car x))
                      (γ[rawzic] (rd_car y))
                      Hdm Hbmem Hsign Ha2' HS1.
-    rewrite /Primitives.quot_non_zero.
+    rewrite /ZPrimitives.quot_non_zero.
     exact: (is_alpha_overapproximates _ _ Halpha c Hc).
 Qed.
 

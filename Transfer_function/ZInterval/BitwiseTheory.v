@@ -28,7 +28,8 @@
      the whole truncation layer — bitw_exp, trunc_itv, Section Cofinal — which
      is stated about arbitrary intervals, not about Z.lor. *)
 
-Require Import Primitives.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 
 Require Import ZTheory.
 Require Import Abstraction AbstractLattice.
@@ -2071,7 +2072,7 @@ Section Windowed_complement.
 
   (** [BitwiseOps.wcompl] takes an [InBits.t] window, because that is what lets it
       reach [ZInBits.ones] and so extract without converting or sign-testing a
-      count (see [Primitives.InBits]). Every lemma below is about the same
+      count (see [InBits]). Every lemma below is about the same
       function at a [Z] index — the window meets [Z.testbit] indices and [2^n]
       throughout, and carrying [InBits.to_Z] into all of that buys nothing.
       [wcompl_z] is that spelling, and [wcompl_zE] the bridge. *)

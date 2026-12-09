@@ -38,10 +38,10 @@
 
 From Stdlib Require Import ZArith Lia Zquot.
 Require Import ssreflect ssrbool.
+From FastExtraction Require Import ZPrimitives.
 Require Import
   base Abstraction AbstractLattice
   AbstractionCombination
-  Primitives
   ZInterval ZIntervalTheory ZCongruence ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory
   ZTheory
@@ -319,7 +319,7 @@ Proof.
   case: (Z.eq_dec m 0) => Hm0 //.
   change (fst (ia2, ca2)) with ia2.
   case: ia2 => [[|l2] [|h2]] //.
-  case Hq: (Primitives.quot_non_zero l2 m Hm0 =? Primitives.quot_non_zero h2 m Hm0) => // [= Hmn Hqq].
+  case Hq: (ZPrimitives.quot_non_zero l2 m Hm0 =? ZPrimitives.quot_non_zero h2 m Hm0) => // [= Hmn Hqq].
   subst n q.
   move: Hq => /Z.eqb_eq Hq.
   split; [exact: Hm0 | split].
@@ -328,7 +328,7 @@ Proof.
     move/itv_gammaP: (gamma_fst_itv _ c2 Hc2).
     rewrite /itv_gammab /ZInterval.glb_gammab /ZInterval.lub_gammab => /andP [/Z.leb_le Hle /Z.leb_le Hge].
     have Hb : l2 <= c2 <= h2 by lia.
-    rewrite /Primitives.quot_non_zero in Hq.
+    rewrite /ZPrimitives.quot_non_zero in Hq.
     exact: Z_quot_const_on_interval l2 h2 m c2 Hb Hq.
 Qed.
 

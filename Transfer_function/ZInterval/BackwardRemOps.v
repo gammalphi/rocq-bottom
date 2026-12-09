@@ -59,7 +59,8 @@ Require Import Transfer_function.ZInterval.ZIntervalOps.
    (* [interval_opp] *)
 Require Import Transfer_function.ZInterval.RemOps.
     (* [rem_min_fuel], the scan-fuel policy [rem_backward_fuel] shares. *)
-Require Import Primitives.
+From FastExtraction Require Import Fuel.
+From FastExtraction Require Import ZPrimitives.
     (* [quot_non_zero] / [rem_non_zero], named for the typed divisors below. *)
 Require Import Transfer_function.ZInterval.BackwardInterface.
 
@@ -82,7 +83,7 @@ Open Scope Z_scope.
     shape.
 
     The divisor is typed positive ([Hc1 : 0 < c1]), the proof erases, and the
-    division names the zarith primitive through [Primitives] — the leaf has
+    division names the zarith primitive through [ZPrimitives] — the leaf has
     split off every other sign, so the fact is available by construction and
     no divisor branch clamps or guards.  All scans thread [Hc1] from the
     band low bound; the theory file states how each caller earns it

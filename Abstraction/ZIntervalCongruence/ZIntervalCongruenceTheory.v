@@ -118,7 +118,7 @@ Qed.
 Lemma low_bound_reduce_z_ge lz r m' (Hm : 0 < m') :
   lz <= low_bound_reduce_z lz r m' Hm.
 Proof.
-  rewrite /low_bound_reduce_z /Primitives.mod_positive.
+  rewrite /low_bound_reduce_z /ZPrimitives.mod_positive.
   have Hb := Z.mod_pos_bound (r - lz) m' Hm.
   lia.
 Qed.
@@ -126,7 +126,7 @@ Qed.
 Lemma high_bound_reduce_z_le hz r m' (Hm : 0 < m') :
   high_bound_reduce_z hz r m' Hm <= hz.
 Proof.
-  rewrite /high_bound_reduce_z /Primitives.mod_positive.
+  rewrite /high_bound_reduce_z /ZPrimitives.mod_positive.
   have Hb := Z.mod_pos_bound (hz - r) m' Hm.
   lia.
 Qed.
@@ -134,7 +134,7 @@ Qed.
 Lemma low_bound_reduce_z_cong lz r m' (Hm : 0 < m') :
   (m' | low_bound_reduce_z lz r m' Hm - r).
 Proof.
-  rewrite /low_bound_reduce_z /Primitives.mod_positive.
+  rewrite /low_bound_reduce_z /ZPrimitives.mod_positive.
   have Heq := Z.mod_eq (r - lz) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   exists (- ((r - lz) / m')). lia.
 Qed.
@@ -142,7 +142,7 @@ Qed.
 Lemma high_bound_reduce_z_cong hz r m' (Hm : 0 < m') :
   (m' | high_bound_reduce_z hz r m' Hm - r).
 Proof.
-  rewrite /high_bound_reduce_z /Primitives.mod_positive.
+  rewrite /high_bound_reduce_z /ZPrimitives.mod_positive.
   have Heq := Z.mod_eq (hz - r) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   exists ((hz - r) / m'). lia.
 Qed.
@@ -151,7 +151,7 @@ Lemma low_bound_reduce_z_smallest lz r m' z (Hm : 0 < m') :
   lz <= z -> (m' | z - r) -> low_bound_reduce_z lz r m' Hm <= z.
 Proof.
   move=> Hge [k Hk].
-  rewrite /low_bound_reduce_z /Primitives.mod_positive.
+  rewrite /low_bound_reduce_z /ZPrimitives.mod_positive.
   have Hb := Z.mod_pos_bound (r - lz) m' Hm.
   have Heq := Z.mod_eq (r - lz) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   set q := (r - lz) / m' in Heq.
@@ -165,7 +165,7 @@ Lemma high_bound_reduce_z_largest hz r m' z (Hm : 0 < m') :
   z <= hz -> (m' | z - r) -> z <= high_bound_reduce_z hz r m' Hm.
 Proof.
   move=> Hle [k Hk].
-  rewrite /high_bound_reduce_z /Primitives.mod_positive.
+  rewrite /high_bound_reduce_z /ZPrimitives.mod_positive.
   have Hb := Z.mod_pos_bound (hz - r) m' Hm.
   have Heq := Z.mod_eq (hz - r) m' (not_eq_sym (Z.lt_neq _ _ Hm)).
   set q := (hz - r) / m' in Heq.
@@ -374,7 +374,7 @@ Proof.
   have Hm0 : m <> 0 by lia.
   case: l => [|lz]; first by split.
   rewrite /low_bound_reduce /bound_reduced /low_bound_reduce_z
-          /Primitives.mod_positive. split.
+          /ZPrimitives.mod_positive. split.
   - move=> [] Hlz.
     have Hmod : (r - lz) mod m = 0 by lia.
     have [k Hk] := proj1 (Z.mod_divide (r - lz) m Hm0) Hmod.
@@ -390,7 +390,7 @@ Proof.
   have Hm0 : m <> 0 by lia.
   case: h => [|hz]; first by split.
   rewrite /high_bound_reduce /bound_reduced /high_bound_reduce_z
-          /Primitives.mod_positive. split.
+          /ZPrimitives.mod_positive. split.
   - move=> [] Hhz.
     have Hmod : (hz - r) mod m = 0 by lia.
     exact: (proj1 (Z.mod_divide (hz - r) m Hm0) Hmod).
@@ -1168,7 +1168,7 @@ Lemma bound_reducedbP (r m : Z) (Hm : m <> 0) (b : WithTop.with_top Z) :
   reflect (bound_reduced r m b) (bound_reducedb r m Hm b).
 Proof.
   case: b => [|z] /=; first by constructor.
-  rewrite /Primitives.divisible. apply: (iffP (Z.eqb_spec _ _)).
+  rewrite /ZPrimitives.divisible. apply: (iffP (Z.eqb_spec _ _)).
   - exact: (proj1 (Z.mod_divide _ _ Hm)).
   - exact: (proj2 (Z.mod_divide _ _ Hm)).
 Qed.

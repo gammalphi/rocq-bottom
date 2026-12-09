@@ -82,7 +82,8 @@
 
 From Stdlib Require Import ZArith Lia Zquot.
 Require Import ssreflect ssrbool ssrfun.
-Require Import Primitives.
+From FastExtraction Require Import Fuel.
+From FastExtraction Require Import ZPrimitives.
 Require Import
   base Abstraction AbstractLattice
   BoundAbstraction AbstractionCombination BoundLattice
@@ -219,13 +220,13 @@ Definition rem_min_c1_v (l2 h2 c1 : Z) : Z :=
 
 Lemma rem_max_c1_v_E (h2 d c1 : Z) (Hc1 : 0 < c1) :
   rem_max_c1 h2 d c1 Hc1 = rem_max_c1_v h2 d c1.
-Proof. by rewrite /rem_max_c1 /rem_max_c1_v /Primitives.rem_non_zero. Qed.
+Proof. by rewrite /rem_max_c1 /rem_max_c1_v /ZPrimitives.rem_non_zero. Qed.
 
 Lemma rem_min_c1_v_E (l2 h2 c1 : Z) (Hc1 : 0 < c1) :
   rem_min_c1 l2 h2 c1 Hc1 = rem_min_c1_v l2 h2 c1.
 Proof.
-  by rewrite /rem_min_c1 /rem_min_c1_v /Primitives.rem_non_zero
-             /Primitives.quot_non_zero.
+  by rewrite /rem_min_c1 /rem_min_c1_v /ZPrimitives.rem_non_zero
+             /ZPrimitives.quot_non_zero.
 Qed.
 
 Fixpoint rem_max_scan_v (fuel : Fuel.t) (h2 d l1 c1 acc : Z) : option Z :=
@@ -272,7 +273,7 @@ Proof.
 Qed.
 
 Definition rem_max_result_v (h2 d l1 h1 : Z) : option Z :=
-  if h2 <? Primitives.two * h1 then Some (rem_max_top h2 l1)
+  if h2 <? ZPrimitives.two * h1 then Some (rem_max_top h2 l1)
   else rem_max_scan_v rem_max_fuel h2 d l1 h1 0.
 
 Lemma rem_max_result_v_E (h2 d l1 h1 : Z) (Hl1 : 0 < l1) (Hh1 : l1 <= h1) :
@@ -491,7 +492,7 @@ Definition interval_rem_fullb (i2 i1 : interval) : bool :=
     [rem_fuel_for_spec] in [RemTheory.v]): each scan walks [c1] across
     [[l1, h1]] one step per fuel unit, so a fuel equal to the width [h1 - l1 + 1]
     covers it.  Theorem-land only: it is a [Z.to_nat] of an operand magnitude,
-    the value position [PrimitiveExtraction.v] keeps [nat] out of, and nothing
+    the value position [ExtrOcamlNatProofOnly.v] keeps [nat] out of, and nothing
     extracted refers to it. *)
 Definition rem_fuel_for (l1 h1 : Z) : nat := Z.to_nat (h1 - l1 + 1).
 
@@ -604,7 +605,7 @@ Proof.
     have E4 : (l2 <=? h2) = true by apply/Z.leb_le.
     have Eabs2 : Z.abs l2 = l2 by apply: Z.abs_eq; lia.
     have Eabsh : Z.abs h2 = h2 by apply: Z.abs_eq; lia.
-    rewrite /interval_rem_quadrant /Primitives.two.
+    rewrite /interval_rem_quadrant /ZPrimitives.two.
     cbn [interval_rem_reaches_topb interval_narrow_divb itv_abs_min
          interval_rem_belowb interval_rem_high_divb interval_rem_residualb
          interval_rem_spanning_topb interval_rem_below_topb
@@ -1381,7 +1382,7 @@ Qed.
     [rem_max_c1_v] / [rem_min_c1_v] are already stated in [Z.rem] / [Z.quot];
     these unfold them under the [0 < c1] every use has, so a proof reads the
     same whether or not the guarded form is in play.  [rem_max_top] still
-    divides through [Primitives.quot_non_zero]. *)
+    divides through [ZPrimitives.quot_non_zero]. *)
 Lemma rem_max_c1_E (h2 d c1 : Z) : 0 < c1 ->
   rem_max_c1_v h2 d c1 = if Z.rem h2 c1 <? d then c1 - 1 else Z.rem h2 c1.
 Proof. by rewrite /rem_max_c1_v. Qed.
@@ -1393,7 +1394,7 @@ Proof. by rewrite /rem_min_c1_v. Qed.
 
 Lemma rem_max_top_E (h2 l1 : Z) :
   rem_max_top h2 l1 = h2 - Z.max l1 (Z.quot h2 2 + 1).
-Proof. by rewrite /rem_max_top /Primitives.quot_non_zero. Qed.
+Proof. by rewrite /rem_max_top /ZPrimitives.quot_non_zero. Qed.
 
 Lemma rem_max_c1_bound (l2 h2 c2 c1 : Z) :
   0 < c1 -> 0 <= l2 -> l2 <= c2 -> c2 <= h2 ->

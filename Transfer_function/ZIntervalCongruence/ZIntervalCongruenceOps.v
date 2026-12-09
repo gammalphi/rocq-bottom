@@ -12,15 +12,16 @@
    an optimised form proved equal to it. *)
 
 From Stdlib Require Import ZArith Bool Lia.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import
-  Primitives
   Abstraction AbstractLattice
   AbstractionCombination
   ZInterval
   Quadrivalent
   ZCongruence ZIntervalCongruence ZIntervalCongruenceTheory
   ZTheory
-  Transfer_function.Quadrivalent.QuadrivalentOps  (* [abs_negb], for ltb *)
+  Transfer_function.Quadrivalent.QuadrivalentOps (* [abs_negb], for ltb *)
   Transfer_function.ZInterval.ZIntervalOps
   Transfer_function.ZInterval.BitwiseOps
   Transfer_function.ZCongruence.ZCongruenceOps.

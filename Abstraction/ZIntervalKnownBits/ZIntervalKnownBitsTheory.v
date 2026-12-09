@@ -30,10 +30,12 @@
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool.
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
 Require Import base Abstraction AbstractLattice AbstractionCombination
   BoundAbstraction Quadrivalent QuadrivalentTheory
   ZInterval ZIntervalTheory KnownBits KnownBitsTheory ZTheory
-  ZIntervalKnownBits Split SplitTheory Primitives.
+  ZIntervalKnownBits Split SplitTheory.
 
 Open Scope Z_scope.
 

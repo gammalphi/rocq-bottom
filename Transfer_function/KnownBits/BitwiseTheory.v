@@ -13,7 +13,8 @@ Require Import Stdlib.ZArith.ZArith.
 From Stdlib Require Import Lia. (* lia/nia; avoid Psatz which loads Reals axioms *)
 Require Import base autoreflect Abstraction AbstractLattice AbstractionCombination
   Quadrivalent KnownBits KnownBitsTheory.
-Require Import Primitives ZTheory Transfer_function.KnownBits.KnownBitsOps.
+From FastExtraction Require InBits.
+Require Import ZTheory Transfer_function.KnownBits.KnownBitsOps.
 Open Scope Z_scope.
 
 (** ** Bitwise transfer functions *)

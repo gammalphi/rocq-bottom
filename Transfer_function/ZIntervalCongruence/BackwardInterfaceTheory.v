@@ -5,8 +5,9 @@
 
 From Stdlib Require Import ZArith Lia.
 Require Import ssreflect ssrbool ssrfun.
+From FastExtraction Require Import Fuel.
 Require Import
-  base Abstraction AbstractLattice AbstractionCombination Primitives
+  base Abstraction AbstractLattice AbstractionCombination
   Quadrivalent QuadrivalentTheory
   ZInterval ZIntervalTheory
   ZCongruence ZCongruenceTheory

@@ -17,7 +17,6 @@ From Stdlib Require Import ZArith Lia Bool.
 Require Import ssreflect ssrbool.
 Require Import
   base Abstraction AbstractLattice AbstractionCombination
-  Primitives
   ZInterval ZIntervalTheory
   ZCongruence ZCongruenceTheory
   ZIntervalCongruence ZIntervalCongruenceTheory
