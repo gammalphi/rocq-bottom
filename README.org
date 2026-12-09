@@ -69,7 +69,7 @@ We have the best operators for interval abstraction of unbounded integers, for a
 - The W in O(W) for the bitwise operations refers to the bitwidth: e.g. for a 64 bit number, there is a scan requiring 64 steps.
 - The shiftl and shiftr have an "if fits" note: indeed left shifting can build huge numbers, so we cap the number it can build to avoid an out-of-memory error. If the limit is reached, the algorithm is sound and neither best nor α-complete.
 
-The extracted interface is clean in =Transfer_function/ZInterval/API.v= (=ocaml/tf_zinterval/API.mli= for the OCaml extraction), and is ready to be used.
+The extracted interface is clean in =Transfer_function/ZInterval/ZIntervalTransferAPI.v= (=ocaml/tf_zinterval/ZIntervalTransferAPI.mli= for the OCaml extraction), and is ready to be used.
 
 *** Congruences
 
@@ -154,19 +154,21 @@ The four-valued booleans =QBottom=, =QFalse=, =QTrue=, =QTop=, exactly represent
 
 We sometimes prove that the theorem we have cannot be strengthened, i.e. that there exists *no stronger algorithm at all*.  Not exhaustively:
 
-| Statement                                         | Theorem                                                                           |
-|---------------------------------------------------+-----------------------------------------------------------------------------------|
-| interval =quot= cannot be α-complete                | =quot_across_no_alpha_complete=                                                     |
-| interval =lor= / =lxor= cannot be α-complete          | =interval_lor_no_alpha_complete_transfer=, =interval_lxor_no_alpha_complete_transfer= |
-| interval =lor= / =lxor= cannot be exact               | =lor_image_not_representable=, =lxor_image_not_representable=                         |
-| known-bits =add= is neither exact nor α-complete    | =kb_add_not_exact=, =kb_add_not_alpha_complete=                                       |
-| known-bits =mul= is neither exact nor α-complete    | =kb_mul_not_exact=, =kb_mul_not_alpha_complete=                                       |
-| no backward refinement on intervals is α-complete | =backward_add_not_alpha_complete=, =backward_quot_divisor_not_alpha_complete=         |
-| interval×congruence =add= cannot be exact           | =add_reduced_not_gamma_exact=                                                       |
-| interval×congruence =eqb= cannot be α-complete       | =eqb_raw_no_alpha_complete=                                                          |
-| interval×known-bits =lor= / =land= / =lxor= cannot be α-complete | =zikb_lor_no_alpha_complete=, =zikb_land_no_alpha_complete=, =zikb_lxor_no_alpha_complete= |
-| backward =eqb= is not exact                         | =backward_interval_eqb_not_exact=, =backward_zic_eqb_left_not_exact=                  |
-| interval×congruence backward =add= cannot be best by the meet | =backward_zic_add_left_not_best_cong=, =backward_zic_add_left_not_best_bounds= |
+| Statement                                | Theorem                                        |
+|------------------------------------------+------------------------------------------------|
+| interval =quot= not α-complete             | [[file:Transfer_function/ZInterval/QuotTheory.v][quot_across_no_alpha_complete]]                  |
+| interval =lor=, =lxor= not α-complete        | [[file:Transfer_function/ZInterval/BitwiseTheory.v][interval_{lor,lxor}_no_alpha_complete_transfer]] |
+| interval =lor=, =lxor= not exact             | [[file:Transfer_function/ZInterval/BitwiseTheory.v][{lor,lxor}_image_not_representable]]             |
+| interval backward =add= not α-complete     | [[file:Transfer_function/ZInterval/AddBackwardTheory.v][backward_add_not_alpha_complete]]                |
+| interval backward =quot= not α-complete    | [[file:Transfer_function/ZInterval/QuotBackwardTheory.v][backward_quot_divisor_not_alpha_complete]]       |
+| interval backward =eqb= not exact          | [[file:Transfer_function/ZInterval/EqbBackwardTheory.v][backward_interval_eqb_not_exact]]                |
+| known-bits =add= not exact, not α-complete | [[file:Transfer_function/KnownBits/AddSubTheory.v][kb_add_not_{exact,alpha_complete}]]              |
+| known-bits =mul= not exact, not α-complete | [[file:Transfer_function/KnownBits/MulTheory.v][kb_mul_not_{exact,alpha_complete}]]              |
+| int.×cong. =add= not exact                 | [[file:Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v][add_reduced_not_gamma_exact]]                    |
+| int.×cong. =eqb= not α-complete            | [[file:Transfer_function/ZIntervalCongruence/CompareTheory.v][eqb_raw_no_alpha_complete]]                      |
+| int.×cong. backward =eqb= not exact        | [[file:Transfer_function/ZIntervalCongruence/EqbBackwardTheory.v][backward_zic_eqb_left_not_exact]]                |
+| int.×cong. backward =add= not best by meet | [[file:Transfer_function/ZIntervalCongruence/AddBackwardTheory.v][backward_zic_add_left_not_best_{cong,bounds}]]   |
+| int.×known bits bitwise not α-complete   | [[file:Transfer_function/ZIntervalKnownBits/BitwiseForwardProductTheory.v][zikb_{lor,land,lxor}_no_alpha_complete]]         |
 
 ** Organization
 
