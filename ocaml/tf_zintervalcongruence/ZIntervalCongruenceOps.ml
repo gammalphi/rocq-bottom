@@ -247,37 +247,107 @@ let quot_cong g2 g1 =
   | WithBottom.Bot -> ZCongruence.singleton Z.zero
   | WithBottom.NotBot g -> g
 
-(** val dividend_witness : t -> Z.t option **)
+type dividend_part = { part_base : Z.t; part_modulus : Z.t;
+                       part_steps : Z.t option; part_neg : bool }
 
-let dividend_witness = function
-| (i, c) ->
-  if Z.equal (snd c) Z.zero
-  then None
-  else if itv_positive_or_zerob i
-       then (match fst i with
-             | WithTop.Top -> None
-             | WithTop.NotTop lz -> Some lz)
-       else if itv_negative_or_zerob i
-            then (match snd i with
-                  | WithTop.Top -> None
-                  | WithTop.NotTop hz -> Some hz)
-            else None
+(** val single_part : Z.t -> dividend_part **)
+
+let single_part z =
+  if Z.lt z Z.zero
+  then { part_base = (Z.neg z); part_modulus = Z.zero; part_steps = (Some
+         Z.zero); part_neg = true }
+  else { part_base = z; part_modulus = Z.zero; part_steps = (Some Z.zero);
+         part_neg = false }
+
+(** val dividend_parts : t -> dividend_part option * dividend_part option **)
+
+let dividend_parts = function
+| (i, z) ->
+  let (lo, hi) = i in
+  let (r, m) = z in
+  if Z.lt Z.zero m
+  then let hn =
+         high_bound_reduce_z
+           (match hi with
+            | WithTop.Top -> Z.neg Z.one
+            | WithTop.NotTop h -> Z.min (Z.neg Z.one) h)
+           r m
+       in
+       let lp =
+         low_bound_reduce_z
+           (match lo with
+            | WithTop.Top -> Z.zero
+            | WithTop.NotTop l -> Z.max Z.zero l)
+           r m
+       in
+       ((match lo with
+         | WithTop.Top ->
+           Some { part_base = (Z.neg hn); part_modulus = m; part_steps =
+             None; part_neg = true }
+         | WithTop.NotTop l ->
+           if Z.leq l hn
+           then Some { part_base = (Z.neg hn); part_modulus = m; part_steps =
+                  (Some (Z.fdiv (Z.sub hn l) m)); part_neg = true }
+           else None),
+       (match hi with
+        | WithTop.Top ->
+          Some { part_base = lp; part_modulus = m; part_steps = None;
+            part_neg = false }
+        | WithTop.NotTop h ->
+          if Z.leq lp h
+          then Some { part_base = lp; part_modulus = m; part_steps = (Some
+                 (Z.fdiv (Z.sub h lp) m)); part_neg = false }
+          else None))
+  else if Z.lt r Z.zero
+       then ((Some (single_part r)), None)
+       else (None, (Some (single_part r)))
+
+(** val magnitude_quot_modulus : Z.t -> Z.t -> Z.t -> Z.t option -> Z.t **)
+
+let magnitude_quot_modulus ab m ad j =
+  let k = Z.fdiv m ad in
+  let rho = Z.erem m ad in
+  (match j with
+   | Some j0 ->
+     if Z.equal j0 Z.zero
+     then Z.zero
+     else let c = Z.fdiv (Z.add (Z.erem ab ad) (Z.mul j0 rho)) ad in
+          if Z.equal c Z.zero
+          then k
+          else if Z.equal c j0 then Z.add k Z.one else Z.one
+   | None -> if Z.equal rho Z.zero then k else Z.one)
+
+(** val part_piece : dividend_part -> Z.t -> zcongruence **)
+
+let part_piece p d =
+  let ad = Z.abs d in
+  let q0 = Z.fdiv p.part_base ad in
+  ((if (<>) p.part_neg (Z.lt d Z.zero) then Z.neg q0 else q0),
+  (magnitude_quot_modulus p.part_base p.part_modulus ad p.part_steps))
+
+(** val dividend_piece :
+    (dividend_part option * dividend_part option) -> Z.t -> zcongruence **)
+
+let dividend_piece parts d =
+  let (o, o0) = parts in
+  (match o with
+   | Some n ->
+     (match o0 with
+      | Some p -> cong_join (part_piece n d) (part_piece p d)
+      | None -> part_piece n d)
+   | None -> (match o0 with
+              | Some p -> part_piece p d
+              | None -> top_cong))
 
 type divisor_walk =
 | WalkAt of Z.t * zcongruence option
 | Walked of zcongruence option
-| WalkFailed
 
 (** val walkingb : divisor_walk -> bool **)
 
 let walkingb = function
 | WalkAt (_, _) -> false
-| _ -> true
-
-(** val quot_piece : Z.t -> Z.t -> Z.t -> zcongruence **)
-
-let quot_piece b m d =
-  ((Z.div b d), (modulus_quot m d))
+| Walked _ -> true
 
 (** val join_piece : zcongruence option -> zcongruence -> zcongruence **)
 
@@ -293,16 +363,23 @@ let walk_next s h d acc =
   if Z.equal d h then Walked acc else WalkAt ((Z.add d s), acc)
 
 (** val walk_step :
-    Z.t -> Z.t -> Z.t -> Z.t -> divisor_walk -> divisor_walk **)
+    (dividend_part option * dividend_part option) -> Z.t -> Z.t ->
+    divisor_walk -> divisor_walk **)
 
-let walk_step b m s h w = match w with
+let walk_step parts s h w = match w with
 | WalkAt (d, acc) ->
   if Z.equal d Z.zero
   then walk_next s h d acc
-  else if Z.divisible m d
-       then walk_next s h d (Some (join_piece acc (quot_piece b m d)))
-       else WalkFailed
-| _ -> w
+  else let c = join_piece acc (dividend_piece parts d) in
+       if Z.equal (snd c) Z.one
+       then Walked (Some c)
+       else walk_next s h d (Some c)
+| Walked _ -> w
+
+(** val walk_budget : int **)
+
+let walk_budget =
+   ((fun a b -> a * 10 + b) 6 4)
 
 (** val walk_fuel : Z.t -> int **)
 
@@ -312,13 +389,17 @@ let walk_fuel m =
     (fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
       n n
   in
-  (fun (a:int) -> if a < max_int then a + 1 else failwith "InBits.succ: overflow")
-    ((fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
-      n2 n2)
+  (fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
+    ((fun (a:int) -> if a < max_int then a + 1 else failwith "InBits.succ: overflow")
+      ((fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
+        n2 n2))
+    walk_budget
 
-(** val divisor_walk_cong : Z.t -> Z.t -> t -> zcongruence option **)
+(** val divisor_walk_cong :
+    (dividend_part option * dividend_part option) -> Z.t -> t -> zcongruence
+    option **)
 
-let divisor_walk_cong b m = function
+let divisor_walk_cong parts m = function
 | (i, c1) ->
   let (w, w0) = i in
   (match w with
@@ -328,19 +409,16 @@ let divisor_walk_cong b m = function
       | WithTop.Top -> None
       | WithTop.NotTop h ->
         (match (fun n stop f a -> let r = ref a and i = ref (n - 1) in while !i >= 0 && not (stop !r) do r := f !i !r; i := !i - 1 done; !r)
-                 (walk_fuel m) walkingb (fun _ -> walk_step b m (snd c1) h)
+                 (walk_fuel m) walkingb (fun _ -> walk_step parts (snd c1) h)
                  (WalkAt (l, None)) with
-         | Walked acc -> acc
-         | _ -> None)))
+         | WalkAt (_, _) -> None
+         | Walked acc -> acc)))
 
 (** val quot_cong_unopt : t -> t -> zcongruence **)
 
 let quot_cong_unopt a2 a1 =
-  match dividend_witness a2 with
-  | Some b ->
-    (match divisor_walk_cong b (snd (snd a2)) a1 with
-     | Some c -> c
-     | None -> quot_cong (snd a2) (snd a1))
+  match divisor_walk_cong (dividend_parts a2) (snd (snd a2)) a1 with
+  | Some c -> c
   | None -> quot_cong (snd a2) (snd a1)
 
 (** val quot_raw : t -> t -> t **)

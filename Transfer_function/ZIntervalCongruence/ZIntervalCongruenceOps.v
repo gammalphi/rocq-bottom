@@ -11,9 +11,10 @@
    an explicit dispatch written for provability, to be replaced later by
    an optimised form proved equal to it. *)
 
-From Stdlib Require Import ZArith Bool Lia.
+From Stdlib Require Import ZArith Bool Lia ssreflect.
 From FastExtraction Require InBits.
 From FastExtraction Require Import ZPrimitives.
+Import InBits.Notations.
 Require Import
   Abstraction AbstractLattice
   AbstractionCombination
@@ -367,61 +368,122 @@ Definition quot_cong (g2 g1 : zcongruence) : zcongruence :=
   | WithBottom.Bot => ZCongruence.singleton 0
   end.
 
-(** ** Witness of the dividend set, on a sign-definite interval.
+(** ** The dividend's sign parts.
 
-    [cong_quot_const_sign_alpha_complete] reads the result's residue at a
-    *member* of the dividend set. The stored representative will not do:
-    residues are not normalised, so γ(-3,4) and γ(1,4) are the same set
-    while [Z.quot (-3) 2] is odd and [Z.quot 1 2] is even. The interval's
-    near-zero bound is such a member, on a *maximally reduced* operand —
-    which every caller has, [nbzic] being the only entry point
-    ([maximally_reduced_low_member] / [_high_member]). Reading it is what
-    the snap [reduce] would perform costs nothing to establish: it is
-    already done.
+    A dividend of definite sign is where [x ↦ Z.quot x d] is monotone, so the
+    dividend is cut at zero. A part has members [ε·(ab + j·m)] for
+    [0 ≤ j ≤ J], with [ε = -1] when [part_neg], [J] unbounded when
+    [part_steps] is [None], and [m = 0] only for a single member. Its base
+    [ab] is read off the reduced class, hence a member: residues are not
+    normalised, so γ(-3,4) and γ(1,4) are the same set while [Z.quot (-3) 2]
+    is odd and [Z.quot 1 2] is even. *)
+Record dividend_part := DividendPart {
+  part_base : Z;
+  part_modulus : Z;
+  part_steps : option Z;
+  part_neg : bool;
+  part_modulus_nonneg : 0 <= part_modulus }.
 
-    [None] when the dividend crosses zero (the rule is then false: see
-    [cong_quot_best]) or when its congruence is constant (which
-    [cong_quot] already handles exactly). *)
-Definition dividend_witness (a2 : ZIntervalCongruence.t) : option Z :=
-  let '(i, c) := a2 in
-  if Z.eqb (snd (`c)) 0 then None
-  else if itv_positive_or_zerob i then
-    match fst i with
-    | WithTop.NotTop lz => Some lz
-    | WithTop.Top => None
-    end
-  else if itv_negative_or_zerob i then
-    match snd i with
-    | WithTop.NotTop hz => Some hz
-    | WithTop.Top => None
-    end
-  else None.
+Definition single_part (z : Z) : dividend_part :=
+  if z <? 0 then DividendPart (- z) 0 (Some 0) true (Z.le_refl 0)
+  else DividendPart z 0 (Some 0) false (Z.le_refl 0).
+
+(** The negative part and the non-negative part, each [None] when empty. *)
+Definition dividend_parts (a2 : ZIntervalCongruence.t)
+  : option dividend_part * option dividend_part :=
+  let '((lo, hi), exist _ (r, m) Hm) := a2 in
+  match Z_lt_dec 0 m with
+  | right _ => if r <? 0 then (Some (single_part r), None) else (None, Some (single_part r))
+  | left Hm' =>
+      let hn := high_bound_reduce_z
+                  (match hi with WithTop.Top => -1 | WithTop.NotTop h => Z.min (-1) h end)
+                  r m Hm' in
+      let lp := low_bound_reduce_z
+                  (match lo with WithTop.Top => 0 | WithTop.NotTop l => Z.max 0 l end)
+                  r m Hm' in
+      (match lo with
+       | WithTop.Top => Some (DividendPart (- hn) m None true Hm)
+       | WithTop.NotTop l =>
+           if l <=? hn
+           then Some (DividendPart (- hn) m (Some (fdiv_non_zero (hn - l) m (Z.neq_sym _ _ (Z.lt_neq _ _ Hm')))) true Hm)
+           else None
+       end,
+       match hi with
+       | WithTop.Top => Some (DividendPart lp m None false Hm)
+       | WithTop.NotTop h =>
+           if lp <=? h
+           then Some (DividendPart lp m (Some (fdiv_non_zero (h - lp) m (Z.neq_sym _ _ (Z.lt_neq _ _ Hm')))) false Hm)
+           else None
+       end)
+  end.
+
+(** ** The quotient of a part by one divisor.
+
+    [{⌊(ab + j·m) / ad⌋ | 0 ≤ j ≤ J}] steps by [k = ⌊m / ad⌋] or [k + 1],
+    the latter [C = ⌊(ab mod ad + J·(m mod ad)) / ad⌋] times: one kind of
+    step alone is a progression, both are ⊤. Unbounded, both occur unless
+    [ad | m]. *)
+Definition magnitude_quot_modulus (ab m ad : Z) (Had : 0 < ad) (J : option Z) : Z :=
+  let k := fdiv_non_zero m ad (Z.neq_sym _ _ (Z.lt_neq _ _ Had)) in
+  let rho := mod_positive m ad Had in
+  match J with
+  | None => if rho =? 0 then k else 1
+  | Some j =>
+      if j =? 0 then 0
+      else
+        let c := fdiv_non_zero (mod_positive ab ad Had + j * rho) ad
+                   (Z.neq_sym _ _ (Z.lt_neq _ _ Had)) in
+        if c =? 0 then k else if c =? j then k + 1 else 1
+  end.
+
+Lemma magnitude_quot_modulus_nonneg (ab m ad : Z) (Had : 0 < ad) (J : option Z) :
+  0 <= m -> 0 <= magnitude_quot_modulus ab m ad Had J.
+Proof.
+  move=> Hm. have Hk : 0 <= m / ad by apply: Z.div_pos; lia.
+  rewrite /magnitude_quot_modulus /fdiv_non_zero.
+  case: J => [j|]; last by case: (_ =? 0); lia.
+  case: (j =? 0); first lia.
+  case: (_ =? 0); first lia.
+  by case: (_ =? j); lia.
+Qed.
+
+Definition abs_pos (d : Z) (Hd : d <> 0) : 0 < Z.abs d.
+Proof. lia. Qed.
+
+Definition part_piece (p : dividend_part) (d : Z) (Hd : d <> 0) : zcongruence :=
+  let ad := Z.abs d in
+  let q0 := fdiv_non_zero (part_base p) ad (Z.neq_sym _ _ (Z.lt_neq _ _ (abs_pos d Hd))) in
+  mk_cong (if xorb (part_neg p) (d <? 0) then - q0 else q0)
+    (magnitude_quot_modulus (part_base p) (part_modulus p) ad (abs_pos d Hd) (part_steps p))
+    (magnitude_quot_modulus_nonneg _ _ _ _ _ (part_modulus_nonneg p)).
+
+Definition dividend_piece (parts : option dividend_part * option dividend_part)
+    (d : Z) (Hd : d <> 0) : zcongruence :=
+  match parts with
+  | (Some n, Some p) => cong_join (part_piece n d Hd) (part_piece p d Hd)
+  | (Some n, None) => part_piece n d Hd
+  | (None, Some p) => part_piece p d Hd
+  | (None, None) => top_cong
+  end.
 
 (** ** The divisor walk.
 
-    Over a dividend of definite sign whose modulus [m] every divisor
-    divides, the quotient by each divisor [d] is the progression
-    [Z.quot b d] modulo [|m / d|] ([cong_quot_const_sign_alpha_complete]),
-    and their join is the best congruence of the quotient. The walk visits
-    the divisor's members [l, l+s, …, h] in turn, joining those pieces and
-    skipping [0], and gives up at the first member not dividing [m], for
-    the fallback.
+    The quotient set is the union over the divisors [d] of the quotients by
+    [d], so its best congruence is the join of the pieces. The walk visits
+    the divisor's members [l, l+s, …, h] in turn, skipping [0], and stops
+    early once the join is ⊤.
 
-    Its fuel is a count of bits: a progression of divisors of [m] has at
+    Its fuel is a count of bits plus a budget. When every divisor divides
+    the dividend's modulus [m ≠ 0], a progression of divisors of [m] has at
     most [4·numbits m + 1] terms
-    ([DivisorProgressionTheory.progression_divisors_bound]), so a walk that
-    does not give up never runs out. *)
+    ([DivisorProgressionTheory.progression_divisors_bound]), so the walk
+    never runs out; otherwise it may, and the fallback answers. *)
 Inductive divisor_walk :=
   | WalkAt (d : Z) (acc : option zcongruence)
-  | Walked (acc : option zcongruence)
-  | WalkFailed.
+  | Walked (acc : option zcongruence).
 
 Definition walkingb (w : divisor_walk) : bool :=
-  match w with WalkAt _ _ => false | _ => true end.
-
-(** The quotient by [d] of the dividend progression through [b]. *)
-Definition quot_piece (b m d : Z) (Hd : d <> 0) : zcongruence :=
-  mk_cong (quot_non_zero b d Hd) (modulus_quot m d Hd) (Z.abs_nonneg _).
+  match w with WalkAt _ _ => false | Walked _ => true end.
 
 Definition join_piece (acc : option zcongruence) (c : zcongruence) : zcongruence :=
   match acc with None => c | Some a => cong_join a c end.
@@ -429,48 +491,45 @@ Definition join_piece (acc : option zcongruence) (c : zcongruence) : zcongruence
 Definition walk_next (s h d : Z) (acc : option zcongruence) : divisor_walk :=
   if Z.eqb d h then Walked acc else WalkAt (d + s) acc.
 
-Definition walk_step (b m s h : Z) (w : divisor_walk) : divisor_walk :=
+Definition walk_step (parts : option dividend_part * option dividend_part) (s h : Z)
+    (w : divisor_walk) : divisor_walk :=
   match w with
   | WalkAt d acc =>
       match Z.eq_dec d 0 with
       | left _ => walk_next s h d acc
       | right Hd =>
-          if divisible m d Hd
-          then walk_next s h d (Some (join_piece acc (quot_piece b m d Hd)))
-          else WalkFailed
+          let c := join_piece acc (dividend_piece parts d Hd) in
+          if Z.eqb (snd (proj1_sig c)) 1 then Walked (Some c) else walk_next s h d (Some c)
       end
   | w => w
   end.
 
+Definition walk_budget : InBits.t := 64%inbits.
+
 Definition walk_fuel (m : Z) : InBits.t :=
   let n := ZInBits.numbits m in
   let n2 := InBits.add n n in
-  InBits.succ (InBits.add n2 n2).
+  InBits.add (InBits.succ (InBits.add n2 n2)) walk_budget.
 
-(** [None] when the walk gives up, runs out of fuel, or finds no nonzero
-    divisor. *)
-Definition divisor_walk_cong (b m : Z) (a1 : ZIntervalCongruence.t) : option zcongruence :=
+(** [None] when the walk runs out of fuel or finds no nonzero divisor. *)
+Definition divisor_walk_cong (parts : option dividend_part * option dividend_part)
+    (m : Z) (a1 : ZIntervalCongruence.t) : option zcongruence :=
   match a1 with
   | ((WithTop.NotTop l, WithTop.NotTop h), c1) =>
       match InBits.for_down_until (walk_fuel m) walkingb
-              (fun _ => walk_step b m (snd (proj1_sig c1)) h) (WalkAt l None) with
+              (fun _ => walk_step parts (snd (proj1_sig c1)) h) (WalkAt l None) with
       | Walked acc => acc
-      | _ => None
+      | WalkAt _ _ => None
       end
   | _ => None
   end.
 
 (** Result congruence on the product, unoptimized: an explicit dispatch,
-    written for provability. On a dividend of definite sign, the divisor
-    walk; otherwise, or when it gives up, [cong_quot], which sees no
-    interval and must answer ⊤ in that regime. *)
+    written for provability. The divisor walk, or [cong_quot], which sees
+    no interval, when it gives no answer. *)
 Definition quot_cong_unopt (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
-  match dividend_witness a2 with
-  | Some b =>
-      match divisor_walk_cong b (snd (proj1_sig (snd a2))) a1 with
-      | Some c => c
-      | None => quot_cong (snd a2) (snd a1)
-      end
+  match divisor_walk_cong (dividend_parts a2) (snd (proj1_sig (snd a2))) a1 with
+  | Some c => c
   | None => quot_cong (snd a2) (snd a1)
   end.
 

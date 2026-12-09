@@ -68,26 +68,41 @@ val quot_itv_envelope : t -> t -> interval
 
 val quot_cong : zcongruence -> zcongruence -> zcongruence
 
-val dividend_witness : t -> Z.t option
+type dividend_part = { part_base : Z.t; part_modulus : Z.t;
+                       part_steps : Z.t option; part_neg : bool }
+
+val single_part : Z.t -> dividend_part
+
+val dividend_parts : t -> dividend_part option * dividend_part option
+
+val magnitude_quot_modulus : Z.t -> Z.t -> Z.t -> Z.t option -> Z.t
+
+val part_piece : dividend_part -> Z.t -> zcongruence
+
+val dividend_piece :
+  (dividend_part option * dividend_part option) -> Z.t -> zcongruence
 
 type divisor_walk =
 | WalkAt of Z.t * zcongruence option
 | Walked of zcongruence option
-| WalkFailed
 
 val walkingb : divisor_walk -> bool
-
-val quot_piece : Z.t -> Z.t -> Z.t -> zcongruence
 
 val join_piece : zcongruence option -> zcongruence -> zcongruence
 
 val walk_next : Z.t -> Z.t -> Z.t -> zcongruence option -> divisor_walk
 
-val walk_step : Z.t -> Z.t -> Z.t -> Z.t -> divisor_walk -> divisor_walk
+val walk_step :
+  (dividend_part option * dividend_part option) -> Z.t -> Z.t -> divisor_walk
+  -> divisor_walk
+
+val walk_budget : int
 
 val walk_fuel : Z.t -> int
 
-val divisor_walk_cong : Z.t -> Z.t -> t -> zcongruence option
+val divisor_walk_cong :
+  (dividend_part option * dividend_part option) -> Z.t -> t -> zcongruence
+  option
 
 val quot_cong_unopt : t -> t -> zcongruence
 

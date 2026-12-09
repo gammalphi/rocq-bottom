@@ -252,10 +252,10 @@ Module Forward.
   (** [Z.quot], truncated toward zero (C99 division). A constant number
       of divisions — two meets, two [reduce]s for the divisor's sign
       halves, two interval divisions, a final [reduce] — plus one [Z.gcd]
-      on the fallback congruence path ([cong_quot]). On a dividend of
-      definite sign the congruence walks the divisor's members instead,
-      giving up at the first one not dividing the dividend's modulus: at
-      most [4·numbits m + 1] steps of two [Z.quot]s and a join.
+      on the fallback congruence path ([cong_quot]). The congruence walks
+      the divisor's members, a few divisions and a join each, and stops
+      at the first ⊤; its fuel is [4·numbits m + 65] steps, [m] the
+      dividend's modulus.
 
       The divisor is split by sign and each half [reduce]d, which is what
       the congruence buys over a plain interval: the half's bounds are
@@ -264,9 +264,11 @@ Module Forward.
 
       Partial: a divisor of exactly [{0}] leaves both halves empty, the
       envelope is the bottom interval, and the result is the [possibly_empty]
-      sentinel — no separate guard. Sound ([quot_final_sound]); best when
-      the dividend has a definite sign and every nonzero divisor divides
-      its modulus ([quot_final_best]). *)
+      sentinel — no separate guard. Sound ([quot_final_sound]); best
+      wherever the walk completes ([quot_final_best_walked]), which it does
+      when every nonzero divisor divides the dividend's modulus
+      ([quot_final_best]) and on a constant divisor
+      ([quot_final_best_const]). *)
   Definition quot (a b : non_empty) : possibly_empty :=
     reduce_pe (quot_raw (`a) (`b)).
 
