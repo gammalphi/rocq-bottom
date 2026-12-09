@@ -152,9 +152,14 @@ set equation, rather than guessing a result and checking it case by case.
 =split_join_is_alpha= (=SplitTheory.v=) is the model: the collecting set is
 rewritten as a union of pieces (a set equation under =⊆⊇=), each piece has an
 α-complete abstraction, and =is_alpha_join_split= joins them; no bound is
-inspected. Stay at that level (=IsAlpha=, =⊑γ=, set equations under =⊆⊇=), where
-the =Proper= instances let a =rewrite= reach nested sets, and descend to elements
-with =unfold_set= only for the arithmetic.
+inspected.
+
+Reason at one of three levels, and stay as high as it goes:
+1. /Abstract/ — =IsAlpha=, =Overapproximates=, =a1 ⊑γ a2=. The =Proper= instances
+   let a =rewrite= reach sets nested inside them.
+2. /Set/ — =γ a1 ⊆ γ a2=, reached with =to_set=.
+3. /Element/ — =∀ c ∈ γ a1, c ∈ γ a2=, reached with =unfold_set=; for the
+   arithmetic, which =lia= then closes.
 
 - /Finite domains/ (=QuadrivalentTheory=): mechanical — =move=>= the abstract args,
   unfold to set form (=rewrite /ExactlyRepresents; unfold_set=),
@@ -197,6 +202,18 @@ the shape; =Transfer_function/ZInterval/BackwardInterface.v= and
 Finally, collect the forward/backward functions into named modules
 (=Boolean_Forward= / =Boolean_Backward= in =Transfer_function/Quadrivalent/QuadrivalentOps.v=) so consumers and
 extraction have a stable interface.
+
+* Naming
+
+Broadly mathcomp. Operands are numbered downwards, ending at =0= for the
+result: a binary =f : C2 -> C1 -> C0= consumes =c2= first, so =c1= is /not/ the
+first argument; backward functions use =_left= / =_right= instead. Collecting
+semantics follow =collecting[_binary][_forward|_backward][_left|_right]=.
+A =b= suffix makes a boolean (=is_bottomb=), =P= a =reflect= predicate, =E= a
+lemma stating a definition (=pow2E=).
+
+Keep names short and let the module qualify them: =InBits.add=, not
+=add_inbits= or =inbits_add=.
 
 * Adding a new domain
 
