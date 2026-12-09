@@ -106,24 +106,13 @@ We have defined a reduced product of the interval × congruence domain, where a 
 | =eqb=             | O(1), best                 | O(1), best                                 |
 | =leb=, =ltb=        | O(1), α-complete           | O(1), exact                                |
 
-Forward, =add= is not γ-exact; =rem='s interval component is best on three
-detected cases; =shiftr= is exact in two regimes; =eqb= is provably not
-α-complete.
-
-The comparisons (=eqb=, =leb=, =ltb=) leave the domain — their result is a
-quadrivalent — so they carry no reduction question. =leb= and =ltb= read the
-interval component alone (α-complete, hence best); =eqb= is best through the
-domain's own meet, and best is its ceiling because equality asks whether two γ's
-*intersect*, which no component can certify (a set with a hole abstracts to one
-without it). =sub= and =mul= are best by the same componentwise argument as
-=add=. The shifts' "if fits" is the same cap as on the interval side: a count
-past the shift limit degrades to a sound, non-α-complete fallback.
-
-For =lor=, =land= and =lxor=, when both moduli are powers of two and the
-bounds are finite, the interval is the best one, and the congruence is the best
-one among those with a power-of-two modulus. A congruence with an odd modulus
-can sometimes describe the result better, and we do not look for it: =[3,4] lor 2=
-is ={3,6}=, a multiple of 3 (=zic_lor_cong_not_best=).
+- Forward =add= is not γ-exact; =eqb= is provably not α-complete, since a set with a hole abstracts to one without it.
+- Forward =quot=: the interval is best for every nonzero divisor. The congruence walks the divisor's values and is proved best whenever the walk ends within its fuel (=4·numbits m + 65= steps, =m= the dividend's modulus), which is proved when every divisor divides =m=, or the divisor is a singleton; it was always best in random testing.
+- Forward =lor=, =land=, =lxor=, with power-of-two moduli and finite bounds: the interval is best, the congruence best among power-of-two moduli (an odd one can do better: =zic_lor_cong_not_best=).
+- Forward =rem='s interval is best in three detected cases; =shiftr= is exact in two regimes.
+- Backward, the singleton is an operand or the result for =add= and =sub=, an operand for =mul=, the divisor and the result for =rem=. Off it, "as on intervals" is the interval domain's backward step, at its cost, reading no congruence.
+- Backward =add= and =sub= are not best (=backward_zic_add_left_not_best_{cong,bounds}=). =quot= refines the dividend's class at a singleton divisor; the bitwise operations run at most four rounds of O(W); the shifts refine the class per shift amount, at most =shift_count_fuel + 1= a side.
+- "If fits" is the same cap as on intervals. The operations are extracted in =ZIntervalCongruenceTransferAPI=.
 
 *** Known bits
 
@@ -184,19 +173,24 @@ We sometimes prove that the theorem we have cannot be strengthened, i.e. that th
 The repository mirrors the layering of the library:
 
 - *The framework* :: is at the root:
-  - =base.v= (sets, notations), =Primitives.v= (Rocq operations mapped to native OCaml ones), =ZTheory.v= (Z-facts tied to no abstraction). 
+  - =base.v= (sets, notations), =ZTheory.v= (Z-facts tied to no abstraction).
   - =Abstraction.v= (concretizations, the precision notions, the spec helpers =unary_spec= / =binary_spec= / =ternary_spec= against the /collecting semantics/) and =AbstractLattice.v= (notion of lattice and semi-lattices)
-  - =AbstractionCombination.v= defines domain combinators (=WithBottom= / =Subset= / =NonEmpty= / =Conjunction=); =BoundAbstraction.v= general machineray about bound reasoning.
+  - =AbstractionCombination.v= defines domain combinators (=WithBottom= / =Subset= / =NonEmpty= / =Conjunction=); =BoundAbstraction.v= / =BoundLattice.v= general machinery about bound reasoning; =Split.v= / =SplitTheory.v= the disjunction of two abstractions, as a cut at zero produces.
   - =Backward.v= / =BackwardTheory.v= define the packaged backward interface, shared by every domain.
+  - =Tactics.v=, =autoreflect.v= proof automation; =DivisorProgressionTheory.v= a bound on progressions of divisors.
+- fast-extraction/ :: a separate theory for extracting to fast OCaml:
+  - =ZPrimitives.v= Zarith's partial operations, guarded by proofs instead of runtime tests;
+  - =InBits.v= (bit counts), =Fuel.v= (loop bounds) and =Literals.v=, all extracted to native =int=;
+  - =ExtrOcaml*.v= the mappings onto Zarith and OCaml.
 - Abstraction/<D>/ :: one directory per domain:
   - the computational core =<D>.v=
   - the theory =<D>Theory.v= (γ, order, lattice laws);
-  - =<D>API.v=, =APICheck.v=, where =APICheck= asserts conformance to a module type by subtyping, making interface drift a build error.
+  - for the exported domains, =<D>API.v=, =APICheck.v=, where =APICheck= asserts conformance to a module type by subtyping, making interface drift a build error.
 - Transfer_function/<D>/ :: one directory per domain, and the same three kinds of files:
   - =<D>Ops.v= contains the computational core to be extracted to OCaml, split by operation when it grows;
   - =<Op>Theory.v= the proofs, which never reach the OCaml (grouped by operations that share machinery, like bitwise or add/sub);
-  - =API.v= the export layer that extraction emits.
-- ocaml/ ::the extraction: =extraction/driver/extract.v= holds the single =Separate Extraction=: one call rewrites every reachable module; =extraction/PrimitiveExtraction.v= maps Rocq's number types onto OCaml's Zarith. The output is promoted by dune into one OCaml library per node of the Rocq module graph, whose =.ml= / =.mli= are checked in and build without Rocq: =dune build= refreshes them in place.
+  - =<D>TransferAPI.v= the export layer that extraction emits.
+- ocaml/ ::the extraction: =extraction/driver/extract.v= holds the single =Separate Extraction=: one call rewrites every reachable module; the mapping onto Zarith comes from =fast-extraction/=. The output is promoted by dune into one OCaml library per node of the Rocq module graph, whose =.ml= / =.mli= are checked in and build without Rocq: =dune build= refreshes them in place.
 
 ** Contributing
 
