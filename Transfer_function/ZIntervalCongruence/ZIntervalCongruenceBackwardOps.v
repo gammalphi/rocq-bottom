@@ -17,6 +17,7 @@
 From Stdlib Require Import ZArith Bool Lia.
 From Stdlib Require Import ssreflect.
 From FastExtraction Require Import Fuel.
+Import Fuel.Notations.
 From FastExtraction Require Import ZPrimitives.
 Require Import
   base AbstractionCombination
@@ -218,7 +219,7 @@ Definition land_round : non_empty -> non_empty -> non_empty -> zic_binary_result
     forever, where the forward image [x & 6 ∈ [2, 6]] answers [Bot] at once.
     With it, the fixpoint takes at most 4 rounds over 33600 small bounded
     operand triples, and 3 over 191880 half-bounded ones. *)
-Definition land_rounds : Fuel.t := Fuel.of_N 3 eq_refl.
+Definition land_rounds : Fuel.t := 3%fuel.
 
 Definition impl_backward_zic_land : non_empty -> non_empty -> non_empty -> zic_binary_result :=
   Backward.iterate land_rounds land_round.
@@ -256,7 +257,7 @@ Definition impl_backward_zic_lxor : non_empty -> non_empty -> non_empty -> zic_b
     step [1]. A count past the allocation cap, more counts a side than the
     fuel covers, or an unbounded count set, keeps the interval step's
     answer. *)
-Definition shift_count_fuel : Fuel.t := Fuel.of_N 64 eq_refl.
+Definition shift_count_fuel : Fuel.t := 64%fuel.
 
 (** How many counts a side [shift_count_fuel] covers. *)
 Definition shift_count_span : Z := 65.

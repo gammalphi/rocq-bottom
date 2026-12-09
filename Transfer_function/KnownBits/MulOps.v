@@ -16,6 +16,7 @@
 From Stdlib Require Import ZArith.
 From Stdlib Require Import Lia.
 From FastExtraction Require InBits.
+Import InBits.Notations.
 From FastExtraction Require Import ZPrimitives.
 Require Import Quadrivalent KnownBits ZTheory.
 
@@ -256,5 +257,5 @@ Definition is_zero (kb : must0_must1) : bool := kb.(must0) =? 0.
 Definition kb_mul (a2 a1 : must0_must1) : must0_must1 :=
   if orb (is_zero a2) (is_zero a1) then KnownBits.singleton 0
   else
-    let w := InBits.add (InBits.add (tail_start a2) (tail_start a1)) InBits.two in
+    let w := InBits.add (InBits.add (tail_start a2) (tail_start a1)) 2%inbits in
     kb_or_mask (kb_mul_w w a2 a1) (Z.lnot (ZInBits.ones w)) (mul_tail a2 a1).

@@ -48,6 +48,7 @@
 
 From Stdlib Require Import ZArith Lia.
 From FastExtraction Require InBits.
+Import InBits.Notations.
 From FastExtraction Require Import ZPrimitives.
 Require Import
   AbstractionCombination
@@ -400,7 +401,7 @@ Definition bitw_interval
   if (lo && hi)%bool then ZInterval.itv_top
   else
     let p := bitw_exp i2 i1 in
-    let W := InBits.add p InBits.two in
+    let W := InBits.add p 2%inbits in
     let a := trunc_lo p (fst i2) in
     let b := trunc_hi p (snd i2) in
     let c := trunc_lo p (fst i1) in

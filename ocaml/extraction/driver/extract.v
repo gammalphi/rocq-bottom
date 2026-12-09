@@ -140,27 +140,6 @@ Extraction Inline ZPrimitives.low_mask.
     equation, which erases; inlining it leaves a plain [if]. *)
 Extraction Inline Sumbool.sumbool_of_bool.
 
-(** Better extraction of constants: this avoids huge chains of + 1. *)
-Extract Inlined Constant BackwardMulOps.mul_snap_fuel => "8192".
-Remark mul_snap_fuel_pinned : BackwardMulOps.mul_snap_fuel = Fuel.of_N 8192%N eq_refl.
-Proof. reflexivity. Qed.
-
-Extract Inlined Constant RemOps.rem_min_fuel => "65536".
-Remark rem_min_fuel_pinned : RemOps.rem_min_fuel = Fuel.of_N 65536%N eq_refl.
-Proof. reflexivity. Qed.
-
-Extract Inlined Constant RemOps.rem_max_fuel => "65536".
-Remark rem_max_fuel_pinned : RemOps.rem_max_fuel = Fuel.of_N 65536%N eq_refl.
-Proof. reflexivity. Qed.
-
-Extract Inlined Constant ZIntervalCongruenceBackwardOps.land_rounds => "3".
-Remark land_rounds_pinned : ZIntervalCongruenceBackwardOps.land_rounds = Fuel.of_N 3%N eq_refl.
-Proof. reflexivity. Qed.
-
-Extract Inlined Constant ZIntervalCongruenceBackwardOps.shift_count_fuel => "64".
-Remark shift_count_fuel_pinned : ZIntervalCongruenceBackwardOps.shift_count_fuel = Fuel.of_N 64%N eq_refl.
-Proof. reflexivity. Qed.
-
 Extract Inlined Constant ZIntervalCongruenceBackwardOps.shift_count_span => "(Z.of_int 65)".
 Remark shift_count_span_pinned : ZIntervalCongruenceBackwardOps.shift_count_span = 65%Z.
 Proof. reflexivity. Qed.

@@ -1,5 +1,6 @@
 open AbstractionCombination
 open BackwardInterface
+open RemOps
 open ZInterval
 open ZIntervalOps
 
@@ -168,7 +169,7 @@ let rec rem_dvd_scan_hi fuel l2 h2 l0 h0 c1 lo ceil acc =
 (** val rem_backward_fuel : int **)
 
 let rem_backward_fuel =
-  65536
+  rem_min_fuel
 
 (** val rem_bwd_hi_ltb : Z.t WithTop.with_top -> Z.t -> bool **)
 

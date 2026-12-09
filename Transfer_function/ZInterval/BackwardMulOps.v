@@ -9,6 +9,7 @@
 
 From Stdlib Require Import ZArith Lia.
 From FastExtraction Require Import Fuel.
+Import Fuel.Notations.
 From FastExtraction Require Import ZPrimitives.   (* [fdiv_non_zero] / [cdiv_non_zero], for mul *)
 Require Import
   base (* the [`x] notation for [proj1_sig] *)
@@ -678,7 +679,7 @@ Qed.
     [ocaml/extraction/driver/extract.v] realizes this constant directly
     rather than letting extraction emit [succ] applied to itself 8192
     times. *)
-Definition mul_snap_fuel : Fuel.t := Fuel.of_N 8192 eq_refl.
+Definition mul_snap_fuel : Fuel.t := 8192%fuel.
 
 (** *** 3.3 The snapped hull. *)
 

@@ -6,6 +6,7 @@
 
 From Stdlib Require Import ZArith.
 From FastExtraction Require InBits.
+Import InBits.Notations.
 Require Import AbstractionCombination Split
   ZInterval KnownBits ZIntervalKnownBits
   Transfer_function.KnownBits.KnownBitsOps
@@ -38,7 +39,7 @@ Definition fwin_of_zikb (l2 h2 : Z) (kb2 : must0_must1)
 (** [BitwiseOps.bitw_exp]'s choice, one bit for the sign and one for the
     quadrant encoding. *)
 Definition zikb_dp_width (i2 i1 : interval) : InBits.t :=
-  InBits.add (bitw_exp i2 i1) InBits.two.
+  InBits.add (bitw_exp i2 i1) 2%inbits.
 
 (** One cell of the quadrant grid: the DP over one piece of each operand.
 

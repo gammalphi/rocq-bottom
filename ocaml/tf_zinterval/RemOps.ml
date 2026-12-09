@@ -43,6 +43,16 @@ let rec rem_min_scan fuel l2 h2 h1 c1 acc =
          else rem_min_scan k l2 h2 h1 (Z.add c1 Z.one) a)
     fuel
 
+(** val rem_min_fuel : int **)
+
+let rem_min_fuel =
+   ((fun a b c d e -> (((a * 10 + b) * 10 + c) * 10 + d) * 10 + e) 6 5 5 3 6)
+
+(** val rem_max_fuel : int **)
+
+let rem_max_fuel =
+  rem_min_fuel
+
 (** val rem_max_top : Z.t -> Z.t -> Z.t **)
 
 let rem_max_top h2 l1 =
@@ -53,13 +63,13 @@ let rem_max_top h2 l1 =
 let rem_max_result h2 d l1 h1 =
   if Z.lt h2 (Z.mul (Z.of_int 2) h1)
   then Some (rem_max_top h2 l1)
-  else rem_max_scan 65536 h2 d l1 h1 Z.zero
+  else rem_max_scan rem_max_fuel h2 d l1 h1 Z.zero
 
 (** val interval_rem_residual : Z.t -> Z.t -> Z.t -> Z.t -> interval **)
 
 let interval_rem_residual l2 h2 l1 h1 =
   let d = Z.sub h2 l2 in
-  (match rem_min_scan 65536 l2 h2 h1 l1 (Z.sub h1 Z.one) with
+  (match rem_min_scan rem_min_fuel l2 h2 h1 l1 (Z.sub h1 Z.one) with
    | Some mn ->
      (match rem_max_result h2 d l1 h1 with
       | Some mx -> ((WithTop.NotTop mn), (WithTop.NotTop mx))

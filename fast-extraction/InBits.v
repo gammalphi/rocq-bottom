@@ -10,6 +10,7 @@
     extraction, not in the math: a count read off a [Z] in memory fits an
     [int], exactly, and [add] raises where the sum would not. *)
 From Stdlib Require Import ZArith NArith Lia ssreflect ssrbool.
+From FastExtraction Require Literals.
 
 Open Scope Z_scope.
 
@@ -105,10 +106,21 @@ Definition lt (a b : t) : Prop := (to_N a < to_N b)%N.
 (** A number of bits from an integer. *)
 Definition of_Z_unchecked (z : Z) (H : 0 <= z) : t := of_N (Z.to_N z).
 
-Definition zero : t := of_N 0.
-Definition one : t := of_N 1.
-Definition two : t := of_N 2.
-Definition six : t := of_N 6.
+(** Literals, as [13%inbits] ([Literals.v]). *)
+Module Lit.
+Definition t := t.
+Definition of_N := of_N.
+End Lit.
+Include Literals.Make Lit.
+
+(** Active where [Notations] is imported. *)
+Module Notations.
+Declare Scope inbits_scope.
+Delimit Scope inbits_scope with inbits.
+Number Notation t Literals.of_uint Literals.to_uint
+  (via Literals.lit mapping [zero => Literals.L0, one => Literals.L1, two => Literals.L2, three => Literals.L3, four => Literals.L4, five => Literals.L5, six => Literals.L6, seven => Literals.L7, eight => Literals.L8, nine => Literals.L9, cat2 => Literals.C2, cat3 => Literals.C3, cat4 => Literals.C4, cat5 => Literals.C5, hcat3 => Literals.H3, hcat4 => Literals.H4, hcat5 => Literals.H5, hcat6 => Literals.H6, hcat7 => Literals.H7, hcat8 => Literals.H8])
+  : inbits_scope.
+End Notations.
 
 Definition succ (a : t) : t := of_N (N.succ (to_N a)).
 
@@ -246,15 +258,6 @@ Add Zify BinOp Op_min.
 #[global] Instance Op_to_Z : ZifyClasses.UnOp to_Z :=
   { TUOp := fun z => z; TUOpInj := fun _ => eq_refl }.
 Add Zify UnOp Op_to_Z.
-
-#[global] Instance Op_zero : ZifyClasses.CstOp zero := { TCst := 0%Z; TCstInj := eq_refl }.
-Add Zify CstOp Op_zero.
-#[global] Instance Op_one : ZifyClasses.CstOp one := { TCst := 1%Z; TCstInj := eq_refl }.
-Add Zify CstOp Op_one.
-#[global] Instance Op_two : ZifyClasses.CstOp two := { TCst := 2%Z; TCstInj := eq_refl }.
-Add Zify CstOp Op_two.
-#[global] Instance Op_six : ZifyClasses.CstOp six := { TCst := 6%Z; TCstInj := eq_refl }.
-Add Zify CstOp Op_six.
 
 #[global] Instance Op_succ : ZifyClasses.UnOp succ :=
   { TUOp := fun z => z + 1; TUOpInj := fun a => N2Z.inj_succ (to_N a) }.

@@ -10,6 +10,10 @@ val rem_max_scan : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t option
 
 val rem_min_scan : int -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t -> Z.t option
 
+val rem_min_fuel : int
+
+val rem_max_fuel : int
+
 val rem_max_top : Z.t -> Z.t -> Z.t
 
 val rem_max_result : Z.t -> Z.t -> Z.t -> Z.t -> Z.t option

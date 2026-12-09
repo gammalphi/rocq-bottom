@@ -61,6 +61,7 @@ From Stdlib Require Import Bool ZArith Lia List.
 (* [WithTop.with_top], for the [Top] layer at the end of the file. [ZInterval]
    already goes through this module, so it costs the extraction nothing. *)
 From FastExtraction Require InBits.
+Import InBits.Notations.
 From FastExtraction Require Import ZPrimitives.
 Require Import AbstractionCombination.
 Require Import ZInterval.
@@ -459,7 +460,7 @@ Definition trunc_hi_pow (p : InBits.t) (b : WithTop.with_top Z) : Z :=
    representative, which lands inside [±2^(n+3)] anyway. *)
 Definition bitop_pack (op : bool -> bool -> bool) (n : InBits.t)
   (i2 i1 i0 : interval) : option ((Z * Z) * (Z * Z)) :=
-  let m := InBits.add n InBits.six in
+  let m := InBits.add n 6%inbits in
   bitop_backward_pair (signed_table op m) (InBits.succ m)
     (signed_win m
        (trunc_lo_pow m (fst i2)) (trunc_hi_pow m (snd i2))
@@ -470,7 +471,7 @@ Definition bitop_unpack (n : InBits.t) (r : Z * Z) : interval :=
   match r with
   | (lo, hi) =>
       let e := ZInBits.pow2 n in
-      let off := ZInBits.pow2 (InBits.add n InBits.six) in
+      let off := ZInBits.pow2 (InBits.add n 6%inbits) in
       let lo := lo - off in
       let hi := hi - off in
       (if lo <? - e then WithTop.Top else WithTop.NotTop lo,

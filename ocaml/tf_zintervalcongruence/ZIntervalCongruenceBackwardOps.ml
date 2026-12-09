@@ -191,11 +191,16 @@ let land_forward =
 let land_round =
   product_round land_forward impl_backward_interval_iand land_classes
 
+(** val land_rounds : int **)
+
+let land_rounds =
+   ( 3)
+
 (** val impl_backward_zic_land :
     non_empty -> non_empty -> non_empty -> zic_binary_result **)
 
 let impl_backward_zic_land =
-  iterate 3 land_round
+  iterate land_rounds land_round
 
 (** val lor_forward : non_empty -> non_empty -> t **)
 
@@ -206,7 +211,7 @@ let lor_forward =
     non_empty -> non_empty -> non_empty -> zic_binary_result **)
 
 let impl_backward_zic_lor =
-  iterate 3
+  iterate land_rounds
     (product_round lor_forward impl_backward_interval_ior
       (kb_classes kb_backward_lor_left))
 
@@ -219,9 +224,14 @@ let lxor_forward =
     non_empty -> non_empty -> non_empty -> zic_binary_result **)
 
 let impl_backward_zic_lxor =
-  iterate 3
+  iterate land_rounds
     (product_round lxor_forward impl_backward_interval_ixor
       (kb_classes kb_backward_lxor_left))
+
+(** val shift_count_fuel : int **)
+
+let shift_count_fuel =
+   ((fun a b -> a * 10 + b) 6 4)
 
 (** val scan_fits : Z.t -> Z.t -> Z.t -> bool **)
 
@@ -236,7 +246,7 @@ let shiftl_nonneg_class c2 c0 r m1 =
   let (e, k) = r in
   if (&&) (Z.leq Z.zero e) (Z.leq e (Z.of_int 65536))
   then if scan_fits e k (Z.max Z.one m1)
-       then cong_times_progression_preimage 64 c2 c0
+       then cong_times_progression_preimage shift_count_fuel c2 c0
               ((fun k -> Z.shift_left Z.one k) (Z.to_int e))
               ((fun k -> Z.shift_left Z.one k) (Z.to_int m1)) k
               (Z.max Z.one m1)
@@ -251,7 +261,7 @@ let shiftr_nonneg_class c2 c0 r m1 =
   let (e, k) = r in
   if (&&) (Z.leq Z.zero e) (Z.leq e (Z.of_int 65536))
   then if scan_fits e k (Z.max Z.one m1)
-       then cong_div_progression_preimage 64 c2 c0
+       then cong_div_progression_preimage shift_count_fuel c2 c0
               ((fun k -> Z.shift_left Z.one k) (Z.to_int e))
               ((fun k -> Z.shift_left Z.one k) (Z.to_int m1)) k
               (Z.max Z.one m1)

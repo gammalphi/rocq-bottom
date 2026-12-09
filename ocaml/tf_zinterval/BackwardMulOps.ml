@@ -188,6 +188,11 @@ let rec mul_snap_in fuel i0 p threshold n lim =
          else n)
     fuel
 
+(** val mul_snap_fuel : int **)
+
+let mul_snap_fuel =
+   ((fun a b c d -> ((a * 10 + b) * 10 + c) * 10 + d) 8 1 9 2)
+
 (** val mul_hull2_or_bot : interval -> Z.t -> Z.t -> interval **)
 
 let mul_hull2_or_bot i0 x y =
@@ -268,7 +273,9 @@ let mul_quadrant_join fuel i2 i1 i0 =
     nb_interval -> nb_interval -> nb_interval -> interval **)
 
 let backward_interval_mul_right i2 i1 i0 =
-  if mul_solve_is_top i2 i0 then i1 else mul_quadrant_join 8192 i2 i1 i0
+  if mul_solve_is_top i2 i0
+  then i1
+  else mul_quadrant_join mul_snap_fuel i2 i1 i0
 
 (** val backward_interval_mul_left :
     nb_interval -> nb_interval -> nb_interval -> interval **)

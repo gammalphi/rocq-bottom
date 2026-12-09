@@ -4,15 +4,15 @@
 
 From Stdlib Require Import ZArith NArith Extraction.
 From FastExtraction Require Fuel InBits.
-From FastExtraction Require Import ExtrOcamlZarith.
+From FastExtraction Require Import ExtrOcamlZarith ExtrOcamlLiterals.
 
 (** [Fuel.t] only counts down: [More] is left unbound, so code that builds fuel
     at run time fails to compile, and a count down from a constant cannot
     overflow. *)
 Extract Inductive Fuel.t => "int" [ "0" "fuel_more_is_not_extractable" ]
  "(fun f0 fS n -> if n = 0 then f0 () else fS (n - 1))".
-(** Unbound names that say why. A constant is pinned in the driver. *)
-Extract Inlined Constant Fuel.of_N => "fuel_constant_must_be_pinned".
+(** Unbound names that say why. A constant is a literal, [64%fuel]. *)
+Extract Inlined Constant Fuel.of_N => "fuel_constant_must_be_a_literal".
 (** [of_N_unchecked] is proof-only. Should run-time fuel be needed, check it
     against [max_int] instead, as [InBits.add] does. *)
 Extract Inlined Constant Fuel.of_N_unchecked => "fuel_of_N_unchecked_is_proof_only".
@@ -42,7 +42,13 @@ Extract Inlined Constant InBits.of_Z_unchecked => "inbits_of_Z_unchecked_is_proo
 Extract Inlined Constant InBits.zero => "0".
 Extract Inlined Constant InBits.one => "1".
 Extract Inlined Constant InBits.two => "2".
+Extract Inlined Constant InBits.three => "3".
+Extract Inlined Constant InBits.four => "4".
+Extract Inlined Constant InBits.five => "5".
 Extract Inlined Constant InBits.six => "6".
+Extract Inlined Constant InBits.seven => "7".
+Extract Inlined Constant InBits.eight => "8".
+Extract Inlined Constant InBits.nine => "9".
 Extract Inlined Constant InBits.pred_case =>
   "(fun n z s -> if n = 0 then z () else s (n - 1))".
 Extract Inlined Constant InBits.succ =>
@@ -64,3 +70,12 @@ Extract Inlined Constant InBits.for_down_until =>
   "(fun n stop f a -> let r = ref a and i = ref (n - 1) in while !i >= 0 && not (stop !r) do r := f !i !r; i := !i - 1 done; !r)".
 Extract Inlined Constant InBits.find_down =>
   "(fun n f dflt -> let i = ref (n - 1) and r = ref dflt in while !i >= 0 do (match f !i with Some b -> r := b; i := -1 | None -> i := !i - 1) done; !r)".
+
+(** Literals ([Literals.v]): [Lit.of_N] only ever wraps one, so it is
+    the identity, and the constants inline to the realization's arithmetic. *)
+Extract Inlined Constant InBits.Lit.of_N => "".
+Extract Inlined Constant Fuel.Lit.of_N => "".
+Extraction Inline InBits.zero InBits.one InBits.two InBits.three InBits.four InBits.five InBits.six InBits.seven InBits.eight InBits.nine
+  InBits.cat2 InBits.cat3 InBits.cat4 InBits.cat5 InBits.hcat3 InBits.hcat4 InBits.hcat5 InBits.hcat6 InBits.hcat7 InBits.hcat8.
+Extraction Inline Fuel.zero Fuel.one Fuel.two Fuel.three Fuel.four Fuel.five Fuel.six Fuel.seven Fuel.eight Fuel.nine
+  Fuel.cat2 Fuel.cat3 Fuel.cat4 Fuel.cat5 Fuel.hcat3 Fuel.hcat4 Fuel.hcat5 Fuel.hcat6 Fuel.hcat7 Fuel.hcat8.

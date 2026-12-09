@@ -7,9 +7,9 @@
     [More] has no realization, so code that builds fuel at run time does not
     compile. *)
 From Stdlib Require Import ZArith NArith Lia ssreflect.
+From FastExtraction Require Literals.
 
 Open Scope Z_scope.
-
 
 Inductive t := Stop | More (f : t).
 
@@ -30,8 +30,8 @@ Fixpoint to_nat (f : t) : nat :=
   match f with Stop => O | More f => S (to_nat f) end.
 
 (** [lia] reads a fuel as its count: [Stop] is [0], [More] is [+ 1],
-    [to_nat] the identity, [of_N_unchecked n] is [n]. A constant is a name,
-    so a proof unfolds it down to [of_N] first. *)
+    [to_nat] the identity, [of_N_unchecked n] is [n]. A literal it reads
+    through [Literals.v]'s hook; a named constant is unfolded first. *)
 #[global] Instance Inj_fuel : ZifyClasses.InjTyp t Z :=
   ZifyClasses.mkinj _ _ (fun f => Z.of_nat (to_nat f)) (fun z => 0 <= z)
     (fun f => Nat2Z.is_nonneg _).
@@ -58,6 +58,22 @@ Qed.
 #[global] Instance Op_of_N_unchecked : ZifyClasses.UnOp of_N_unchecked :=
   { TUOp := fun z => z; TUOpInj := of_N_unchecked_Z }.
 Add Zify UnOp Op_of_N_unchecked.
+
+(** Literals, as [64%fuel] ([Literals.v]). *)
+Module Lit.
+Definition t := t.
+Definition of_N := of_N_unchecked.
+End Lit.
+Include Literals.Make Lit.
+
+(** Active where [Notations] is imported. *)
+Module Notations.
+Declare Scope fuel_scope.
+Delimit Scope fuel_scope with fuel.
+Number Notation t Literals.of_uint Literals.to_uint
+  (via Literals.lit mapping [zero => Literals.L0, one => Literals.L1, two => Literals.L2, three => Literals.L3, four => Literals.L4, five => Literals.L5, six => Literals.L6, seven => Literals.L7, eight => Literals.L8, nine => Literals.L9, cat2 => Literals.C2, cat3 => Literals.C3, cat4 => Literals.C4, cat5 => Literals.C5, hcat3 => Literals.H3, hcat4 => Literals.H4, hcat5 => Literals.H5, hcat6 => Literals.H6, hcat7 => Literals.H7, hcat8 => Literals.H8])
+  : fuel_scope.
+End Notations.
 
 (** For performance only. A constant is thousands of [More]s, and a
     unification that unfolds one (a [by], a [rewrite] that misses) builds them

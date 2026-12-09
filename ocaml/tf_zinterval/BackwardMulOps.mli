@@ -41,6 +41,8 @@ val mul_snap_out : int -> interval -> interval -> Z.t -> Z.t -> Z.t -> Z.t
 
 val mul_snap_in : int -> interval -> interval -> Z.t -> Z.t -> Z.t -> Z.t
 
+val mul_snap_fuel : int
+
 val mul_hull2_or_bot : interval -> Z.t -> Z.t -> interval
 
 val mul_hull2_or_bot_neg : interval -> Z.t -> Z.t -> interval

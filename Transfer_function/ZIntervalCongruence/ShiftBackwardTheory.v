@@ -280,7 +280,7 @@ Section SplitClass.
 End SplitClass.
 
 Lemma shift_count_span_E : shift_count_span = Z.of_nat shift_count_fuel + 1.
-Proof. rewrite /shift_count_span /shift_count_fuel /Fuel.of_N; lia. Qed.
+Proof. rewrite /shift_count_span /shift_count_fuel; lia. Qed.
 
 Lemma shiftl_nonneg_class_best (c2 c0 : zcongruence) (e k m1 : Z) Hm :
   0 <= e -> 0 <= k < Z.max 1 m1 * shift_count_span -> e + k <= shiftl_alloc_limit ->

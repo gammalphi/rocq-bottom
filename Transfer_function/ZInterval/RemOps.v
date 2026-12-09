@@ -7,6 +7,7 @@
 
 From Stdlib Require Import ZArith Lia.
 From FastExtraction Require Import Fuel.
+Import Fuel.Notations.
 From FastExtraction Require Import ZPrimitives.   (* [quot_non_zero] / [rem_non_zero] *)
 Require Import
   Abstraction (* the [`x] notation for [proj1_sig] *)
@@ -169,7 +170,7 @@ Program Fixpoint rem_min_scan (fuel : Fuel.t) (l2 h2 h1 c1 acc : Z) (Hc1 : 0 < c
 
     The two must stay equal, and are held so by construction:
     [rem_max_fuel] *is* [rem_min_fuel]. *)
-Definition rem_min_fuel : Fuel.t := Fuel.of_N 65536 eq_refl.
+Definition rem_min_fuel : Fuel.t := 65536%fuel.
 Definition rem_max_fuel : Fuel.t := rem_min_fuel.
 
 (** O(1) maximum-remainder fast path for the residual region, valid when the
