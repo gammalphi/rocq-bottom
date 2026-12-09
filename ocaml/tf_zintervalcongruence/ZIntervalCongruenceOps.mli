@@ -70,6 +70,25 @@ val quot_cong : zcongruence -> zcongruence -> zcongruence
 
 val dividend_witness : t -> Z.t option
 
+type divisor_walk =
+| WalkAt of Z.t * zcongruence option
+| Walked of zcongruence option
+| WalkFailed
+
+val walkingb : divisor_walk -> bool
+
+val quot_piece : Z.t -> Z.t -> Z.t -> zcongruence
+
+val join_piece : zcongruence option -> zcongruence -> zcongruence
+
+val walk_next : Z.t -> Z.t -> Z.t -> zcongruence option -> divisor_walk
+
+val walk_step : Z.t -> Z.t -> Z.t -> Z.t -> divisor_walk -> divisor_walk
+
+val walk_fuel : Z.t -> int
+
+val divisor_walk_cong : Z.t -> Z.t -> t -> zcongruence option
+
 val quot_cong_unopt : t -> t -> zcongruence
 
 val quot_raw : t -> t -> t

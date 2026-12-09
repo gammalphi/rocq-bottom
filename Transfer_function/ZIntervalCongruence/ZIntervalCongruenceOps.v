@@ -397,25 +397,81 @@ Definition dividend_witness (a2 : ZIntervalCongruence.t) : option Z :=
     end
   else None.
 
+(** ** The divisor walk.
+
+    Over a dividend of definite sign whose modulus [m] every divisor
+    divides, the quotient by each divisor [d] is the progression
+    [Z.quot b d] modulo [|m / d|] ([cong_quot_const_sign_alpha_complete]),
+    and their join is the best congruence of the quotient. The walk visits
+    the divisor's members [l, l+s, …, h] in turn, joining those pieces and
+    skipping [0], and gives up at the first member not dividing [m], for
+    the fallback.
+
+    Its fuel is a count of bits: a progression of divisors of [m] has at
+    most [4·numbits m + 1] terms
+    ([DivisorProgressionTheory.progression_divisors_bound]), so a walk that
+    does not give up never runs out. *)
+Inductive divisor_walk :=
+  | WalkAt (d : Z) (acc : option zcongruence)
+  | Walked (acc : option zcongruence)
+  | WalkFailed.
+
+Definition walkingb (w : divisor_walk) : bool :=
+  match w with WalkAt _ _ => false | _ => true end.
+
+(** The quotient by [d] of the dividend progression through [b]. *)
+Definition quot_piece (b m d : Z) (Hd : d <> 0) : zcongruence :=
+  mk_cong (quot_non_zero b d Hd) (modulus_quot m d Hd) (Z.abs_nonneg _).
+
+Definition join_piece (acc : option zcongruence) (c : zcongruence) : zcongruence :=
+  match acc with None => c | Some a => cong_join a c end.
+
+Definition walk_next (s h d : Z) (acc : option zcongruence) : divisor_walk :=
+  if Z.eqb d h then Walked acc else WalkAt (d + s) acc.
+
+Definition walk_step (b m s h : Z) (w : divisor_walk) : divisor_walk :=
+  match w with
+  | WalkAt d acc =>
+      match Z.eq_dec d 0 with
+      | left _ => walk_next s h d acc
+      | right Hd =>
+          if divisible m d Hd
+          then walk_next s h d (Some (join_piece acc (quot_piece b m d Hd)))
+          else WalkFailed
+      end
+  | w => w
+  end.
+
+Definition walk_fuel (m : Z) : InBits.t :=
+  let n := ZInBits.numbits m in
+  let n2 := InBits.add n n in
+  InBits.succ (InBits.add n2 n2).
+
+(** [None] when the walk gives up, runs out of fuel, or finds no nonzero
+    divisor. *)
+Definition divisor_walk_cong (b m : Z) (a1 : ZIntervalCongruence.t) : option zcongruence :=
+  match a1 with
+  | ((WithTop.NotTop l, WithTop.NotTop h), c1) =>
+      match InBits.for_down_until (walk_fuel m) walkingb
+              (fun _ => walk_step b m (snd (proj1_sig c1)) h) (WalkAt l None) with
+      | Walked acc => acc
+      | _ => None
+      end
+  | _ => None
+  end.
+
 (** Result congruence on the product, unoptimized: an explicit dispatch,
-    written for provability. When the divisor is a nonzero constant [d]
-    dividing the dividend's modulus and the dividend has a definite sign,
-    the quotient set is again a progression and its best congruence is
-    computed exactly; otherwise fall back to [cong_quot], which sees no
+    written for provability. On a dividend of definite sign, the divisor
+    walk; otherwise, or when it gives up, [cong_quot], which sees no
     interval and must answer ⊤ in that regime. *)
 Definition quot_cong_unopt (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
-  match ZInterval.is_singleton (fst a1), dividend_witness a2 with
-  | Some d, Some b =>
-      match Z.eq_dec d 0 with
-      | left _ => quot_cong (snd a2) (snd a1)
-      | right Hd =>
-          if negb (divisible (snd (proj1_sig (snd a2))) d Hd)
-          then quot_cong (snd a2) (snd a1)
-          else mk_cong (quot_non_zero b d Hd)
-                 (modulus_quot (snd (proj1_sig (snd a2))) d Hd)
-                 (Z.abs_nonneg _)
+  match dividend_witness a2 with
+  | Some b =>
+      match divisor_walk_cong b (snd (proj1_sig (snd a2))) a1 with
+      | Some c => c
+      | None => quot_cong (snd a2) (snd a1)
       end
-  | _, _ => quot_cong (snd a2) (snd a1)
+  | None => quot_cong (snd a2) (snd a1)
   end.
 
 Definition quot_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=

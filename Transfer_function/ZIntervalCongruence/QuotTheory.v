@@ -6,24 +6,19 @@
      ([quot_itv_envelope_alpha_complete]), with the dividend's operand set left
      universally quantified;
    - product sound on all inputs ([quot_final_sound]);
-   - product *best* — both components — when the divisor is a nonzero
-     constant dividing the dividend's modulus and the dividend has a
-     definite sign ([quot_final_best_const], via [quot_raw_best_const]).
-     That constant-divisor case is *closed*; nothing below is missing for
-     it.
+   - product *best* — both components — when the dividend has a definite
+     sign and every nonzero divisor divides its modulus
+     ([quot_final_best], via [quot_raw_best]); the constant divisor
+     ([quot_final_best_const]) is the special case.
 
-   What remains open is only the congruence component *outside* that
-   case — non-constant divisors, and a constant divisor that does not
-   divide the modulus. It is not a missing rule in [cong_quot], which is
-   already best for its own domain: γ of a congruence is a two-sided
-   progression, always crossing zero, and truncation there really does
-   collapse the quotient's modulus to 1. What the product adds is the
-   interval's sign information, and that is exactly what
-   [ZCongruence.QuotTheory.cong_quot_const_sign_alpha_complete] takes as
-   a hypothesis. The conjecture for the open cases is that the fallback
-   ⊤ is genuinely best; for a constant divisor not dividing the modulus
-   that is best only once the dividend progression is long enough to
-   wrap, so the dividend's interval width enters.
+   What remains open is the congruence component outside that case: a
+   divisor not dividing the modulus, or a dividend crossing zero. It is
+   not a missing rule in [cong_quot], which is already best for its own
+   domain: γ of a congruence is a two-sided progression, always crossing
+   zero, and truncation there really does collapse the quotient's modulus
+   to 1. The conjecture is that the fallback ⊤ is best there once the
+   dividend progression is long enough to wrap, so that on a short
+   dividend its interval width enters.
 
    Style note: wherever the object of a proof is a γ-inclusion, this file
    (and its [ZInterval.QuotTheory] dependency) reasons calculationally —
@@ -62,7 +57,8 @@ Require Import
   Transfer_function.ZInterval.QuotTheory
   Transfer_function.ZCongruence.ZCongruenceOps
   Transfer_function.ZCongruence.QuotTheory
-  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
+  DivisorProgressionTheory.
 
 Open Scope Z_scope.
 
@@ -858,45 +854,385 @@ Proof.
   by move=> ->; split; [apply/Hspec | rewrite -Hzd].
 Qed.
 
-(** The headline for this component: when the divisor is a nonzero
-    constant dividing the dividend's modulus and the dividend has a
-    definite sign, the congruence component is the *best* abstraction of
-    the collecting quotient — the case [cong_quot] alone must answer ⊤ on. *)
-Lemma quot_cong_unopt_best_const (a2 a1 : ZIntervalCongruence.t) (z2 z1 d b : Z) :
-  MaximallyReduced (A:=rawzic) a2 ->
-  z2 ∈ γ[rawzic] a2 -> z1 ∈ γ[rawzic] a1 ->
+(** * The divisor walk.
+
+    The invariant after visiting the divisors [X]: the accumulated
+    congruence is the best abstraction of the quotients by [X], or nothing
+    was accumulated and [X] holds no divisor at all. *)
+
+Lemma collecting_quot_mem (S2 S1 : ℘ Z) (z : Z) :
+  z ∈ collecting_quot S2 S1 <->
+  exists x d, x ∈ S2 /\ d ∈ S1 /\ d <> 0 /\ Z.quot x d = z.
+Proof. reflexivity. Qed.
+
+Definition walk_inv (S2 : ℘ Z) (acc : option zcongruence) (X : ℘ Z) : Prop :=
+  match acc with
+  | None => forall z, z ∈ X -> z = 0
+  | Some c => IsAlpha (A:=cong) c (collecting_quot S2 X)
+  end.
+
+Lemma walk_inv_add_zero (S2 : ℘ Z) (acc : option zcongruence) (X X' : ℘ Z) :
+  (forall z, z ∈ X' <-> z ∈ X \/ z = 0) ->
+  walk_inv S2 acc X -> walk_inv S2 acc X'.
+Proof.
+  move=> HX; case: acc => [c|] /=.
+  - apply: IsAlpha_set_equiv => z; rewrite !collecting_quot_mem.
+    split=> -[x [d [Hx [Hd [Hd0 Hq]]]]]; exists x, d; split=> //; split=> //.
+    + by apply/HX; left.
+    + by case/HX: Hd.
+  - by move=> H0 z /HX [/H0|].
+Qed.
+
+Section DivisorWalk.
+Variables (S2 : ℘ Z) (b m : Z) (Hm : 0 <= m).
+Hypothesis Hb : b ∈ S2.
+Hypothesis Hsign : (forall z, z ∈ S2 -> 0 <= z) \/ (forall z, z ∈ S2 -> z <= 0).
+Hypothesis Ha2 : IsAlpha (A:=cong) (mk_cong b m Hm) S2.
+
+Lemma walk_inv_add_piece (acc : option zcongruence) (X X' : ℘ Z) (d : Z) (Hd : d <> 0) :
+  (d | m) ->
+  (forall z, z ∈ X' <-> z ∈ X \/ z = d) ->
+  walk_inv S2 acc X ->
+  walk_inv S2 (Some (join_piece acc (quot_piece b m d Hd))) X'.
+Proof using Ha2 Hb Hm Hsign.
+  move=> Hdm HX.
+  have Hp : IsAlpha (A:=cong) (quot_piece b m d Hd) (collecting_quot S2 {[ z | z = d ]})
+    := cong_quot_const_sign_alpha_complete b m d Hm Hd S2 {[ z | z = d ]} Hdm Hb Hsign Ha2
+         (fun z => iff_refl _).
+  case: acc => [c|] /= Hinv.
+  - apply: (is_alpha_join_split cong c (quot_piece b m d Hd) _ _ _ _ Hinv Hp).
+    apply/propset_equiv_iff => z; rewrite !collecting_quot_mem; split.
+    + move=> [x [d' [Hx [Hd' [Hd0 Hq]]]]].
+      case/HX: Hd' => Hd'; [left|right]; by exists x, d'.
+    + move=> [] [x [d' [Hx [Hd' [Hd0 Hq]]]]]; exists x, d'; split=> //; split=> //;
+        apply/HX; by [left|right].
+  - apply: IsAlpha_set_equiv Hp => z; rewrite !collecting_quot_mem.
+    split=> -[x [d' [Hx [Hd' [Hd0 Hq]]]]]; exists x, d'; split=> //; split=> //.
+    + by apply/HX; right.
+    + by case/HX: Hd' => // /Hinv.
+Qed.
+
+Variables (l s : Z).
+
+Definition visited (k : nat) : ℘ Z :=
+  {[ z | exists j, (j < k)%nat /\ z = l + Z.of_nat j * s ]}.
+
+Lemma visited_S (k : nat) (z : Z) :
+  z ∈ visited (S k) <-> z ∈ visited k \/ z = l + Z.of_nat k * s.
+Proof using.
+  split.
+  - move=> [j [Hj ->]]. case: (Nat.eq_dec j k) => [->|Hjk]; first by right.
+    left; exists j; split=> //; lia.
+  - move=> [[j [Hj ->]]|->]; [exists j | exists k]; split=> //; lia.
+Qed.
+
+Variables (h : Z) (n : nat).
+Hypothesis Hh : h = l + Z.of_nat (n - 1) * s.
+Hypothesis Hstop : forall j, (j < n - 1)%nat -> l + Z.of_nat j * s <> h.
+
+Lemma walk_stopped (f : InBits.t) (F : InBits.t -> divisor_walk -> divisor_walk)
+    (w : divisor_walk) :
+  walkingb w = true -> InBits.for_down_until f walkingb F w = w.
+Proof using.
+  move=> Hw; elim/InBits.ind: f => [//|f _].
+  by rewrite InBits.for_down_until_succ Hw.
+Qed.
+
+Lemma walk_loop (f : nat) : forall (k : nat) (acc : option zcongruence),
+  (k < n)%nat -> walk_inv S2 acc (visited k) ->
+  let w := InBits.for_down_until (InBits.of_nat f) walkingb
+             (fun _ => walk_step b m s h) (WalkAt (l + Z.of_nat k * s) acc) in
+  (forall acc', w = Walked acc' -> walk_inv S2 acc' (visited n)) /\
+  ((forall j, (k <= j < n)%nat -> l + Z.of_nat j * s <> 0 ->
+      (l + Z.of_nat j * s | m)) ->
+   (n - k <= f)%nat -> exists acc', w = Walked acc').
+Proof using Ha2 Hb Hm Hsign Hh Hstop.
+  elim: f => [|f IH] k acc Hk Hinv.
+  - split=> [acc' //|_ Hf]; lia.
+  - rewrite InBits.of_nat_S InBits.for_down_until_succ; cbn [walkingb].
+    set t := l + Z.of_nat k * s.
+    (* After [t], the walk continues from [walk_next] with the invariant
+       extended to [visited (S k)]. *)
+    have Hnext : forall acc'', walk_inv S2 acc'' (visited (S k)) ->
+      let w := InBits.for_down_until (InBits.of_nat f) walkingb
+                 (fun _ => walk_step b m s h) (walk_next s h t acc'') in
+      (forall acc', w = Walked acc' -> walk_inv S2 acc' (visited n)) /\
+      ((forall j, (S k <= j < n)%nat -> l + Z.of_nat j * s <> 0 ->
+          (l + Z.of_nat j * s | m)) ->
+       (n - k <= S f)%nat -> exists acc', w = Walked acc').
+    { move=> acc'' Hinv'' /=; rewrite /walk_next.
+      case: (Z.eqb_spec t h) => Hth.
+      - have Hkn : k = (n - 1)%nat.
+        { case: (Nat.lt_ge_cases k (n - 1)) => Hlt; last lia.
+          by have := Hstop k Hlt. }
+        rewrite walk_stopped //.
+        have -> : n = S k by lia.
+        by split=> [acc' [<-] //|_ _]; exists acc''.
+      - have Hk' : (S k < n)%nat.
+        { case: (Nat.lt_ge_cases (S k) n) => Hlt //.
+          exfalso; apply: Hth; rewrite /t Hh; have -> : k = (n - 1)%nat by lia. done. }
+        have -> : t + s = l + Z.of_nat (S k) * s by rewrite /t; lia.
+        have [IH1 IH2] := IH (S k) acc'' Hk' Hinv''.
+        split=> // Hall Hf; apply: IH2 => //; lia. }
+    rewrite /walk_step.
+    case: (Z.eq_dec t 0) => [Ht0|Htn].
+    + have HX : forall z, z ∈ visited (S k) <-> z ∈ visited k \/ z = 0
+        by move=> z; rewrite visited_S -/t Ht0.
+      have [H1 H2] := Hnext acc (walk_inv_add_zero S2 acc _ _ HX Hinv).
+      split=> // Hall Hf; apply: H2 => //.
+      move=> j Hj; apply: Hall; lia.
+    + case Hdiv : (divisible m t Htn).
+      * have Htm : (t | m).
+        { apply/Z.mod_divide => //. by move: Hdiv; rewrite /divisible => /Z.eqb_eq. }
+        have [H1 H2] := Hnext _ (walk_inv_add_piece acc _ _ t Htn Htm (visited_S k) Hinv).
+        split=> // Hall Hf; apply: H2 => //.
+        move=> j Hj; apply: Hall; lia.
+      * rewrite walk_stopped //; split=> // Hall _.
+        have Htm : (t | m) by apply: Hall => //; lia.
+        move: Hdiv; rewrite /divisible.
+        by have /(Z.mod_divide _ _ Htn)/Z.eqb_eq -> := Htm.
+Qed.
+
+End DivisorWalk.
+
+(** A reduced divisor with finite bounds is the progression [l, l+s, …, h]
+    of its modulus [s], read off its bounds: they are members. *)
+Lemma walk_divisor_set (a1 : rawzic) (l h : Z) :
+  MaximallyReduced (A:=rawzic) a1 ->
+  fst a1 = (WithTop.NotTop l, WithTop.NotTop h) ->
+  let s := snd (proj1_sig (snd a1)) in
+  exists n : nat, (0 < n)%nat /\ h = l + Z.of_nat (n - 1) * s /\
+    (forall j, (j < n - 1)%nat -> l + Z.of_nat j * s <> h) /\
+    (forall z, z ∈ γ[rawzic] a1 <-> exists j, (j < n)%nat /\ z = l + Z.of_nat j * s).
+Proof.
+  case: a1 => [i [[r s] Hs]] Hmr /= Hi; subst i.
+  case: (Z.eq_dec s 0) => [Hs0|Hs0].
+  - subst s.
+    have Hsing : ZCongruence.is_singleton (exist _ (r, 0) Hs) = Some r by [].
+    have [Hl Hh] : l = r /\ h = r.
+    { by have [= -> ->] := maximally_reduced_singleton_itv _ _ r Hmr Hsing. }
+    subst l h; exists 1%nat; split; first lia.
+    split; first by cbn; lia.
+    split; first lia.
+    move=> z; rewrite (rawzic_gamma_finE r r r 0 Hs z); split.
+    + move=> [Hz _]; exists 0%nat; split; [lia | cbn; lia].
+    + move=> [j [Hj ->]]; split; first lia. by exists 0; lia.
+  - have Hs' : 0 <= s := Hs.
+    have Hspos : 0 < s by lia.
+    have [Hlr Hhr] := maximally_reduced_bound_reduced _ _ r s Hs Hmr Hspos.
+    rewrite /bound_reduced in Hlr Hhr.
+    have [z Hz] := rawzic_maximally_reduced_nonempty _ Hmr.
+    have [[Hlz Hzh] _] := proj1 (rawzic_gamma_finE l h r s Hs z) Hz.
+    have [q Hq] : (s | h - l).
+    { have -> : h - l = (h - r) - (l - r) by lia. exact: Z.divide_sub_r. }
+    have Hq0 : 0 <= q by nia.
+    exists (S (Z.to_nat q)); split; first lia.
+    split; first by rewrite Nat.sub_succ Nat.sub_0_r Z2Nat.id //; lia.
+    split; first by move=> j Hj; nia.
+    move=> y; rewrite (rawzic_gamma_finE l h r s Hs y); split.
+    + move=> [[Hly Hyh] Hy].
+      have [t Ht] : (s | y - l).
+      { have -> : y - l = (y - r) - (l - r) by lia. exact: Z.divide_sub_r. }
+      have Ht0 : 0 <= t by nia.
+      have Htq : t <= q by nia.
+      exists (Z.to_nat t); split; first lia.
+      rewrite Z2Nat.id //; lia.
+    + move=> [j [Hj ->]]; split; first nia.
+      have -> : l + Z.of_nat j * s - r = (l - r) + Z.of_nat j * s by lia.
+      apply: Z.divide_add_r => //; exact: Z.divide_mul_r (Z.divide_refl s).
+Qed.
+
+Lemma walk_fuelE (m : Z) :
+  InBits.to_Z (walk_fuel m) = 4 * InBits.to_Z (ZInBits.numbits m) + 1.
+Proof. rewrite /walk_fuel; lia. Qed.
+
+(** An infinite divisor set holds a member beyond [|m|], which cannot
+    divide [m ≠ 0]. *)
+Lemma walk_divisor_unbounded (a1 : rawzic) (m : Z) :
+  MaximallyReduced (A:=rawzic) a1 -> m <> 0 ->
+  (forall d, d ∈ γ[rawzic] a1 -> d <> 0 -> (d | m)) ->
+  exists l h, fst a1 = (WithTop.NotTop l, WithTop.NotTop h).
+Proof.
+  case: a1 => [[lo hi] [[r s] Hs]] Hmr Hm Hall /=.
+  have [z Hz] := rawzic_maximally_reduced_nonempty _ Hmr.
+  have Hfar : forall y, y ∈ γ[rawzic] ((lo, hi), exist _ (r, s) Hs) ->
+      Z.abs m < Z.abs y -> False.
+  { move=> y Hy Hmy.
+    have Hy0 : y <> 0 by lia.
+    have Hd : (Z.abs y | Z.abs m)
+      by apply/Z.divide_abs_l; apply/Z.divide_abs_r; exact: Hall y Hy Hy0.
+    have := Z.divide_pos_le _ _ (proj2 (Z.abs_pos m) Hm) Hd; lia. }
+  case: (Z.eq_dec s 0) => [Hs0|Hs0].
+  - subst s.
+    have Hsing : ZCongruence.is_singleton (exist _ (r, 0) Hs) = Some r by [].
+    have -> := maximally_reduced_singleton_itv _ _ r Hmr Hsing.
+    by exists r, r.
+  - have Hs' : 0 <= s := Hs.
+    have Hspos : 0 < s by lia.
+    have [[Hzl Hzh] Hzc] := proj1 (rawzic_gammaE _ z) Hz.
+    set k := Z.abs m + Z.abs z + 1.
+    clear Hall; cbn [snd] in Hzc; case: lo hi Hmr Hz Hzl Hzh Hfar => [|l] [|h] Hmr Hz Hzl Hzh Hfar.
+    + exfalso; apply: (Hfar (z + k * s)); last nia.
+      apply/rawzic_gammaE; split; first by split.
+      move: Hzc; rewrite !ZCongruenceTheory.cong_gammaE /= => Hzc.
+      have -> : z + k * s - r = (z - r) + k * s by lia.
+      apply: Z.divide_add_r => //; exact: Z.divide_mul_r (Z.divide_refl s).
+    + exfalso; apply: (Hfar (z - k * s)); last nia.
+      apply/rawzic_gammaE; split.
+      * split; first done.
+        have Hzh' : z <= h by exact: Hzh.
+        by unfold_set; cbn; nia.
+      * move: Hzc; rewrite !ZCongruenceTheory.cong_gammaE /= => Hzc.
+        have -> : z - k * s - r = (z - r) - k * s by lia.
+        apply: Z.divide_sub_r => //; exact: Z.divide_mul_r (Z.divide_refl s).
+    + exfalso; apply: (Hfar (z + k * s)); last nia.
+      apply/rawzic_gammaE; split.
+      * split; last done.
+        have Hzl' : l <= z by exact: Hzl.
+        by unfold_set; cbn; nia.
+      * move: Hzc; rewrite !ZCongruenceTheory.cong_gammaE /= => Hzc.
+        have -> : z + k * s - r = (z - r) + k * s by lia.
+        apply: Z.divide_add_r => //; exact: Z.divide_mul_r (Z.divide_refl s).
+    + by exists l, h.
+Qed.
+
+Lemma dividend_witness_modulus (a2 : ZIntervalCongruence.t) (b : Z) :
+  dividend_witness a2 = Some b -> snd (proj1_sig (snd a2)) <> 0.
+Proof.
+  case: a2 => i c; rewrite /dividend_witness.
+  by case: (Z.eqb_spec (snd (`c)) 0).
+Qed.
+
+(** The walk's two halves. A completed walk is the best abstraction of the
+    quotient set; and when every nonzero divisor divides [m], the walk
+    completes — the fuel suffices, by [progression_divisors_bound]. *)
+Lemma divisor_walk_cong_is_alpha (a1 : rawzic) (S2 : ℘ Z) (b m : Z) (Hm : 0 <= m)
+    (c : zcongruence) :
+  MaximallyReduced (A:=rawzic) a1 ->
+  b ∈ S2 ->
+  (forall z, z ∈ S2 -> 0 <= z) \/ (forall z, z ∈ S2 -> z <= 0) ->
+  IsAlpha (A:=cong) (mk_cong b m Hm) S2 ->
+  divisor_walk_cong b m a1 = Some c ->
+  IsAlpha (A:=cong) c (collecting_quot S2 (γ[rawzic] a1)).
+Proof.
+  move=> Hmr Hb Hsign Ha2.
+  case: a1 Hmr => [[[|l] [|h]] c1] Hmr //=.
+  have [n [Hn [Hh [Hstop Hset]]]] := walk_divisor_set _ l h Hmr eq_refl.
+  set s := snd (proj1_sig c1) in Hh Hstop Hset *.
+  have [H1 _] := walk_loop S2 b m Hm Hb Hsign Ha2 l s h n Hh Hstop
+                   (InBits.to_nat (walk_fuel m)) 0 None Hn ltac:(by move=> z [j [Hj _]]; lia).
+  rewrite InBits.of_nat_to_nat /= Z.add_0_r in H1.
+  case E : (InBits.for_down_until _ _ _ _) => [|acc|] //= Hacc; subst acc.
+  have := H1 _ E => /=.
+  apply: IsAlpha_set_equiv => z; rewrite !collecting_quot_mem.
+  by split=> -[x [d [Hx [Hd Hq]]]]; exists x, d; split=> //; split=> //; apply/Hset.
+Qed.
+
+Lemma divisor_walk_cong_complete (a1 : rawzic) (S2 : ℘ Z) (b m : Z) (Hm : 0 <= m)
+    (d0 : Z) :
+  MaximallyReduced (A:=rawzic) a1 -> m <> 0 ->
+  b ∈ S2 ->
+  (forall z, z ∈ S2 -> 0 <= z) \/ (forall z, z ∈ S2 -> z <= 0) ->
+  IsAlpha (A:=cong) (mk_cong b m Hm) S2 ->
+  d0 ∈ γ[rawzic] a1 -> d0 <> 0 ->
+  (forall d, d ∈ γ[rawzic] a1 -> d <> 0 -> (d | m)) ->
+  exists c, divisor_walk_cong b m a1 = Some c.
+Proof.
+  move=> Hmr Hm0 Hb Hsign Ha2 Hd0 Hd0nz Hall.
+  have [l [h Hi]] := walk_divisor_unbounded a1 m Hmr Hm0 Hall.
+  have [n [Hn [Hh [Hstop Hset]]]] := walk_divisor_set _ l h Hmr Hi.
+  move: Hh Hstop Hset; set s := snd (proj1_sig (snd a1)) => Hh Hstop Hset.
+  have Hall' : forall j, (0 <= j < n)%nat -> l + Z.of_nat j * s <> 0 ->
+                 (l + Z.of_nat j * s | m).
+  { move=> j Hj Hj0; apply: Hall => //; apply/Hset; exists j; split=> //; lia. }
+  have Hbound : (n - 0 <= InBits.to_nat (walk_fuel m))%nat.
+  { have Hs : 0 < s \/ n = 1%nat.
+    { case: (Nat.eq_dec n 1) => [|Hn1]; [by right | left].
+      have Hs0 : 0 <= s := proj2_sig (snd a1).
+      have := Hstop 0%nat ltac:(lia); rewrite Hh. nia. }
+    have Hz : Z.of_nat n <= InBits.to_Z (walk_fuel m).
+    { rewrite walk_fuelE.
+      case: Hs => [Hs|->]; last by have := InBits.to_Z_nonneg (ZInBits.numbits m); lia.
+      apply: (progression_divisors_bound l s m n Hs Hm0) => k Hk Hk0.
+      apply: Hall' => //; lia. }
+    rewrite InBits.to_ZE in Hz; lia. }
+  have [H1 H2] := walk_loop S2 b m Hm Hb Hsign Ha2 l s h n Hh Hstop
+                   (InBits.to_nat (walk_fuel m)) 0 None Hn
+                   ltac:(by move=> z [j [Hj _]]; lia).
+  rewrite InBits.of_nat_to_nat /= Z.add_0_r in H1 H2.
+  have [acc Hacc] := H2 Hall' Hbound.
+  have Hinv := H1 acc Hacc.
+  case: acc Hacc Hinv => [c|] Hacc Hinv.
+  - exists c.
+    have Hdw : forall a : rawzic, fst a = (WithTop.NotTop l, WithTop.NotTop h) ->
+        divisor_walk_cong b m a =
+        match InBits.for_down_until (walk_fuel m) walkingb
+                (fun _ => walk_step b m (snd (proj1_sig (snd a))) h) (WalkAt l None) with
+        | Walked acc => acc
+        | _ => None
+        end.
+    { by move=> [i c1] /= ->. }
+    by rewrite (Hdw a1 Hi) -/s Hacc.
+  - exfalso; apply: Hd0nz; apply: Hinv; exact/Hset.
+Qed.
+
+(** The dividend's congruence, moved onto its witness [b]. *)
+Lemma dividend_witness_cong (a2 : rawzic) (b : Z) :
+  IsAlpha (A:=cong) (snd a2) (γ[rawzic] a2) -> b ∈ γ[rawzic] a2 ->
+  IsAlpha (A:=cong)
+    (mk_cong b (snd (proj1_sig (snd a2))) (proj2_sig (snd a2))) (γ[rawzic] a2).
+Proof.
+  case: a2 => [i [[r m] Hmge]] /= Ha2 Hb.
+  exact: cong_alpha_shift_rep r m b Hmge _ Ha2 Hb.
+Qed.
+
+(** The headline for this component: when the dividend has a definite sign
+    and every nonzero divisor divides its modulus, the congruence component
+    is the *best* abstraction of the collecting quotient — the case
+    [cong_quot] alone must answer ⊤ on. *)
+Lemma quot_cong_unopt_best (a2 a1 : ZIntervalCongruence.t) (z2 d0 b : Z) :
+  MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
+  z2 ∈ γ[rawzic] a2 ->
   IsAlpha (A:=cong) (snd a2) (γ[rawzic] a2) ->
-  ZInterval.is_singleton (fst a1) = Some d ->
   dividend_witness a2 = Some b ->
-  d <> 0 -> snd (proj1_sig (snd a2)) mod d = 0 ->
+  d0 ∈ γ[rawzic] a1 -> d0 <> 0 ->
+  (forall d, d ∈ γ[rawzic] a1 -> d <> 0 -> (d | snd (proj1_sig (snd a2)))) ->
   IsAlpha (A:=cong) (quot_cong_unopt a2 a1)
     (collecting_quot (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> Hmr Hz2 Hz1 Ha2 Hsing Hwit Hd Hmod.
-  have [Hbmem Hsign] := dividend_witness_spec a2 b z2 Hmr Hz2 Hwit.
-  have HS1 := const_divisor_set a1 d z1 Hsing Hz1.
-  have Hdm : (d | snd (proj1_sig (snd a2))) by apply/Z.mod_divide.
-  (* move the residue onto the member [b] *)
-  have Ha2' : IsAlpha (A:=cong)
-                (mk_cong b (snd (proj1_sig (snd a2))) (proj2_sig (snd a2)))
-                (γ[rawzic] a2).
-  { move: Ha2; case: a2 Hbmem Hsign {Hwit Hdm Hz2 Hmod Hmr}
-      => [i [[r m] Hmge]] Hbmem Hsign /= Ha2.
-    exact: cong_alpha_shift_rep r m b Hmge _ Ha2 Hbmem. }
-  have Hm0 : (snd (proj1_sig (snd a2)) mod d =? 0) = true by apply/Z.eqb_eq.
-  rewrite /quot_cong_unopt Hsing Hwit.
-  case: (Z.eq_dec d 0) => [Hd0|Hd'].
-  - by move: Hd; rewrite Hd0.
-  - rewrite /divisible Hm0 /=.
-    exact: cong_quot_const_sign_alpha_complete b (snd (proj1_sig (snd a2))) d
-             (proj2_sig (snd a2)) Hd'
-             (γ[rawzic] a2) (γ[rawzic] a1)
-             Hdm Hbmem Hsign Ha2' HS1.
+  move=> Hmr2 Hmr1 Hz2 Ha2 Hwit Hd0 Hd0nz Hall.
+  have [Hbmem Hsign] := dividend_witness_spec a2 b z2 Hmr2 Hz2 Hwit.
+  have Ha2' := dividend_witness_cong a2 b Ha2 Hbmem.
+  have [c Hc] := divisor_walk_cong_complete a1 _ b _ _ d0 Hmr1
+                   (dividend_witness_modulus a2 b Hwit) Hbmem Hsign Ha2' Hd0 Hd0nz Hall.
+  rewrite /quot_cong_unopt Hwit Hc.
+  exact: divisor_walk_cong_is_alpha a1 _ b _ _ c Hmr1 Hbmem Hsign Ha2' Hc.
 Qed.
 
 (** Stated on [nbzic] operands: maximal reduction is their carrier proof, so
     the two component α-hypotheses and the two γ-witnesses are supplied by
     [nb_itv_is_alpha] / [nb_cong_is_alpha] / [nb_nonempty] rather than assumed. *)
+Lemma quot_raw_best (x y : nbzic) (d0 b : Z) :
+  dividend_witness (rd_car x) = Some b ->
+  d0 ∈ γ[rawzic] (rd_car y) -> d0 <> 0 ->
+  (forall d, d ∈ γ[rawzic] (rd_car y) -> d <> 0 ->
+     (d | snd (proj1_sig (snd (rd_car x))))) ->
+  IsAlpha (A:=rawzic) (quot_raw (rd_car x) (rd_car y))
+    (collecting_quot (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
+Proof.
+  move=> Hwit Hd0 Hd0nz Hall.
+  have [z2 Hz2] := nb_nonempty x.
+  apply/(rawzic_is_alpha_split (quot_itv_envelope (rd_car x) (rd_car y))
+           (quot_cong_unopt (rd_car x) (rd_car y)) _).
+  split.
+  - exact: (quot_itv_envelope_alpha_complete (rd_car x) (rd_car y) _ d0
+              (ex_intro _ z2 Hz2) (nb_itv_is_alpha x) Hd0 Hd0nz).
+  - exact: (quot_cong_unopt_best (rd_car x) (rd_car y) z2 d0 b
+              (nb_maximally_reduced x) (nb_maximally_reduced y)
+              Hz2 (nb_cong_is_alpha x) Hwit Hd0 Hd0nz Hall).
+Qed.
+
+(** The constant-divisor case, as it was first proved. *)
 Lemma quot_raw_best_const (x y : nbzic) (d b : Z) :
   ZInterval.is_singleton (fst (rd_car y)) = Some d ->
   dividend_witness (rd_car x) = Some b ->
@@ -905,29 +1241,18 @@ Lemma quot_raw_best_const (x y : nbzic) (d b : Z) :
     (collecting_quot (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
 Proof.
   move=> Hsing Hwit Hd Hmod.
-  have [z2 Hz2] := nb_nonempty x.
   have [z1 Hz1] := nb_nonempty y.
   have HS1 := const_divisor_set (rd_car y) d z1 Hsing Hz1.
-  have Hdmem : d ∈ γ[rawzic] (rd_car y) by apply/HS1.
-  apply/(rawzic_is_alpha_split (quot_itv_envelope (rd_car x) (rd_car y))
-           (quot_cong_unopt (rd_car x) (rd_car y)) _).
-  split.
-  - exact: (quot_itv_envelope_alpha_complete (rd_car x) (rd_car y) _ d
-              (ex_intro _ z2 Hz2) (nb_itv_is_alpha x) Hdmem Hd).
-  - exact: (quot_cong_unopt_best_const (rd_car x) (rd_car y) z2 z1 d b
-              (nb_maximally_reduced x)
-              Hz2 Hz1 (nb_cong_is_alpha x) Hsing Hwit Hd Hmod).
+  apply: (quot_raw_best x y d b Hwit _ Hd); first exact/HS1.
+  move=> d' /HS1 -> _. exact/Z.mod_divide.
 Qed.
 
 (** * The product transfer function [quot_final].
 
-    Soundness only, for now. The interval component is *best*
-    ([quot_itv_envelope_alpha_complete]); the congruence component is not, and
-    cannot be reused as such: [cong_quot] is best for [γ] of the two
-    congruences, which is strictly larger than the interval ∩ congruence
-    sets this product concretizes to. Closing that second component — or
-    showing that [reduce] closes it — is what "[quot] is best on
-    interval × congruence" needs on top of what is proved here. *)
+    Sound on all inputs. The congruence component is best where the
+    divisor walk completes; elsewhere it falls back on [cong_quot], best
+    for [γ] of the two congruences, which is strictly larger than the
+    interval ∩ congruence sets this product concretizes to. *)
 
 Lemma quot_final_sound (x y : nbzic) :
   Overapproximates (A:=zic) (quot_final x y)
@@ -956,39 +1281,14 @@ Proof.
                       _ _ (BestAbstraction:=Hbest).
       move: (Hover c Hcong); rewrite /quot_cong.
       by case: (cong_quot (snd (rd_car x)) (snd (rd_car y))). }
-    case Hsing : (ZInterval.is_singleton (fst (rd_car y))) => [d|];
-      last by rewrite /quot_cong_unopt Hsing.
-    case Hwit : (dividend_witness (rd_car x)) => [b|];
-      last by rewrite /quot_cong_unopt Hsing Hwit.
-    rewrite /quot_cong_unopt Hsing Hwit.
-    case: (Z.eq_dec d 0) => [Hd0|Hd].
-    exact: Hfallback.
-    case Hmod : (negb (divisible (snd (proj1_sig (snd (rd_car x)))) d Hd)).
-    exact: Hfallback.
-    have Hmod0 : snd (proj1_sig (snd (rd_car x))) mod d = 0.
-    apply/Z.eqb_eq.
-    move: Hmod; rewrite /negb /divisible;
-      case: (snd (proj1_sig (snd (rd_car x))) mod d =? 0) => //.
+    rewrite /quot_cong_unopt.
+    case Hwit : (dividend_witness (rd_car x)) => [b|]; last exact: Hfallback.
+    case Hw : (divisor_walk_cong _ _ _) => [c'|]; last exact: Hfallback.
     have [Hbmem Hsign] := dividend_witness_spec (rd_car x) b c2
                             (nb_maximally_reduced x) Hc2 Hwit.
-    have HS1 := const_divisor_set (rd_car y) d c1 Hsing Hc1.
-    have Hdm : (d | snd (proj1_sig (snd (rd_car x)))) by apply/Z.mod_divide.
-    have Ha2' : IsAlpha (A:=cong)
-                  (mk_cong b (snd (proj1_sig (snd (rd_car x))))
-                             (proj2_sig (snd (rd_car x))))
-                  (γ[rawzic] (rd_car x)).
-      have Hcx : IsAlpha (A:=cong) (snd (rd_car x)) (γ[rawzic] (rd_car x))
-        := nb_cong_is_alpha x.
-      move: Hcx; case: (rd_car x) Hbmem Hsign
-        {Hwit Hdm Hc2 Hmod0} => [i [[r m] Hmge]] Hbmem Hsign /= Ha2.
-      exact: cong_alpha_shift_rep r m b Hmge _ Ha2 Hbmem.
-    have Halpha := cong_quot_const_sign_alpha_complete b
-                     (snd (proj1_sig (snd (rd_car x)))) d
-                     (proj2_sig (snd (rd_car x))) Hd
-                     (γ[rawzic] (rd_car x))
-                     (γ[rawzic] (rd_car y))
-                     Hdm Hbmem Hsign Ha2' HS1.
-    rewrite /ZPrimitives.quot_non_zero.
+    have Ha2' := dividend_witness_cong (rd_car x) b (nb_cong_is_alpha x) Hbmem.
+    have Halpha := divisor_walk_cong_is_alpha (rd_car y) _ b _ _ c'
+                     (nb_maximally_reduced y) Hbmem Hsign Ha2' Hw.
     exact: (is_alpha_overapproximates _ _ Halpha c Hc).
 Qed.
 
@@ -1025,16 +1325,14 @@ Proof. by []. Qed.
     [sound_order] turns the resulting ⊑ into the γ-inclusion
     [reduce_zic_best] wants. *)
 
-Lemma quot_final_best_const (x y : nbzic) (d b : Z) :
-  ZInterval.is_singleton (fst (rd_car y)) = Some d ->
-  dividend_witness (rd_car x) = Some b ->
-  d <> 0 -> snd (proj1_sig (snd (rd_car x))) mod d = 0 ->
+Lemma quot_final_best_of_raw (x y : nbzic) :
+  IsAlpha (A:=rawzic) (quot_raw (rd_car x) (rd_car y))
+    (collecting_quot (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))) ->
   BestAbstraction (A:=zic) (quot_final x y)
     (collecting_quot (γ[nbzic] x) (γ[nbzic] y)).
 Proof.
-  move=> Hsing Hwit Hd Hmod.
+  move=> Hraw.
   rewrite !nb_gamma_car /quot_final.
-  have Hraw := quot_raw_best_const x y d b Hsing Hwit Hd Hmod.
   have [Hover Hopt] := proj1 (best_abstraction_iff _ _)
                          (reduce_zic_best (quot_raw (rd_car x) (rd_car y))).
   apply/best_abstraction_iff; split.
@@ -1048,4 +1346,28 @@ Proof.
     have Hγ : γ[rawzic] (quot_raw (rd_car x) (rd_car y))
               ⊆ γ[rawzic] (zic_car a') := sound_order _ _ Hle.
     apply: Hopt => c Hc; rewrite (zic_gamma_car a'); exact: Hγ c Hc.
+Qed.
+
+(** Best when the dividend has a definite sign and every nonzero divisor
+    divides its modulus. *)
+Lemma quot_final_best (x y : nbzic) (d0 b : Z) :
+  dividend_witness (rd_car x) = Some b ->
+  d0 ∈ γ[nbzic] y -> d0 <> 0 ->
+  (forall d, d ∈ γ[nbzic] y -> d <> 0 -> (d | snd (proj1_sig (snd (rd_car x))))) ->
+  BestAbstraction (A:=zic) (quot_final x y)
+    (collecting_quot (γ[nbzic] x) (γ[nbzic] y)).
+Proof.
+  rewrite !nb_gamma_car => Hwit Hd0 Hd0nz Hall.
+  exact/quot_final_best_of_raw/(quot_raw_best x y d0 b Hwit Hd0 Hd0nz Hall).
+Qed.
+
+Lemma quot_final_best_const (x y : nbzic) (d b : Z) :
+  ZInterval.is_singleton (fst (rd_car y)) = Some d ->
+  dividend_witness (rd_car x) = Some b ->
+  d <> 0 -> snd (proj1_sig (snd (rd_car x))) mod d = 0 ->
+  BestAbstraction (A:=zic) (quot_final x y)
+    (collecting_quot (γ[nbzic] x) (γ[nbzic] y)).
+Proof.
+  move=> Hsing Hwit Hd Hmod.
+  exact/quot_final_best_of_raw/(quot_raw_best_const x y d b Hsing Hwit Hd Hmod).
 Qed.
