@@ -179,7 +179,10 @@ Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
 Extract Inlined Constant ZInBits.testbit => "Z.testbit".
 Extract Inlined Constant ZInBits.popcount => "Z.popcount".
 Extract Inlined Constant ZInBits.of_Z => "Z.to_int".
-Extract Inlined Constant ZInBits.int_limit => "max_int".
+Extract Inlined Constant ZInBits.of_Z_le => "Z.to_int".
+(** [shiftr_Z] is a definition over realized primitives; inlined, so that the
+    extraction emits no [ZPrimitives] module. *)
+Extraction Inline ZInBits.shiftr_Z.
 Extract Inlined Constant ZInBits.shiftl => "Z.shift_left".
 Extract Inlined Constant ZInBits.shiftr => "Z.shift_right".
 Extract Inlined Constant ZInBits.pow2 => "(fun k -> Z.shift_left Z.one k)".

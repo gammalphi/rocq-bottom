@@ -266,13 +266,12 @@ Module Forward.
       with [(NotTop 0, Top)] first; the converse is not available, so the total
       reading is the one that loses nothing.
 
-      O(1). These are the **capped** forms: a count past its direction's limit
-      takes an O(1) fallback rather than a shift zarith cannot run: a shift
-      that allocates is capped at [ZPrimitives.shiftl_alloc_limit], or one that
-      only has to fit an OCaml [int] at [ZPrimitives.z_to_int_limit].
+      O(1). These are the **capped** forms: a left shift, which allocates,
+      past [ZPrimitives.shiftl_alloc_limit] takes an O(1) fallback; a right
+      shift is exact at every count ([ZInBits.shiftr_Z]).
 
       Sound unconditionally ([interval_shift{l,r}_capped_sound]); α-complete,
-      hence best, when both count bounds are within their direction's limit,
+      hence best, when no count bound is a left shift past the limit,
       the capped function being then the uncapped one
       ([bound_in_shift{l,r}_range], [interval_shift{l,r}_capped_best]). *)
   Definition shiftl (a b : nb_interval) : nb_interval :=

@@ -270,9 +270,10 @@ Definition testbit (x : Z) (k : InBits.t) : bool := Z.testbit x (InBits.to_Z k).
 Definition of_Z (z : Z) (H : 0 <= z <= z_to_int_limit) : InBits.t :=
   InBits.of_Z_unchecked z (proj1 H).
 
-(** [z_to_int_limit] as a count, so that shifting by it converts nothing. *)
-Definition int_limit : InBits.t :=
-  of_Z z_to_int_limit (conj (Z.lt_le_incl _ _ z_to_int_limit_pos) (Z.le_refl _)).
+(** A count computed as a [Z] and bounded by a count already an [int]: an
+    [int] too. The bound is in the proof, so it erases. *)
+Definition of_Z_le (z : Z) (H : exists k : InBits.t, 0 <= z <= InBits.to_Z k) : InBits.t :=
+  InBits.of_Z_unchecked z (let 'ex_intro _ _ Hk := H in proj1 Hk).
 
 (** Left shift by a number of bits. No cap: [shiftl_alloc_limit] is the
     caller's convention. *)
@@ -301,6 +302,15 @@ Proof. case: (x =? 0); have := Z.log2_nonneg (Z.abs x); lia. Qed.
     [Z.numbits]. *)
 Definition numbits (x : Z) : InBits.t :=
   InBits.of_Z_unchecked (if x =? 0 then 0 else Z.log2 (Z.abs x) + 1) (numbits_nonneg x).
+
+(** Right shift at a [Z] count, exact at every count: past [numbits x] only
+    the sign is left ([shiftr_ZE]), so the count is capped there. *)
+Definition shiftr_Z (x n : Z) (Hn : 0 <= n) : Z :=
+  let k := numbits x in
+  match Z_le_dec n (InBits.to_Z k) with
+  | left H => shiftr x (of_Z_le n (ex_intro _ k (conj Hn H)))
+  | right _ => shiftr x k
+  end.
 
 Definition log2_positive (x : Z) (Hx : 0 < x) : InBits.t :=
   InBits.of_Z_unchecked (Z.log2 x) (Z.log2_nonneg x).
@@ -355,9 +365,6 @@ Proof. reflexivity. Qed.
 
 Lemma of_ZE (z : Z) H : InBits.to_Z (of_Z z H) = z.
 Proof. exact: InBits.of_Z_uncheckedE. Qed.
-
-Lemma int_limitE : InBits.to_Z int_limit = z_to_int_limit.
-Proof. exact: of_ZE. Qed.
 
 Lemma shiftlE (x : Z) (k : InBits.t) : shiftl x k = Z.shiftl x (InBits.to_Z k).
 Proof. reflexivity. Qed.
@@ -423,6 +430,32 @@ Qed.
 Lemma numbits_0 : InBits.to_Z (numbits 0) = 0.
 Proof. exact: numbitsE. Qed.
 
+Lemma of_Z_leE (z : Z) H : InBits.to_Z (of_Z_le z H) = z.
+Proof. exact: InBits.of_Z_uncheckedE. Qed.
+
+(** Past [numbits x], every bit is the sign bit. *)
+Lemma shiftr_numbits (x n : Z) : InBits.to_Z (numbits x) <= n ->
+  Z.shiftr x n = Z.shiftr x (InBits.to_Z (numbits x)).
+Proof.
+  rewrite numbitsE => Hn.
+  have Hl := Z.log2_nonneg (Z.abs x).
+  apply: Z.bits_inj' => i Hi.
+  case: (Z.eqb_spec x 0) Hn => [->|Hx0] Hn; first by rewrite !Z.shiftr_0_l.
+  rewrite !Z.shiftr_spec; try lia.
+  case: (Z_le_gt_dec 0 x) => Hs.
+  - have Ha : Z.abs x = x by lia.
+    rewrite Ha in Hn *. rewrite !Z.bits_above_log2 //; lia.
+  - have Ha : Z.log2 (Z.pred (- x)) <= Z.log2 (Z.abs x) by apply: Z.log2_le_mono; lia.
+    rewrite !Z.bits_above_log2_neg //; lia.
+Qed.
+
+Lemma shiftr_ZE (x n : Z) Hn : shiftr_Z x n Hn = Z.shiftr x n.
+Proof.
+  rewrite /shiftr_Z. case: Z_le_dec => H.
+  - by rewrite shiftrE of_Z_leE.
+  - rewrite shiftrE. symmetry. apply: shiftr_numbits. lia.
+Qed.
+
 Lemma log2_positiveE (x : Z) (Hx : 0 < x) :
   InBits.to_Z (log2_positive x Hx) = Z.log2 x.
 Proof. exact: InBits.of_Z_uncheckedE. Qed.
@@ -442,7 +475,6 @@ Proof. exact: InBits.of_Z_uncheckedE. Qed.
 Arguments testbit : simpl never.
 Arguments of_Z : simpl never.
 Arguments shiftl : simpl never.
-Arguments int_limit : simpl never.
 Arguments shiftr : simpl never.
 Arguments pow2 : simpl never.
 Arguments ones : simpl never.

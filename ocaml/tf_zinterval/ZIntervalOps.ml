@@ -101,23 +101,20 @@ let interval_mul i2 i1 = match i1 with
         join ((bound_mul l1 h2), (bound_mul l1 l2)) ((bound_mul h1 l2),
           (bound_mul h1 h2))))
 
-(** val shiftr_at_limit : Z.t -> Z.t **)
-
-let shiftr_at_limit x =
-  Z.shift_right x max_int
-
 (** val shiftl_capped_bound :
-    Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t
-    WithTop.with_top **)
+    Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top **)
 
-let shiftl_capped_bound x n fallback_left fallback_right =
+let shiftl_capped_bound x n fallback_left =
   if Z.leq Z.zero n
   then if Z.leq n (Z.of_int 65536)
        then WithTop.NotTop (Z.shift_left x (Z.to_int n))
        else fallback_left
-  else if Z.leq (Z.neg n) (Z.of_int max_int)
-       then WithTop.NotTop (Z.shift_right x (Z.to_int (Z.neg n)))
-       else fallback_right
+  else WithTop.NotTop
+         (let n0 = Z.neg n in
+          let k = Z.numbits x in
+          if Z.leq n0 (Z.of_int k)
+          then Z.shift_right x (Z.to_int n0)
+          else Z.shift_right x k)
 
 (** val bound_shiftl_hi_capped :
     Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t WithTop.with_top ->
@@ -132,14 +129,11 @@ let bound_shiftl_hi_capped h2 l1 h1 =
     else if Z.lt Z.zero x
          then (match h1 with
                | WithTop.Top -> WithTop.Top
-               | WithTop.NotTop n ->
-                 shiftl_capped_bound x n WithTop.Top (WithTop.NotTop
-                   (shiftr_at_limit x)))
+               | WithTop.NotTop n -> shiftl_capped_bound x n WithTop.Top)
          else (match l1 with
                | WithTop.Top -> WithTop.NotTop (Z.neg Z.one)
                | WithTop.NotTop n ->
-                 shiftl_capped_bound x n (WithTop.NotTop (Z.neg Z.one))
-                   (WithTop.NotTop (Z.neg Z.one)))
+                 shiftl_capped_bound x n (WithTop.NotTop (Z.neg Z.one)))
 
 (** val bound_shiftl_lo_capped :
     Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t WithTop.with_top ->
@@ -155,13 +149,10 @@ let bound_shiftl_lo_capped l2 l1 h1 =
          then (match l1 with
                | WithTop.Top -> WithTop.NotTop Z.zero
                | WithTop.NotTop n ->
-                 shiftl_capped_bound x n (WithTop.NotTop Z.zero)
-                   (WithTop.NotTop Z.zero))
+                 shiftl_capped_bound x n (WithTop.NotTop Z.zero))
          else (match h1 with
                | WithTop.Top -> WithTop.Top
-               | WithTop.NotTop n ->
-                 shiftl_capped_bound x n WithTop.Top (WithTop.NotTop
-                   (shiftr_at_limit x)))
+               | WithTop.NotTop n -> shiftl_capped_bound x n WithTop.Top)
 
 (** val interval_shiftl_capped : interval -> interval -> interval **)
 

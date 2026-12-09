@@ -22,11 +22,8 @@ val bound_mul :
 
 val interval_mul : interval -> interval -> interval
 
-val shiftr_at_limit : Z.t -> Z.t
-
 val shiftl_capped_bound :
-  Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t
-  WithTop.with_top
+  Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top
 
 val bound_shiftl_hi_capped :
   Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t

@@ -165,31 +165,21 @@ Definition interval_shiftr (i2 i1 : interval) : interval :=
 
     [interval_shiftl] is the mathematics; it may not be runnable — it shifts a
     value bound *by* a count bound, which can be large. Thus, each
-    [Z.shiftl x n] below becomes [shiftl_capped_bound x n fl fr]: the shift
-    while the count is within its direction's limit, a fallback outside it.
-    The two functions differ only there.
+    [Z.shiftl x n] below becomes [shiftl_capped_bound x n fl]: a right shift
+    ([n < 0]) is exact at every count ([ZInBits.shiftr_Z]); a left shift is
+    exact within [shiftl_alloc_limit], and outside it [fl] answers, the
+    branch's [Top]-count arm, sound at every count. The two functions differ
+    only there.
 
-    [fl], for a left shift, is the branch's [Top]-count arm, sound at every
-    count. [fr] is sharper: shifting further right only moves the result
-    towards the sign bit, so the branch at [z_to_int_limit] bounds every
-    larger count ([ShiftTheory.shiftr_at_limit_{hi,lo}]) —
-    [1 << [-2^70, -2^70]] gives [[0, 0]], the truth, not [[0, Top]].
+    [fl] could be finite — the branch at [shiftl_alloc_limit], sound and
+    affordable — but it fires only when the whole count interval is past
+    65536, where the other end is [Top] regardless. *)
 
-    [fr] is the sharpest the primitive can produce, and exact below [2 ^ 62]
-    bits. [fl] is not: the finite ones could be the branch at
-    [shiftl_alloc_limit], sound and affordable, but they fire only when the
-    whole count interval is past 65536, where the other end is [Top]
-    regardless. *)
-
-(** The right-shift fallback: the value shifted by the limit itself. *)
-Definition shiftr_at_limit (x : Z) : Z :=
-  ZInBits.shiftr x ZInBits.int_limit.
-
-(** The sign of [n] picks the direction and so the limit: [0 <= n] a left
-    shift at [shiftl_alloc_limit], [n < 0] a right shift by [- n] at
-    [z_to_int_limit]. Out of range, that direction's fallback answers. *)
-Definition shiftl_capped_bound (x n : Z)
-  (fallback_left fallback_right : WithTop.with_top Z) : WithTop.with_top Z :=
+(** The sign of [n] picks the direction: [0 <= n] a left shift, capped at
+    [shiftl_alloc_limit] with [fallback_left] past it; [n < 0] a right shift
+    by [- n]. *)
+Definition shiftl_capped_bound (x n : Z) (fallback_left : WithTop.with_top Z)
+  : WithTop.with_top Z :=
   match Z_le_dec 0 n with
   | left Hnn =>
       match Z_le_dec n shiftl_alloc_limit with
@@ -197,13 +187,7 @@ Definition shiftl_capped_bound (x n : Z)
           WithTop.NotTop (ZInBits.shiftl x (ZInBits.of_Z n (shift_count_to_int n (conj Hnn Hlim))))
       | right _ => fallback_left
       end
-  | right Hneg =>
-      match Z_le_dec (- n) z_to_int_limit with
-      | left Hlim =>
-          WithTop.NotTop
-            (ZInBits.shiftr x (ZInBits.of_Z (- n) (conj (not_nonneg_opp_nonneg n Hneg) Hlim)))
-      | right _ => fallback_right
-      end
+  | right Hneg => WithTop.NotTop (ZInBits.shiftr_Z x (- n) (not_nonneg_opp_nonneg n Hneg))
   end.
 
 Definition bound_shiftl_hi_capped (h2 l1 h1 : WithTop.with_top Z)
@@ -216,12 +200,12 @@ Definition bound_shiftl_hi_capped (h2 l1 h1 : WithTop.with_top Z)
         then match h1 with
              | WithTop.Top => WithTop.Top
              | WithTop.NotTop n =>
-                 shiftl_capped_bound x n WithTop.Top (WithTop.NotTop (shiftr_at_limit x))
+                 shiftl_capped_bound x n WithTop.Top
              end
         else match l1 with
              | WithTop.Top => WithTop.NotTop (-1)
              | WithTop.NotTop n =>
-                 shiftl_capped_bound x n (WithTop.NotTop (-1)) (WithTop.NotTop (-1))
+                 shiftl_capped_bound x n (WithTop.NotTop (-1))
              end
   end.
 
@@ -235,12 +219,12 @@ Definition bound_shiftl_lo_capped (l2 l1 h1 : WithTop.with_top Z)
         then match l1 with
              | WithTop.Top => WithTop.NotTop 0
              | WithTop.NotTop n =>
-                 shiftl_capped_bound x n (WithTop.NotTop 0) (WithTop.NotTop 0)
+                 shiftl_capped_bound x n (WithTop.NotTop 0)
              end
         else match h1 with
              | WithTop.Top => WithTop.Top
              | WithTop.NotTop n =>
-                 shiftl_capped_bound x n WithTop.Top (WithTop.NotTop (shiftr_at_limit x))
+                 shiftl_capped_bound x n WithTop.Top
              end
   end.
 
@@ -249,8 +233,8 @@ Definition interval_shiftl_capped (i2 i1 : interval) : interval :=
   let (l1, h1) := i1 in
   (bound_shiftl_lo_capped l2 l1 h1, bound_shiftl_hi_capped h2 l1 h1).
 
-(** [interval_opp] negates the count bounds; the cap is symmetric, so an
-    out-of-range count stays out of range. *)
+(** [interval_opp] negates the count bounds, so the cap is on the right
+    shift's negative counts. *)
 Definition interval_shiftr_capped (i2 i1 : interval) : interval :=
   interval_shiftl_capped i2 (interval_opp i1).
 

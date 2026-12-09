@@ -19,17 +19,11 @@ val shiftl_count_pos_side : interval -> interval -> interval
 
 val shiftl_count_neg_side : interval -> interval -> interval
 
-val shiftl_pre_lo_at_limit : Z.t -> Z.t
-
-val shiftl_pre_hi_at_limit : Z.t -> Z.t
-
 val shiftl_pre_lo_capped :
-  Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t
-  WithTop.with_top
+  Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top
 
 val shiftl_pre_hi_capped :
-  Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top -> Z.t
-  WithTop.with_top
+  Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top
 
 val shiftl_value_lo_capped :
   Z.t WithTop.with_top -> interval -> Z.t WithTop.with_top

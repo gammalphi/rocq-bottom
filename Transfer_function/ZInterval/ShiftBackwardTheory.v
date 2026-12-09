@@ -1377,16 +1377,16 @@ End Alpha_incompleteness.
 (** * The capped refinements: what is extracted.
 
     [BackwardShiftOps.v]'s [shiftl_pre_{lo,hi}_capped] replace [Z.shiftl] /
-    [Z.shiftr] at a count bound with [ZPrimitives]' two bounded primitives,
-    falling back outside the limit: to the branch's unbounded-count answer for
-    a left shift, to the endpoint at [z_to_int_limit] for a right one. That
-    file's comment says why; this section is what it costs.
+    [Z.shiftr] at a count bound with [ZPrimitives]' primitives, falling back
+    to the branch's unbounded-count answer for a left shift past
+    [shiftl_alloc_limit]. That file's comment says why; this section is what
+    it costs.
 
     STATUS: capped backward shiftl, shiftr: **sound** on both operands
       ([impl_backward_interval_shift{l,r}_capped_over]), unconditionally; and
       *equal* to the uncapped pair, hence best, whenever each sign half's
-      count interval has both finite bounds within the limit for their
-      direction ([count_in_shiftl_range];
+      count interval has no finite left-shift bound past the limit
+      ([count_in_shiftl_range];
       [impl_backward_interval_shift{l,r}_capped_uncapped]).
 
     The soundness proof does not redo the two-corner argument. It reuses
@@ -1401,70 +1401,32 @@ End Alpha_incompleteness.
 (* The sign-fixpoint fallbacks need nothing new: [shiftl_pre_lo_ge1] and
    [shiftl_pre_hi_le_m1] above are their facts, already proved to justify the
    [Top]-count arms of the uncapped functions -- capping reuses answers these
-   functions contained. Only the right-shift fallbacks, whose value is an arm
-   of nothing, need lemmas of their own ([_at_limit_{le,ge}] below). *)
+   functions contained. *)
 
-(** Each capped endpoint is the exact endpoint or one of its two direction
-    fallbacks; every proof below is that case split. *)
-Lemma shiftl_pre_lo_capped_cases (l n : Z) (fl fr : WithTop.with_top Z) :
-  shiftl_pre_lo_capped l n fl fr = WithTop.NotTop (shiftl_pre_lo l n) \/
-  shiftl_pre_lo_capped l n fl fr = fl \/
-  shiftl_pre_lo_capped l n fl fr = fr.
+(** Each capped endpoint is the exact endpoint or its fallback; every proof
+    below is that case split. *)
+Lemma shiftl_pre_lo_capped_cases (l n : Z) (fl : WithTop.with_top Z) :
+  shiftl_pre_lo_capped l n fl = WithTop.NotTop (shiftl_pre_lo l n) \/
+  shiftl_pre_lo_capped l n fl = fl.
 Proof.
   rewrite /shiftl_pre_lo_capped /shiftl_pre_lo.
   case: (Z_le_dec 0 n) => Hnn.
-  - case: (Z_le_dec n z_to_int_limit) => Hlim; last by right; right.
-    left. by rewrite !ZInBits.shiftr_of_Z.
-  - case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim; last by right; left.
+  - left. by rewrite ZInBits.shiftr_ZE.
+  - case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim; last by right.
     left. by rewrite !ZInBits.shiftl_of_Z Z.shiftl_opp_r.
 Qed.
 
-Lemma shiftl_pre_hi_capped_cases (h n : Z) (fl fr : WithTop.with_top Z) :
-  shiftl_pre_hi_capped h n fl fr = WithTop.NotTop (shiftl_pre_hi h n) \/
-  shiftl_pre_hi_capped h n fl fr = fl \/
-  shiftl_pre_hi_capped h n fl fr = fr.
+Lemma shiftl_pre_hi_capped_cases (h n : Z) (fl : WithTop.with_top Z) :
+  shiftl_pre_hi_capped h n fl = WithTop.NotTop (shiftl_pre_hi h n) \/
+  shiftl_pre_hi_capped h n fl = fl.
 Proof.
   rewrite /shiftl_pre_hi_capped /shiftl_pre_hi.
   case: (Z_le_dec 0 n) => Hnn.
-  - case: (Z_le_dec n z_to_int_limit) => Hlim; last by right; right.
-    left. rewrite !ZInBits.shiftr_of_Z.
+  - left. rewrite ZInBits.shiftr_ZE.
     by have -> : (0 <=? n) = true by apply/Z.leb_spec0.
-  - case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim; last by right; left.
+  - case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim; last by right.
     left. rewrite !ZInBits.shiftl_of_Z.
     by have -> : (0 <=? n) = false by apply/Z.leb_spec0; lia.
-Qed.
-
-(** The two right-shift fallbacks. Past [z_to_int_limit] the endpoint *at* the
-    limit is on the correct side of the true one: both are the same value
-    shifted right, and [ShiftTheory.shiftl_mono_count_nonneg] orders them by
-    count. Sharper than the [Top] the left-shift direction has to use, which
-    is the whole point of splitting the limit in two.
-
-    [z_to_int_limit] stays symbolic here: it is [2 ^ 62 - 1], and any tactic
-    that normalises [2 ^ z_to_int_limit] does not return. Nothing below builds
-    that power. *)
-Lemma shiftl_pre_lo_at_limit_le (l n : Z) :
-  l <= 0 -> z_to_int_limit <= n ->
-  shiftl_pre_lo_at_limit l <= shiftl_pre_lo l n.
-Proof.
-  move=> Hl Hn.
-  rewrite /shiftl_pre_lo_at_limit /shiftl_pre_lo !ZInBits.shiftr_of_Z.
-  have H := shiftl_mono_count_nonneg (- l) (- n) (- z_to_int_limit)
-              ltac:(lia) ltac:(lia).
-  rewrite !Z.shiftl_opp_r in H. lia.
-Qed.
-
-Lemma shiftl_pre_hi_at_limit_ge (h n : Z) :
-  0 <= h -> z_to_int_limit <= n ->
-  shiftl_pre_hi h n <= shiftl_pre_hi_at_limit h.
-Proof.
-  move=> Hh Hn.
-  have Hn0 : 0 <= n by have := z_to_int_limit_pos; lia.
-  rewrite /shiftl_pre_hi_at_limit /shiftl_pre_hi !ZInBits.shiftr_of_Z.
-  have -> : (0 <=? n) = true by apply/Z.leb_spec0.
-  have H := shiftl_mono_count_nonneg h (- n) (- z_to_int_limit)
-              Hh ltac:(lia).
-  rewrite !Z.shiftl_opp_r in H. lia.
 Qed.
 
 Lemma shiftl_value_lo_capped_widens (L0 : WithTop.with_top Z) (C : interval) (z : Z) :
@@ -1475,19 +1437,10 @@ Proof.
   case: Z.eqb_spec => [Hl0|Hl0] //.
   case: Z.ltb_spec => Hls.
   - case: (snd C) => [|n] //=.
-    case: (shiftl_pre_lo_capped_cases l n (WithTop.NotTop 1) (WithTop.NotTop 1))
-      => [->|[->|->]] // Hz;
+    case: (shiftl_pre_lo_capped_cases l n (WithTop.NotTop 1)) => -> // Hz;
       have := shiftl_pre_lo_ge1 l n ltac:(lia); unfold_set in Hz; unfold_set; lia.
   - case: (fst C) => [|n] //=.
-    rewrite /shiftl_pre_lo_capped.
-    case: (Z_le_dec 0 n) => Hnn.
-    + case: (Z_le_dec n z_to_int_limit) => Hlim.
-      * by rewrite /shiftl_pre_lo !ZInBits.shiftr_of_Z.
-      * have Hn : z_to_int_limit <= n by lia.
-        have := shiftl_pre_lo_at_limit_le l n ltac:(lia) Hn.
-        unfold_set. lia.
-    + case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim; last by unfold_set.
-      by rewrite /shiftl_pre_lo !ZInBits.shiftl_of_Z Z.shiftl_opp_r.
+    by case: (shiftl_pre_lo_capped_cases l n WithTop.Top) => ->.
 Qed.
 
 Lemma shiftl_value_hi_capped_widens (H0 : WithTop.with_top Z) (C : interval) (z : Z) :
@@ -1497,20 +1450,9 @@ Proof.
   case: H0 => [|h] //=.
   case: Z.leb_spec => Hhs.
   - case: (fst C) => [|n] //=.
-    rewrite /shiftl_pre_hi_capped.
-    case: (Z_le_dec 0 n) => Hnn.
-    + case: (Z_le_dec n z_to_int_limit) => Hlim.
-      * rewrite /shiftl_pre_hi !ZInBits.shiftr_of_Z.
-        by have -> : (0 <=? n) = true by apply/Z.leb_spec0.
-      * have Hn : z_to_int_limit <= n by lia.
-        have := shiftl_pre_hi_at_limit_ge h n Hhs Hn.
-        unfold_set. lia.
-    + case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim; last by unfold_set.
-      rewrite /shiftl_pre_hi !ZInBits.shiftl_of_Z.
-      by have -> : (0 <=? n) = false by apply/Z.leb_spec0; lia.
+    by case: (shiftl_pre_hi_capped_cases h n WithTop.Top) => ->.
   - case: (snd C) => [|n] //=.
-    case: (shiftl_pre_hi_capped_cases h n (WithTop.NotTop (-1)) (WithTop.NotTop (-1)))
-      => [->|[->|->]] // Hz;
+    case: (shiftl_pre_hi_capped_cases h n (WithTop.NotTop (-1))) => -> // Hz;
       have := shiftl_pre_hi_le_m1 h n ltac:(lia); unfold_set in Hz; unfold_set; lia.
 Qed.
 
@@ -1642,30 +1584,27 @@ Proof.
 Qed.
 
 (** The count of a backward left shift is used as a *right* shift count -- to
-    invert [x << n] you shift back by [n] -- so the limits are the other way
-    round from the forward direction, and the condition is
-    [ShiftTheory.bound_in_shiftr_range] rather than [bound_in_shiftl_range]. *)
-Lemma shiftl_pre_lo_capped_eq (l n : Z) (fl fr : WithTop.with_top Z) :
+    invert [x << n] you shift back by [n] -- so the cap is on its negative
+    side, and the condition is [ShiftTheory.bound_in_shiftr_range] rather
+    than [bound_in_shiftl_range]. *)
+Lemma shiftl_pre_lo_capped_eq (l n : Z) (fl : WithTop.with_top Z) :
   bound_in_shiftr_range (WithTop.NotTop n) ->
-  shiftl_pre_lo_capped l n fl fr = WithTop.NotTop (shiftl_pre_lo l n).
+  shiftl_pre_lo_capped l n fl = WithTop.NotTop (shiftl_pre_lo l n).
 Proof.
-  move=> [Hr Hl]. rewrite /shiftl_pre_lo_capped /shiftl_pre_lo.
-  case: (Z_le_dec 0 n) => Hnn.
-  - case: (Z_le_dec n z_to_int_limit) => Hlim; last by exfalso; apply: Hlim; apply: Hr.
-    by rewrite !ZInBits.shiftr_of_Z.
-  - case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim;
-      last by exfalso; apply: Hlim; apply: Hl; lia.
-    by rewrite !ZInBits.shiftl_of_Z Z.shiftl_opp_r.
+  move=> Hl. rewrite /shiftl_pre_lo_capped /shiftl_pre_lo.
+  case: (Z_le_dec 0 n) => Hnn; first by rewrite ZInBits.shiftr_ZE.
+  case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim;
+    last by exfalso; apply: Hlim; apply: Hl; lia.
+  by rewrite !ZInBits.shiftl_of_Z Z.shiftl_opp_r.
 Qed.
 
-Lemma shiftl_pre_hi_capped_eq (h n : Z) (fl fr : WithTop.with_top Z) :
+Lemma shiftl_pre_hi_capped_eq (h n : Z) (fl : WithTop.with_top Z) :
   bound_in_shiftr_range (WithTop.NotTop n) ->
-  shiftl_pre_hi_capped h n fl fr = WithTop.NotTop (shiftl_pre_hi h n).
+  shiftl_pre_hi_capped h n fl = WithTop.NotTop (shiftl_pre_hi h n).
 Proof.
-  move=> [Hr Hl]. rewrite /shiftl_pre_hi_capped /shiftl_pre_hi.
+  move=> Hl. rewrite /shiftl_pre_hi_capped /shiftl_pre_hi.
   case: (Z_le_dec 0 n) => Hnn.
-  - case: (Z_le_dec n z_to_int_limit) => Hlim; last by exfalso; apply: Hlim; apply: Hr.
-    rewrite !ZInBits.shiftr_of_Z.
+  - rewrite ZInBits.shiftr_ZE.
     by have -> : (0 <=? n) = true by apply/Z.leb_spec0.
   - case: (Z_le_dec (- n) shiftl_alloc_limit) => Hlim;
       last by exfalso; apply: Hlim; apply: Hl; lia.
@@ -1684,8 +1623,8 @@ Proof.
   case: L0 => [|l] //=.
   case: Z.eqb_spec => // Hl0.
   case: Z.ltb_spec => Hls.
-  - case: (snd C) Hs => [|n] Hs //=. by rewrite (shiftl_pre_lo_capped_eq _ _ _ _ Hs).
-  - case: (fst C) Hf => [|n] Hf //=. by rewrite (shiftl_pre_lo_capped_eq _ _ _ _ Hf).
+  - case: (snd C) Hs => [|n] Hs //=. by rewrite (shiftl_pre_lo_capped_eq _ _ _ Hs).
+  - case: (fst C) Hf => [|n] Hf //=. by rewrite (shiftl_pre_lo_capped_eq _ _ _ Hf).
 Qed.
 
 Lemma shiftl_value_hi_capped_eq (H0 : WithTop.with_top Z) (C : interval) :
@@ -1695,8 +1634,8 @@ Proof.
   move=> [Hf Hs]. rewrite /shiftl_value_hi_capped /shiftl_value_hi.
   case: H0 => [|h] //=.
   case: Z.leb_spec => Hhs.
-  - case: (fst C) Hf => [|n] Hf //=. by rewrite (shiftl_pre_hi_capped_eq _ _ _ _ Hf).
-  - case: (snd C) Hs => [|n] Hs //=. by rewrite (shiftl_pre_hi_capped_eq _ _ _ _ Hs).
+  - case: (fst C) Hf => [|n] Hf //=. by rewrite (shiftl_pre_hi_capped_eq _ _ _ Hf).
+  - case: (snd C) Hs => [|n] Hs //=. by rewrite (shiftl_pre_hi_capped_eq _ _ _ Hs).
 Qed.
 
 Lemma shiftl_value_half_capped_eq (i2 i0 C : interval) :
