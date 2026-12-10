@@ -89,6 +89,8 @@ Require Import Transfer_function.ZInterval.BitAutomatonTheory.
 Require Import Transfer_function.ZInterval.ZIntervalBackwardOps.
 Require Import Transfer_function.ZInterval.BackwardInterface.
 Require Import Transfer_function.ZInterval.BackwardInterfaceTheory.
+Import BitOpBackwardOps.Private.
+
 Open Scope Z_scope.
 
 (** * One side of the DP, twice.
@@ -3023,13 +3025,15 @@ Proof. exact: itv_meet_lower_bound_l. Qed.
 Lemma impl_backward_interval_iand_most_precise :
   backward_itv_most_precise
     (collecting_binary_backward_left Z.land) (collecting_binary_backward_right Z.land)
-    impl_backward_interval_iand.
+    ZIntervalBackwardOps.impl_backward_interval_iand.
 Proof.
   move=> i2 i1 i0.
-  rewrite /impl_backward_interval_iand impl_backward_itv_pair_eq. move: i2 i1 i0.
+  rewrite /ZIntervalBackwardOps.impl_backward_interval_iand
+          /ZIntervalBackwardOps.Private.impl_backward_interval_iand
+          impl_backward_itv_pair_eq. move: i2 i1 i0.
   apply: (impl_backward_itv_most_precise nbitv
-            (fun i2 i1 i0 => refine_by i2 (fst (solve_iand i2 i1 i0)))
-            (fun i2 i1 i0 => refine_by i1 (snd (solve_iand i2 i1 i0))) _ _
+            (fun i2 i1 i0 => refine_by i2 (fst (ZIntervalBackwardOps.solve_iand i2 i1 i0)))
+            (fun i2 i1 i0 => refine_by i1 (snd (ZIntervalBackwardOps.solve_iand i2 i1 i0))) _ _
             (@collecting_binary_backward_empty_iff _ _ _ Z.land)).
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
@@ -3040,13 +3044,15 @@ Qed.
 Lemma impl_backward_interval_ior_most_precise :
   backward_itv_most_precise
     (collecting_binary_backward_left Z.lor) (collecting_binary_backward_right Z.lor)
-    impl_backward_interval_ior.
+    ZIntervalBackwardOps.impl_backward_interval_ior.
 Proof.
   move=> i2 i1 i0.
-  rewrite /impl_backward_interval_ior impl_backward_itv_pair_eq. move: i2 i1 i0.
+  rewrite /ZIntervalBackwardOps.impl_backward_interval_ior
+          /ZIntervalBackwardOps.Private.impl_backward_interval_ior
+          impl_backward_itv_pair_eq. move: i2 i1 i0.
   apply: (impl_backward_itv_most_precise nbitv
-            (fun i2 i1 i0 => refine_by i2 (fst (solve_ior i2 i1 i0)))
-            (fun i2 i1 i0 => refine_by i1 (snd (solve_ior i2 i1 i0))) _ _
+            (fun i2 i1 i0 => refine_by i2 (fst (ZIntervalBackwardOps.solve_ior i2 i1 i0)))
+            (fun i2 i1 i0 => refine_by i1 (snd (ZIntervalBackwardOps.solve_ior i2 i1 i0))) _ _
             (@collecting_binary_backward_empty_iff _ _ _ Z.lor)).
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
@@ -3057,13 +3063,15 @@ Qed.
 Lemma impl_backward_interval_ixor_most_precise :
   backward_itv_most_precise
     (collecting_binary_backward_left Z.lxor) (collecting_binary_backward_right Z.lxor)
-    impl_backward_interval_ixor.
+    ZIntervalBackwardOps.impl_backward_interval_ixor.
 Proof.
   move=> i2 i1 i0.
-  rewrite /impl_backward_interval_ixor impl_backward_itv_pair_eq. move: i2 i1 i0.
+  rewrite /ZIntervalBackwardOps.impl_backward_interval_ixor
+          /ZIntervalBackwardOps.Private.impl_backward_interval_ixor
+          impl_backward_itv_pair_eq. move: i2 i1 i0.
   apply: (impl_backward_itv_most_precise nbitv
-            (fun i2 i1 i0 => refine_by i2 (fst (solve_ixor i2 i1 i0)))
-            (fun i2 i1 i0 => refine_by i1 (snd (solve_ixor i2 i1 i0))) _ _
+            (fun i2 i1 i0 => refine_by i2 (fst (ZIntervalBackwardOps.solve_ixor i2 i1 i0)))
+            (fun i2 i1 i0 => refine_by i1 (snd (ZIntervalBackwardOps.solve_ixor i2 i1 i0))) _ _
             (@collecting_binary_backward_empty_iff _ _ _ Z.lxor)).
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.
   - move=> i2 i1 i0. exact: bitop_refine_by_lower_bound.

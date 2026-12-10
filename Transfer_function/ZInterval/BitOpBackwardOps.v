@@ -70,6 +70,8 @@ Require Import Transfer_function.ZInterval.BitAutomatonOps.
 
 Open Scope Z_scope.
 
+Module Private.
+
 (** The same table at every position: an unsigned window. *)
 Definition const_table (op : bool -> bool -> bool) : InBits.t -> bool -> bool -> bool :=
   fun _ => op.
@@ -488,3 +490,7 @@ Definition itv_bitop_backward_pair (op : bool -> bool -> bool)
   | None => (ZInterval.bottom, ZInterval.bottom)
   | Some (p2, p1) => (bitop_unpack n p2, bitop_unpack n p1)
   end.
+
+End Private.
+
+#[local] Definition itv_bitop_backward_pair := Private.itv_bitop_backward_pair.
