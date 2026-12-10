@@ -28,6 +28,8 @@ Require Import
   Transfer_function.ZIntervalCongruence.BitopSplitOps
   Transfer_function.ZIntervalCongruence.BitopBoxTheory.
 
+Import BitopSplitOps.Private.
+
 Open Scope Z_scope.
 
 (** * The operand view. *)

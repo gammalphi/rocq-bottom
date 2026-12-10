@@ -37,6 +37,8 @@ Require KnownBits KnownBitsTheory Transfer_function.KnownBits.BitwiseTheory.
 Require Transfer_function.ZIntervalCongruence.BitwiseTheory.
 Module ZicBitwise := Transfer_function.ZIntervalCongruence.BitwiseTheory.
 
+Import BitopSplitOps.Private.
+
 Open Scope Z_scope.
 
 (** * One cell.

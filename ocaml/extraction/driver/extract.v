@@ -129,7 +129,7 @@ Extraction Inline ZCongruenceOps.cong_shiftl_gcd.
     known-bits one as arguments; inlined, each [zic_*_split_raw] is a direct
     two-argument function rather than a partial application carrying three
     closures. *)
-Extraction Inline BitopSplitOps.zic_bitop_split_raw BitopSplitOps.zic_bitop_cong.
+Extraction Inline BitopSplitOps.Private.zic_bitop_split_raw BitopSplitOps.Private.zic_bitop_cong.
 
 (** [ZPrimitives.low_mask] likewise: [Z.land m (Z.opp m)], both realized. It is
     the only Rocq-level definition in the trailing-mask path, so inlining it

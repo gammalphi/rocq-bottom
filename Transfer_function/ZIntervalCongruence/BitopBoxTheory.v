@@ -32,6 +32,8 @@ Require Import
   Transfer_function.ZIntervalCongruence.BitopSplitOps.
 Import ListNotations.
 
+Import BitopSplitOps.Private.
+
 Open Scope Z_scope.
 
 (** * What [raw] owes. *)

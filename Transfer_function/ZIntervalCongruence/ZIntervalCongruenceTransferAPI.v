@@ -185,13 +185,13 @@ Module Forward.
       are ([zic_lor_split_raw_cong_best_pow2], ...); not among all classes
       ([zic_lor_cong_not_best]). *)
   Definition lor (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne (zic_lor_split_raw (`a) (`b)))
-            (reduce_nonempty_maximally_reduced (zic_lor_split_raw (`a) (`b))
+    exist _ (reduce_ne (BitopSplitOps.zic_lor_split_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (BitopSplitOps.zic_lor_split_raw (`a) (`b))
                (zic_lor_split_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
 
   Definition land (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne (zic_land_split_raw (`a) (`b)))
-            (reduce_nonempty_maximally_reduced (zic_land_split_raw (`a) (`b))
+    exist _ (reduce_ne (BitopSplitOps.zic_land_split_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (BitopSplitOps.zic_land_split_raw (`a) (`b))
                (zic_land_split_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
 
   (** [Z.lxor] takes the same route and none of [Z.land]'s: De Morgan gives it
@@ -215,8 +215,8 @@ Module Forward.
       the same one; the congruence is the known bits', as for [lor]
       ([zic_lxor_split_raw_cong_best_kb]). *)
   Definition lxor (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne (zic_lxor_split_raw (`a) (`b)))
-            (reduce_nonempty_maximally_reduced (zic_lxor_split_raw (`a) (`b))
+    exist _ (reduce_ne (BitopSplitOps.zic_lxor_split_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (BitopSplitOps.zic_lxor_split_raw (`a) (`b))
                (zic_lxor_split_raw_nonempty _ _ (proj2_sig a) (proj2_sig b))).
 
   (** [Z.shiftl] / [Z.shiftr] as Rocq defines them — total, a negative count

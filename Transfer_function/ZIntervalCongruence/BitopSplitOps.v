@@ -37,6 +37,8 @@ Require KnownBits ZIntervalKnownBits ZCongruenceKnownBits
 
 Open Scope Z_scope.
 
+Module Private.
+
 (** [zic_valuations_differ c2 c1] is false where [raw]'s interval needs
     no boxes: the moduli have the same lowest set bit or one is [0]. Proved
     on the fragment ([raw_best_unneeded]), measured elsewhere. *)
@@ -228,6 +230,18 @@ Definition zic_bitop_split_raw (split : ZIntervalCongruence.t -> ZIntervalCongru
     else fst (raw a2 a1) in
   (i, zic_bitop_cong kb_op a2 a1).
 
-Definition zic_lor_split_raw  := zic_bitop_split_raw zic_lor_split  ZIntervalCongruenceOps.lor_raw  KnownBitsOps.kb_lor.
-Definition zic_land_split_raw := zic_bitop_split_raw zic_land_split ZIntervalCongruenceOps.land_raw KnownBitsOps.kb_land.
-Definition zic_lxor_split_raw := zic_bitop_split_raw zic_lxor_split ZIntervalCongruenceOps.lxor_raw KnownBitsOps.kb_lxor.
+Definition zic_lor_split_raw :=
+  zic_bitop_split_raw zic_lor_split ZIntervalCongruenceOps.lor_raw KnownBitsOps.kb_lor.
+Definition zic_land_split_raw :=
+  zic_bitop_split_raw zic_land_split ZIntervalCongruenceOps.land_raw KnownBitsOps.kb_land.
+Definition zic_lxor_split_raw :=
+  zic_bitop_split_raw zic_lxor_split ZIntervalCongruenceOps.lxor_raw KnownBitsOps.kb_lxor.
+
+End Private.
+
+#[local] Definition zic_kb := Private.zic_kb.
+#[local] Definition zic_bitop_cong := Private.zic_bitop_cong.
+#[local] Definition zic_bitop_split_raw := Private.zic_bitop_split_raw.
+#[local] Definition zic_lor_split_raw := Private.zic_lor_split_raw.
+#[local] Definition zic_land_split_raw := Private.zic_land_split_raw.
+#[local] Definition zic_lxor_split_raw := Private.zic_lxor_split_raw.

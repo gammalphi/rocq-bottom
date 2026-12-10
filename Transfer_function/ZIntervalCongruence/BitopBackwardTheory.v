@@ -37,10 +37,10 @@ Open Scope Z_scope.
 
 (** Each operand's known bits: its class's, met with its interval's
     ([zic_kb]). *)
-Lemma nbzic_kb_sound (a : nbzic) : γ[nbzic] a ⊆ γ[knownbits] (zic_kb (nb_car a)).
+Lemma nbzic_kb_sound (a : nbzic) : γ[nbzic] a ⊆ γ[knownbits] (BitopSplitOps.zic_kb (nb_car a)).
 Proof. move=> z. rewrite nb_gamma_car. exact: zic_kb_sound. Qed.
 
-Lemma nbzic_kb_non_bottom (a : nbzic) : kb_non_bottom (zic_kb (nb_car a)).
+Lemma nbzic_kb_non_bottom (a : nbzic) : kb_non_bottom (BitopSplitOps.zic_kb (nb_car a)).
 Proof.
   apply/kb_non_bottom_non_empty. have [z Hz] := nb_nonempty a.
   exists z. apply: nbzic_kb_sound. by rewrite nb_gamma_car.
@@ -61,9 +61,9 @@ Lemma kb_classes_sound (op : Z -> Z -> Z)
   end.
 Proof.
   move=> Hcomm Hbl a2 a1 a0 S2 S1.
-  set K2 := zic_kb (nb_car a2).
-  set K1 := zic_kb (nb_car a1).
-  set K0 := zic_kb (nb_car a0).
+  set K2 := BitopSplitOps.zic_kb (nb_car a2).
+  set K1 := BitopSplitOps.zic_kb (nb_car a1).
+  set K0 := BitopSplitOps.zic_kb (nb_car a0).
   have N2 := nbzic_kb_non_bottom a2.
   have N1 := nbzic_kb_non_bottom a1.
   have N0 := nbzic_kb_non_bottom a0.
