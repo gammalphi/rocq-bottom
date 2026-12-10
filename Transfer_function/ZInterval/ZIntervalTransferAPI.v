@@ -352,10 +352,10 @@ Module Backward.
       count interval has both finite bounds within the limit for their direction
       ([impl_backward_interval_shift{l,r}_capped_uncapped]). *)
   Definition shiftl (i2 i1 i0 : nb_interval) : itv_binary_result :=
-    impl_backward_interval_shiftl_capped i2 i1 i0.
+    BackwardShiftOps.impl_backward_interval_shiftl_capped i2 i1 i0.
 
   Definition shiftr (i2 i1 i0 : nb_interval) : itv_binary_result :=
-    impl_backward_interval_shiftr_capped i2 i1 i0.
+    BackwardShiftOps.impl_backward_interval_shiftr_capped i2 i1 i0.
 
   (** O(1), best, provably not exact ([impl_backward_interval_eqb_most_precise],
       [backward_interval_eqb_not_exact]). *)

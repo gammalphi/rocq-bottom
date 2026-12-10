@@ -472,12 +472,13 @@ Section Shiftl.
 
   Theorem impl_backward_zic_shiftl_le_lift :
     BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_shiftl a2 a1 a0)
-      (impl_backward_zic_of_itv impl_backward_interval_shiftl_capped a2 a1 a0).
+      (impl_backward_zic_of_itv BackwardShiftOps.impl_backward_interval_shiftl_capped a2 a1 a0).
   Proof using.
     have Hl := impl_backward_zic_of_itv_total_overapproximation Z.shiftl _
                  impl_backward_interval_shiftl_capped_over a2 a1 a0.
     have Hc := BackwardTheory.seq_le (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) Ll Rl
-                 (impl_backward_zic_of_itv impl_backward_interval_shiftl_capped) _ a2 a1 a0
+                 (impl_backward_zic_of_itv
+                    BackwardShiftOps.impl_backward_interval_shiftl_capped) _ a2 a1 a0
                  shiftl_class_step_overapproximation.
     rewrite /impl_backward_zic_shiftl.
     case E1: (ZInterval.is_singleton _) => [n|]; last exact: Hc.
@@ -506,7 +507,7 @@ Proof. exact: (class_step_overapproximation Z.shiftr shiftr_class _ shiftr_class
 
 Lemma impl_backward_zic_shiftr_itv_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
-    (impl_backward_zic_of_itv impl_backward_interval_shiftr_capped).
+    (impl_backward_zic_of_itv BackwardShiftOps.impl_backward_interval_shiftr_capped).
 Proof.
   exact: impl_backward_zic_of_itv_total_overapproximation impl_backward_interval_shiftr_capped_over.
 Qed.
@@ -521,7 +522,7 @@ Qed.
 
 Theorem impl_backward_zic_shiftr_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_shiftr a2 a1 a0)
-    (impl_backward_zic_of_itv impl_backward_interval_shiftr_capped a2 a1 a0).
+    (impl_backward_zic_of_itv BackwardShiftOps.impl_backward_interval_shiftr_capped a2 a1 a0).
 Proof.
   exact: (BackwardTheory.seq_le (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R _ _ a2 a1 a0
             shiftr_class_step_overapproximation).

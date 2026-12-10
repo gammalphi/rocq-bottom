@@ -355,7 +355,9 @@ Definition shiftl_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
   end.
 
 Definition shiftl_counts : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-  Backward.seq (impl_backward_zic_of_itv impl_backward_interval_shiftl_capped) shiftl_class_step.
+  Backward.seq
+    (impl_backward_zic_of_itv BackwardShiftOps.impl_backward_interval_shiftl_capped)
+    shiftl_class_step.
 
 Definition impl_backward_zic_shiftl (a2 a1 a0 : non_empty) : zic_binary_result :=
   match ZInterval.is_singleton (fst (`a1)) with
@@ -389,7 +391,9 @@ Definition shiftr_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
   end.
 
 Definition impl_backward_zic_shiftr : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-  Backward.seq (impl_backward_zic_of_itv impl_backward_interval_shiftr_capped) shiftr_class_step.
+  Backward.seq
+    (impl_backward_zic_of_itv BackwardShiftOps.impl_backward_interval_shiftr_capped)
+    shiftr_class_step.
 
 (** * [Z.quot].
 

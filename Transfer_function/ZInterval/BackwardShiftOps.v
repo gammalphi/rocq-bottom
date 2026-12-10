@@ -25,6 +25,8 @@ Require Import Transfer_function.ZInterval.BackwardInterface.
 
 Open Scope Z_scope.
 
+Module Private.
+
 
 (** Smallest [e >= 0] with [b <= 2^e].
 
@@ -407,3 +409,10 @@ Definition impl_backward_interval_shiftr_capped (i2 i1 i0 : nb_interval)
        (shiftl_value_half_capped (`i2) (`i0) Cp)
        (shiftl_value_half_capped (`i2) (`i0) Cn))
     (ZIntervalOps.interval_opp (ZInterval.join_possibly_bottom Cp Cn)).
+
+End Private.
+
+#[local] Definition impl_backward_interval_shiftl_capped :=
+  Private.impl_backward_interval_shiftl_capped.
+#[local] Definition impl_backward_interval_shiftr_capped :=
+  Private.impl_backward_interval_shiftr_capped.

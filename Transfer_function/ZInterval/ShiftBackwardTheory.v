@@ -53,6 +53,8 @@ Require Import Transfer_function.ZInterval.ShiftTheory.
    there. [MulBackwardTheory.v:2968] records the same complaint about its own
    copy. *)
 Require Import Transfer_function.ZInterval.QuotBackwardTheory.
+Import BackwardShiftOps.Private.
+
 Open Scope Z_scope.
 
 (** * Division, as the two inequalities the preimage needs.
