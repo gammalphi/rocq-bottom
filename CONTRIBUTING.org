@@ -203,10 +203,11 @@ End Private.
   enforces it: =Import= of the file brings in neither the alias nor the
   contents of =Private=, only its name. Nothing stops a reach-in; outside
   the theory files of that Ops file, =git grep 'Private\.'= finds them.
-- *Its theory files* =Import <Ops>.Private= and use the short names. A
-  theory file imports one =Private= only, its own Ops file's: two would
-  shadow each other's short names silently, and a bare =Private.f= means
-  whichever was imported last. Another Ops file's definitions are reached
+- *Its theory files* =Import <Ops>.Private= and use the short names. The
+  =Import= comes last, after every =Require Import=: Rocq resolves a clash
+  to the latest import, without warning. A theory file imports one
+  =Private= only, its own Ops file's: two would shadow each other's short
+  names silently, and a bare =Private.f= means whichever was imported last. Another Ops file's definitions are reached
   through its alias, =<Ops>.f=.
 - *Theorems are stated once, on the private name*, never twice on two
   convertible definitions. =apply:= and =exact:= use them on a goal that
