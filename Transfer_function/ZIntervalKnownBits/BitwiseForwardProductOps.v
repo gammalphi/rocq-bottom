@@ -15,6 +15,8 @@ Require Import AbstractionCombination Split
 
 Open Scope Z_scope.
 
+Module Private.
+
 (** * The transfer function.
 
     No derivation step between the pair and the window: [digit_ok]'s [may] is
@@ -84,3 +86,10 @@ Definition zikb_bitop_dp (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
 Definition zikb_lor  := zikb_bitop_dp Z.lor  orb  BitwiseOps.interval_lor  kb_lor.
 Definition zikb_land := zikb_bitop_dp Z.land andb BitwiseOps.interval_land kb_land.
 Definition zikb_lxor := zikb_bitop_dp Z.lxor xorb BitwiseOps.interval_lxor kb_lxor.
+
+End Private.
+
+#[local] Definition zikb_bitop_dp := Private.zikb_bitop_dp.
+#[local] Definition zikb_lor := Private.zikb_lor.
+#[local] Definition zikb_land := Private.zikb_land.
+#[local] Definition zikb_lxor := Private.zikb_lxor.

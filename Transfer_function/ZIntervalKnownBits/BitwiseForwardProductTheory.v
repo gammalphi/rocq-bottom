@@ -46,6 +46,8 @@ Require Import
   Transfer_function.ZIntervalKnownBits.BitwiseForwardTheory
   Transfer_function.ZIntervalKnownBits.BitwiseForwardProductOps.
 
+Import BitwiseForwardProductOps.Private.
+
 Open Scope Z_scope.
 
 (** * The mask component, read as the DP's digit filter.
