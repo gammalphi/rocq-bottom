@@ -22,6 +22,8 @@ Require Import Quadrivalent KnownBits ZTheory.
 
 Open Scope Z_scope.
 
+Module Private.
+
 (** * Multiplication
 
     The input masks are truncated to [w] bits. [kb_mul_w] is the unsigned
@@ -259,3 +261,7 @@ Definition kb_mul (a2 a1 : must0_must1) : must0_must1 :=
   else
     let w := InBits.add (InBits.add (tail_start a2) (tail_start a1)) 2%inbits in
     kb_or_mask (kb_mul_w w a2 a1) (Z.lnot (ZInBits.ones w)) (mul_tail a2 a1).
+
+End Private.
+
+#[local] Definition kb_mul := Private.kb_mul.

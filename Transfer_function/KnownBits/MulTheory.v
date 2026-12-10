@@ -26,6 +26,8 @@ Require Import Transfer_function.KnownBits.MulKernelTheory.
 (** Proofs read bits as 0/1; statements spell out [Z.b2z]. *)
 #[local] Coercion Z.b2z : bool >-> Z.
 
+Import MulOps.Private.
+
 Open Scope Z_scope.
 
 (** * The kernel's bits *)
