@@ -431,9 +431,9 @@ Qed.
 
 Lemma rem_const_hull_alpha (a2 : rawzic) (n : Z) (Hn : n <> 0) (HN : 0 < Z.abs n) :
   MaximallyReduced (A:=rawzic) a2 ->
-  IsAlpha (A:=itv) (RemConstOps.hull a2 (Z.abs n) HN) (rem_set a2 n).
+  IsAlpha (A:=itv) (hull a2 (Z.abs n) HN) (rem_set a2 n).
 Proof.
-  case: a2 => [[l2 h2] [[r2 m2] Hm]] Hmr. rewrite /RemConstOps.hull /hull /=.
+  case: a2 => [[l2 h2] [[r2 m2] Hm]] Hmr. rewrite /hull /=.
   have Hbelow : above l2 (-1) ->
     IsAlpha (A:=itv) (hull_below r2 m2 l2 h2 (Z.abs n) HN)
       (rem_set ((l2, h2), exist _ (r2, m2) Hm) n).

@@ -203,11 +203,16 @@ End Private.
   enforces it: =Import= of the file brings in neither the alias nor the
   contents of =Private=, only its name. Nothing stops a reach-in; outside
   the theory files of that Ops file, =git grep 'Private\.'= finds them.
-- *Its theory files* =Import <Ops>.Private= and use the short names.
-- *Lemmas have two layers.* Internal lemmas are stated on =Private.*=, and
-  the published ones on the alias. The bridge is one
-  =rewrite /RemConstOps.hull /hull= (alias, then body), or nothing: =apply:=
-  and =exact:= see through an alias by conversion.
+- *Its theory files* =Import <Ops>.Private= and use the short names. A
+  theory file imports one =Private= only, its own Ops file's: two would
+  shadow each other's short names silently, and a bare =Private.f= means
+  whichever was imported last. Another Ops file's definitions are reached
+  through its alias, =<Ops>.f=.
+- *Theorems are stated once, on the private name*, never twice on two
+  convertible definitions. =apply:= and =exact:= use them on a goal that
+  shows the alias, by conversion; a =rewrite= needs one =rewrite /<Ops>.f=
+  first. The public statements are the export layer's (=*TransferAPI.v=),
+  on its own definitions.
 - *Use =Definition=, not =Abbreviation=.* The alias extracts to
   =let hull = Private.hull=, so OCaml callers never name =Private=; an
   abbreviation leaves them only =RemConstOps.Private.hull=.
