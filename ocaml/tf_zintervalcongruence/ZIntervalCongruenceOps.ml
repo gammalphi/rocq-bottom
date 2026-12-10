@@ -2,6 +2,7 @@ open AbstractionCombination
 open BitwiseOps
 open Quadrivalent
 open QuadrivalentOps
+open RemConstOps
 open RemOps
 open ZCongruence
 open ZCongruenceOps
@@ -134,27 +135,11 @@ let itv_negative_or_zerob i =
   | WithTop.Top -> false
   | WithTop.NotTop h -> Z.leq h Z.zero
 
-(** val const_residue : t -> t -> Z.t option **)
-
-let const_residue a2 a1 =
-  match is_singleton (fst a1) with
-  | Some n ->
-    if Z.equal n Z.zero
-    then None
-    else if not (Z.divisible (snd (snd a2)) (Z.abs n))
-         then None
-         else if itv_positive_or_zerob (fst a2)
-              then Some (Z.erem (fst (snd a2)) (Z.abs n))
-              else if itv_negative_or_zerob (fst a2)
-                   then Some (Z.neg (Z.erem (Z.neg (fst (snd a2))) (Z.abs n)))
-                   else None
-  | None -> None
-
 (** val rem_itv_envelope : t -> t -> interval **)
 
 let rem_itv_envelope a2 a1 =
-  match const_residue a2 a1 with
-  | Some rho -> ZInterval.singleton rho
+  match is_singleton (fst a1) with
+  | Some n -> if Z.equal n Z.zero then ZInterval.bottom else hull a2 (Z.abs n)
   | None -> interval_rem (fst a2) (fst a1)
 
 (** val rem_cong : zcongruence -> zcongruence -> zcongruence **)

@@ -28,6 +28,7 @@ Require Import
   Transfer_function.ZInterval.BitwiseOps
   Transfer_function.ZInterval.RemOps
   Transfer_function.ZCongruence.ZCongruenceOps.
+Require Transfer_function.ZIntervalCongruence.RemConstOps.
 
 Open Scope Z_scope.
 
@@ -206,41 +207,18 @@ Definition itv_negative_or_zerob (i : interval) : bool :=
   | WithTop.Top => false
   end.
 
-(** [Z.rem _ n] is constant on the dividend set when [|n|] divides its
-    modulus, since every member is then congruent to the residue mod [|n|].
-    Which constant depends on the set's sign, because [Z.rem] follows the
-    dividend while Rocq's [mod] is floor: on a non-positive set the answer
-    lies in [(-|n|, 0]], and [- ((- r) mod |n|)] is that value.
-
-    Not [Z.rem r n]: the stored representative need not be a member, so its
-    own sign is no guide. γ(1,4) ∩ [-10,0] is [{-7,-3}], whose remainder mod
-    2 is [-1], while [r = 1] gives [1] either way. *)
-Definition const_residue (a2 a1 : ZIntervalCongruence.t) : option Z :=
+(** The result interval: exact for a constant divisor, which the interval
+    domain alone cannot be, since the dividend's congruence thins out its
+    residues; the interval domain's [Z.rem] on the interval components
+    otherwise. *)
+Definition rem_itv_envelope (a2 a1 : ZIntervalCongruence.t)
+                            (H1 : ZInterval.non_bottom (fst a1)) : interval :=
   match ZInterval.is_singleton (fst a1) with
   | Some n =>
       match Z.eq_dec n 0 with
-      | left _ => None
-      | right Hn =>
-          let Hnz : 0 < Z.abs n := proj2 (Z.abs_pos n) Hn in
-          if negb (divisible (snd (proj1_sig (snd a2))) (Z.abs n)
-                             (not_eq_sym (Z.lt_neq 0 (Z.abs n) Hnz))) then None
-          else if itv_positive_or_zerob (fst a2)
-          then Some (mod_positive (fst (proj1_sig (snd a2))) (Z.abs n) Hnz)
-          else if itv_negative_or_zerob (fst a2)
-          then Some (- (mod_positive (- fst (proj1_sig (snd a2))) (Z.abs n) Hnz))
-          else None
+      | left _ => ZInterval.bottom
+      | right Hn => RemConstOps.hull a2 (Z.abs n) (proj2 (Z.abs_pos n) Hn)
       end
-  | None => None
-  end.
-
-(** The result interval.  A constant divisor dividing the dividend's modulus
-    pins the residue to a singleton, which the interval domain alone cannot
-    see; everywhere else the interval domain's [Z.rem] on the interval
-    components. *)
-Definition rem_itv_envelope (a2 a1 : ZIntervalCongruence.t)
-                            (H1 : ZInterval.non_bottom (fst a1)) : interval :=
-  match const_residue a2 a1 with
-  | Some rho => ZInterval.singleton rho
   | None => interval_rem (fst a2) (exist _ (fst a1) H1)
   end.
 

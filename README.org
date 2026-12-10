@@ -94,23 +94,23 @@ We have defined Granger's congruence domain that pairs =(r, m)= with the class =
 
 We have defined a reduced product of the interval × congruence domain, where a pair of interval and congruence represents their intersection (e.g., "even numbers betwen 6 and 10"). We maintain the invariant the elements of this domain are maximally reduced: we always maximally improve the interval based on congruence information, and vice-versa. This is required to make sure that  /most precise/ and /best/ still correspond. The results here are partial for now, and completing them is high in our TODO list.
 
-| Operation       | Forward                    | Backward                                   |
-|-----------------+----------------------------+--------------------------------------------|
-| =add=, =sub=        | O(1), [[file:Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v][α-complete]]           | O(1), [[file:Transfer_function/ZIntervalCongruence/AddBackwardTheory.v][exact]] at a singleton                 |
-| =mul=             | O(1), [[file:Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v][α-complete]]           | [[file:Transfer_function/ZIntervalCongruence/MulBackwardTheory.v][exact]] at a singleton; else as on intervals |
-| =times=           | O(1), [[file:Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v][α-complete]]           | O(1), [[file:Transfer_function/ZIntervalCongruence/MulBackwardTheory.v][exact]]                                |
-| =quot=            | O(log m), see below        | O(1), [[file:Transfer_function/ZIntervalCongruence/QuotBackwardTheory.v][sound]]                                |
-| =rem=             | O(1), [[file:Transfer_function/ZIntervalCongruence/RemTheory.v][sound]]                | [[file:Transfer_function/ZIntervalCongruence/RemBackwardTheory.v][exact]] at singletons; else as on intervals  |
-| =lor=, =land=, =lxor= | O(W), [[file:Transfer_function/ZIntervalCongruence/BitopSplitTheory.v][sound]]                | O(W), [[file:Transfer_function/ZIntervalCongruence/ZIntervalCongruenceTransferAPI.v][sound]]                                |
-| =shiftl=          | O(1), [[file:Transfer_function/ZIntervalCongruence/ShiftTheory.v][α-complete]] (if fits) | O(\vert{}shift amount\vert{}), class [[file:Transfer_function/ZIntervalCongruence/ShiftBackwardTheory.v][best]] (if fits) |
+| Operation       | Forward                              | Backward                                   |
+|-----------------+--------------------------------------+--------------------------------------------|
+| =add=, =sub=        | O(1), [[file:Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v][α-complete]]                     | O(1), [[file:Transfer_function/ZIntervalCongruence/AddBackwardTheory.v][exact]] at a singleton                 |
+| =mul=             | O(1), [[file:Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v][α-complete]]                     | [[file:Transfer_function/ZIntervalCongruence/MulBackwardTheory.v][exact]] at a singleton; else as on intervals |
+| =times=           | O(1), [[file:Transfer_function/ZIntervalCongruence/ComponentwiseTheory.v][α-complete]]                     | O(1), [[file:Transfer_function/ZIntervalCongruence/MulBackwardTheory.v][exact]]                                |
+| =quot=            | O(log m), see below                  | O(1), [[file:Transfer_function/ZIntervalCongruence/QuotBackwardTheory.v][sound]]                                |
+| =rem=             | O(log d), itv [[file:Transfer_function/ZIntervalCongruence/RemTheory.v][best]] at singletons     | [[file:Transfer_function/ZIntervalCongruence/RemBackwardTheory.v][exact]] at singletons; else as on intervals  |
+| =lor=, =land=, =lxor= | O(W), [[file:Transfer_function/ZIntervalCongruence/BitopSplitTheory.v][sound]]                          | O(W), [[file:Transfer_function/ZIntervalCongruence/ZIntervalCongruenceTransferAPI.v][sound]]                                |
+| =shiftl=          | O(1), [[file:Transfer_function/ZIntervalCongruence/ShiftTheory.v][α-complete]] (if fits)           | O(\vert{}shift amount\vert{}), class [[file:Transfer_function/ZIntervalCongruence/ShiftBackwardTheory.v][best]] (if fits) |
 | =shiftr=          | O(1), [[file:Transfer_function/ZIntervalCongruence/ShiftTheory.v][sound]]; provably not [[file:Transfer_function/ZIntervalCongruence/ShiftTheory.v][α-complete]] | O(\vert{}shift amount\vert{}), class [[file:Transfer_function/ZIntervalCongruence/ShiftBackwardTheory.v][best]] (if fits) |
-| =eqb=             | O(1), [[file:Transfer_function/ZIntervalCongruence/CompareTheory.v][best]]                 | O(1), [[file:Transfer_function/ZIntervalCongruence/EqbBackwardTheory.v][best]]                                 |
-| =leb=, =ltb=        | O(1), [[file:Transfer_function/ZIntervalCongruence/CompareTheory.v][α-complete]]           | O(1), [[file:Transfer_function/ZIntervalCongruence/LeBackwardTheory.v][exact]]                                |
+| =eqb=             | O(1), [[file:Transfer_function/ZIntervalCongruence/CompareTheory.v][best]]                           | O(1), [[file:Transfer_function/ZIntervalCongruence/EqbBackwardTheory.v][best]]                                 |
+| =leb=, =ltb=        | O(1), [[file:Transfer_function/ZIntervalCongruence/CompareTheory.v][α-complete]]                     | O(1), [[file:Transfer_function/ZIntervalCongruence/LeBackwardTheory.v][exact]]                                |
 
 - Forward =add= is not γ-exact; =eqb= is provably not α-complete, since a set with a hole abstracts to one without it.
 - Forward =quot=: the interval is best for every nonzero divisor. The congruence walks the divisor's values and is proved best whenever the walk ends within its fuel (=4·numbits m + 65= steps, =m= the dividend's modulus), which is proved when every divisor divides =m=, or the divisor is a singleton; it was always best in random testing.
 - Forward =lor=, =land=, =lxor=, with power-of-two moduli and finite bounds: the interval is best, the congruence best among power-of-two moduli (an odd one can do better: =zic_lor_cong_not_best=).
-- Forward =rem='s interval is best in three detected cases.
+- Forward =rem=: at a singleton divisor =d= the interval is best, in O(log \vert{}d\vert{}) (a Euclid on the modulus walks the dividend's residues); otherwise it is the interval domain's =rem=, at its cost, best on a dividend narrower than the divisor and sound elsewhere. The congruence is the gcd rule, sound.
 - Backward, the singleton is an operand or the result for =add= and =sub=, an operand for =mul=, the divisor and the result for =rem=. Off it, "as on intervals" is the interval domain's backward step, at its cost, reading no congruence.
 - Backward =add= and =sub= are not best (=backward_zic_add_left_not_best_{cong,bounds}=). =quot= refines the dividend's class at a singleton divisor; the bitwise operations run at most four rounds of O(W); the shifts refine the class per shift amount, at most =shift_count_fuel + 1= a side.
 - "If fits" is the same cap as on intervals. The operations are extracted in =ZIntervalCongruenceTransferAPI=.

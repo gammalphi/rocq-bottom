@@ -2,6 +2,7 @@ open AbstractionCombination
 open BitwiseOps
 open Quadrivalent
 open QuadrivalentOps
+open RemConstOps
 open RemOps
 open ZCongruence
 open ZCongruenceOps
@@ -44,8 +45,6 @@ val lxor_raw : t -> t -> t
 val itv_positive_or_zerob : interval -> bool
 
 val itv_negative_or_zerob : interval -> bool
-
-val const_residue : t -> t -> Z.t option
 
 val rem_itv_envelope : t -> t -> interval
 

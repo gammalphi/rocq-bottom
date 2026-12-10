@@ -27,7 +27,7 @@
                     ZIntervalCongruenceOps ZIntervalCongruenceTransferAPI
                     ZIntervalCongruenceBackwardInterface
                     ZIntervalCongruenceBackwardOps
-                    BitopSplitOps
+                    BitopSplitOps RemConstOps
                     Split KnownBits KnownBitsOps MulOps
                     ZIntervalKnownBits
                     UnsignedBitwiseForwardOps BitwiseForwardProductOps

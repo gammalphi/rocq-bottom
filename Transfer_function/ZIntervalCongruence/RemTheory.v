@@ -1,40 +1,35 @@
-(* STATUS: rem: convention-typed entry point done; sound on all inputs
-   (interval + congruence); interval best on three detected cases;
-   congruence sound everywhere via the gcd rule.
+(* STATUS: rem: convention-typed entry point done; sound (interval +
+   congruence); interval best for every constant divisor and on narrow
+   inputs; congruence sound everywhere via the gcd rule.
 
    [rem_final] and the definitions it calls live in the computational
    layer ([ZIntervalCongruenceOps.v]).
 
    [rem_final : nbzic -> nbzic -> zic] follows the
    transfer-function convention (non-bottom args, bottom-carrying result).
-   It is sound ([rem_final_sound]) for all inputs and *exact* on the
-   bottom branch (empty result <-> divisor trivially {0}, the only empty
-   case once arguments are non-bottom).
+   It is sound ([rem_final_sound]); a [{0}] divisor, the only empty case
+   once arguments are non-bottom, gives bottom.
 
-   The result interval is [rem_itv_envelope]: the point [rho] where
-   [const_residue] pins the residue, [interval_rem] on the two interval
-   components everywhere else. It is *best* on three cases:
-   - [const_residue]: constant divisor n with |n| dividing the dividend
-     modulus m2 and a single-sign dividend, so the remainder is the
-     constant rho = +-(r2 mod |n|) even across many quotient blocks
-     ([rem_itv_envelope_const_residue_best]; flagship example
-     [[0,100] cap (3 + 10Z)] rem {10} = [3,3]). The interval domain alone
-     cannot reach it;
-   - [const_block]: constant divisor, dividend within a single quotient
-     block ([rem_itv_envelope_const_block_best], via [itv_add_const_best]);
-   - [interval_narrow_divb]: every dividend value strictly smaller in
-     magnitude than every divisor value, so [Z.rem] is the identity
-     ([rem_itv_envelope_narrow_best], via [rem_itv_identity_best]).
-   The last two are not tests of their own: [interval_rem] answers them, and
-   [rem_itv_envelope_best_of_itv] carries its bestness over. Elsewhere it is
-   not best in general, because the congruence thins the operand sets out:
-   [[5,15] cap (5 + 10Z)] rem {7} is {5, 1}, hull [[1,5]], where
-   [interval_rem] gives [[0,6]] and the gcd congruence is trivial.
+   The result interval is [rem_itv_envelope]. It is *best*:
+   - for every nonzero constant divisor [n]
+     ([rem_itv_envelope_singleton_best]). Each sign half of the dividend
+     is an arithmetic progression, and [RemConstOps.hull] takes the extremes
+     of its residues mod [|n|] by an [O(log |n|)] recursion, Euclid on the
+     modulus ([RemConstOps.mod_walk_min], [ModWalkTheory.v]). The interval domain
+     alone cannot reach it: [[0,45] cap 15Z] rem {7} is {0, 1, 2, 3},
+     where [interval_rem] gives [[0,6]];
+   - on [interval_narrow_divb] inputs ([rem_itv_envelope_narrow_best]),
+     which [interval_rem] answers, [rem_itv_envelope_best_of_itv]
+     carrying its bestness over.
+   Elsewhere it is not best in general, because the congruence thins the
+   operand sets out: [[5,15] cap (5 + 10Z)] rem [[7,8]] is {1, 5, 7}, hull
+   [[1,7]], where [interval_rem] gives [[0,7]] and the gcd congruence is
+   trivial.
 
    The result congruence is [rem_cong]: [(r2, gcd m2 (gcd r1 m1))],
    sound for every input pair ([rem_cong_sound], from the algebraic rule
-   [rem_cong_divide]). Remaining precision work: the interval beyond the
-   three cases, and bestness of the congruence beyond the trivial
+   [rem_cong_divide]). Remaining precision work: the interval for a
+   non-constant divisor, and bestness of the congruence beyond the trivial
    regimes. *)
 
 
@@ -48,9 +43,10 @@ Require Import
   ZIntervalCongruence ZIntervalCongruenceTheory
   ZTheory
   Transfer_function.ZInterval.ZIntervalOps
-  Transfer_function.ZInterval.AddTheory
   Transfer_function.ZInterval.RemTheory
-  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
+  Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
+  Transfer_function.ZIntervalCongruence.ModWalkTheory.
+Require Transfer_function.ZIntervalCongruence.RemConstOps.
 
 Open Scope Z_scope.
 
@@ -180,161 +176,9 @@ Proof.
   by symmetry.
 Qed.
 
-(** *** Constant-divisor, single-block case.
-
-    When the divisor abstraction is a constant [n] and the dividend lies
-    entirely within one quotient block (i.e. [Z.quot c2 n] is a constant
-    [q] across [γ[rawzic] a2]), [Z.rem c2 n] is the affine map
-    [c2 ↦ c2 - n*q]. The result set is then [γ[rawzic] a2] shifted by
-    [-(n*q)] — exactly the collecting sum with the singleton [{-(n*q)}],
-    so the best interval is obtained by interval addition of a constant. *)
-
 (** [Z.rem] in terms of [Z.quot]. *)
 Lemma Z_rem_quot_eq (c n : Z) : Z.rem c n = c - n * Z.quot c n.
 Proof. have := Z.quot_rem' c n. lia. Qed.
-
-(** [Z.quot _ n] is constant across an interval whose two endpoints share
-    the same quotient: since [Z.quot] (truncation toward zero) is monotone
-    in the dividend for fixed [n], equal quotients at the endpoints squeeze
-    every value in between to that same block. This is the certificate the
-    constant-divisor [rem] case uses to read [q] off the dividend interval. *)
-Lemma Z_quot_const_on_interval (l h n c : Z) :
-  l <= c <= h -> Z.quot l n = Z.quot h n -> Z.quot c n = Z.quot l n.
-Proof.
-  move=> [Hlc Hch] Heq.
-  case: (Z.lt_trichotomy n 0) => [Hn | [Hn | Hn]].
-  - have R : forall x, Z.quot x n = - Z.quot x (- n).
-    { move=> x. by rewrite -(Zquot_opp_r x (- n)) Z.opp_involutive. }
-    rewrite !R in Heq *.
-    have H1 := Z_quot_monotone l c (- n) ltac:(lia) Hlc.
-    have H2 := Z_quot_monotone c h (- n) ltac:(lia) Hch.
-    lia.
-  - subst n. by rewrite !Zquot_0_r.
-  - have H1 := Z_quot_monotone l c n ltac:(lia) Hlc.
-    have H2 := Z_quot_monotone c h n ltac:(lia) Hch.
-    lia.
-Qed.
-
-Lemma rem_collecting_const_block (a2 a1 : rawzic) (n q : Z) :
-  n <> 0 ->
-  (exists c1, c1 ∈ γ[rawzic] a1) ->
-  (forall c1, c1 ∈ γ[rawzic] a1 -> c1 = n) ->
-  (forall c2, c2 ∈ γ[rawzic] a2 -> Z.quot c2 n = q) ->
-  collecting_rem
-    (γ[rawzic] a2) (γ[rawzic] a1)
-  ⊆⊇ collecting_binary_forward Z.add
-       (γ[rawzic] a2) {[ x | x = - (n * q) ]}.
-Proof.
-  move=> Hn [d1 Hd1] Hconst Hblock.
-  apply propset_equiv_iff => x. split.
-  - move=> [c2 [c1 [Hc2 [Hc1 [_ Heq]]]]].
-    have Hc1n := Hconst c1 Hc1. subst c1.
-    rewrite (Z_rem_quot_eq c2 n) (Hblock c2 Hc2) in Heq.
-    exists c2, (- (n * q)).
-    split; [exact: Hc2 | split; [by apply/propset_elem_of_iff | lia]].
-  - move=> [c2 [k [Hc2 [Hk Hsum]]]].
-    move/propset_elem_of_iff: Hk => Hk.
-    have Hd1n := Hconst d1 Hd1.
-    exists c2, n.
-    split; [exact: Hc2 | split; [by rewrite -Hd1n | split; [exact: Hn |]]].
-    rewrite (Z_rem_quot_eq c2 n) (Hblock c2 Hc2). lia.
-Qed.
-
-(** *** Constant-divisor, single-block case — best interval.
-
-    When the divisor is a known constant [n] and the dividend lies in one
-    quotient block ([Z.quot c2 n = q] throughout [γ a2]), [Z.rem] is the
-    affine map [c2 ↦ c2 - n*q]; the best result interval is then the
-    dividend's interval [fst a2] shifted by [-(n*q)]. Combines
-    [rem_collecting_const_block] with [itv_add_const_best]. *)
-Lemma rem_itv_const_block_best (x y : nbzic) (n q : Z) :
-  n <> 0 ->
-  (forall c1, c1 ∈ γ[rawzic] (rd_car y) -> c1 = n) ->
-  (forall c2, c2 ∈ γ[rawzic] (rd_car x) -> Z.quot c2 n = q) ->
-  BestAbstraction (A:=itv) (itv_add_const (- (n * q)) (fst (rd_car x)))
-    (collecting_rem
-       (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
-Proof.
-  move=> Hn Hconst Hblock.
-  have Hbest : BestAbstraction (A:=itv) (fst (rd_car x))
-                 (γ[rawzic] (rd_car x))
-    := is_alpha_is_best_abstraction _ _ (nb_itv_is_alpha x).
-  apply: (best_abstraction_equiv (A:=itv)
-            (itv_add_const (- (n * q)) (fst (rd_car x)))).
-  - exact: (itv_add_const_best (- (n * q)) (fst (rd_car x)) _ Hbest).
-  - symmetry.
-    exact: (rem_collecting_const_block (rd_car x) (rd_car y) n q Hn
-              (nb_nonempty y) Hconst Hblock).
-Qed.
-
-(** *** Constant-divisor / single-block detection.
-
-    [const_block a2 a1 = Some (n, q)] when the divisor [a1] is a nonzero
-    constant [n] ([is_singleton]) and the dividend's interval [fst a2] lies
-    within a single [Z.quot _ n] block (both endpoints have quotient [q]).
-    In that case [Z.rem _ n] is the affine map [c2 ↦ c2 - n*q] over
-    [γ a2], whose best interval is [fst a2] shifted by [-(n*q)] — the
-    shift itself is [itv_add_const] ([ZIntervalOps.v]).  *)
-Definition const_block (a2 a1 : ZIntervalCongruence.t) : option (Z * Z) :=
-  match ZInterval.is_singleton (fst a1) with
-  | Some n =>
-      match Z.eq_dec n 0 with
-      | left _ => None
-      | right Hn =>
-          match fst a2 with
-          | (WithTop.NotTop l2, WithTop.NotTop h2) =>
-              if quot_non_zero l2 n Hn =? quot_non_zero h2 n Hn
-              then Some (n, quot_non_zero l2 n Hn) else None
-          | _ => None
-          end
-      end
-   | None => None
-   end.
-
-(** When [const_block] fires it certifies the three facts feeding
-    [rem_collecting_const_block] / [rem_itv_const_block_best]: a nonzero
-    constant divisor, and a constant dividend quotient [q]. *)
-Lemma const_block_some (a2 a1 : rawzic) (n q : Z) :
-  const_block a2 a1 = Some (n, q) ->
-  n <> 0 /\
-  (forall c1, c1 ∈ γ[rawzic] a1 -> c1 = n) /\
-  (forall c2, c2 ∈ γ[rawzic] a2 -> Z.quot c2 n = q).
-Proof.
-  case: a2 => [ia2 ca2]. rewrite /const_block.
-  case Hsg: (ZInterval.is_singleton (fst a1)) => [m|] //.
-  case: (Z.eq_dec m 0) => Hm0 //.
-  change (fst (ia2, ca2)) with ia2.
-  case: ia2 => [[|l2] [|h2]] //.
-  case Hq: (ZPrimitives.quot_non_zero l2 m Hm0 =? ZPrimitives.quot_non_zero h2 m Hm0) => // [= Hmn Hqq].
-  subst n q.
-  move: Hq => /Z.eqb_eq Hq.
-  split; [exact: Hm0 | split].
-  - exact: is_singleton_sound a1 m Hsg.
-  - move=> c2 Hc2.
-    move/itv_gammaP: (gamma_fst_itv _ c2 Hc2).
-    rewrite /itv_gammab /ZInterval.glb_gammab /ZInterval.lub_gammab => /andP [/Z.leb_le Hle /Z.leb_le Hge].
-    have Hb : l2 <= c2 <= h2 by lia.
-    rewrite /ZPrimitives.quot_non_zero in Hq.
-    exact: Z_quot_const_on_interval l2 h2 m c2 Hb Hq.
-Qed.
-
-(** The same certificate read on the interval components: a singleton
-    divisor, and a bounded dividend whose endpoints share the quotient. *)
-Lemma const_block_shape (a2 a1 : rawzic) (n q : Z) :
-  const_block a2 a1 = Some (n, q) ->
-  fst a1 = (WithTop.NotTop n, WithTop.NotTop n) /\
-  exists l2 h2, fst a2 = (WithTop.NotTop l2, WithTop.NotTop h2) /\
-                Z.quot l2 n = q /\ Z.quot h2 n = q.
-Proof.
-  rewrite /const_block /ZInterval.is_singleton.
-  case: (fst a1) => [[|l1] [|h1]] //.
-  case: (Z.eqb_spec l1 h1) => [<-|] //.
-  case: (Z.eq_dec l1 0) => Hn //.
-  case: (fst a2) => [[|l2] [|h2]] //.
-  rewrite /quot_non_zero.
-  case: (Z.eqb_spec (Z.quot l2 l1) (Z.quot h2 l1)) => // Hq [<- <-].
-  split=> //. by exists l2, h2.
-Qed.
 
 (** *** Narrow-dividend (identity) detection.
 
@@ -358,183 +202,323 @@ Proof.
   - move=> c2 /gamma_fst_itv Hc2 c1 /gamma_fst_itv. exact: Hlt.
 Qed.
 
-(** *** Constant-divisor, congruence-pinned residue (multi-block).
+(** *** A constant divisor: the hull of the residues.
 
-    When the divisor is a nonzero constant [n] with [|n|] dividing the
-    dividend's modulus [m2], every dividend value is congruent to [r2]
-    modulo [|n|], so [Z.rem _ n] is *constant* across the whole dividend
-    set as soon as the dividend has a single sign — even when it spans
-    many quotient blocks (where [const_block] gives up). The result is
-    the point interval at [rho = r2 mod |n|] (nonnegative dividend) or
-    [rho = -((-r2) mod |n|)] (nonpositive dividend). Flagship example:
-    [[0,100] ∩ (3 + 10ℤ)] rem [{10}] yields the point interval [[3,3]]. *)
+    With a singleton divisor [{n}], [n <> 0], the collecting set is
+    [rem_set a2 n], the remainders of the dividend's members.
+    [RemConstOps.hull] is its best interval ([rem_const_hull_alpha]): each
+    sign half of a reduced dividend is a progression, whose residues mod
+    [|n|] are a [mod_walk] ([prog_rem_hull]). *)
 
-Lemma itv_positive_or_zerob_spec (i : interval) (c : Z) :
-  itv_positive_or_zerob i -> c ∈ γ[itv] i -> 0 <= c.
+Lemma Z_rem_nonneg_mod (c n : Z) : n <> 0 -> 0 <= c -> Z.rem c n = c mod Z.abs n.
 Proof.
-  rewrite /itv_positive_or_zerob. case: i => [[|l] h] //.
-  move=> /Z.leb_le Hl [Hlo _].
-  have : l <= c by exact: Hlo. lia.
+  move=> Hn Hc. have HN : 0 < Z.abs n by lia.
+  case: (Z.le_gt_cases 0 n) => Hs.
+  - rewrite Z.abs_eq; first lia. exact: Zrem_Zmod_pos c n Hc ltac:(lia).
+  - rewrite (Z.abs_neq n ltac:(lia)) -(Z.rem_opp_r c n Hn).
+    exact: Zrem_Zmod_pos c (- n) Hc ltac:(lia).
 Qed.
 
-Lemma itv_negative_or_zerob_spec (i : interval) (c : Z) :
-  itv_negative_or_zerob i -> c ∈ γ[itv] i -> c <= 0.
+Lemma Z_rem_nonpos_mod (c n : Z) : n <> 0 -> c <= 0 -> Z.rem c n = - ((- c) mod Z.abs n).
 Proof.
-  rewrite /itv_negative_or_zerob. case: i => [l [|h]] //.
-  move=> /Z.leb_le Hh [_ Hhi].
-  have : c <= h by exact: Hhi. lia.
+  move=> Hn Hc. rewrite -(Z_rem_nonneg_mod (- c) n Hn ltac:(lia)) Z.rem_opp_l //. lia.
 Qed.
 
-(** What [const_residue] certifies: a nonzero constant divisor [n], and
-    a *constant* remainder [rho] across the dividend's concretization. *)
-Lemma const_residue_some (a2 a1 : rawzic) (rho : Z) :
-  const_residue a2 a1 = Some rho ->
-  exists n : Z,
-    n <> 0 /\
-    (forall c1, c1 ∈ γ[rawzic] a1 -> c1 = n) /\
-    (forall c2, c2 ∈ γ[rawzic] a2 -> Z.rem c2 n = rho).
+#[local] Definition above (l : WithTop.with_top Z) (x : Z) : Prop :=
+  match l with WithTop.Top => True | WithTop.NotTop l => l <= x end.
+
+#[local] Lemma rawzic_memE (l2 h2 : WithTop.with_top Z) (r2 m2 : Z) Hm (c : Z) :
+  c ∈ γ[rawzic] ((l2, h2), exist _ (r2, m2) Hm) <-> above l2 c /\ below h2 c /\ (m2 | c - r2).
 Proof.
-  case: a2 => [i2 [[r2 m2] Hm2ge]].
-  rewrite /const_residue /=.
-  case Hsg: (ZInterval.is_singleton (fst a1)) => [n|] //.
-  case: (Z.eq_dec n 0) => [Hn0|Hn].
-  - by rewrite /=.
-  - case Hguard: (negb (divisible m2 (Z.abs n)
-                                 (not_eq_sym (Z.lt_neq 0 (Z.abs n) (proj2 (Z.abs_pos n) Hn))))) => //.
-    move: Hguard
-      => /Bool.negb_false_iff /Z.eqb_eq Hdiv.
-    have HN : 0 < Z.abs n by apply (proj2 (Z.abs_pos n) Hn).
-    have [j Hj] := proj1 (Zmod_divides m2 (Z.abs n) ltac:(lia)) Hdiv.
-    have HNdvd : (Z.abs n | m2) by rewrite Hj; apply Z.divide_factor_l.
-    case Hnn: (itv_positive_or_zerob i2).
-    + move=> [= <-]. exists n.
-      split; first exact: Hn.
-      split; first exact: is_singleton_sound a1 n Hsg.
-      move=> c2 [Hc2i Hc2g].
-      unfold_set in Hc2g.
-      have Hc2nn : 0 <= c2 := itv_positive_or_zerob_spec i2 c2 Hnn Hc2i.
-      have [k Hk] : exists k, c2 - r2 = k * Z.abs n
-        := Z.divide_trans _ _ _ HNdvd Hc2g.
-      rewrite -(Z_rem_abs_r c2 n).
-      rewrite (Zrem_Zmod_pos c2 (Z.abs n) Hc2nn HN).
-      have -> : c2 = r2 + k * Z.abs n by lia.
-      exact: Z_mod_plus_full.
-    + case Hnp: (itv_negative_or_zerob i2) => // [= <-]. exists n.
-      split; first exact: Hn.
-      split; first exact: is_singleton_sound a1 n Hsg.
-      move=> c2 [Hc2i Hc2g].
-      unfold_set in Hc2g.
-      have Hc2np : c2 <= 0 := itv_negative_or_zerob_spec i2 c2 Hnp Hc2i.
-      have [k Hk] : exists k, c2 - r2 = k * Z.abs n
-        := Z.divide_trans _ _ _ HNdvd Hc2g.
-      rewrite -(Z.opp_involutive c2) (Z.rem_opp_l _ _ Hn).
-      rewrite -(Z_rem_abs_r (- c2) n).
-      rewrite (Zrem_Zmod_pos (- c2) (Z.abs n) ltac:(lia) HN).
-      have -> : - c2 = - r2 + (- k) * Z.abs n by lia.
-      by rewrite Z_mod_plus_full.
+  split.
+  - move=> [Hi Hc]. unfold_set in Hc.
+    move: Hi; case: l2 h2 => [|l] [|h]; unfold_set; simpl; intuition.
+  - move=> [Hl [Hh Hc]]. split; last by unfold_set.
+    move: Hl Hh; case: l2 h2 => [|l] [|h]; unfold_set; simpl; intuition.
 Qed.
 
-(** On a [const_residue] input the collecting set is exactly the
-    singleton [{rho}] (both operands being non-empty). *)
-Lemma rem_collecting_const_residue (a2 a1 : rawzic) (rho : Z) :
-  const_residue a2 a1 = Some rho ->
-  (exists c2, c2 ∈ γ[rawzic] a2) ->
-  (exists c1, c1 ∈ γ[rawzic] a1) ->
-  collecting_rem
-    (γ[rawzic] a2) (γ[rawzic] a1)
-  ⊆⊇ {[ x | x = rho ]}.
+#[local] Lemma below_opp (l : WithTop.with_top Z) (x : Z) : below (bound_opp l) x <-> above l (- x).
+Proof. case: l => [|l] /=; lia. Qed.
+
+(** Reduction, in the syntactic form the hull uses: finite bounds are
+    members, and a dividend across zero has a positive modulus. *)
+#[local] Lemma reduced_facts (l2 h2 : WithTop.with_top Z) (r2 m2 : Z) Hm :
+  MaximallyReduced (A:=rawzic) ((l2, h2), exist _ (r2, m2) Hm) ->
+  (forall l, l2 = WithTop.NotTop l -> (m2 | l - r2)) /\
+  (forall h, h2 = WithTop.NotTop h -> (m2 | h - r2)) /\
+  (exists c, above l2 c /\ below h2 c) /\
+  (m2 = 0 -> exists r, l2 = WithTop.NotTop r /\ h2 = WithTop.NotTop r).
 Proof.
-  move=> Hcr [c20 Hc20] [c10 Hc10].
-  have [n [Hn0 [Hconst Hrem]]] := const_residue_some a2 a1 rho Hcr.
-  apply propset_equiv_iff => x. split.
-  - move=> [c2 [c1 [Hc2 [Hc1 [_ Heq]]]]].
-    have Hc1n := Hconst c1 Hc1. subst c1.
-    apply/propset_elem_of_iff. rewrite -Heq.
-    exact: Hrem.
-  - move=> Hx. move/propset_elem_of_iff: Hx => ->.
-    have Hc10n := Hconst c10 Hc10.
-    exists c20, n.
-    split; [exact: Hc20 | split; [by rewrite -Hc10n | split; [exact: Hn0 |]]].
-    exact: Hrem.
+  move=> Hmr.
+  have [z /rawzic_memE [Hzl [Hzh _]]] := rawzic_maximally_reduced_nonempty _ Hmr.
+  case: (Z.eq_dec m2 0) => Hm0.
+  - subst m2.
+    have Hs : ZCongruence.is_singleton (exist _ (r2, 0) Hm) = Some r2 by [].
+    have [-> ->] := maximally_reduced_singleton_itv _ _ _ Hmr Hs.
+    split; [|split; [|split]].
+    + move=> l [<-]. exists 0. lia.
+    + move=> h [<-]. exists 0. lia.
+    + by exists r2; rewrite /above /below; lia.
+    + by exists r2.
+  - have [Hbl Hbh] := maximally_reduced_bound_reduced _ _ _ _ _ Hmr ltac:(cbn [snd] in Hm; lia).
+    split; [|split; [|split]].
+    + by move=> l El; rewrite El in Hbl.
+    + by move=> h Eh; rewrite Eh in Hbh.
+    + by exists z.
+    + done.
 Qed.
 
-(** The point interval [[rho, rho]] is the best interval for the
-    singleton [{rho}]. *)
-Lemma itv_point_best (rho : Z) :
-  BestAbstraction (A:=itv) (WithTop.NotTop rho, WithTop.NotTop rho)
-    {[ x | x = rho ]}.
+(** The members [>= 0] of [r + m ℤ] between [lb] and [hb], when [lb] is
+    negative: the progression from [r mod m], the least of them. *)
+#[local] Lemma nonneg_members_prog (lb hb : WithTop.with_top Z) (r m x : Z) :
+  0 < m -> above lb (-1) ->
+  (0 <= x /\ above lb x /\ below hb x /\ (m | x - r)) <-> in_prog (r mod m) m hb x.
 Proof.
-  apply best_abstraction_iff; split.
-  - move=> z Hz. move/propset_elem_of_iff: Hz => ->.
-    apply/itv_gammaP.
-    by rewrite /itv_gammab /ZInterval.glb_gammab /ZInterval.lub_gammab /= !Z.leb_refl.
-  - move=> b Hb.
-    have Hrho : rho ∈ γ[itv] b.
-    { apply: Hb. by apply/propset_elem_of_iff. }
-    case: b Hrho {Hb} => [[|lb] [|hb]] [Hlo Hhi]; apply/is_includedP => //=.
-    + have Hh : rho <= hb by exact: Hhi.
-      by apply/Z.leb_le.
-    + have Hl : lb <= rho by exact: Hlo.
-      by apply/andP; split; [apply/Z.leb_le |].
-    + have Hl : lb <= rho by exact: Hlo.
-      have Hh : rho <= hb by exact: Hhi.
-      by apply/andP; split; apply/Z.leb_le.
+  move=> Hm Hlb. have Hm0 : m <> 0 by lia.
+  have Hr := Z.mod_pos_bound r m Hm. have Hrd := Z.div_mod r m Hm0.
+  split.
+  - move=> [Hx [_ [Hxh [k Hk]]]]. split; last split; last done.
+    + have Hxd := Z.div_mod x m Hm0.
+      have Hxm : x mod m = r mod m.
+      { have -> : x = r + k * m by lia. by rewrite Z_mod_plus_full. }
+      have := Z.mod_le x m Hx Hm. lia.
+    + exists (k + r / m). lia.
+  - move=> [Hx [[k Hk] Hxh]]. split; first lia. split.
+    + case: lb Hlb => [|l] //=. lia.
+    + split; first done. exists (k - r / m). lia.
 Qed.
 
-(** Soundness of the envelope for *all* inputs: the point on the
-    [const_residue] branch, and otherwise the interval domain's [Z.rem],
-    whose soundness carries over because each operand set lies in its
-    interval component's γ and the collecting set grows with its operands. *)
-Lemma rem_itv_envelope_sound (a2 a1 : rawzic) (H1 : non_bottom (fst a1)) :
-  Overapproximates (A:=itv) (rem_itv_envelope a2 a1 H1)
-    (collecting_rem
-       (γ[rawzic] a2) (γ[rawzic] a1)).
+#[local] Lemma prog_start_pos (r m : Z) : 0 < m -> RemConstOps.prog_start r m = r mod m.
+Proof.
+  move=> Hm. rewrite /RemConstOps.prog_start.
+  destruct (Sumbool.sumbool_of_bool (0 <? m)) as [H|H]; first by [].
+  move/Z.ltb_ge: H. lia.
+Qed.
+
+#[local] Lemma below_start (hb : WithTop.with_top Z) (r m : Z) : 0 < m -> below hb 1 ->
+  (forall h, hb = WithTop.NotTop h -> (m | h - r)) -> below hb (r mod m).
+Proof.
+  move=> Hm Hhb Hh. case: hb Hhb Hh => [|h] //= Hh1 Hh.
+  have [k Hk] := Hh h eq_refl.
+  have -> : r mod m = h mod m.
+  { have -> : h = r + k * m by lia. by rewrite Z_mod_plus_full. }
+  apply: Z.mod_le; lia.
+Qed.
+
+Definition rem_set (a2 : rawzic) (n : Z) : ℘ Z :=
+  {[ z | exists c, c ∈ γ[rawzic] a2 /\ z = Z.rem c n ]}.
+
+#[local] Lemma rem_hull_nonneg_alpha (l : Z) (h2 : WithTop.with_top Z) (r2 m2 n : Z) Hm
+      (Hn : n <> 0) (HN : 0 < Z.abs n) :
+  MaximallyReduced (A:=rawzic) ((WithTop.NotTop l, h2), exist _ (r2, m2) Hm) -> 0 <= l ->
+  IsAlpha (A:=itv) (RemConstOps.hull_nonneg l m2 h2 (Z.abs n) HN)
+    (rem_set ((WithTop.NotTop l, h2), exist _ (r2, m2) Hm) n).
+Proof.
+  move=> Hmr Hl.
+  have [Hlm [_ [[z [Hzl Hzh]] _]]] := reduced_facts _ _ _ _ _ Hmr.
+  have [k0 Hk0] := Hlm l eq_refl.
+  have Hm0 : 0 <= m2 by cbn [snd] in Hm.
+  have Hmem : forall c, c ∈ γ[rawzic] ((WithTop.NotTop l, h2), exist _ (r2, m2) Hm)
+                        <-> in_prog l m2 h2 c.
+  { move=> c. rewrite rawzic_memE /in_prog /above. split.
+    - move=> [Hc [Hch [k Hk]]]. split; first done. split; last done. exists (k - k0). lia.
+    - move=> [Hc [[k Hk] Hch]]. split; first done. split; first done. exists (k + k0). lia. }
+  have Hhl : below h2 l.
+  { move: Hzl Hzh. clear. rewrite /above. case: h2 => [|h] //=. lia. }
+  have [Hb [[xlo [Hxlo Hvlo]] [xhi [Hxhi Hvhi]]]] := prog_rem_hull l m2 h2 (Z.abs n) HN Hl Hm0 Hhl.
+  rewrite /RemConstOps.hull_nonneg. apply: is_alpha_itv_attained.
+  - apply/propset_elem_of_iff. exists xlo. split; first exact/Hmem.
+    by rewrite (Z_rem_nonneg_mod xlo n Hn ltac:(case: Hxlo; lia)) Hvlo.
+  - apply/propset_elem_of_iff. exists xhi. split; first exact/Hmem.
+    by rewrite (Z_rem_nonneg_mod xhi n Hn ltac:(case: Hxhi; lia)) Hvhi.
+  - move=> c' /propset_elem_of_iff [c [/Hmem Hc ->]].
+    rewrite (Z_rem_nonneg_mod c n Hn ltac:(case: Hc; lia)). exact: Hb.
+Qed.
+
+#[local] Lemma rem_hull_nonpos_alpha (l2 : WithTop.with_top Z) (h r2 m2 n : Z) Hm
+      (Hn : n <> 0) (HN : 0 < Z.abs n) :
+  MaximallyReduced (A:=rawzic) ((l2, WithTop.NotTop h), exist _ (r2, m2) Hm) -> h <= 0 ->
+  IsAlpha (A:=itv) (RemConstOps.hull_nonpos (- h) m2 l2 (Z.abs n) HN)
+    (rem_set ((l2, WithTop.NotTop h), exist _ (r2, m2) Hm) n).
+Proof.
+  move=> Hmr Hh.
+  have [_ [Hhm [[z [Hzl Hzh]] _]]] := reduced_facts _ _ _ _ _ Hmr.
+  have [k0 Hk0] := Hhm h eq_refl.
+  have Hm0 : 0 <= m2 by cbn [snd] in Hm.
+  have Hmem : forall c, c ∈ γ[rawzic] ((l2, WithTop.NotTop h), exist _ (r2, m2) Hm)
+                        <-> in_prog (- h) m2 (bound_opp l2) (- c).
+  { move=> c. rewrite rawzic_memE /in_prog below_opp Z.opp_involutive /below. split.
+    - move=> [Hcl [Hc [k Hk]]]. split; first lia. split; last done. exists (k0 - k). lia.
+    - move=> [Hc [[k Hk] Hcl]]. split; first done. split; first lia. exists (k0 - k). lia. }
+  have Hhl : below (bound_opp l2) (- h).
+  { rewrite below_opp Z.opp_involutive. move: Hzl Hzh. clear. rewrite /below.
+    case: l2 => [|l] //=. lia. }
+  have [Hb [[xlo [Hxlo Hvlo]] [xhi [Hxhi Hvhi]]]] :=
+    prog_rem_hull (- h) m2 (bound_opp l2) (Z.abs n) HN ltac:(lia) Hm0 Hhl.
+  have Hrem : forall x, in_prog (- h) m2 (bound_opp l2) x -> Z.rem (- x) n = - (x mod Z.abs n).
+  { move=> x [Hx _]. rewrite (Z_rem_nonpos_mod (- x) n Hn ltac:(lia)) Z.opp_involutive //. }
+  rewrite /RemConstOps.hull_nonpos. apply: is_alpha_itv_attained.
+  - apply/propset_elem_of_iff. exists (- xhi).
+    split; first by apply/Hmem; rewrite Z.opp_involutive.
+    by rewrite Hrem // Hvhi.
+  - apply/propset_elem_of_iff. exists (- xlo).
+    split; first by apply/Hmem; rewrite Z.opp_involutive.
+    by rewrite Hrem // Hvlo.
+  - move=> c' /propset_elem_of_iff [c [/Hmem Hc ->]].
+    rewrite (Z_rem_nonpos_mod c n Hn ltac:(case: Hc; lia)). have := Hb _ Hc. lia.
+Qed.
+
+#[local] Lemma rem_hull_mixed_alpha (l2 h2 : WithTop.with_top Z) (r2 m2 n : Z) Hm
+      (Hn : n <> 0) (HN : 0 < Z.abs n) :
+  MaximallyReduced (A:=rawzic) ((l2, h2), exist _ (r2, m2) Hm) ->
+  above l2 (-1) -> below h2 1 ->
+  IsAlpha (A:=itv) (RemConstOps.hull_mixed r2 m2 l2 h2 (Z.abs n) HN)
+    (rem_set ((l2, h2), exist _ (r2, m2) Hm) n).
+Proof.
+  move=> Hmr Hl2 Hh2.
+  have [Hlm [Hhm [_ Hsing]]] := reduced_facts _ _ _ _ _ Hmr.
+  have Hm0 : 0 <= m2 by cbn [snd] in Hm.
+  have Hmp : 0 < m2.
+  { case: (Z.eq_dec m2 0) => E; last lia.
+    have [r [El Eh]] := Hsing E. rewrite El in Hl2. rewrite Eh in Hh2. move: Hl2 Hh2 => /= ? ?. lia. }
+  rewrite /RemConstOps.hull_mixed !prog_start_pos //.
+  (* the non-negative half *)
+  have Hpos : forall c, (c ∈ γ[rawzic] ((l2, h2), exist _ (r2, m2) Hm) /\ 0 <= c)
+                        <-> in_prog (r2 mod m2) m2 h2 c.
+  { move=> c. rewrite -(nonneg_members_prog l2 h2 r2 m2 c Hmp Hl2) rawzic_memE. tauto. }
+  (* the non-positive half, mirrored *)
+  have Hneg : forall c, (c ∈ γ[rawzic] ((l2, h2), exist _ (r2, m2) Hm) /\ c <= 0)
+                        <-> in_prog ((- r2) mod m2) m2 (bound_opp l2) (- c).
+  { have Hh2' : above (bound_opp h2) (-1)
+      by move: Hh2; clear; case: h2 => [|h] /=; lia.
+    move=> c.
+    rewrite -(nonneg_members_prog (bound_opp h2) (bound_opp l2) (- r2) m2 (- c) Hmp Hh2')
+            rawzic_memE below_opp Z.opp_involutive.
+    clear Hlm Hhm Hmr Hsing Hpos Hl2 Hh2 Hh2'. rewrite /above /below.
+    have -> : (m2 | - c - - r2) <-> (m2 | c - r2)
+      by split=> -[k Hk]; exists (- k); lia.
+    case: l2 h2 => [|l] [|h] /=; intuition lia. }
+  have Hxs : below h2 (r2 mod m2) by apply: below_start.
+  have Hys : below (bound_opp l2) ((- r2) mod m2).
+  { apply: below_start => //.
+    - rewrite below_opp. move: Hl2. clear. case: l2 => [|l] /=; lia.
+    - move=> h E. move: E Hlm. clear. case: l2 => [|l] //= [<-] Hlm.
+      have [k Hk] := Hlm l eq_refl. exists (- k). lia. }
+  have Hx0 : 0 <= r2 mod m2 by have := Z.mod_pos_bound r2 m2 Hmp; lia.
+  have Hy0 : 0 <= (- r2) mod m2 by have := Z.mod_pos_bound (- r2) m2 Hmp; lia.
+  have [Hbp [_ [xp [Hxp Hvp]]]] := prog_rem_hull _ m2 h2 (Z.abs n) HN Hx0 Hm0 Hxs.
+  have [Hbn [_ [xn [Hxn Hvn]]]] := prog_rem_hull _ m2 (bound_opp l2) (Z.abs n) HN Hy0 Hm0 Hys.
+  have Hnn : forall x, 0 <= x mod Z.abs n by move=> x; have := Z.mod_pos_bound x _ HN; lia.
+  apply: is_alpha_itv_attained.
+  - apply/propset_elem_of_iff. exists (- xn).
+    have [Hmn Hle] : - xn ∈ γ[rawzic] ((l2, h2), exist _ (r2, m2) Hm) /\ - xn <= 0
+      by apply/Hneg; rewrite Z.opp_involutive.
+    split; first done.
+    by rewrite (Z_rem_nonpos_mod _ _ Hn Hle) Z.opp_involutive Hvn.
+  - apply/propset_elem_of_iff. exists xp.
+    have [Hmp' Hle] := proj2 (Hpos xp) Hxp.
+    split; first done.
+    by rewrite (Z_rem_nonneg_mod _ _ Hn Hle) Hvp.
+  - move=> c' /propset_elem_of_iff [c [Hc ->]].
+    case: (Z.le_gt_cases 0 c) => Hc0.
+    + have := Hbp c (proj1 (Hpos c) (conj Hc Hc0)).
+      have := Hnn xn. have := Hnn c. rewrite (Z_rem_nonneg_mod _ _ Hn Hc0). lia.
+    + have Hc0' : c <= 0 by lia.
+      have := Hbn (- c) (proj1 (Hneg c) (conj Hc Hc0')).
+      have := Hnn xp. have := Hnn (- c). rewrite (Z_rem_nonpos_mod _ _ Hn Hc0'). lia.
+Qed.
+
+Lemma rem_const_hull_alpha (a2 : rawzic) (n : Z) (Hn : n <> 0) (HN : 0 < Z.abs n) :
+  MaximallyReduced (A:=rawzic) a2 ->
+  IsAlpha (A:=itv) (RemConstOps.hull a2 (Z.abs n) HN) (rem_set a2 n).
+Proof.
+  case: a2 => [[l2 h2] [[r2 m2] Hm]] Hmr. rewrite /RemConstOps.hull /=.
+  have Hbelow : above l2 (-1) ->
+    IsAlpha (A:=itv) (RemConstOps.hull_below r2 m2 l2 h2 (Z.abs n) HN)
+      (rem_set ((l2, h2), exist _ (r2, m2) Hm) n).
+  { move=> Hl. rewrite /RemConstOps.hull_below.
+    case: h2 Hmr => [|h] Hmr; first exact: rem_hull_mixed_alpha.
+    case: (Z.leb_spec h 0) => Hh; first exact: rem_hull_nonpos_alpha.
+    apply: rem_hull_mixed_alpha => //=. lia. }
+  case: l2 Hmr Hbelow => [|l] Hmr Hbelow; first exact: Hbelow.
+  case: (Z.leb_spec 0 l) => Hl; first exact: rem_hull_nonneg_alpha.
+  apply: Hbelow => /=. lia.
+Qed.
+
+Lemma rem_collecting_singleton (a2 a1 : rawzic) (n : Z) :
+  n <> 0 -> (forall c1, c1 ∈ γ[rawzic] a1 -> c1 = n) -> n ∈ γ[rawzic] a1 ->
+  collecting_rem (γ[rawzic] a2) (γ[rawzic] a1) ⊆⊇ rem_set a2 n.
+Proof.
+  move=> Hn Hconst Hn1. apply propset_equiv_iff => z. split.
+  - move=> [c2 [c1 [Hc2 [Hc1 [_ <-]]]]]. apply/propset_elem_of_iff.
+    exists c2. by rewrite (Hconst c1 Hc1).
+  - move=> /propset_elem_of_iff [c2 [Hc2 ->]]. by exists c2, n.
+Qed.
+
+(** Soundness of the envelope on a reduced dividend: [RemConstOps.hull]
+    reads its bounds as members. *)
+Lemma rem_itv_envelope_sound (x : nbzic) (a1 : rawzic) (H1 : non_bottom (fst a1)) :
+  Overapproximates (A:=itv) (rem_itv_envelope (rd_car x) a1 H1)
+    (collecting_rem (γ[rawzic] (rd_car x)) (γ[rawzic] a1)).
 Proof.
   rewrite /rem_itv_envelope.
-  case Hcr: (const_residue a2 a1) => [rho|].
-  - have [n [Hn0 [Hconst Hrem]]] := const_residue_some a2 a1 rho Hcr.
-    move=> c [c2 [c1 [Hc2 [Hc1 [_ Heq]]]]].
-    rewrite -Heq (Hconst c1 Hc1) (Hrem c2 Hc2).
-    apply/itv_gammaP.
-    by rewrite /itv_gammab /ZInterval.glb_gammab /ZInterval.lub_gammab /= !Z.leb_refl.
-  - have Hsub : collecting_rem (γ[rawzic] a2) (γ[rawzic] a1) ⊆
-                collecting_rem (γ[itv] (fst a2)) (γ[itv] (fst a1)).
+  case Hs: (ZInterval.is_singleton (fst a1)) => [n|].
+  - have Hconst := is_singleton_sound a1 n Hs.
+    case: (Z.eq_dec n 0) => Hn.
+    + move=> c [c2 [c1 [_ [Hc1 [Hne _]]]]]. exfalso. apply: Hne. by rewrite (Hconst c1 Hc1).
+    + move=> c [c2 [c1 [Hc2 [Hc1 [_ <-]]]]].
+      apply: (is_alpha_overapproximates _ _
+                (rem_const_hull_alpha _ n Hn _ (nb_maximally_reduced x))).
+      apply/propset_elem_of_iff. exists c2. by rewrite (Hconst c1 Hc1).
+  - have Hsub : collecting_rem (γ[rawzic] (rd_car x)) (γ[rawzic] a1) ⊆
+                collecting_rem (γ[itv] (fst (rd_car x))) (γ[itv] (fst a1)).
     { apply: collecting_binary_forward_partial_mono => c Hc; exact: gamma_fst_itv. }
-    move=> c Hc. exact: (interval_rem_sound (fst a2) (exist _ _ H1) c (Hsub c Hc)).
+    move=> c Hc. exact: (interval_rem_sound _ (exist _ _ H1) c (Hsub c Hc)).
 Qed.
 
-(** On the [const_residue] branch the envelope is the *best* interval:
-    the collecting set is exactly the singleton [{rho}], and the point
-    interval is its best abstraction. Maximal reduction of the operands
-    plays no part, which is why this one stays on [rawzic] where its two
-    siblings take [nbzic]. *)
-Lemma rem_itv_envelope_const_residue_best (a2 a1 : rawzic)
-      (H1 : non_bottom (fst a1)) (rho : Z) :
-  const_residue a2 a1 = Some rho ->
-  (exists c2, c2 ∈ γ[rawzic] a2) ->
-  (exists c1, c1 ∈ γ[rawzic] a1) ->
-  BestAbstraction (A:=itv) (rem_itv_envelope a2 a1 H1)
-    (collecting_rem
-       (γ[rawzic] a2) (γ[rawzic] a1)).
+(** With a constant divisor the envelope is the *best* interval, whatever
+    the dividend: the case the interval domain alone cannot reach, since
+    the dividend's congruence thins out its residues. *)
+Lemma rem_itv_envelope_singleton_best (x y : nbzic) (n : Z) :
+  ZInterval.is_singleton (fst (rd_car y)) = Some n -> n <> 0 ->
+  BestAbstraction (A:=itv)
+    (rem_itv_envelope (rd_car x) (rd_car y) (nb_itv_non_bottom y))
+    (collecting_rem (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
 Proof.
-  move=> Hcr Hne2 Hne1. rewrite /rem_itv_envelope Hcr.
-  apply: (best_abstraction_equiv (A:=itv)
-            (WithTop.NotTop rho, WithTop.NotTop rho) _ _ (itv_point_best rho)).
-  symmetry.
-  exact: rem_collecting_const_residue Hcr Hne2 Hne1.
+  move=> Hs Hn.
+  have Hconst := is_singleton_sound (rd_car y) n Hs.
+  have [c1 Hc1] := nb_nonempty y.
+  have Hn1 : n ∈ γ[rawzic] (rd_car y) by rewrite -(Hconst c1 Hc1).
+  rewrite /rem_itv_envelope Hs. case: (Z.eq_dec n 0) => // Hn'.
+  rewrite (rem_collecting_singleton _ _ n Hn' Hconst Hn1).
+  apply/is_alpha_iff_best_abstraction.
+  exact: rem_const_hull_alpha _ n Hn' _ (nb_maximally_reduced x).
 Qed.
 
-(** Flagship: the dividend [[0,100] ∩ (3 + 10ℤ)] with the constant
-    divisor [{10}] produces the point interval [[3,3]], where the interval
-    domain alone gives [[0,9]]; the congruence pins the residue. Together
-    with [rem_cong] (which yields [(3, 10)] here) the reduced result
-    concretizes to [{3}]. *)
+(** Flagship: the reduced dividend [[3,93] ∩ (3 + 10ℤ)] with the constant
+    divisor [{10}] is the point [[3,3]], where the interval domain alone
+    gives [[0,9]]. *)
 Example rem_itv_envelope_flagship :
-  rem_itv_envelope ((WithTop.NotTop 0, WithTop.NotTop 100),
-                    mk_cong 3 10 ltac:(lia))
+  rem_itv_envelope ((WithTop.NotTop 3, WithTop.NotTop 93), mk_cong 3 10 ltac:(lia))
                    ((WithTop.NotTop 10, WithTop.NotTop 10), ZCongruence.singleton 10)
                    ltac:(cbn; lia)
   = (WithTop.NotTop 3, WithTop.NotTop 3).
+Proof. by vm_compute. Qed.
+
+(** Not only a point: [{5, 15} rem 7 = {5, 1}], and [{0, 15, 30, 45} rem 7]
+    is [{0, 1, 2, 3}], where the interval domain gives [[0,6]] for both. *)
+Example rem_itv_envelope_two_points :
+  rem_itv_envelope ((WithTop.NotTop 5, WithTop.NotTop 15), mk_cong 5 10 ltac:(lia))
+                   ((WithTop.NotTop 7, WithTop.NotTop 7), ZCongruence.singleton 7)
+                   ltac:(cbn; lia)
+  = (WithTop.NotTop 1, WithTop.NotTop 5).
+Proof. by vm_compute. Qed.
+
+Example rem_itv_envelope_walk :
+  rem_itv_envelope ((WithTop.NotTop 0, WithTop.NotTop 45), mk_cong 0 15 ltac:(lia))
+                   ((WithTop.NotTop 7, WithTop.NotTop 7), ZCongruence.singleton 7)
+                   ltac:(cbn; lia)
+  = (WithTop.NotTop 0, WithTop.NotTop 3).
 Proof. by vm_compute. Qed.
 
 (** The envelope is best wherever the interval domain's [Z.rem] is best on
@@ -552,11 +536,11 @@ Lemma rem_itv_envelope_best_of_itv (x y : nbzic) (i : interval) :
     (collecting_rem (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
 Proof.
   move=> Hcov [c1 [Hc1 Hc10]] Hbest Hsound.
-  case Hcr: (const_residue (rd_car x) (rd_car y)) => [rho|].
-  { apply: (rem_itv_envelope_const_residue_best _ _ _ rho Hcr (nb_nonempty x)).
-    by exists c1. }
+  case Hs: (ZInterval.is_singleton (fst (rd_car y))) => [n|].
+  { apply: (rem_itv_envelope_singleton_best x y n Hs) => En.
+    by apply: Hc10; rewrite (is_singleton_sound _ n Hs c1 Hc1). }
   apply: (best_abstraction_below Hbest); last exact: rem_itv_envelope_sound.
-  rewrite /rem_itv_envelope Hcr.
+  rewrite /rem_itv_envelope Hs.
   have Hwit : exists c1, c1 ∈ γ[itv] (fst (rd_car y)) /\ c1 <> 0
     by exists c1; split; [exact: gamma_fst_itv |].
   move: (interval_rem_best_itv (fst (rd_car x)) (exist _ _ (nb_itv_non_bottom y))
@@ -586,32 +570,6 @@ Proof.
     + move=> c2 Hc2 d1 Hd1 _. exact: Hnarrow.
   - move=> c [c2 [d1 [Hc2 [Hd1 [_ <-]]]]].
     by rewrite Z_rem_small_abs //; exact: Hlt c2 Hc2 d1 Hd1.
-Qed.
-
-(** On a [const_block] input the envelope is the *best* interval, by
-    [rem_itv_const_block_best]: [interval_rem] answers the same shift on the
-    interval components ([interval_rem_const_shift_best]), and a singleton
-    divisor is always within the fuel. *)
-Lemma rem_itv_envelope_const_block_best (x y : nbzic) (n q : Z) :
-  const_block (rd_car x) (rd_car y) = Some (n, q) ->
-  BestAbstraction (A:=itv)
-    (rem_itv_envelope (rd_car x) (rd_car y) (nb_itv_non_bottom y))
-    (collecting_rem
-       (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
-Proof.
-  move=> Hcb.
-  have [Hn [Hconst Hblock]] := const_block_some (rd_car x) (rd_car y) n q Hcb.
-  have [Hy [l2 [h2 [Hx [Hql Hqh]]]]] := const_block_shape (rd_car x) (rd_car y) n q Hcb.
-  have [c1 Hc1] := nb_nonempty y.
-  apply: (rem_itv_envelope_best_of_itv x y
-           (itv_add_const (- (n * q)) (fst (rd_car x)))).
-  - by rewrite Hy; apply/orP; left; exact: rem_fuel_covers_singleton.
-  - by exists c1; split; [| rewrite (Hconst c1 Hc1)].
-  - exact: rem_itv_const_block_best x y n q Hn Hconst Hblock.
-  - have Hl2h2 : l2 <= h2 by move: (nb_itv_non_bottom x); rewrite /= Hx.
-    rewrite Hx Hy.
-    exact: (proj1 (proj1 (best_abstraction_iff _ _)
-                     (interval_rem_const_shift_best l2 h2 n q Hn Hl2h2 Hql Hqh))).
 Qed.
 
 (** ** [rem] on the convention-compliant signature.
@@ -696,7 +654,7 @@ Proof.
   move=> c Hc. rewrite !nb_gamma_car in Hc.
   have [_ Hsub] := reduce_zic_gamma (rem_raw (rd_car x) (rd_car y) (nb_itv_non_bottom y)).
   apply: (Hsub c). split.
-  - exact: rem_itv_envelope_sound (rd_car x) (rd_car y) _ c Hc.
+  - exact: rem_itv_envelope_sound x (rd_car y) _ c Hc.
   - move: Hc => [c2 [c1 [Hc2 [Hc1 [_ <-]]]]].
     exact: rem_cong_sound (rd_car x) (rd_car y) c2 c1 Hc2 Hc1.
 Qed.

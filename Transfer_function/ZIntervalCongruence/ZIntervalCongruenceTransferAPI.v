@@ -272,22 +272,19 @@ Module Forward.
   Definition quot (a b : non_empty) : possibly_empty :=
     reduce_pe (quot_raw (`a) (`b)).
 
-  (** [Z.rem], the truncated remainder matching [quot]: the interval
-      domain's [interval_rem] on the interval components, or the point a
-      congruence-pinned residue gives, and the gcd rule on the
-      congruences. The cost is [interval_rem]'s — O(1) outside its
-      residual case, a scan bounded by its fuel there — plus the two
+  (** [Z.rem], the truncated remainder matching [quot]: for a constant
+      divisor, the hull of the dividend's residues; otherwise the interval
+      domain's [interval_rem] on the interval components; and the gcd rule
+      on the congruences. A constant divisor costs [O(log |n|)], a Euclid
+      on the modulus; otherwise the cost is [interval_rem]'s, O(1) outside
+      its residual case and a scan bounded by its fuel there. Plus the two
       [Z.gcd]s.
 
       Sound on every input ([rem_final_sound]). The interval component is
-      best in three cases: a constant divisor whose [Z.quot] block the
-      dividend does not leave ([rem_itv_envelope_const_block_best]), a
-      dividend narrower than the smallest divisor magnitude
-      ([rem_itv_envelope_narrow_best]), and a constant divisor dividing
-      the dividend's modulus, which pins the residue to a point
-      ([rem_itv_envelope_const_residue_best]). The last of these is the
-      congruence earning its keep; the interval domain alone cannot
-      reach it. *)
+      best for every constant divisor ([rem_itv_envelope_singleton_best]),
+      which the interval domain alone cannot reach, and on a dividend
+      narrower than the smallest divisor magnitude
+      ([rem_itv_envelope_narrow_best]). *)
   Definition rem (a b : non_empty) : possibly_empty :=
     reduce_pe (rem_raw (`a) (`b) (nb_itv_non_bottom b)). (* TODO: We can use reduce instead of reduce_pe here.  *)
 
