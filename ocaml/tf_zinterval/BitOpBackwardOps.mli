@@ -3,6 +3,26 @@ open BitAutomatonOps
 open BitwiseOps
 open ZInterval
 
+type coq_BitWin = { w_lo2 : Z.t; w_hi2 : Z.t; w_may2 : Z.t; w_mst2 : 
+                    Z.t; w_lo1 : Z.t; w_hi1 : Z.t; w_may1 : Z.t;
+                    w_mst1 : Z.t; w_lo0 : Z.t; w_hi0 : Z.t; w_may0 : 
+                    Z.t; w_mst0 : Z.t }
+
+type coq_BitDigits = { d_lo2 : bool; d_hi2 : bool; d_may2 : bool;
+                       d_mst2 : bool; d_lo1 : bool; d_hi1 : bool;
+                       d_may1 : bool; d_mst1 : bool; d_lo0 : bool;
+                       d_hi0 : bool; d_may0 : bool; d_mst0 : bool }
+
+type coq_BitFlags = { f2_lo : bool; f2_hi : bool; f1_lo : bool; f1_hi : 
+                      bool; f0_lo : bool; f0_hi : bool }
+
+type coq_Reach = { r2_lo : Z.t; r2_hi : Z.t; r2_or : Z.t; r2_and : Z.t;
+                   r1_lo : Z.t; r1_hi : Z.t; r1_or : Z.t; r1_and : Z.t }
+
+type coq_Result = { res2_lo : Z.t; res2_hi : Z.t; res2_or : Z.t;
+                    res2_and : Z.t; res1_lo : Z.t; res1_hi : Z.t;
+                    res1_or : Z.t; res1_and : Z.t }
+
 module Private :
  sig
   val dual_op : (bool -> bool -> bool) -> bool -> bool -> bool
@@ -10,80 +30,7 @@ module Private :
   val signed_table :
     (bool -> bool -> bool) -> int -> int -> bool -> bool -> bool
 
-  type coq_BitWin = { w_lo2 : Z.t; w_hi2 : Z.t; w_may2 : Z.t; w_mst2 : 
-                      Z.t; w_lo1 : Z.t; w_hi1 : Z.t; w_may1 : Z.t;
-                      w_mst1 : Z.t; w_lo0 : Z.t; w_hi0 : Z.t; w_may0 : 
-                      Z.t; w_mst0 : Z.t }
-
-  val w_lo2 : coq_BitWin -> Z.t
-
-  val w_hi2 : coq_BitWin -> Z.t
-
-  val w_may2 : coq_BitWin -> Z.t
-
-  val w_mst2 : coq_BitWin -> Z.t
-
-  val w_lo1 : coq_BitWin -> Z.t
-
-  val w_hi1 : coq_BitWin -> Z.t
-
-  val w_may1 : coq_BitWin -> Z.t
-
-  val w_mst1 : coq_BitWin -> Z.t
-
-  val w_lo0 : coq_BitWin -> Z.t
-
-  val w_hi0 : coq_BitWin -> Z.t
-
-  val w_may0 : coq_BitWin -> Z.t
-
-  val w_mst0 : coq_BitWin -> Z.t
-
-  type coq_BitDigits = { d_lo2 : bool; d_hi2 : bool; d_may2 : bool;
-                         d_mst2 : bool; d_lo1 : bool; d_hi1 : bool;
-                         d_may1 : bool; d_mst1 : bool; d_lo0 : bool;
-                         d_hi0 : bool; d_may0 : bool; d_mst0 : bool }
-
-  val d_lo2 : coq_BitDigits -> bool
-
-  val d_hi2 : coq_BitDigits -> bool
-
-  val d_may2 : coq_BitDigits -> bool
-
-  val d_mst2 : coq_BitDigits -> bool
-
-  val d_lo1 : coq_BitDigits -> bool
-
-  val d_hi1 : coq_BitDigits -> bool
-
-  val d_may1 : coq_BitDigits -> bool
-
-  val d_mst1 : coq_BitDigits -> bool
-
-  val d_lo0 : coq_BitDigits -> bool
-
-  val d_hi0 : coq_BitDigits -> bool
-
-  val d_may0 : coq_BitDigits -> bool
-
-  val d_mst0 : coq_BitDigits -> bool
-
   val wdigits : coq_BitWin -> int -> coq_BitDigits
-
-  type coq_BitFlags = { f2_lo : bool; f2_hi : bool; f1_lo : bool;
-                        f1_hi : bool; f0_lo : bool; f0_hi : bool }
-
-  val f2_lo : coq_BitFlags -> bool
-
-  val f2_hi : coq_BitFlags -> bool
-
-  val f1_lo : coq_BitFlags -> bool
-
-  val f1_hi : coq_BitFlags -> bool
-
-  val f0_lo : coq_BitFlags -> bool
-
-  val f0_hi : coq_BitFlags -> bool
 
   val bitflags_init : coq_BitFlags
 
@@ -92,26 +39,6 @@ module Private :
   val three_step :
     (bool -> bool -> bool) -> coq_BitFlags -> coq_BitDigits -> bool -> bool
     -> coq_BitFlags option
-
-  type coq_Reach = { r2_lo : Z.t; r2_hi : Z.t; r2_or : Z.t; r2_and : 
-                     Z.t; r1_lo : Z.t; r1_hi : Z.t; r1_or : Z.t; r1_and : 
-                     Z.t }
-
-  val r2_lo : coq_Reach -> Z.t
-
-  val r2_hi : coq_Reach -> Z.t
-
-  val r2_or : coq_Reach -> Z.t
-
-  val r2_and : coq_Reach -> Z.t
-
-  val r1_lo : coq_Reach -> Z.t
-
-  val r1_hi : coq_Reach -> Z.t
-
-  val r1_or : coq_Reach -> Z.t
-
-  val r1_and : coq_Reach -> Z.t
 
   type coq_Table = (coq_BitFlags * coq_Reach) list
 
@@ -137,26 +64,6 @@ module Private :
   val dp_fold :
     (int -> bool -> bool -> bool) -> int -> coq_BitWin -> coq_Table ->
     coq_Table
-
-  type coq_Result = { res2_lo : Z.t; res2_hi : Z.t; res2_or : Z.t;
-                      res2_and : Z.t; res1_lo : Z.t; res1_hi : Z.t;
-                      res1_or : Z.t; res1_and : Z.t }
-
-  val res2_lo : coq_Result -> Z.t
-
-  val res2_hi : coq_Result -> Z.t
-
-  val res2_or : coq_Result -> Z.t
-
-  val res2_and : coq_Result -> Z.t
-
-  val res1_lo : coq_Result -> Z.t
-
-  val res1_hi : coq_Result -> Z.t
-
-  val res1_or : coq_Result -> Z.t
-
-  val res1_and : coq_Result -> Z.t
 
   val result_join : coq_Result -> coq_Result -> coq_Result
 

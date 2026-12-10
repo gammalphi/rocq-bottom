@@ -1,6 +1,15 @@
 open KnownBits
 open Quadrivalent
 
+type mul_width = { width : int; ones : Z.t; depth : int }
+
+type mul_operand = { unknown : Z.t; known1 : Z.t; unknown_rev : Z.t;
+                     known1_rev : Z.t; unknown_hi : Z.t; known1_hi : 
+                     Z.t }
+
+type mul_extremes = { min2 : Z.t; min1 : Z.t; max2 : Z.t; max1 : Z.t;
+                      min2_rev : Z.t; max2_rev : Z.t }
+
 module Private :
  sig
   val kb_unknown_w : int -> must0_must1 -> Z.t
@@ -11,12 +20,6 @@ module Private :
 
   val reverse_bits : int -> Z.t -> Z.t
 
-  type mul_width = { width : int; ones : Z.t; depth : int }
-
-  val ones : mul_width -> Z.t
-
-  val depth : mul_width -> int
-
   val mul_width_of : int -> mul_width
 
   val packed_col : mul_width -> Z.t -> Z.t -> int -> int
@@ -25,38 +28,7 @@ module Private :
 
   val fast_block : mul_width -> Z.t -> Z.t -> Z.t -> int -> int -> Z.t
 
-  type mul_operand = { unknown : Z.t; known1 : Z.t; unknown_rev : Z.t;
-                       known1_rev : Z.t; unknown_hi : Z.t; known1_hi : 
-                       Z.t }
-
-  val unknown : mul_operand -> Z.t
-
-  val known1 : mul_operand -> Z.t
-
-  val unknown_rev : mul_operand -> Z.t
-
-  val known1_rev : mul_operand -> Z.t
-
-  val unknown_hi : mul_operand -> Z.t
-
-  val known1_hi : mul_operand -> Z.t
-
   val mul_operand_of : int -> must0_must1 -> mul_operand
-
-  type mul_extremes = { min2 : Z.t; min1 : Z.t; max2 : Z.t; max1 : Z.t;
-                        min2_rev : Z.t; max2_rev : Z.t }
-
-  val min2 : mul_extremes -> Z.t
-
-  val min1 : mul_extremes -> Z.t
-
-  val max2 : mul_extremes -> Z.t
-
-  val max1 : mul_extremes -> Z.t
-
-  val min2_rev : mul_extremes -> Z.t
-
-  val max2_rev : mul_extremes -> Z.t
 
   val fill : mul_operand -> Z.t -> Z.t -> Z.t
 

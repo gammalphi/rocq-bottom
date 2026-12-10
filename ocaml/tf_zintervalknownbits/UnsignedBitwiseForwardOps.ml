@@ -6,52 +6,16 @@ type coq_FWin = { fw_lo2 : Z.t; fw_hi2 : Z.t; fw_may2 : Z.t; fw_mst2 :
                   Z.t; fw_lo1 : Z.t; fw_hi1 : Z.t; fw_may1 : Z.t;
                   fw_mst1 : Z.t }
 
+type coq_FDigits = { fd_lo2 : bool; fd_hi2 : bool; fd_may2 : bool;
+                     fd_mst2 : bool; fd_lo1 : bool; fd_hi1 : bool;
+                     fd_may1 : bool; fd_mst1 : bool }
+
+type coq_FFlags = { g2_lo : bool; g2_hi : bool; g1_lo : bool; g1_hi : bool }
+
+type coq_FReach = { fr_lo : Z.t; fr_hi : Z.t }
+
 module Private =
  struct
-  type coq_FDigits = { fd_lo2 : bool; fd_hi2 : bool; fd_may2 : bool;
-                       fd_mst2 : bool; fd_lo1 : bool; fd_hi1 : bool;
-                       fd_may1 : bool; fd_mst1 : bool }
-
-  (** val fd_lo2 : coq_FDigits -> bool **)
-
-  let fd_lo2 f =
-    f.fd_lo2
-
-  (** val fd_hi2 : coq_FDigits -> bool **)
-
-  let fd_hi2 f =
-    f.fd_hi2
-
-  (** val fd_may2 : coq_FDigits -> bool **)
-
-  let fd_may2 f =
-    f.fd_may2
-
-  (** val fd_mst2 : coq_FDigits -> bool **)
-
-  let fd_mst2 f =
-    f.fd_mst2
-
-  (** val fd_lo1 : coq_FDigits -> bool **)
-
-  let fd_lo1 f =
-    f.fd_lo1
-
-  (** val fd_hi1 : coq_FDigits -> bool **)
-
-  let fd_hi1 f =
-    f.fd_hi1
-
-  (** val fd_may1 : coq_FDigits -> bool **)
-
-  let fd_may1 f =
-    f.fd_may1
-
-  (** val fd_mst1 : coq_FDigits -> bool **)
-
-  let fd_mst1 f =
-    f.fd_mst1
-
   (** val fwdigits : coq_FWin -> int -> coq_FDigits **)
 
   let fwdigits w k =
@@ -59,28 +23,6 @@ module Private =
       fd_may2 = (Z.testbit w.fw_may2 k); fd_mst2 = (Z.testbit w.fw_mst2 k);
       fd_lo1 = (Z.testbit w.fw_lo1 k); fd_hi1 = (Z.testbit w.fw_hi1 k);
       fd_may1 = (Z.testbit w.fw_may1 k); fd_mst1 = (Z.testbit w.fw_mst1 k) }
-
-  type coq_FFlags = { g2_lo : bool; g2_hi : bool; g1_lo : bool; g1_hi : bool }
-
-  (** val g2_lo : coq_FFlags -> bool **)
-
-  let g2_lo f =
-    f.g2_lo
-
-  (** val g2_hi : coq_FFlags -> bool **)
-
-  let g2_hi f =
-    f.g2_hi
-
-  (** val g1_lo : coq_FFlags -> bool **)
-
-  let g1_lo f =
-    f.g1_lo
-
-  (** val g1_hi : coq_FFlags -> bool **)
-
-  let g1_hi f =
-    f.g1_hi
 
   (** val fflags_init : coq_FFlags **)
 
@@ -94,18 +36,6 @@ module Private =
       ((&&) ((&&) ((=) s.g2_lo s'.g2_lo) ((=) s.g2_hi s'.g2_hi))
         ((=) s.g1_lo s'.g1_lo))
       ((=) s.g1_hi s'.g1_hi)
-
-  type coq_FReach = { fr_lo : Z.t; fr_hi : Z.t }
-
-  (** val fr_lo : coq_FReach -> Z.t **)
-
-  let fr_lo f =
-    f.fr_lo
-
-  (** val fr_hi : coq_FReach -> Z.t **)
-
-  let fr_hi f =
-    f.fr_hi
 
   (** val freach_zero : coq_FReach **)
 

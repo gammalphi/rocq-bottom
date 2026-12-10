@@ -17,6 +17,13 @@ Require Import base. (* [`x] notation on [proj1_sig]. *)
 Require Import ZCongruence.
 Open Scope Z_scope.
 
+(** The [k] cap: past [shiftl_alloc_limit] no [2^k] can be computed, but
+    [gcd(r2, m2)] divides every point of the class and survives every
+    non-negative shift, so [(0, gcd(r2, m2))] holds the image with no shift
+    at all. ⊤ only when that gcd is 1. *)
+Definition cong_shiftl_gcd (c2 : zcongruence) : zcongruence :=
+  let (r2, m2) := `c2 in
+  mk_cong 0 (Z.gcd r2 m2) (Z.gcd_nonneg _ _).
 Module Private.
 
 (** * Z.add / Z.opp / Z.sub. See [AddTheory.v]. *)
@@ -128,13 +135,6 @@ Definition cong_shiftl_at_coarse (c2 : zcongruence) (k : Z)
           (ZInBits.shiftl (Z.gcd m2 r2) (ZInBits.of_Z k (shift_count_to_int k Hk)))
           (ZInBits.shiftl_nonneg _ _ (Z.gcd_nonneg _ _)).
 
-(** The [k] cap: past [shiftl_alloc_limit] no [2^k] can be computed, but
-    [gcd(r2, m2)] divides every point of the class and survives every
-    non-negative shift, so [(0, gcd(r2, m2))] holds the image with no shift
-    at all. ⊤ only when that gcd is 1. *)
-Definition cong_shiftl_gcd (c2 : zcongruence) : zcongruence :=
-  let (r2, m2) := `c2 in
-  mk_cong 0 (Z.gcd r2 m2) (Z.gcd_nonneg _ _).
 
 (** γ(r2, m2) shifted right by the single count [k], exact when [2^k]
     divides [m2]: the division is then affine on the class,
@@ -542,7 +542,6 @@ End Private.
 #[local] Definition cong_mul := Private.cong_mul.
 #[local] Definition cong_shiftl_at := Private.cong_shiftl_at.
 #[local] Definition cong_shiftl_at_coarse := Private.cong_shiftl_at_coarse.
-#[local] Definition cong_shiftl_gcd := Private.cong_shiftl_gcd.
 #[local] Definition cong_shiftr_at := Private.cong_shiftr_at.
 #[local] Definition cong_div := Private.cong_div.
 #[local] Definition cong_times_preimage := Private.cong_times_preimage.

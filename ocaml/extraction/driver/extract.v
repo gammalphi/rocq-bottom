@@ -106,20 +106,20 @@ Extraction Inline
 Extraction Inline
   Backward.operand_result
   BackwardInterface.impl_backward_itv_solve
-  ZIntervalBackwardOps.solve_add_left ZIntervalBackwardOps.Private.solve_add_left
-  ZIntervalBackwardOps.solve_add_right ZIntervalBackwardOps.Private.solve_add_right
-  ZIntervalBackwardOps.solve_sub_left ZIntervalBackwardOps.Private.solve_sub_left
-  ZIntervalBackwardOps.solve_sub_right ZIntervalBackwardOps.Private.solve_sub_right
+  ZIntervalBackwardOps.solve_add_left
+  ZIntervalBackwardOps.solve_add_right
+  ZIntervalBackwardOps.solve_sub_left
+  ZIntervalBackwardOps.solve_sub_right
   BackwardInterface.impl_backward_itv_pair
-  ZIntervalBackwardOps.solve_iand ZIntervalBackwardOps.Private.solve_iand
-  ZIntervalBackwardOps.solve_ior ZIntervalBackwardOps.Private.solve_ior
-  ZIntervalBackwardOps.solve_ixor ZIntervalBackwardOps.Private.solve_ixor
-  ZIntervalBackwardOps.solve_eqb_left ZIntervalBackwardOps.Private.solve_eqb_left
-  ZIntervalBackwardOps.solve_eqb_right ZIntervalBackwardOps.Private.solve_eqb_right
-  ZIntervalBackwardOps.solve_leb_left ZIntervalBackwardOps.Private.solve_leb_left
-  ZIntervalBackwardOps.solve_leb_right ZIntervalBackwardOps.Private.solve_leb_right
-  ZIntervalBackwardOps.solve_ltb_left ZIntervalBackwardOps.Private.solve_ltb_left
-  ZIntervalBackwardOps.solve_ltb_right ZIntervalBackwardOps.Private.solve_ltb_right.
+  ZIntervalBackwardOps.solve_iand
+  ZIntervalBackwardOps.solve_ior
+  ZIntervalBackwardOps.solve_ixor
+  ZIntervalBackwardOps.solve_eqb_left
+  ZIntervalBackwardOps.solve_eqb_right
+  ZIntervalBackwardOps.solve_leb_left
+  ZIntervalBackwardOps.solve_leb_right
+  ZIntervalBackwardOps.solve_ltb_left
+  ZIntervalBackwardOps.solve_ltb_right.
 
 (** * ZCongruence
 
@@ -128,7 +128,7 @@ Extraction Inline
     pair constructor and nothing else. Inlining it keeps that plumbing out
     of the emitted code and out of [ZCongruence.mli]. *)
 Extraction Inline ZCongruence.mk_cong.
-Extraction Inline ZCongruenceOps.cong_shiftl_gcd ZCongruenceOps.Private.cong_shiftl_gcd.
+Extraction Inline ZCongruenceOps.cong_shiftl_gcd.
 
 (** [zic_bitop_split_raw] takes the split, the raw operation and the
     known-bits one as arguments; inlined, each [zic_*_split_raw] is a direct

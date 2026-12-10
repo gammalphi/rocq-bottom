@@ -6,49 +6,21 @@ type coq_FWin = { fw_lo2 : Z.t; fw_hi2 : Z.t; fw_may2 : Z.t; fw_mst2 :
                   Z.t; fw_lo1 : Z.t; fw_hi1 : Z.t; fw_may1 : Z.t;
                   fw_mst1 : Z.t }
 
+type coq_FDigits = { fd_lo2 : bool; fd_hi2 : bool; fd_may2 : bool;
+                     fd_mst2 : bool; fd_lo1 : bool; fd_hi1 : bool;
+                     fd_may1 : bool; fd_mst1 : bool }
+
+type coq_FFlags = { g2_lo : bool; g2_hi : bool; g1_lo : bool; g1_hi : bool }
+
+type coq_FReach = { fr_lo : Z.t; fr_hi : Z.t }
+
 module Private :
  sig
-  type coq_FDigits = { fd_lo2 : bool; fd_hi2 : bool; fd_may2 : bool;
-                       fd_mst2 : bool; fd_lo1 : bool; fd_hi1 : bool;
-                       fd_may1 : bool; fd_mst1 : bool }
-
-  val fd_lo2 : coq_FDigits -> bool
-
-  val fd_hi2 : coq_FDigits -> bool
-
-  val fd_may2 : coq_FDigits -> bool
-
-  val fd_mst2 : coq_FDigits -> bool
-
-  val fd_lo1 : coq_FDigits -> bool
-
-  val fd_hi1 : coq_FDigits -> bool
-
-  val fd_may1 : coq_FDigits -> bool
-
-  val fd_mst1 : coq_FDigits -> bool
-
   val fwdigits : coq_FWin -> int -> coq_FDigits
-
-  type coq_FFlags = { g2_lo : bool; g2_hi : bool; g1_lo : bool; g1_hi : bool }
-
-  val g2_lo : coq_FFlags -> bool
-
-  val g2_hi : coq_FFlags -> bool
-
-  val g1_lo : coq_FFlags -> bool
-
-  val g1_hi : coq_FFlags -> bool
 
   val fflags_init : coq_FFlags
 
   val fflags_eqb : coq_FFlags -> coq_FFlags -> bool
-
-  type coq_FReach = { fr_lo : Z.t; fr_hi : Z.t }
-
-  val fr_lo : coq_FReach -> Z.t
-
-  val fr_hi : coq_FReach -> Z.t
 
   val freach_zero : coq_FReach
 

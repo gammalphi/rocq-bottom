@@ -22,6 +22,39 @@ Require Import Quadrivalent KnownBits ZTheory.
 
 Open Scope Z_scope.
 
+(** The kernel width with what every column reads from it, computed once
+    per multiplication: the [w]-bit mask and [mul_depth w]. *)
+Record mul_width := {
+  width : InBits.t;
+  ones : Z;
+  depth : InBits.t;
+  ones_nonneg : 0 <= ones
+}.
+
+(** An operand truncated to the kernel width, with the [w]-bit reversals
+    that every column reads, and its masks moved up by [w], halved: shifted
+    right by [k], they are the reversals of the diagonal of column [k]. None
+    depends on the column, so they are computed once per multiplication. *)
+Record mul_operand := {
+  unknown : Z;
+  known1 : Z;
+  unknown_rev : Z;
+  known1_rev : Z;
+  unknown_hi : Z;
+  known1_hi : Z
+}.
+
+(** The operand pairs that minimise and maximise the block of a column,
+    with the reversals of the left operands that [fast_block] reads. *)
+Record mul_extremes := {
+  min2 : Z;
+  min1 : Z;
+  max2 : Z;
+  max1 : Z;
+  min2_rev : Z;
+  max2_rev : Z
+}.
+
 Module Private.
 
 (** * Multiplication
@@ -56,14 +89,6 @@ Definition reverse_bits (w : InBits.t) (x : Z) : Z :=
     reversal of [x], bit [i] of [ZInBits.shiftr rx shift] is [x_{j-i}], so the
     diagonal of column [j] is one shift away and no index is subtracted. *)
 
-(** The kernel width with what every column reads from it, computed once
-    per multiplication: the [w]-bit mask and [mul_depth w]. *)
-Record mul_width := {
-  width : InBits.t;
-  ones : Z;
-  depth : InBits.t;
-  ones_nonneg : 0 <= ones
-}.
 
 Definition mul_width_of (w : InBits.t) : mul_width :=
   {| width := w; ones := ZInBits.ones w; depth := mul_depth w;
@@ -98,18 +123,6 @@ Definition fast_block (kw : mul_width) (x rx y : Z) (k shift : InBits.t) : Z :=
   ZInBits.shiftr recent d + (if wrapped then 1 else 0)
     - InBits.to_Z (packed_col kw rx y shift).
 
-(** An operand truncated to the kernel width, with the [w]-bit reversals
-    that every column reads, and its masks moved up by [w], halved: shifted
-    right by [k], they are the reversals of the diagonal of column [k]. None
-    depends on the column, so they are computed once per multiplication. *)
-Record mul_operand := {
-  unknown : Z;
-  known1 : Z;
-  unknown_rev : Z;
-  known1_rev : Z;
-  unknown_hi : Z;
-  known1_hi : Z
-}.
 
 Definition mul_operand_of (w : InBits.t) (kb : must0_must1) : mul_operand :=
   let m := kb_unknown_w w kb in
@@ -119,16 +132,6 @@ Definition mul_operand_of (w : InBits.t) (kb : must0_must1) : mul_operand :=
      unknown_hi := Z.div2 (Z.mul m (ZInBits.pow2 w));
      known1_hi := Z.div2 (Z.mul v (ZInBits.pow2 w)) |}.
 
-(** The operand pairs that minimise and maximise the block of a column,
-    with the reversals of the left operands that [fast_block] reads. *)
-Record mul_extremes := {
-  min2 : Z;
-  min1 : Z;
-  max2 : Z;
-  max1 : Z;
-  min2_rev : Z;
-  max2_rev : Z
-}.
 
 (** [a]'s known ones, and its unknown bits whose diagonal partner is known
     (outside [pm]) set as in [target]. *)

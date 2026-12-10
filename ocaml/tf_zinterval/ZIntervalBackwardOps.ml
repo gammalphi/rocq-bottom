@@ -9,30 +9,6 @@ open ZIntervalOps
 
 module Private =
  struct
-  (** val solve_add_left :
-      nb_interval -> nb_interval -> nb_interval -> interval **)
-
-  let solve_add_left _ i1 i0 =
-    interval_sub i0 i1
-
-  (** val solve_add_right :
-      nb_interval -> nb_interval -> nb_interval -> interval **)
-
-  let solve_add_right i2 _ i0 =
-    interval_sub i0 i2
-
-  (** val solve_sub_left :
-      nb_interval -> nb_interval -> nb_interval -> interval **)
-
-  let solve_sub_left _ i1 i0 =
-    interval_add i0 i1
-
-  (** val solve_sub_right :
-      nb_interval -> nb_interval -> nb_interval -> interval **)
-
-  let solve_sub_right i2 _ i0 =
-    interval_sub i2 i0
-
   (** val impl_backward_interval_add :
       nb_interval -> nb_interval -> nb_interval -> itv_binary_result **)
 
@@ -179,24 +155,6 @@ module Private =
           (interval_quot_dividend_from_divisor_half i2 fp i0))
         (join_possibly_bottom fn fp)
 
-  (** val solve_iand :
-      nb_interval -> nb_interval -> nb_interval -> interval * interval **)
-
-  let solve_iand i2 i1 i0 =
-    itv_bitop_backward_pair (&&) i2 i1 i0
-
-  (** val solve_ior :
-      nb_interval -> nb_interval -> nb_interval -> interval * interval **)
-
-  let solve_ior i2 i1 i0 =
-    itv_bitop_backward_pair (||) i2 i1 i0
-
-  (** val solve_ixor :
-      nb_interval -> nb_interval -> nb_interval -> interval * interval **)
-
-  let solve_ixor i2 i1 i0 =
-    itv_bitop_backward_pair (<>) i2 i1 i0
-
   (** val impl_backward_interval_iand :
       nb_interval -> nb_interval -> nb_interval -> itv_binary_result **)
 
@@ -217,55 +175,6 @@ module Private =
   let impl_backward_interval_ixor i2 i1 i0 =
     let (s2, s1) = itv_bitop_backward_pair (<>) i2 i1 i0 in
     pair (refine_operand i2 s2) (refine_operand i1 s1)
-
-  (** val solve_leb_left :
-      nb_interval -> nb_interval -> nb_quadrivalent -> interval **)
-
-  let solve_leb_left _ i1 = function
-  | QBottom -> bottom
-  | QTrue -> (WithTop.Top, (snd i1))
-  | QFalse ->
-    ((match fst i1 with
-      | WithTop.Top -> WithTop.Top
-      | WithTop.NotTop z -> WithTop.NotTop (Z.add z Z.one)), WithTop.Top)
-  | QTop -> itv_top
-
-  (** val solve_leb_right :
-      nb_interval -> nb_interval -> nb_quadrivalent -> interval **)
-
-  let solve_leb_right i2 _ = function
-  | QBottom -> bottom
-  | QTrue -> ((fst i2), WithTop.Top)
-  | QFalse ->
-    (WithTop.Top,
-      (match snd i2 with
-       | WithTop.Top -> WithTop.Top
-       | WithTop.NotTop z -> WithTop.NotTop (Z.sub z Z.one)))
-  | QTop -> itv_top
-
-  (** val solve_eqb_left :
-      nb_interval -> nb_interval -> nb_quadrivalent -> interval **)
-
-  let solve_eqb_left i2 i1 = function
-  | QBottom -> bottom
-  | QTrue -> i1
-  | QFalse ->
-    (match is_singleton i1 with
-     | Some x -> itv_remove_point i2 x
-     | None -> itv_top)
-  | QTop -> itv_top
-
-  (** val solve_eqb_right :
-      nb_interval -> nb_interval -> nb_quadrivalent -> interval **)
-
-  let solve_eqb_right i2 i1 = function
-  | QBottom -> bottom
-  | QTrue -> i2
-  | QFalse ->
-    (match is_singleton i2 with
-     | Some x -> itv_remove_point i1 x
-     | None -> itv_top)
-  | QTop -> itv_top
 
   (** val impl_backward_interval_leb :
       nb_interval -> nb_interval -> nb_quadrivalent -> itv_binary_result **)
@@ -292,33 +201,6 @@ module Private =
               | WithTop.Top -> WithTop.Top
               | WithTop.NotTop z -> WithTop.NotTop (Z.sub z Z.one)))
          | QTop -> itv_top))
-
-  (** val solve_ltb_left :
-      nb_interval -> nb_interval -> nb_quadrivalent -> interval **)
-
-  let solve_ltb_left _ i1 q0 =
-    match abs_negb q0 with
-    | QBottom -> bottom
-    | QTrue -> ((fst i1), WithTop.Top)
-    | QFalse ->
-      (WithTop.Top,
-        (match snd i1 with
-         | WithTop.Top -> WithTop.Top
-         | WithTop.NotTop z -> WithTop.NotTop (Z.sub z Z.one)))
-    | QTop -> itv_top
-
-  (** val solve_ltb_right :
-      nb_interval -> nb_interval -> nb_quadrivalent -> interval **)
-
-  let solve_ltb_right i2 _ q0 =
-    match abs_negb q0 with
-    | QBottom -> bottom
-    | QTrue -> (WithTop.Top, (snd i2))
-    | QFalse ->
-      ((match fst i2 with
-        | WithTop.Top -> WithTop.Top
-        | WithTop.NotTop z -> WithTop.NotTop (Z.add z Z.one)), WithTop.Top)
-    | QTop -> itv_top
 
   (** val impl_backward_interval_ltb :
       nb_interval -> nb_interval -> nb_quadrivalent -> itv_binary_result **)

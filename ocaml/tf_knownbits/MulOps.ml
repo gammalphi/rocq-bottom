@@ -1,6 +1,15 @@
 open KnownBits
 open Quadrivalent
 
+type mul_width = { width : int; ones : Z.t; depth : int }
+
+type mul_operand = { unknown : Z.t; known1 : Z.t; unknown_rev : Z.t;
+                     known1_rev : Z.t; unknown_hi : Z.t; known1_hi : 
+                     Z.t }
+
+type mul_extremes = { min2 : Z.t; min1 : Z.t; max2 : Z.t; max1 : Z.t;
+                      min2_rev : Z.t; max2_rev : Z.t }
+
 module Private =
  struct
   (** val kb_unknown_w : int -> must0_must1 -> Z.t **)
@@ -26,18 +35,6 @@ module Private =
       if Z.testbit x i
       then Z.succ ((fun x -> Z.shift_left x 1) acc)
       else (fun x -> Z.shift_left x 1) acc) Z.zero
-
-  type mul_width = { width : int; ones : Z.t; depth : int }
-
-  (** val ones : mul_width -> Z.t **)
-
-  let ones m =
-    m.ones
-
-  (** val depth : mul_width -> int **)
-
-  let depth m =
-    m.depth
 
   (** val mul_width_of : int -> mul_width **)
 
@@ -79,40 +76,6 @@ module Private =
       (Z.add (Z.shift_right recent d) (if wrapped then Z.one else Z.zero))
       (Z.of_int (packed_col kw rx y shift))
 
-  type mul_operand = { unknown : Z.t; known1 : Z.t; unknown_rev : Z.t;
-                       known1_rev : Z.t; unknown_hi : Z.t; known1_hi : 
-                       Z.t }
-
-  (** val unknown : mul_operand -> Z.t **)
-
-  let unknown m =
-    m.unknown
-
-  (** val known1 : mul_operand -> Z.t **)
-
-  let known1 m =
-    m.known1
-
-  (** val unknown_rev : mul_operand -> Z.t **)
-
-  let unknown_rev m =
-    m.unknown_rev
-
-  (** val known1_rev : mul_operand -> Z.t **)
-
-  let known1_rev m =
-    m.known1_rev
-
-  (** val unknown_hi : mul_operand -> Z.t **)
-
-  let unknown_hi m =
-    m.unknown_hi
-
-  (** val known1_hi : mul_operand -> Z.t **)
-
-  let known1_hi m =
-    m.known1_hi
-
   (** val mul_operand_of : int -> must0_must1 -> mul_operand **)
 
   let mul_operand_of w kb =
@@ -125,39 +88,6 @@ module Private =
     known1_hi =
     ((fun x -> Z.shift_right x 1)
       (Z.mul v ((fun k -> Z.shift_left Z.one k) w))) }
-
-  type mul_extremes = { min2 : Z.t; min1 : Z.t; max2 : Z.t; max1 : Z.t;
-                        min2_rev : Z.t; max2_rev : Z.t }
-
-  (** val min2 : mul_extremes -> Z.t **)
-
-  let min2 m =
-    m.min2
-
-  (** val min1 : mul_extremes -> Z.t **)
-
-  let min1 m =
-    m.min1
-
-  (** val max2 : mul_extremes -> Z.t **)
-
-  let max2 m =
-    m.max2
-
-  (** val max1 : mul_extremes -> Z.t **)
-
-  let max1 m =
-    m.max1
-
-  (** val min2_rev : mul_extremes -> Z.t **)
-
-  let min2_rev m =
-    m.min2_rev
-
-  (** val max2_rev : mul_extremes -> Z.t **)
-
-  let max2_rev m =
-    m.max2_rev
 
   (** val fill : mul_operand -> Z.t -> Z.t -> Z.t **)
 

@@ -43,11 +43,6 @@ module Private =
     ((Z.shift_left r2 (Z.to_int k)),
     (Z.shift_left (Z.gcd m2 r2) (Z.to_int k)))
 
-  (** val cong_shiftl_gcd : zcongruence -> zcongruence **)
-
-  let cong_shiftl_gcd = function
-  | (r2, m2) -> (Z.zero, (Z.gcd r2 m2))
-
   (** val cong_shiftr_at : zcongruence -> Z.t -> zcongruence **)
 
   let cong_shiftr_at c2 k =

@@ -70,25 +70,6 @@ Require Import Transfer_function.ZInterval.BitAutomatonOps.
 
 Open Scope Z_scope.
 
-Module Private.
-
-(** The same table at every position: an unsigned window. *)
-Definition const_table (op : bool -> bool -> bool) : InBits.t -> bool -> bool -> bool :=
-  fun _ => op.
-
-(** The De Morgan dual, which is what the operation looks like once all three
-   operands have had one bit complemented. [land]'s dual is [lor], [lor]'s is
-   [land], and [lxor]'s is XNOR. *)
-Definition dual_op (op : bool -> bool -> bool) (b2 b1 : bool) : bool :=
-  negb (op (negb b2) (negb b1)).
-
-(** The table for a window whose operands are biased by [2^m], so that
-   signed intervals map to intervals: every position keeps [op] except the sign
-   bit [m], where the bias complements all three operands. *)
-Definition signed_table (op : bool -> bool -> bool) (m : InBits.t)
-  : InBits.t -> bool -> bool -> bool :=
-  fun k => if InBits.eqb k m then dual_op op else op.
-
 (** The window: per operand, an interval bound and a known-bits mask pair.
 
    [w_may*] are the bits that MAY be one and [w_mst*] the bits that MUST be
@@ -121,14 +102,6 @@ Record BitDigits := {
   d_lo0 : bool; d_hi0 : bool; d_may0 : bool; d_mst0 : bool;
 }.
 
-Definition wdigits (w : BitWin) (k : InBits.t) : BitDigits :=
-  {| d_lo2 := ZInBits.testbit (w_lo2 w) k; d_hi2 := ZInBits.testbit (w_hi2 w) k;
-     d_may2 := ZInBits.testbit (w_may2 w) k; d_mst2 := ZInBits.testbit (w_mst2 w) k;
-     d_lo1 := ZInBits.testbit (w_lo1 w) k; d_hi1 := ZInBits.testbit (w_hi1 w) k;
-     d_may1 := ZInBits.testbit (w_may1 w) k; d_mst1 := ZInBits.testbit (w_mst1 w) k;
-     d_lo0 := ZInBits.testbit (w_lo0 w) k; d_hi0 := ZInBits.testbit (w_hi0 w) k;
-     d_may0 := ZInBits.testbit (w_may0 w) k; d_mst0 := ZInBits.testbit (w_mst0 w) k |}.
-
 (** Tight-prefix flags, one pair per operand, numbered like everything else in
    the window: [2] is the left operand, [1] the right, [0] the result.
    [f?_lo] says the prefix consumed so far still equals that operand's *low*
@@ -139,6 +112,57 @@ Record BitFlags := {
   f1_lo : bool; f1_hi : bool;
   f0_lo : bool; f0_hi : bool;
 }.
+
+(** A reach interval: the least and greatest reachable prefix value at a
+   state, together with the [OR] and the [AND] of the reachable values. The
+   interior may have holes, but the two endpoints are always real reachable
+   values, and — since the reachable set of a state is closed under
+   min/max of its own elements but [OR]/[AND] need no such closure — every
+   component is exact.
+
+   Four aggregates per *input operand*, numbered as everywhere else: [r2_*] for
+   the left, [r1_*] for the right. One transition has both digits in hand, so
+   carrying both costs eight accumulator updates instead of four and saves the
+   entire second traversal of the table. *)
+Record Reach := { r2_lo : Z; r2_hi : Z; r2_or : Z; r2_and : Z;
+                  r1_lo : Z; r1_hi : Z; r1_or : Z; r1_and : Z }.
+
+(** The aggregates the DP returns: per input operand, the exact least/greatest
+    value and the OR/AND of the whole reachable set. A record, not a nested
+    tuple, so the theory destructures it by field name — no injection ladders
+    on [(lo, hi, o, a)]. *)
+Record Result := { res2_lo : Z; res2_hi : Z; res2_or : Z; res2_and : Z;
+                   res1_lo : Z; res1_hi : Z; res1_or : Z; res1_and : Z }.
+
+Module Private.
+
+(** The same table at every position: an unsigned window. *)
+Definition const_table (op : bool -> bool -> bool) : InBits.t -> bool -> bool -> bool :=
+  fun _ => op.
+
+(** The De Morgan dual, which is what the operation looks like once all three
+   operands have had one bit complemented. [land]'s dual is [lor], [lor]'s is
+   [land], and [lxor]'s is XNOR. *)
+Definition dual_op (op : bool -> bool -> bool) (b2 b1 : bool) : bool :=
+  negb (op (negb b2) (negb b1)).
+
+(** The table for a window whose operands are biased by [2^m], so that
+   signed intervals map to intervals: every position keeps [op] except the sign
+   bit [m], where the bias complements all three operands. *)
+Definition signed_table (op : bool -> bool -> bool) (m : InBits.t)
+  : InBits.t -> bool -> bool -> bool :=
+  fun k => if InBits.eqb k m then dual_op op else op.
+
+
+
+Definition wdigits (w : BitWin) (k : InBits.t) : BitDigits :=
+  {| d_lo2 := ZInBits.testbit (w_lo2 w) k; d_hi2 := ZInBits.testbit (w_hi2 w) k;
+     d_may2 := ZInBits.testbit (w_may2 w) k; d_mst2 := ZInBits.testbit (w_mst2 w) k;
+     d_lo1 := ZInBits.testbit (w_lo1 w) k; d_hi1 := ZInBits.testbit (w_hi1 w) k;
+     d_may1 := ZInBits.testbit (w_may1 w) k; d_mst1 := ZInBits.testbit (w_mst1 w) k;
+     d_lo0 := ZInBits.testbit (w_lo0 w) k; d_hi0 := ZInBits.testbit (w_hi0 w) k;
+     d_may0 := ZInBits.testbit (w_may0 w) k; d_mst0 := ZInBits.testbit (w_mst0 w) k |}.
+
 
 Definition bitflags_init : BitFlags :=
   {| f2_lo := true; f2_hi := true;
@@ -176,19 +200,6 @@ Definition three_step (op : bool -> bool -> bool) (s : BitFlags)
     end
   end.
 
-(** A reach interval: the least and greatest reachable prefix value at a
-   state, together with the [OR] and the [AND] of the reachable values. The
-   interior may have holes, but the two endpoints are always real reachable
-   values, and — since the reachable set of a state is closed under
-   min/max of its own elements but [OR]/[AND] need no such closure — every
-   component is exact.
-
-   Four aggregates per *input operand*, numbered as everywhere else: [r2_*] for
-   the left, [r1_*] for the right. One transition has both digits in hand, so
-   carrying both costs eight accumulator updates instead of four and saves the
-   entire second traversal of the table. *)
-Record Reach := { r2_lo : Z; r2_hi : Z; r2_or : Z; r2_and : Z;
-                  r1_lo : Z; r1_hi : Z; r1_or : Z; r1_and : Z }.
 
 (** The DP table: an association from [BitFlags] to [Reach]. *)
 Definition Table := list (BitFlags * Reach).
@@ -304,12 +315,6 @@ Definition dp_fold (op : InBits.t -> bool -> bool -> bool) (nbits : InBits.t)
   InBits.for_down_until nbits table_nil
     (fun k t => step_dp (op k) (wdigits win k) (ZInBits.pow2 k) t) t.
 
-(** The aggregates the DP returns: per input operand, the exact least/greatest
-    value and the OR/AND of the whole reachable set. A record, not a nested
-    tuple, so the theory destructures it by field name — no injection ladders
-    on [(lo, hi, o, a)]. *)
-Record Result := { res2_lo : Z; res2_hi : Z; res2_or : Z; res2_and : Z;
-                   res1_lo : Z; res1_hi : Z; res1_or : Z; res1_and : Z }.
 
 (** The component-wise merge of two results. *)
 Definition result_join (p q : Result) : Result :=

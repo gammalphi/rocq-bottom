@@ -35,6 +35,69 @@ Require Import Transfer_function.ZInterval.BitOpBackwardOps.
 
 Open Scope Z_scope.
 
+(** The solve sets, named apart from the meet that follows them: the
+    interface takes these ([impl_backward_itv_solve]), while the
+    [backward_interval_*] below are the meet applied to them and are what the
+    [ternary_*] theorems in [AddBackwardTheory.v] are stated on. Two views of
+    one function. *)
+
+Definition solve_add_left (i2 i1 i0 : nb_interval) : interval :=
+  ZIntervalOps.interval_sub (`i0) (`i1).
+
+Definition solve_add_right (i2 i1 i0 : nb_interval) : interval :=
+  ZIntervalOps.interval_sub (`i0) (`i2).
+
+Definition solve_sub_left (i2 i1 i0 : nb_interval) : interval :=
+  ZIntervalOps.interval_add (`i0) (`i1).
+
+Definition solve_sub_right (i2 i1 i0 : nb_interval) : interval :=
+  ZIntervalOps.interval_sub (`i2) (`i0).
+
+Definition solve_iand (i2 i1 i0 : nb_interval) : interval * interval :=
+  BitOpBackwardOps.itv_bitop_backward_pair andb (`i2) (`i1) (`i0).
+
+Definition solve_ior (i2 i1 i0 : nb_interval) : interval * interval :=
+  BitOpBackwardOps.itv_bitop_backward_pair orb (`i2) (`i1) (`i0).
+
+Definition solve_ixor (i2 i1 i0 : nb_interval) : interval * interval :=
+  BitOpBackwardOps.itv_bitop_backward_pair xorb (`i2) (`i1) (`i0).
+
+Definition solve_leb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  match `q0 with
+  | QTrue   => (WithTop.Top, snd (`i1))
+  | QFalse  => (bound_succ (fst (`i1)), WithTop.Top)
+  | QTop    => itv_top
+  | QBottom => ZInterval.bottom
+  end.
+
+Definition solve_leb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  match `q0 with
+  | QTrue   => (fst (`i2), WithTop.Top)
+  | QFalse  => (WithTop.Top, bound_pred (snd (`i2)))
+  | QTop    => itv_top
+  | QBottom => ZInterval.bottom
+  end.
+
+Definition solve_eqb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  match `q0 with
+  | QTrue   => `i1
+  | QFalse  => match ZInterval.is_singleton (`i1) with
+               | Some x => ZInterval.itv_remove_point (`i2) x
+               | None   => itv_top
+               end
+  | QTop    => itv_top
+  | QBottom => ZInterval.bottom
+  end.
+
+Definition solve_eqb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  solve_eqb_left i1 i2 q0.
+
+Definition solve_ltb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  solve_leb_right i1 i2 (nb_abs_negb q0).
+
+Definition solve_ltb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
+  solve_leb_left i1 i2 (nb_abs_negb q0).
+
 Module Private.
 (** * Backward [Z.add] and [Z.sub]. See [AddBackwardTheory.v].
 
@@ -50,20 +113,6 @@ Module Private.
     Note the argument order of the [_right] case of [sub]: the inverse
     is [fun c0 c2 => c2 - c0], not [Z.sub]. *)
 
-(** The solve sets, named apart from the meet that follows them: the
-    interface takes these ([impl_backward_itv_solve]), while the
-    [backward_interval_*] below are the meet applied to them and are what the
-    [ternary_*] theorems in [AddBackwardTheory.v] are stated on. Two views of
-    one function. *)
-
-Definition solve_add_left (i2 i1 i0 : nb_interval) : interval :=
-  ZIntervalOps.interval_sub (`i0) (`i1).
-Definition solve_add_right (i2 i1 i0 : nb_interval) : interval :=
-  ZIntervalOps.interval_sub (`i0) (`i2).
-Definition solve_sub_left (i2 i1 i0 : nb_interval) : interval :=
-  ZIntervalOps.interval_add (`i0) (`i1).
-Definition solve_sub_right (i2 i1 i0 : nb_interval) : interval :=
-  ZIntervalOps.interval_sub (`i2) (`i0).
 
 Definition backward_interval_add_left (i2 i1 i0 : nb_interval) : interval :=
   refine_by i2 (solve_add_left i2 i1 i0).
@@ -530,14 +579,8 @@ Definition impl_backward_interval_quot (i2 i1 i0 : nb_interval) : itv_binary_res
     scan, so these go through [impl_backward_itv_pair] rather than
     [impl_backward_itv_solve]. *)
 
-Definition solve_iand (i2 i1 i0 : nb_interval) : interval * interval :=
-  BitOpBackwardOps.itv_bitop_backward_pair andb (`i2) (`i1) (`i0).
 
-Definition solve_ior (i2 i1 i0 : nb_interval) : interval * interval :=
-  BitOpBackwardOps.itv_bitop_backward_pair orb (`i2) (`i1) (`i0).
 
-Definition solve_ixor (i2 i1 i0 : nb_interval) : interval * interval :=
-  BitOpBackwardOps.itv_bitop_backward_pair xorb (`i2) (`i1) (`i0).
 
 Definition impl_backward_interval_iand := impl_backward_itv_pair solve_iand.
 Definition impl_backward_interval_ior := impl_backward_itv_pair solve_ior.
@@ -576,38 +619,12 @@ Definition impl_backward_interval_ixor := impl_backward_itv_pair solve_ixor.
     [bound_succ] / [bound_pred] are [ZInterval]'s ([ZInterval.v]): an infinity
     is its own successor, which is exactly "an absent bound stays absent". *)
 
-Definition solve_leb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
-  match `q0 with
-  | QTrue   => (WithTop.Top, snd (`i1))
-  | QFalse  => (bound_succ (fst (`i1)), WithTop.Top)
-  | QTop    => itv_top
-  | QBottom => ZInterval.bottom
-  end.
 
-Definition solve_leb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
-  match `q0 with
-  | QTrue   => (fst (`i2), WithTop.Top)
-  | QFalse  => (WithTop.Top, bound_pred (snd (`i2)))
-  | QTop    => itv_top
-  | QBottom => ZInterval.bottom
-  end.
 
 (** [Z.eqb] is symmetric, so the right refinement is the left one on the
     swapped operands — including the [QFalse] case, where "the other operand
     is the singleton [{x}]" swaps with it. *)
-Definition solve_eqb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
-  match `q0 with
-  | QTrue   => `i1
-  | QFalse  => match ZInterval.is_singleton (`i1) with
-               | Some x => ZInterval.itv_remove_point (`i2) x
-               | None   => itv_top
-               end
-  | QTop    => itv_top
-  | QBottom => ZInterval.bottom
-  end.
 
-Definition solve_eqb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
-  solve_eqb_left i1 i2 q0.
 
 Definition backward_interval_leb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
   : interval := refine_by i2 (solve_leb_left i2 i1 q0).
@@ -639,11 +656,7 @@ Definition impl_backward_interval_leb :=
     [abs_negb] retyped to [nb_quadrivalent]; there is no second negation
     here. *)
 
-Definition solve_ltb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
-  solve_leb_right i1 i2 (nb_abs_negb q0).
 
-Definition solve_ltb_right (i2 i1 : nb_interval) (q0 : nb_quadrivalent) : interval :=
-  solve_leb_left i1 i2 (nb_abs_negb q0).
 
 Definition backward_interval_ltb_left (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
   : interval := refine_by i2 (solve_ltb_left i2 i1 q0).
@@ -657,10 +670,6 @@ Definition impl_backward_interval_eqb :=
 
 End Private.
 
-#[local] Definition solve_add_left := Private.solve_add_left.
-#[local] Definition solve_add_right := Private.solve_add_right.
-#[local] Definition solve_sub_left := Private.solve_sub_left.
-#[local] Definition solve_sub_right := Private.solve_sub_right.
 #[local] Definition impl_backward_interval_add := Private.impl_backward_interval_add.
 #[local] Definition impl_backward_interval_sub := Private.impl_backward_interval_sub.
 #[local] Definition interval_quot_solve_divisor_split := Private.interval_quot_solve_divisor_split.
@@ -668,20 +677,11 @@ End Private.
   Private.interval_quot_dividend_from_divisor_half.
 #[local] Definition interval_quot_dividend_refine := Private.interval_quot_dividend_refine.
 #[local] Definition impl_backward_interval_quot := Private.impl_backward_interval_quot.
-#[local] Definition solve_iand := Private.solve_iand.
-#[local] Definition solve_ior := Private.solve_ior.
-#[local] Definition solve_ixor := Private.solve_ixor.
 #[local] Definition impl_backward_interval_iand := Private.impl_backward_interval_iand.
 #[local] Definition impl_backward_interval_ior := Private.impl_backward_interval_ior.
 #[local] Definition impl_backward_interval_ixor := Private.impl_backward_interval_ixor.
-#[local] Definition solve_leb_left := Private.solve_leb_left.
-#[local] Definition solve_leb_right := Private.solve_leb_right.
-#[local] Definition solve_eqb_left := Private.solve_eqb_left.
-#[local] Definition solve_eqb_right := Private.solve_eqb_right.
 #[local] Definition backward_interval_leb_left := Private.backward_interval_leb_left.
 #[local] Definition backward_interval_leb_right := Private.backward_interval_leb_right.
 #[local] Definition impl_backward_interval_leb := Private.impl_backward_interval_leb.
-#[local] Definition solve_ltb_left := Private.solve_ltb_left.
-#[local] Definition solve_ltb_right := Private.solve_ltb_right.
 #[local] Definition impl_backward_interval_ltb := Private.impl_backward_interval_ltb.
 #[local] Definition impl_backward_interval_eqb := Private.impl_backward_interval_eqb.

@@ -9,14 +9,6 @@ open ZIntervalOps
 
 module Private :
  sig
-  val solve_add_left : nb_interval -> nb_interval -> nb_interval -> interval
-
-  val solve_add_right : nb_interval -> nb_interval -> nb_interval -> interval
-
-  val solve_sub_left : nb_interval -> nb_interval -> nb_interval -> interval
-
-  val solve_sub_right : nb_interval -> nb_interval -> nb_interval -> interval
-
   val impl_backward_interval_add :
     nb_interval -> nb_interval -> nb_interval -> itv_binary_result
 
@@ -53,15 +45,6 @@ module Private :
   val impl_backward_interval_quot :
     nb_interval -> nb_interval -> nb_interval -> itv_binary_result
 
-  val solve_iand :
-    nb_interval -> nb_interval -> nb_interval -> interval * interval
-
-  val solve_ior :
-    nb_interval -> nb_interval -> nb_interval -> interval * interval
-
-  val solve_ixor :
-    nb_interval -> nb_interval -> nb_interval -> interval * interval
-
   val impl_backward_interval_iand :
     nb_interval -> nb_interval -> nb_interval -> itv_binary_result
 
@@ -71,26 +54,8 @@ module Private :
   val impl_backward_interval_ixor :
     nb_interval -> nb_interval -> nb_interval -> itv_binary_result
 
-  val solve_leb_left :
-    nb_interval -> nb_interval -> nb_quadrivalent -> interval
-
-  val solve_leb_right :
-    nb_interval -> nb_interval -> nb_quadrivalent -> interval
-
-  val solve_eqb_left :
-    nb_interval -> nb_interval -> nb_quadrivalent -> interval
-
-  val solve_eqb_right :
-    nb_interval -> nb_interval -> nb_quadrivalent -> interval
-
   val impl_backward_interval_leb :
     nb_interval -> nb_interval -> nb_quadrivalent -> itv_binary_result
-
-  val solve_ltb_left :
-    nb_interval -> nb_interval -> nb_quadrivalent -> interval
-
-  val solve_ltb_right :
-    nb_interval -> nb_interval -> nb_quadrivalent -> interval
 
   val impl_backward_interval_ltb :
     nb_interval -> nb_interval -> nb_quadrivalent -> itv_binary_result

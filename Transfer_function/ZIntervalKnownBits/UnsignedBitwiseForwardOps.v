@@ -134,6 +134,7 @@ Require Import Transfer_function.ZInterval.BitAutomatonOps.
 
 Open Scope Z_scope.
 
+
 (** ** The window: two operands, each a bound pair and a mask pair.
 
     One quadruple per operand — low bound, high bound, then the two masks —
@@ -158,20 +159,11 @@ Record FWin := {
   fw_lo1 : Z; fw_hi1 : Z; fw_may1 : Z; fw_mst1 : Z;
 }.
 
-Module Private.
-
-
 (** The window's digit bits at one position. *)
 Record FDigits := {
   fd_lo2 : bool; fd_hi2 : bool; fd_may2 : bool; fd_mst2 : bool;
   fd_lo1 : bool; fd_hi1 : bool; fd_may1 : bool; fd_mst1 : bool;
 }.
-
-Definition fwdigits (w : FWin) (k : InBits.t) : FDigits :=
-  {| fd_lo2 := ZInBits.testbit (fw_lo2 w) k; fd_hi2 := ZInBits.testbit (fw_hi2 w) k;
-     fd_may2 := ZInBits.testbit (fw_may2 w) k; fd_mst2 := ZInBits.testbit (fw_mst2 w) k;
-     fd_lo1 := ZInBits.testbit (fw_lo1 w) k; fd_hi1 := ZInBits.testbit (fw_hi1 w) k;
-     fd_may1 := ZInBits.testbit (fw_may1 w) k; fd_mst1 := ZInBits.testbit (fw_mst1 w) k |}.
 
 (** ** State: one tight-prefix pair per operand.
 
@@ -185,13 +177,6 @@ Record FFlags := {
   g1_lo : bool; g1_hi : bool;
 }.
 
-Definition fflags_init : FFlags :=
-  {| g2_lo := true; g2_hi := true; g1_lo := true; g1_hi := true |}.
-
-Definition fflags_eqb (s s' : FFlags) : bool :=
-  Bool.eqb (g2_lo s) (g2_lo s') && Bool.eqb (g2_hi s) (g2_hi s') &&
-  Bool.eqb (g1_lo s) (g1_lo s') && Bool.eqb (g1_hi s) (g1_hi s').
-
 (** ** Aggregate: the least and greatest result reachable at a state.
 
     The result digits chosen so far, read as a value at their place values. Only
@@ -199,6 +184,25 @@ Definition fflags_eqb (s s' : FFlags) : bool :=
     suffice); both are carried in one table, since they never interact and one
     scan is cheaper than two. *)
 Record FReach := { fr_lo : Z; fr_hi : Z }.
+
+Module Private.
+
+
+
+Definition fwdigits (w : FWin) (k : InBits.t) : FDigits :=
+  {| fd_lo2 := ZInBits.testbit (fw_lo2 w) k; fd_hi2 := ZInBits.testbit (fw_hi2 w) k;
+     fd_may2 := ZInBits.testbit (fw_may2 w) k; fd_mst2 := ZInBits.testbit (fw_mst2 w) k;
+     fd_lo1 := ZInBits.testbit (fw_lo1 w) k; fd_hi1 := ZInBits.testbit (fw_hi1 w) k;
+     fd_may1 := ZInBits.testbit (fw_may1 w) k; fd_mst1 := ZInBits.testbit (fw_mst1 w) k |}.
+
+
+Definition fflags_init : FFlags :=
+  {| g2_lo := true; g2_hi := true; g1_lo := true; g1_hi := true |}.
+
+Definition fflags_eqb (s s' : FFlags) : bool :=
+  Bool.eqb (g2_lo s) (g2_lo s') && Bool.eqb (g2_hi s) (g2_hi s') &&
+  Bool.eqb (g1_lo s) (g1_lo s') && Bool.eqb (g1_hi s) (g1_hi s').
+
 
 Definition freach_zero : FReach := {| fr_lo := 0; fr_hi := 0 |}.
 
