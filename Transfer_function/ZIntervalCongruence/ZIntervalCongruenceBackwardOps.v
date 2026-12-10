@@ -213,7 +213,7 @@ Definition land_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
   BitopSplitOps.zic_land_split_raw (`a2) (`a1).
 
 Definition land_round : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-  product_round land_forward impl_backward_interval_iand land_classes.
+  product_round land_forward ZIntervalBackwardOps.impl_backward_interval_iand land_classes.
 
 (** Rounds are rerun until one learns nothing, at most [land_rounds] more
     times. They need not stop ([Backward.iterate]), and more often without the
@@ -237,14 +237,16 @@ Definition lor_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
 
 Definition impl_backward_zic_lor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
   Backward.iterate land_rounds
-    (product_round lor_forward impl_backward_interval_ior (kb_classes kb_backward_lor_left)).
+    (product_round lor_forward ZIntervalBackwardOps.impl_backward_interval_ior
+       (kb_classes kb_backward_lor_left)).
 
 Definition lxor_forward (a2 a1 : non_empty) : ZIntervalCongruence.t :=
   BitopSplitOps.zic_lxor_split_raw (`a2) (`a1).
 
 Definition impl_backward_zic_lxor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
   Backward.iterate land_rounds
-    (product_round lxor_forward impl_backward_interval_ixor (kb_classes kb_backward_lxor_left)).
+    (product_round lxor_forward ZIntervalBackwardOps.impl_backward_interval_ixor
+       (kb_classes kb_backward_lxor_left)).
 
 (** * [Z.shiftl] / [Z.shiftr].
 
@@ -430,17 +432,18 @@ Definition quot_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
   end.
 
 Definition impl_backward_zic_quot : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-  Backward.seq (impl_backward_zic_of_itv impl_backward_interval_quot) quot_class_step.
+  Backward.seq (impl_backward_zic_of_itv ZIntervalBackwardOps.impl_backward_interval_quot)
+    quot_class_step.
 
 (** * [Z.leb] / [Z.ltb]. *)
 Definition solve_zic_leb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)
   : ZIntervalCongruence.t :=
-  (solve_leb_left (ZIntervalCongruenceAPI.to_nb_interval a2)
+  (ZIntervalBackwardOps.solve_leb_left (ZIntervalCongruenceAPI.to_nb_interval a2)
                   (ZIntervalCongruenceAPI.to_nb_interval a1) q0, ZCongruence.top_cong).
 
 Definition solve_zic_leb_right (a2 a1 : non_empty) (q0 : nb_quadrivalent)
   : ZIntervalCongruence.t :=
-  (solve_leb_right (ZIntervalCongruenceAPI.to_nb_interval a2)
+  (ZIntervalBackwardOps.solve_leb_right (ZIntervalCongruenceAPI.to_nb_interval a2)
                    (ZIntervalCongruenceAPI.to_nb_interval a1) q0, ZCongruence.top_cong).
 
 (** [Z.ltb c2 c1 = negb (Z.leb c1 c2)], so [<] is [<=] on the swapped

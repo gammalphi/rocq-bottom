@@ -79,10 +79,12 @@ Theorem backward_zic_leb_left_exact :
 Proof.
   move=> a2 a1 q0.
   have Hi := backward_interval_leb_left_exact (ZIntervalCongruenceAPI.to_nb_interval a2) (ZIntervalCongruenceAPI.to_nb_interval a1) q0.
-  rewrite /ExactlyRepresents /backward_interval_leb_left /refine_by in Hi.
+  rewrite /ExactlyRepresents /ZIntervalBackwardOps.backward_interval_leb_left /refine_by in Hi.
   rewrite /ExactlyRepresents /refine_left /solve_zic_leb_left backward_zic_gamma.
   transitivity (γ[nbzic] a2 ∩ γ[itv] (ZInterval.meet (fst (nb_car a2))
-                  (solve_leb_left (ZIntervalCongruenceAPI.to_nb_interval a2) (ZIntervalCongruenceAPI.to_nb_interval a1) q0))).
+                  (ZIntervalBackwardOps.solve_leb_left
+                     (ZIntervalCongruenceAPI.to_nb_interval a2)
+                     (ZIntervalCongruenceAPI.to_nb_interval a1) q0))).
   { apply/propset_equiv_iff => z. split=> -[H2 Hs]; split=> //.
     - apply/itv_meetE. split=> //. exact: gamma_fst_itv.
     - by case/itv_meetE: Hs. }
@@ -97,10 +99,12 @@ Theorem backward_zic_leb_right_exact :
 Proof.
   move=> a2 a1 q0.
   have Hi := backward_interval_leb_right_exact (ZIntervalCongruenceAPI.to_nb_interval a2) (ZIntervalCongruenceAPI.to_nb_interval a1) q0.
-  rewrite /ExactlyRepresents /backward_interval_leb_right /refine_by in Hi.
+  rewrite /ExactlyRepresents /ZIntervalBackwardOps.backward_interval_leb_right /refine_by in Hi.
   rewrite /ExactlyRepresents /refine_right /solve_zic_leb_right backward_zic_gamma.
   transitivity (γ[nbzic] a1 ∩ γ[itv] (ZInterval.meet (fst (nb_car a1))
-                  (solve_leb_right (ZIntervalCongruenceAPI.to_nb_interval a2) (ZIntervalCongruenceAPI.to_nb_interval a1) q0))).
+                  (ZIntervalBackwardOps.solve_leb_right
+                     (ZIntervalCongruenceAPI.to_nb_interval a2)
+                     (ZIntervalCongruenceAPI.to_nb_interval a1) q0))).
   { apply/propset_equiv_iff => z. split=> -[H1 Hs]; split=> //.
     - apply/itv_meetE. split=> //. exact: gamma_fst_itv.
     - by case/itv_meetE: Hs. }

@@ -41,6 +41,8 @@ Require Transfer_function.Quadrivalent.OpsTheory. (* the [negb] dualities *)
 Require Import Transfer_function.ZInterval.ZIntervalBackwardOps.
 Require Import Transfer_function.ZInterval.BackwardInterface.
 Require Import Transfer_function.ZInterval.BackwardInterfaceTheory.
+Import ZIntervalBackwardOps.Private.
+
 Open Scope Z_scope.
 Generalizable All Variables.
 

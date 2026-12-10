@@ -34,6 +34,8 @@ Require Import Transfer_function.ZInterval.BackwardInterface.
 Require Import Transfer_function.ZInterval.BitOpBackwardOps.
 
 Open Scope Z_scope.
+
+Module Private.
 (** * Backward [Z.add] and [Z.sub]. See [AddBackwardTheory.v].
 
     Both [Z.add] and [Z.sub] are invertible in each argument, so in
@@ -652,3 +654,34 @@ Definition impl_backward_interval_ltb :=
   impl_backward_itv_solve solve_ltb_left solve_ltb_right.
 Definition impl_backward_interval_eqb :=
   impl_backward_itv_solve solve_eqb_left solve_eqb_right.
+
+End Private.
+
+#[local] Definition solve_add_left := Private.solve_add_left.
+#[local] Definition solve_add_right := Private.solve_add_right.
+#[local] Definition solve_sub_left := Private.solve_sub_left.
+#[local] Definition solve_sub_right := Private.solve_sub_right.
+#[local] Definition impl_backward_interval_add := Private.impl_backward_interval_add.
+#[local] Definition impl_backward_interval_sub := Private.impl_backward_interval_sub.
+#[local] Definition interval_quot_solve_divisor_split := Private.interval_quot_solve_divisor_split.
+#[local] Definition interval_quot_dividend_from_divisor_half :=
+  Private.interval_quot_dividend_from_divisor_half.
+#[local] Definition interval_quot_dividend_refine := Private.interval_quot_dividend_refine.
+#[local] Definition impl_backward_interval_quot := Private.impl_backward_interval_quot.
+#[local] Definition solve_iand := Private.solve_iand.
+#[local] Definition solve_ior := Private.solve_ior.
+#[local] Definition solve_ixor := Private.solve_ixor.
+#[local] Definition impl_backward_interval_iand := Private.impl_backward_interval_iand.
+#[local] Definition impl_backward_interval_ior := Private.impl_backward_interval_ior.
+#[local] Definition impl_backward_interval_ixor := Private.impl_backward_interval_ixor.
+#[local] Definition solve_leb_left := Private.solve_leb_left.
+#[local] Definition solve_leb_right := Private.solve_leb_right.
+#[local] Definition solve_eqb_left := Private.solve_eqb_left.
+#[local] Definition solve_eqb_right := Private.solve_eqb_right.
+#[local] Definition backward_interval_leb_left := Private.backward_interval_leb_left.
+#[local] Definition backward_interval_leb_right := Private.backward_interval_leb_right.
+#[local] Definition impl_backward_interval_leb := Private.impl_backward_interval_leb.
+#[local] Definition solve_ltb_left := Private.solve_ltb_left.
+#[local] Definition solve_ltb_right := Private.solve_ltb_right.
+#[local] Definition impl_backward_interval_ltb := Private.impl_backward_interval_ltb.
+#[local] Definition impl_backward_interval_eqb := Private.impl_backward_interval_eqb.

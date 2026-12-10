@@ -157,7 +157,7 @@ Qed.
 
 Theorem impl_backward_zic_land_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_land a2 a1 a0)
-    (impl_backward_zic_of_itv impl_backward_interval_iand a2 a1 a0).
+    (impl_backward_zic_of_itv ZIntervalBackwardOps.impl_backward_interval_iand a2 a1 a0).
 Proof.
   exact: (product_iterate_le_lift land_forward_sound
             impl_backward_interval_iand_most_precise land_classes_sound).

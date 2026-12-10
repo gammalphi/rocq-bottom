@@ -98,7 +98,7 @@ Qed.
 
 Lemma impl_backward_zic_quot_itv_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R
-    (impl_backward_zic_of_itv impl_backward_interval_quot).
+    (impl_backward_zic_of_itv ZIntervalBackwardOps.impl_backward_interval_quot).
 Proof.
   apply: impl_backward_zic_of_itv_nonzero_overapproximation.
   exact: BackwardTheory.binary_most_precise_overapproximation
@@ -116,7 +116,7 @@ Qed.
 
 Theorem impl_backward_zic_quot_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_quot a2 a1 a0)
-    (impl_backward_zic_of_itv impl_backward_interval_quot a2 a1 a0).
+    (impl_backward_zic_of_itv ZIntervalBackwardOps.impl_backward_interval_quot a2 a1 a0).
 Proof.
   exact: (BackwardTheory.seq_le (A2:=nbzic) (A1:=nbzic) (A0:=nbzic) L R _ _ a2 a1 a0
             quot_class_step_overapproximation).

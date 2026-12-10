@@ -309,10 +309,10 @@ Module Backward.
   (** O(1), exact ([impl_backward_interval_{add,sub}_exact],
       [AddBackwardTheory.v]). *)
   Definition add (i2 i1 i0 : nb_interval) : itv_binary_result :=
-    impl_backward_interval_add i2 i1 i0.
+    ZIntervalBackwardOps.impl_backward_interval_add i2 i1 i0.
 
   Definition sub (i2 i1 i0 : nb_interval) : itv_binary_result :=
-    impl_backward_interval_sub i2 i1 i0.
+    ZIntervalBackwardOps.impl_backward_interval_sub i2 i1 i0.
 
   (** One scan from each end of the multiplier range, each stopping at the
       first feasible multiplier, so the cost is the run of infeasible ones at
@@ -323,7 +323,7 @@ Module Backward.
 
   (** O(1), best ([impl_backward_interval_quot_most_precise]). *)
   Definition quot (i2 i1 i0 : nb_interval) : itv_binary_result :=
-    impl_backward_interval_quot i2 i1 i0.
+    ZIntervalBackwardOps.impl_backward_interval_quot i2 i1 i0.
 
   (** [Z.rem], O(fuel) worst case, but often O(1).
       Sound unconditionally ([impl_backward_interval_rem_overapproximation]);
@@ -337,13 +337,13 @@ Module Backward.
       bounds included ([impl_backward_interval_{iand,ior,ixor}_most_precise],
       [BitOpBackwardTheory.v]). *)
   Definition land (i2 i1 i0 : nb_interval) : itv_binary_result :=
-    impl_backward_interval_iand i2 i1 i0.
+    ZIntervalBackwardOps.impl_backward_interval_iand i2 i1 i0.
 
   Definition lor (i2 i1 i0 : nb_interval) : itv_binary_result :=
-    impl_backward_interval_ior i2 i1 i0.
+    ZIntervalBackwardOps.impl_backward_interval_ior i2 i1 i0.
 
   Definition lxor (i2 i1 i0 : nb_interval) : itv_binary_result :=
-    impl_backward_interval_ixor i2 i1 i0.
+    ZIntervalBackwardOps.impl_backward_interval_ixor i2 i1 i0.
 
   (** O(1). As for the forward [shiftl]/[shiftr], these are the **capped**
       forms: the preimage endpoints apply a shift to a count bound. Sound
@@ -361,16 +361,16 @@ Module Backward.
       [backward_interval_eqb_not_exact]). *)
   Definition eqb (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
     : itv_binary_result :=
-    impl_backward_interval_eqb i2 i1 q0.
+    ZIntervalBackwardOps.impl_backward_interval_eqb i2 i1 q0.
 
   (** O(1), exact ([impl_backward_interval_leb_exact], [LeBackwardTheory.v]). *)
   Definition leb (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
     : itv_binary_result :=
-    impl_backward_interval_leb i2 i1 q0.
+    ZIntervalBackwardOps.impl_backward_interval_leb i2 i1 q0.
 
   (** O(1), exact ([impl_backward_interval_ltb_exact]). *)
   Definition ltb (i2 i1 : nb_interval) (q0 : nb_quadrivalent)
     : itv_binary_result :=
-    impl_backward_interval_ltb i2 i1 q0.
+    ZIntervalBackwardOps.impl_backward_interval_ltb i2 i1 q0.
 
 End Backward.
