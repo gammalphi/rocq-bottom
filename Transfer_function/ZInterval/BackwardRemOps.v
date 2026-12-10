@@ -283,7 +283,7 @@ Program Fixpoint rem_dvd_scan_hi (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top
     ([rem_min_fuel] / [rem_max_fuel], [RemOps.v]). Held equal by
     construction, so it needs no pin of its own. Running out is sound
     at any value, so this only ever costs precision. *)
-Definition rem_backward_fuel : Fuel.t := rem_min_fuel.
+Definition rem_backward_fuel : Fuel.t := RemOps.rem_min_fuel.
 
 (** ** The leaf: non-negative dividend, positive divisor, non-negative result.
 

@@ -18,6 +18,8 @@ Require Import Transfer_function.ZInterval.ZIntervalOps.
 
 Open Scope Z_scope.
 
+Module Private.
+
 (** * Z.rem. See [RemTheory.v]. *)
 
 (** ** The cases, named once.
@@ -321,3 +323,13 @@ Program Definition rem_split_divisor (i2 i1 : interval) : interval :=
     and sound unconditionally ([RemTheory.interval_rem_sound]). *)
 Definition interval_rem (i2 : interval) (i1 : nb_interval) : interval :=
   rem_split_divisor i2 (`i1).
+
+End Private.
+
+#[local] Definition rem_max_c1 := Private.rem_max_c1.
+#[local] Definition rem_min_c1 := Private.rem_min_c1.
+#[local] Definition rem_min_fuel := Private.rem_min_fuel.
+#[local] Definition rem_max_fuel := Private.rem_max_fuel.
+#[local] Definition rem_split_dividend := Private.rem_split_dividend.
+#[local] Definition rem_split_divisor := Private.rem_split_divisor.
+#[local] Definition interval_rem := Private.interval_rem.

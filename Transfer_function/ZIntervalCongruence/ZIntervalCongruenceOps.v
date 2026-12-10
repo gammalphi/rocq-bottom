@@ -221,7 +221,7 @@ Definition rem_itv_envelope (a2 a1 : ZIntervalCongruence.t)
       | left _ => ZInterval.bottom
       | right Hn => RemConstOps.hull a2 (Z.abs n) (proj2 (Z.abs_pos n) Hn)
       end
-  | None => interval_rem (fst a2) (exist _ (fst a1) H1)
+  | None => RemOps.interval_rem (fst a2) (exist _ (fst a1) H1)
   end.
 
 (** Projection of a [nbzic] element to its raw [rawzic]

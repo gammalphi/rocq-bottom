@@ -96,6 +96,8 @@ Require Import
   Transfer_function.ZInterval.RemOps
   Transfer_function.ZInterval.OppTheory.
 
+Import RemOps.Private.
+
 Open Scope Z_scope.
 Generalizable All Variables.
 

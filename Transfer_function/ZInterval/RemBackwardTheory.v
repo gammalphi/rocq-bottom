@@ -4900,7 +4900,9 @@ End Rem_nbf.
 (** The only place the shipped constant is looked at, and it is looked at
     through [Z.of_nat] rather than unfolded. *)
 Local Lemma rem_nbf_fuel : Z.of_nat rem_backward_fuel = 65536.
-Proof. rewrite /rem_backward_fuel /rem_min_fuel; lia. Qed.
+Proof.
+  rewrite /rem_backward_fuel /RemOps.rem_min_fuel /RemOps.Private.rem_min_fuel; lia.
+Qed.
 
 Local Fact rem_nbf_budgeted :
   backward_interval_rem_divisor rem_nbf_i2 rem_nbf_i1 rem_nbf_i0

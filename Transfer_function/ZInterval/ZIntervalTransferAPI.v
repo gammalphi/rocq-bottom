@@ -222,7 +222,7 @@ Module Forward.
       the dividend is narrower than every divisor ([interval_rem_best],
       [RemTheory.rem_fuel_suffices]). *)
   Definition rem (a b : nb_interval) : interval :=
-    interval_rem (` a) b.
+    RemOps.interval_rem (` a) b.
 
   (** O(1), exact ([nb_interval_eqb_unopt_exact], and [interval_eqb_unopt_eq]
       for the optimized form equalling the naive one). *)
