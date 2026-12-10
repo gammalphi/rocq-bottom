@@ -32,6 +32,8 @@ Require Transfer_function.ZIntervalCongruence.RemConstOps.
 
 Open Scope Z_scope.
 
+Module Private.
+
 (** * Z.add transfer function (raw).
 
     [add_raw] adds the interval and congruence components independently.
@@ -578,3 +580,23 @@ Definition shiftl_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
 
 Definition shiftr_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   (interval_shiftr_capped (fst a2) (fst a1), shiftr_cong a2 a1).
+
+End Private.
+
+#[local] Definition add_raw := Private.add_raw.
+#[local] Definition sub_raw := Private.sub_raw.
+#[local] Definition mul_raw := Private.mul_raw.
+#[local] Definition eqb_raw := Private.eqb_raw.
+#[local] Definition leb_raw := Private.leb_raw.
+#[local] Definition ltb_raw := Private.ltb_raw.
+#[local] Definition lor_shift := Private.lor_shift.
+#[local] Definition lor_raw := Private.lor_raw.
+#[local] Definition land_raw := Private.land_raw.
+#[local] Definition lxor_raw := Private.lxor_raw.
+#[local] Definition itv_positive_or_zerob := Private.itv_positive_or_zerob.
+#[local] Definition itv_negative_or_zerob := Private.itv_negative_or_zerob.
+#[local] Definition rem_raw := Private.rem_raw.
+#[local] Definition quot_raw := Private.quot_raw.
+#[local] Definition count_in_range := Private.count_in_range.
+#[local] Definition shiftl_raw := Private.shiftl_raw.
+#[local] Definition shiftr_raw := Private.shiftr_raw.

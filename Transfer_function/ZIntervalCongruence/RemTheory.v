@@ -47,7 +47,8 @@ Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.ModWalkTheory.
 Require Transfer_function.ZIntervalCongruence.RemConstOps.
-Import RemConstOps.Private.
+
+Import ZIntervalCongruenceOps.Private.
 
 Open Scope Z_scope.
 
@@ -203,248 +204,6 @@ Proof.
   - move=> c2 /gamma_fst_itv Hc2 c1 /gamma_fst_itv. exact: Hlt.
 Qed.
 
-(** *** A constant divisor: the hull of the residues.
-
-    With a singleton divisor [{n}], [n <> 0], the collecting set is
-    [rem_set a2 n], the remainders of the dividend's members.
-    [RemConstOps.hull] is its best interval ([rem_const_hull_alpha]): each
-    sign half of a reduced dividend is a progression, whose residues mod
-    [|n|] are a [mod_walk] ([prog_rem_hull]). *)
-
-Lemma Z_rem_nonneg_mod (c n : Z) : n <> 0 -> 0 <= c -> Z.rem c n = c mod Z.abs n.
-Proof.
-  move=> Hn Hc. have HN : 0 < Z.abs n by lia.
-  case: (Z.le_gt_cases 0 n) => Hs.
-  - rewrite Z.abs_eq; first lia. exact: Zrem_Zmod_pos c n Hc ltac:(lia).
-  - rewrite (Z.abs_neq n ltac:(lia)) -(Z.rem_opp_r c n Hn).
-    exact: Zrem_Zmod_pos c (- n) Hc ltac:(lia).
-Qed.
-
-Lemma Z_rem_nonpos_mod (c n : Z) : n <> 0 -> c <= 0 -> Z.rem c n = - ((- c) mod Z.abs n).
-Proof.
-  move=> Hn Hc. rewrite -(Z_rem_nonneg_mod (- c) n Hn ltac:(lia)) Z.rem_opp_l //. lia.
-Qed.
-
-#[local] Definition above (l : WithTop.with_top Z) (x : Z) : Prop :=
-  match l with WithTop.Top => True | WithTop.NotTop l => l <= x end.
-
-#[local] Lemma rawzic_memE (l2 h2 : WithTop.with_top Z) (r2 m2 : Z) Hm (c : Z) :
-  c ∈ γ[rawzic] ((l2, h2), exist _ (r2, m2) Hm) <-> above l2 c /\ below h2 c /\ (m2 | c - r2).
-Proof.
-  split.
-  - move=> [Hi Hc]. unfold_set in Hc.
-    move: Hi; case: l2 h2 => [|l] [|h]; unfold_set; simpl; intuition.
-  - move=> [Hl [Hh Hc]]. split; last by unfold_set.
-    move: Hl Hh; case: l2 h2 => [|l] [|h]; unfold_set; simpl; intuition.
-Qed.
-
-#[local] Lemma below_opp (l : WithTop.with_top Z) (x : Z) : below (bound_opp l) x <-> above l (- x).
-Proof. case: l => [|l] /=; lia. Qed.
-
-(** Reduction, in the syntactic form the hull uses: finite bounds are
-    members, and a dividend across zero has a positive modulus. *)
-#[local] Lemma reduced_facts (l2 h2 : WithTop.with_top Z) (r2 m2 : Z) Hm :
-  MaximallyReduced (A:=rawzic) ((l2, h2), exist _ (r2, m2) Hm) ->
-  (forall l, l2 = WithTop.NotTop l -> (m2 | l - r2)) /\
-  (forall h, h2 = WithTop.NotTop h -> (m2 | h - r2)) /\
-  (exists c, above l2 c /\ below h2 c) /\
-  (m2 = 0 -> exists r, l2 = WithTop.NotTop r /\ h2 = WithTop.NotTop r).
-Proof.
-  move=> Hmr.
-  have [z /rawzic_memE [Hzl [Hzh _]]] := rawzic_maximally_reduced_nonempty _ Hmr.
-  case: (Z.eq_dec m2 0) => Hm0.
-  - subst m2.
-    have Hs : ZCongruence.is_singleton (exist _ (r2, 0) Hm) = Some r2 by [].
-    have [-> ->] := maximally_reduced_singleton_itv _ _ _ Hmr Hs.
-    split; [|split; [|split]].
-    + move=> l [<-]. exists 0. lia.
-    + move=> h [<-]. exists 0. lia.
-    + by exists r2; rewrite /above /below; lia.
-    + by exists r2.
-  - have [Hbl Hbh] := maximally_reduced_bound_reduced _ _ _ _ _ Hmr ltac:(cbn [snd] in Hm; lia).
-    split; [|split; [|split]].
-    + by move=> l El; rewrite El in Hbl.
-    + by move=> h Eh; rewrite Eh in Hbh.
-    + by exists z.
-    + done.
-Qed.
-
-(** The members [>= 0] of [r + m ℤ] between [lb] and [hb], when [lb] is
-    negative: the progression from [r mod m], the least of them. *)
-#[local] Lemma nonneg_members_prog (lb hb : WithTop.with_top Z) (r m x : Z) :
-  0 < m -> above lb (-1) ->
-  (0 <= x /\ above lb x /\ below hb x /\ (m | x - r)) <-> in_prog (r mod m) m hb x.
-Proof.
-  move=> Hm Hlb. have Hm0 : m <> 0 by lia.
-  have Hr := Z.mod_pos_bound r m Hm. have Hrd := Z.div_mod r m Hm0.
-  split.
-  - move=> [Hx [_ [Hxh [k Hk]]]]. split; last split; last done.
-    + have Hxd := Z.div_mod x m Hm0.
-      have Hxm : x mod m = r mod m.
-      { have -> : x = r + k * m by lia. by rewrite Z_mod_plus_full. }
-      have := Z.mod_le x m Hx Hm. lia.
-    + exists (k + r / m). lia.
-  - move=> [Hx [[k Hk] Hxh]]. split; first lia. split.
-    + case: lb Hlb => [|l] //=. lia.
-    + split; first done. exists (k - r / m). lia.
-Qed.
-
-#[local] Lemma prog_start_pos (r m : Z) : 0 < m -> prog_start r m = r mod m.
-Proof.
-  move=> Hm. rewrite /prog_start.
-  destruct (Sumbool.sumbool_of_bool (0 <? m)) as [H|H]; first by [].
-  move/Z.ltb_ge: H. lia.
-Qed.
-
-#[local] Lemma below_start (hb : WithTop.with_top Z) (r m : Z) : 0 < m -> below hb 1 ->
-  (forall h, hb = WithTop.NotTop h -> (m | h - r)) -> below hb (r mod m).
-Proof.
-  move=> Hm Hhb Hh. case: hb Hhb Hh => [|h] //= Hh1 Hh.
-  have [k Hk] := Hh h eq_refl.
-  have -> : r mod m = h mod m.
-  { have -> : h = r + k * m by lia. by rewrite Z_mod_plus_full. }
-  apply: Z.mod_le; lia.
-Qed.
-
-Definition rem_set (a2 : rawzic) (n : Z) : ℘ Z :=
-  {[ z | exists c, c ∈ γ[rawzic] a2 /\ z = Z.rem c n ]}.
-
-#[local] Lemma rem_hull_nonneg_alpha (l : Z) (h2 : WithTop.with_top Z) (r2 m2 n : Z) Hm
-      (Hn : n <> 0) (HN : 0 < Z.abs n) :
-  MaximallyReduced (A:=rawzic) ((WithTop.NotTop l, h2), exist _ (r2, m2) Hm) -> 0 <= l ->
-  IsAlpha (A:=itv) (hull_nonneg l m2 h2 (Z.abs n) HN)
-    (rem_set ((WithTop.NotTop l, h2), exist _ (r2, m2) Hm) n).
-Proof.
-  move=> Hmr Hl.
-  have [Hlm [_ [[z [Hzl Hzh]] _]]] := reduced_facts _ _ _ _ _ Hmr.
-  have [k0 Hk0] := Hlm l eq_refl.
-  have Hm0 : 0 <= m2 by cbn [snd] in Hm.
-  have Hmem : forall c, c ∈ γ[rawzic] ((WithTop.NotTop l, h2), exist _ (r2, m2) Hm)
-                        <-> in_prog l m2 h2 c.
-  { move=> c. rewrite rawzic_memE /in_prog /above. split.
-    - move=> [Hc [Hch [k Hk]]]. split; first done. split; last done. exists (k - k0). lia.
-    - move=> [Hc [[k Hk] Hch]]. split; first done. split; first done. exists (k + k0). lia. }
-  have Hhl : below h2 l.
-  { move: Hzl Hzh. clear. rewrite /above. case: h2 => [|h] //=. lia. }
-  have [Hb [[xlo [Hxlo Hvlo]] [xhi [Hxhi Hvhi]]]] := prog_rem_hull l m2 h2 (Z.abs n) HN Hl Hm0 Hhl.
-  rewrite /hull_nonneg. apply: is_alpha_itv_attained.
-  - apply/propset_elem_of_iff. exists xlo. split; first exact/Hmem.
-    by rewrite (Z_rem_nonneg_mod xlo n Hn ltac:(case: Hxlo; lia)) Hvlo.
-  - apply/propset_elem_of_iff. exists xhi. split; first exact/Hmem.
-    by rewrite (Z_rem_nonneg_mod xhi n Hn ltac:(case: Hxhi; lia)) Hvhi.
-  - move=> c' /propset_elem_of_iff [c [/Hmem Hc ->]].
-    rewrite (Z_rem_nonneg_mod c n Hn ltac:(case: Hc; lia)). exact: Hb.
-Qed.
-
-#[local] Lemma rem_hull_nonpos_alpha (l2 : WithTop.with_top Z) (h r2 m2 n : Z) Hm
-      (Hn : n <> 0) (HN : 0 < Z.abs n) :
-  MaximallyReduced (A:=rawzic) ((l2, WithTop.NotTop h), exist _ (r2, m2) Hm) -> h <= 0 ->
-  IsAlpha (A:=itv) (hull_nonpos (- h) m2 l2 (Z.abs n) HN)
-    (rem_set ((l2, WithTop.NotTop h), exist _ (r2, m2) Hm) n).
-Proof.
-  move=> Hmr Hh.
-  have [_ [Hhm [[z [Hzl Hzh]] _]]] := reduced_facts _ _ _ _ _ Hmr.
-  have [k0 Hk0] := Hhm h eq_refl.
-  have Hm0 : 0 <= m2 by cbn [snd] in Hm.
-  have Hmem : forall c, c ∈ γ[rawzic] ((l2, WithTop.NotTop h), exist _ (r2, m2) Hm)
-                        <-> in_prog (- h) m2 (bound_opp l2) (- c).
-  { move=> c. rewrite rawzic_memE /in_prog below_opp Z.opp_involutive /below. split.
-    - move=> [Hcl [Hc [k Hk]]]. split; first lia. split; last done. exists (k0 - k). lia.
-    - move=> [Hc [[k Hk] Hcl]]. split; first done. split; first lia. exists (k0 - k). lia. }
-  have Hhl : below (bound_opp l2) (- h).
-  { rewrite below_opp Z.opp_involutive. move: Hzl Hzh. clear. rewrite /below.
-    case: l2 => [|l] //=. lia. }
-  have [Hb [[xlo [Hxlo Hvlo]] [xhi [Hxhi Hvhi]]]] :=
-    prog_rem_hull (- h) m2 (bound_opp l2) (Z.abs n) HN ltac:(lia) Hm0 Hhl.
-  have Hrem : forall x, in_prog (- h) m2 (bound_opp l2) x -> Z.rem (- x) n = - (x mod Z.abs n).
-  { move=> x [Hx _]. rewrite (Z_rem_nonpos_mod (- x) n Hn ltac:(lia)) Z.opp_involutive //. }
-  rewrite /hull_nonpos. apply: is_alpha_itv_attained.
-  - apply/propset_elem_of_iff. exists (- xhi).
-    split; first by apply/Hmem; rewrite Z.opp_involutive.
-    by rewrite Hrem // Hvhi.
-  - apply/propset_elem_of_iff. exists (- xlo).
-    split; first by apply/Hmem; rewrite Z.opp_involutive.
-    by rewrite Hrem // Hvlo.
-  - move=> c' /propset_elem_of_iff [c [/Hmem Hc ->]].
-    rewrite (Z_rem_nonpos_mod c n Hn ltac:(case: Hc; lia)). have := Hb _ Hc. lia.
-Qed.
-
-#[local] Lemma rem_hull_mixed_alpha (l2 h2 : WithTop.with_top Z) (r2 m2 n : Z) Hm
-      (Hn : n <> 0) (HN : 0 < Z.abs n) :
-  MaximallyReduced (A:=rawzic) ((l2, h2), exist _ (r2, m2) Hm) ->
-  above l2 (-1) -> below h2 1 ->
-  IsAlpha (A:=itv) (hull_mixed r2 m2 l2 h2 (Z.abs n) HN)
-    (rem_set ((l2, h2), exist _ (r2, m2) Hm) n).
-Proof.
-  move=> Hmr Hl2 Hh2.
-  have [Hlm [Hhm [_ Hsing]]] := reduced_facts _ _ _ _ _ Hmr.
-  have Hm0 : 0 <= m2 by cbn [snd] in Hm.
-  have Hmp : 0 < m2.
-  { case: (Z.eq_dec m2 0) => E; last lia.
-    have [r [El Eh]] := Hsing E. rewrite El in Hl2. rewrite Eh in Hh2. move: Hl2 Hh2 => /= ? ?. lia. }
-  rewrite /hull_mixed !prog_start_pos //.
-  (* the non-negative half *)
-  have Hpos : forall c, (c ∈ γ[rawzic] ((l2, h2), exist _ (r2, m2) Hm) /\ 0 <= c)
-                        <-> in_prog (r2 mod m2) m2 h2 c.
-  { move=> c. rewrite -(nonneg_members_prog l2 h2 r2 m2 c Hmp Hl2) rawzic_memE. tauto. }
-  (* the non-positive half, mirrored *)
-  have Hneg : forall c, (c ∈ γ[rawzic] ((l2, h2), exist _ (r2, m2) Hm) /\ c <= 0)
-                        <-> in_prog ((- r2) mod m2) m2 (bound_opp l2) (- c).
-  { have Hh2' : above (bound_opp h2) (-1)
-      by move: Hh2; clear; case: h2 => [|h] /=; lia.
-    move=> c.
-    rewrite -(nonneg_members_prog (bound_opp h2) (bound_opp l2) (- r2) m2 (- c) Hmp Hh2')
-            rawzic_memE below_opp Z.opp_involutive.
-    clear Hlm Hhm Hmr Hsing Hpos Hl2 Hh2 Hh2'. rewrite /above /below.
-    have -> : (m2 | - c - - r2) <-> (m2 | c - r2)
-      by split=> -[k Hk]; exists (- k); lia.
-    case: l2 h2 => [|l] [|h] /=; intuition lia. }
-  have Hxs : below h2 (r2 mod m2) by apply: below_start.
-  have Hys : below (bound_opp l2) ((- r2) mod m2).
-  { apply: below_start => //.
-    - rewrite below_opp. move: Hl2. clear. case: l2 => [|l] /=; lia.
-    - move=> h E. move: E Hlm. clear. case: l2 => [|l] //= [<-] Hlm.
-      have [k Hk] := Hlm l eq_refl. exists (- k). lia. }
-  have Hx0 : 0 <= r2 mod m2 by have := Z.mod_pos_bound r2 m2 Hmp; lia.
-  have Hy0 : 0 <= (- r2) mod m2 by have := Z.mod_pos_bound (- r2) m2 Hmp; lia.
-  have [Hbp [_ [xp [Hxp Hvp]]]] := prog_rem_hull _ m2 h2 (Z.abs n) HN Hx0 Hm0 Hxs.
-  have [Hbn [_ [xn [Hxn Hvn]]]] := prog_rem_hull _ m2 (bound_opp l2) (Z.abs n) HN Hy0 Hm0 Hys.
-  have Hnn : forall x, 0 <= x mod Z.abs n by move=> x; have := Z.mod_pos_bound x _ HN; lia.
-  apply: is_alpha_itv_attained.
-  - apply/propset_elem_of_iff. exists (- xn).
-    have [Hmn Hle] : - xn ∈ γ[rawzic] ((l2, h2), exist _ (r2, m2) Hm) /\ - xn <= 0
-      by apply/Hneg; rewrite Z.opp_involutive.
-    split; first done.
-    by rewrite (Z_rem_nonpos_mod _ _ Hn Hle) Z.opp_involutive Hvn.
-  - apply/propset_elem_of_iff. exists xp.
-    have [Hmp' Hle] := proj2 (Hpos xp) Hxp.
-    split; first done.
-    by rewrite (Z_rem_nonneg_mod _ _ Hn Hle) Hvp.
-  - move=> c' /propset_elem_of_iff [c [Hc ->]].
-    case: (Z.le_gt_cases 0 c) => Hc0.
-    + have := Hbp c (proj1 (Hpos c) (conj Hc Hc0)).
-      have := Hnn xn. have := Hnn c. rewrite (Z_rem_nonneg_mod _ _ Hn Hc0). lia.
-    + have Hc0' : c <= 0 by lia.
-      have := Hbn (- c) (proj1 (Hneg c) (conj Hc Hc0')).
-      have := Hnn xp. have := Hnn (- c). rewrite (Z_rem_nonpos_mod _ _ Hn Hc0'). lia.
-Qed.
-
-Lemma rem_const_hull_alpha (a2 : rawzic) (n : Z) (Hn : n <> 0) (HN : 0 < Z.abs n) :
-  MaximallyReduced (A:=rawzic) a2 ->
-  IsAlpha (A:=itv) (hull a2 (Z.abs n) HN) (rem_set a2 n).
-Proof.
-  case: a2 => [[l2 h2] [[r2 m2] Hm]] Hmr. rewrite /hull /=.
-  have Hbelow : above l2 (-1) ->
-    IsAlpha (A:=itv) (hull_below r2 m2 l2 h2 (Z.abs n) HN)
-      (rem_set ((l2, h2), exist _ (r2, m2) Hm) n).
-  { move=> Hl. rewrite /hull_below.
-    case: h2 Hmr => [|h] Hmr; first exact: rem_hull_mixed_alpha.
-    case: (Z.leb_spec h 0) => Hh; first exact: rem_hull_nonpos_alpha.
-    apply: rem_hull_mixed_alpha => //=. lia. }
-  case: l2 Hmr Hbelow => [|l] Hmr Hbelow; first exact: Hbelow.
-  case: (Z.leb_spec 0 l) => Hl; first exact: rem_hull_nonneg_alpha.
-  apply: Hbelow => /=. lia.
-Qed.
 
 Lemma rem_collecting_singleton (a2 a1 : rawzic) (n : Z) :
   n <> 0 -> (forall c1, c1 ∈ γ[rawzic] a1 -> c1 = n) -> n ∈ γ[rawzic] a1 ->
@@ -462,7 +221,7 @@ Lemma rem_itv_envelope_sound (x : nbzic) (a1 : rawzic) (H1 : non_bottom (fst a1)
   Overapproximates (A:=itv) (rem_itv_envelope (rd_car x) a1 H1)
     (collecting_rem (γ[rawzic] (rd_car x)) (γ[rawzic] a1)).
 Proof.
-  rewrite /rem_itv_envelope.
+  rewrite /rem_itv_envelope /RemConstOps.hull.
   case Hs: (ZInterval.is_singleton (fst a1)) => [n|].
   - have Hconst := is_singleton_sound a1 n Hs.
     case: (Z.eq_dec n 0) => Hn.
@@ -653,7 +412,8 @@ Lemma rem_final_sound (x y : nbzic) :
        (γ[nbzic] x) (γ[nbzic] y)).
 Proof.
   move=> c Hc. rewrite !nb_gamma_car in Hc.
-  have [_ Hsub] := reduce_zic_gamma (rem_raw (rd_car x) (rd_car y) (nb_itv_non_bottom y)).
+  have [_ Hsub] :=
+    reduce_zic_gamma (rem_raw (rd_car x) (rd_car y) (nb_itv_non_bottom y)).
   apply: (Hsub c). split.
   - exact: rem_itv_envelope_sound x (rd_car y) _ c Hc.
   - move: Hc => [c2 [c1 [Hc2 [Hc1 [_ <-]]]]].

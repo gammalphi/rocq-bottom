@@ -93,6 +93,8 @@ Require Import
 From FastExtraction Require InBits.
 From FastExtraction Require Import ZPrimitives.
 Require Import ZTheory.
+Import ZIntervalCongruenceOps.Private.
+
 Open Scope Z_scope.
 
 (** * The common 2-power of the two moduli.
@@ -325,6 +327,10 @@ Qed.
     transfer function on *both* components, so conjugating [lor_raw] by it is
     sound with no extra hypotheses — and needs no separate treatment of the
     congruence, since complementing leaves the modulus alone. *)
+
+Lemma fst_zic_lnot (p : ZIntervalCongruence.t) :
+  fst (zic_lnot p) = interval_lnot (fst p).
+Proof. by case: p. Qed.
 
 Section Land_sound.
 

@@ -41,8 +41,10 @@ Proof.
   have Hp H0 := cong_quot_preimage_nonneg_sound c2 c0 k Hk x (conj Hx (conj H0 Hq)).
   have Hn H0 := cong_quot_preimage_nonpos_sound c2 c0 k Hk x (conj Hx (conj H0 Hq)).
   rewrite /quot_class_by.
-  case Ep: (itv_positive_or_zerob i2); first exact: Hp (itv_positive_or_zerob_mem _ _ Ep Hi).
-  case En: (itv_negative_or_zerob i2); first exact: Hn (itv_negative_or_zerob_mem _ _ En Hi).
+  case Ep: (ZIntervalCongruenceOps.itv_positive_or_zerob i2);
+    first exact: Hp (itv_positive_or_zerob_mem _ _ Ep Hi).
+  case En: (ZIntervalCongruenceOps.itv_negative_or_zerob i2);
+    first exact: Hn (itv_negative_or_zerob_mem _ _ En Hi).
   case: (Z.le_ge_cases 0 x) => [/Hp|/Hn]; [exact: (WithBottom.join_sub_l cong) | exact: (WithBottom.join_sub_r cong)].
 Qed.
 

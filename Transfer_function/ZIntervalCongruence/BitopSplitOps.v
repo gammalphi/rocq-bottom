@@ -167,11 +167,11 @@ Definition zic_bitop_split
   end.
 
 Definition zic_lor_split  (a2 a1 : ZIntervalCongruence.t) :=
-  zic_bitop_split lor_raw a2 a1.
+  zic_bitop_split ZIntervalCongruenceOps.lor_raw a2 a1.
 Definition zic_land_split (a2 a1 : ZIntervalCongruence.t) :=
-  zic_bitop_split land_raw a2 a1.
+  zic_bitop_split ZIntervalCongruenceOps.land_raw a2 a1.
 Definition zic_lxor_split (a2 a1 : ZIntervalCongruence.t) :=
-  zic_bitop_split lxor_raw a2 a1.
+  zic_bitop_split ZIntervalCongruenceOps.lxor_raw a2 a1.
 
 (** * The raw result of a transfer function.
 
@@ -228,6 +228,6 @@ Definition zic_bitop_split_raw (split : ZIntervalCongruence.t -> ZIntervalCongru
     else fst (raw a2 a1) in
   (i, zic_bitop_cong kb_op a2 a1).
 
-Definition zic_lor_split_raw  := zic_bitop_split_raw zic_lor_split  lor_raw  KnownBitsOps.kb_lor.
-Definition zic_land_split_raw := zic_bitop_split_raw zic_land_split land_raw KnownBitsOps.kb_land.
-Definition zic_lxor_split_raw := zic_bitop_split_raw zic_lxor_split lxor_raw KnownBitsOps.kb_lxor.
+Definition zic_lor_split_raw  := zic_bitop_split_raw zic_lor_split  ZIntervalCongruenceOps.lor_raw  KnownBitsOps.kb_lor.
+Definition zic_land_split_raw := zic_bitop_split_raw zic_land_split ZIntervalCongruenceOps.land_raw KnownBitsOps.kb_land.
+Definition zic_lxor_split_raw := zic_bitop_split_raw zic_lxor_split ZIntervalCongruenceOps.lxor_raw KnownBitsOps.kb_lxor.

@@ -31,6 +31,8 @@ Require Import
   Transfer_function.ZCongruence.MulTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
 
+Import ZIntervalCongruenceOps.Private.
+
 Open Scope Z_scope.
 
 (** * The shared argument.

@@ -36,6 +36,8 @@ Require Import
   Transfer_function.ZCongruence.ZCongruenceOps
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
 
+Import ZIntervalCongruenceOps.Private.
+
 Open Scope Z_scope.
 
 (** * The congruence half. *)
@@ -227,6 +229,10 @@ End Cong_shift.
     the count's class. Neither needs the operand reduced or non-empty. *)
 
 Section Count_witness.
+
+Lemma count_min_witness_low (a1 : rawzic) (l : Z) (h : WithTop.with_top Z) :
+  fst a1 = (WithTop.NotTop l, h) -> count_min_witness a1 = Some l.
+Proof. by rewrite /count_min_witness => ->. Qed.
 
 Lemma count_min_witness_lower (a1 : rawzic) (k s : Z) :
   count_min_witness a1 = Some k -> s ∈ γ[rawzic] a1 -> k <= s.

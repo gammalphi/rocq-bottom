@@ -80,24 +80,24 @@ Open Scope Z_scope.
     passing through [reduce]. *)
 
 Lemma lor_raw_nonempty (a2 a1 : rawzic) :
-  nonempty_pred a2 -> nonempty_pred a1 -> nonempty_pred (lor_raw a2 a1).
+  nonempty_pred a2 -> nonempty_pred a1 -> nonempty_pred (ZIntervalCongruenceOps.lor_raw a2 a1).
 Proof.
   exact: (NonEmpty.nonempty_lift_binary_sound rawzic nonempty_pred
-            (fun a => iff_refl _) lor_raw Z.lor (Hsound:=lor_raw_sound)).
+            (fun a => iff_refl _) ZIntervalCongruenceOps.lor_raw Z.lor (Hsound:=lor_raw_sound)).
 Qed.
 
 Lemma land_raw_nonempty (a2 a1 : rawzic) :
-  nonempty_pred a2 -> nonempty_pred a1 -> nonempty_pred (land_raw a2 a1).
+  nonempty_pred a2 -> nonempty_pred a1 -> nonempty_pred (ZIntervalCongruenceOps.land_raw a2 a1).
 Proof.
   exact: (NonEmpty.nonempty_lift_binary_sound rawzic nonempty_pred
-            (fun a => iff_refl _) land_raw Z.land (Hsound:=land_raw_sound)).
+            (fun a => iff_refl _) ZIntervalCongruenceOps.land_raw Z.land (Hsound:=land_raw_sound)).
 Qed.
 
 Lemma lxor_raw_nonempty (a2 a1 : rawzic) :
-  nonempty_pred a2 -> nonempty_pred a1 -> nonempty_pred (lxor_raw a2 a1).
+  nonempty_pred a2 -> nonempty_pred a1 -> nonempty_pred (ZIntervalCongruenceOps.lxor_raw a2 a1).
 Proof.
   exact: (NonEmpty.nonempty_lift_binary_sound rawzic nonempty_pred
-            (fun a => iff_refl _) lxor_raw Z.lxor (Hsound:=lxor_raw_sound)).
+            (fun a => iff_refl _) ZIntervalCongruenceOps.lxor_raw Z.lxor (Hsound:=lxor_raw_sound)).
 Qed.
 
 (** * Forward (abstract) transfer functions. *)
@@ -126,14 +126,14 @@ Module Forward.
   (** O(1), α-complete and best ([add_reduced_alpha_complete],
       [add_reduced_best]); provably not γ-exact ([add_reduced_not_gamma_exact]). *)
   Definition add (a b : non_empty) : non_empty :=
-    exist _ (add_raw (`a) (`b))
+    exist _ (ZIntervalCongruenceOps.add_raw (`a) (`b))
             (add_raw_preserves_maximally_reduced (`a) (`b)
                (proj2_sig a) (proj2_sig b)).
 
   (** O(1), α-complete and best ([sub_reduced_alpha_complete],
       [sub_reduced_best]). *)
   Definition sub (a b : non_empty) : non_empty :=
-    exist _ (sub_raw (`a) (`b))
+    exist _ (ZIntervalCongruenceOps.sub_raw (`a) (`b))
             (sub_raw_preserves_maximally_reduced (`a) (`b)
                (proj2_sig a) (proj2_sig b)).
 
@@ -141,7 +141,7 @@ Module Forward.
       [mul_reduced_best]); neither component is γ-exact
       ([cong_mul_not_gamma_exact]). *)
   Definition mul (a b : non_empty) : non_empty :=
-    exist _ (mul_raw (`a) (`b))
+    exist _ (ZIntervalCongruenceOps.mul_raw (`a) (`b))
             (mul_raw_preserves_maximally_reduced (`a) (`b)
                (proj2_sig a) (proj2_sig b)).
 
@@ -237,15 +237,15 @@ Module Forward.
       α-complete wherever it fits ([shiftl_raw_alpha_complete]), hence
       best ([shiftl_reduced_best]). *)
   Definition shiftl (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne (shiftl_raw (`a) (`b)))
-            (reduce_nonempty_maximally_reduced (shiftl_raw (`a) (`b))
+    exist _ (reduce_ne (ZIntervalCongruenceOps.shiftl_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (ZIntervalCongruenceOps.shiftl_raw (`a) (`b))
                (shiftl_raw_nonempty _ _ (proj2_sig b)
                   (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
                   (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
 
   Definition shiftr (a b : non_empty) : non_empty :=
-    exist _ (reduce_ne (shiftr_raw (`a) (`b)))
-            (reduce_nonempty_maximally_reduced (shiftr_raw (`a) (`b))
+    exist _ (reduce_ne (ZIntervalCongruenceOps.shiftr_raw (`a) (`b)))
+            (reduce_nonempty_maximally_reduced (ZIntervalCongruenceOps.shiftr_raw (`a) (`b))
                (shiftr_raw_nonempty _ _ (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
                                         (rawzic_maximally_reduced_nonempty _ (proj2_sig b)))).
 
@@ -270,7 +270,7 @@ Module Forward.
       ([quot_final_best]) and on a constant divisor
       ([quot_final_best_const]). *)
   Definition quot (a b : non_empty) : possibly_empty :=
-    reduce_pe (quot_raw (`a) (`b)).
+    reduce_pe (ZIntervalCongruenceOps.quot_raw (`a) (`b)).
 
   (** [Z.rem], the truncated remainder matching [quot]: for a constant
       divisor, the hull of the dividend's residues; otherwise the interval
@@ -286,7 +286,8 @@ Module Forward.
       narrower than the smallest divisor magnitude
       ([rem_itv_envelope_narrow_best]). *)
   Definition rem (a b : non_empty) : possibly_empty :=
-    reduce_pe (rem_raw (`a) (`b) (nb_itv_non_bottom b)). (* TODO: We can use reduce instead of reduce_pe here.  *)
+    reduce_pe (ZIntervalCongruenceOps.rem_raw (`a) (`b) (nb_itv_non_bottom b)).
+    (* TODO: We can use reduce instead of reduce_pe here. *)
 
   (** The three comparisons. The result is a [quadrivalent], so nothing is
       reduced; [nb_quadrivalent] holds because non-empty operands realise at
@@ -301,19 +302,19 @@ Module Forward.
       [ltb] is [leb] swapped and negated, mirroring [interval_ltb]; that saves a
       [cong_lt], which does not exist. *)
   Definition eqb (a b : non_empty) : nb_quadrivalent :=
-    exist _ (eqb_raw (`a) (`b))
+    exist _ (ZIntervalCongruenceOps.eqb_raw (`a) (`b))
             (cmp_raw_non_bottom _ _ eqb_raw_sound _ _
                (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
                (rawzic_maximally_reduced_nonempty _ (proj2_sig b))).
 
   Definition leb (a b : non_empty) : nb_quadrivalent :=
-    exist _ (leb_raw (`a) (`b))
+    exist _ (ZIntervalCongruenceOps.leb_raw (`a) (`b))
             (cmp_raw_non_bottom _ _ leb_raw_sound _ _
                (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
                (rawzic_maximally_reduced_nonempty _ (proj2_sig b))).
 
   Definition ltb (a b : non_empty) : nb_quadrivalent :=
-    exist _ (ltb_raw (`a) (`b))
+    exist _ (ZIntervalCongruenceOps.ltb_raw (`a) (`b))
             (cmp_raw_non_bottom _ _ ltb_raw_sound _ _
                (rawzic_maximally_reduced_nonempty _ (proj2_sig a))
                (rawzic_maximally_reduced_nonempty _ (proj2_sig b))).
@@ -520,7 +521,8 @@ Theorem backward_land_overapproximation :
 Proof. exact: impl_backward_zic_land_overapproximation. Qed.
 
 Theorem backward_land_exact_at_low_mask (a2 a1 a0 : non_empty) (m : Z) :
-  ZInterval.is_singleton (fst (`a1)) = Some m -> ZIntervalCongruenceBackwardOps.is_low_maskb m -> nbzic_point a0 ->
+  ZInterval.is_singleton (fst (`a1)) = Some m ->
+  ZIntervalCongruenceBackwardOps.is_low_maskb m -> nbzic_point a0 ->
   BackwardTheory.binary_spec_at (ExactlyRepresents (A:=nbzic)) (ExactlyRepresents (A:=nbzic))
     (Backward.land a2 a1 a0) a2 a1
     (collecting_binary_backward_left Z.land (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0))

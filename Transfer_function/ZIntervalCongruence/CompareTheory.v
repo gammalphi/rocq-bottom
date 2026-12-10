@@ -43,6 +43,8 @@ Require Import
   Transfer_function.ZCongruence.LeTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
 
+Import ZIntervalCongruenceOps.Private.
+
 Open Scope Z_scope.
 
 (** ** Soundness. *)

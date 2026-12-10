@@ -105,16 +105,16 @@ End Inverse.
     [c2 - c1 = c0]. *)
 Local Lemma sub_flip_sound (a0 a2 : nbzic) :
   collecting_binary_forward (fun c0 c2 => c2 - c0) (γ[rawzic] (nb_car a0)) (γ[rawzic] (nb_car a2))
-  ⊆ γ[rawzic] (sub_raw (nb_car a2) (nb_car a0)).
+  ⊆ γ[rawzic] (ZIntervalCongruenceOps.sub_raw (nb_car a2) (nb_car a0)).
 Proof.
   rewrite (collecting_binary_forward_flip Z.sub).
   exact: (forward_reduced_sound Z.sub sub_reduced sub_reduced_best a2 a0).
 Qed.
 
 Local Lemma sub_flip_exact (a0 a2 : nbzic) :
-  ExactlyRepresents (A:=rawzic) (sub_raw (nb_car a2) (nb_car a0))
+  ExactlyRepresents (A:=rawzic) (ZIntervalCongruenceOps.sub_raw (nb_car a2) (nb_car a0))
     (collecting_binary_forward Z.sub (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a0))) ->
-  ExactlyRepresents (A:=rawzic) (sub_raw (nb_car a2) (nb_car a0))
+  ExactlyRepresents (A:=rawzic) (ZIntervalCongruenceOps.sub_raw (nb_car a2) (nb_car a0))
     (collecting_binary_forward (fun c0 c2 => c2 - c0) (γ[rawzic] (nb_car a0))
        (γ[rawzic] (nb_car a2))).
 Proof. by rewrite /ExactlyRepresents (collecting_binary_forward_flip Z.sub). Qed.
@@ -125,7 +125,8 @@ Lemma backward_zic_add_left_over :
   ternary_overapproximation nbzic nbzic nbzic rawzic
     (refine_left solve_zic_add_left) (collecting_binary_backward_left Z.add).
 Proof.
-  exact: (backward_zic_left_over_of_inverse Z.add sub_raw Z.sub Zadd_inverse_left
+  exact: (backward_zic_left_over_of_inverse Z.add ZIntervalCongruenceOps.sub_raw Z.sub
+            Zadd_inverse_left
             (forward_reduced_sound Z.sub sub_reduced sub_reduced_best)).
 Qed.
 
@@ -133,7 +134,8 @@ Lemma backward_zic_add_right_over :
   ternary_overapproximation nbzic nbzic nbzic rawzic
     (refine_right solve_zic_add_right) (collecting_binary_backward_right Z.add).
 Proof.
-  exact: (backward_zic_right_over_of_inverse Z.add sub_raw Z.sub Zadd_inverse_right
+  exact: (backward_zic_right_over_of_inverse Z.add ZIntervalCongruenceOps.sub_raw Z.sub
+            Zadd_inverse_right
             (forward_reduced_sound Z.sub sub_reduced sub_reduced_best)).
 Qed.
 
@@ -141,7 +143,8 @@ Lemma backward_zic_sub_left_over :
   ternary_overapproximation nbzic nbzic nbzic rawzic
     (refine_left solve_zic_sub_left) (collecting_binary_backward_left Z.sub).
 Proof.
-  exact: (backward_zic_left_over_of_inverse Z.sub add_raw Z.add Zsub_inverse_left
+  exact: (backward_zic_left_over_of_inverse Z.sub ZIntervalCongruenceOps.add_raw Z.add
+            Zsub_inverse_left
             (forward_reduced_sound Z.add add_reduced add_reduced_best)).
 Qed.
 
@@ -149,7 +152,7 @@ Lemma backward_zic_sub_right_over :
   ternary_overapproximation nbzic nbzic nbzic rawzic
     (refine_right solve_zic_sub_right) (collecting_binary_backward_right Z.sub).
 Proof.
-  exact: (backward_zic_right_over_of_inverse Z.sub (fun x y => sub_raw y x)
+  exact: (backward_zic_right_over_of_inverse Z.sub (fun x y => ZIntervalCongruenceOps.sub_raw y x)
             (fun c0 c2 => c2 - c0) Zsub_inverse_right sub_flip_sound).
 Qed.
 
@@ -164,7 +167,8 @@ Lemma backward_zic_add_left_exact (a2 a1 a0 : nbzic) :
     (collecting_binary_backward_left Z.add (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
 Proof.
   rewrite /nbzic_point !nb_gamma_car => Hp.
-  apply: (backward_zic_left_exact_of_inverse Z.add sub_raw Z.sub Zadd_inverse_left).
+  apply: (backward_zic_left_exact_of_inverse Z.add ZIntervalCongruenceOps.sub_raw Z.sub
+            Zadd_inverse_left).
   case: Hp => -[k Hk]; [exact: sub_raw_point_right_exact Hk | exact: sub_raw_point_left_exact Hk].
 Qed.
 
@@ -174,7 +178,8 @@ Lemma backward_zic_add_right_exact (a2 a1 a0 : nbzic) :
     (collecting_binary_backward_right Z.add (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
 Proof.
   rewrite /nbzic_point !nb_gamma_car => Hp.
-  apply: (backward_zic_right_exact_of_inverse Z.add sub_raw Z.sub Zadd_inverse_right).
+  apply: (backward_zic_right_exact_of_inverse Z.add ZIntervalCongruenceOps.sub_raw Z.sub
+            Zadd_inverse_right).
   case: Hp => -[k Hk]; [exact: sub_raw_point_right_exact Hk | exact: sub_raw_point_left_exact Hk].
 Qed.
 
@@ -184,7 +189,8 @@ Lemma backward_zic_sub_left_exact (a2 a1 a0 : nbzic) :
     (collecting_binary_backward_left Z.sub (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
 Proof.
   rewrite /nbzic_point !nb_gamma_car => Hp.
-  apply: (backward_zic_left_exact_of_inverse Z.sub add_raw Z.add Zsub_inverse_left).
+  apply: (backward_zic_left_exact_of_inverse Z.sub ZIntervalCongruenceOps.add_raw Z.add
+            Zsub_inverse_left).
   case: Hp => -[k Hk]; [exact: add_raw_point_right_exact Hk | exact: add_raw_point_left_exact Hk].
 Qed.
 
@@ -194,7 +200,7 @@ Lemma backward_zic_sub_right_exact (a2 a1 a0 : nbzic) :
     (collecting_binary_backward_right Z.sub (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
 Proof.
   rewrite /nbzic_point !nb_gamma_car => Hp.
-  apply: (backward_zic_right_exact_of_inverse Z.sub (fun x y => sub_raw y x)
+  apply: (backward_zic_right_exact_of_inverse Z.sub (fun x y => ZIntervalCongruenceOps.sub_raw y x)
             (fun c0 c2 => c2 - c0) Zsub_inverse_right).
   apply: sub_flip_exact.
   case: Hp => -[k Hk]; [exact: sub_raw_point_left_exact Hk | exact: sub_raw_point_right_exact Hk].

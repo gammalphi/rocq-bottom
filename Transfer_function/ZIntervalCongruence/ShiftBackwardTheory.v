@@ -67,7 +67,7 @@ Lemma count_set_decomp (a1 : nbzic) (l1 h1 n : Z) :
   in_counts l1 (cmod a1) (h1 - l1) n.
 Proof.
   move=> Ei Hn.
-  have Hw : count_min_witness (nb_car a1) = Some l1 by rewrite /count_min_witness Ei.
+  have Hw := count_min_witness_low (nb_car a1) l1 (WithTop.NotTop h1) Ei.
   have [t Et] := count_min_witness_cong (nb_car a1) l1 n (nb_maximally_reduced a1) Hw
                    ltac:(by rewrite -nb_gamma_car).
   move: Hn. rewrite nb_gamma_car => /rawzic_gammaE [Hi _]. rewrite Ei in Hi. move: Hi => [Hlo Hhi].
@@ -95,7 +95,8 @@ Lemma shiftl_nonneg_class_sound (c2 c0 : zcongruence) (e k m1 : Z) Hm :
 Proof.
   move=> x [Hx [t [Ht [Htk H]]]]. rewrite /shiftl_nonneg_class.
   case: (Sumbool.sumbool_of_bool _) => He //. case: (scan_fits _ _ _) => //.
-  have Hn : 0 <= e + m1 * t by move: (count_in_range e He) Hm => [? _] [? _]; nia.
+  have Hn : 0 <= e + m1 * t
+    by move: (ZIntervalCongruenceOps.count_in_range e He) Hm => [? _] [? _]; nia.
   apply: cong_times_progression_preimage_sound; first lia. split=> //. exists t. do 2 (split=> //).
   by rewrite pow2_progression // -Z.shiftl_mul_pow2.
 Qed.
@@ -105,7 +106,8 @@ Lemma shiftr_nonneg_class_sound (c2 c0 : zcongruence) (e k m1 : Z) Hm :
 Proof.
   move=> x [Hx [t [Ht [Htk H]]]]. rewrite /shiftr_nonneg_class.
   case: (Sumbool.sumbool_of_bool _) => He //. case: (scan_fits _ _ _) => //.
-  have Hn : 0 <= e + m1 * t by move: (count_in_range e He) Hm => [? _] [? _]; nia.
+  have Hn : 0 <= e + m1 * t
+    by move: (ZIntervalCongruenceOps.count_in_range e He) Hm => [? _] [? _]; nia.
   apply: cong_div_progression_preimage_sound; first lia. split=> //. exists t. do 2 (split=> //).
   by rewrite pow2_progression // -Z.shiftr_div_pow2.
 Qed.
@@ -295,7 +297,10 @@ Proof.
   rewrite shift_count_span_E in Hk.
   apply: (best_abstraction_equiv _ (progression_preimage c2 c0 _ _ k (Z.max 1 m1))).
   { apply: cong_times_progression_preimage_best; lia. }
-  have E x t : 0 <= t -> x * (ZInBits.pow2 (ZInBits.of_Z e (shift_count_to_int e (count_in_range e He')))
+  have E x t : 0 <= t ->
+    x * (ZInBits.pow2
+           (ZInBits.of_Z e (shift_count_to_int e
+              (ZIntervalCongruenceOps.count_in_range e He')))
                               * ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)) ^ t) = Z.shiftl x (e + m1 * t).
   { move=> Ht. rewrite pow2_progression // Z.shiftl_mul_pow2 //. move: Hm => [? _]; nia. }
   apply/propset_equiv_iff => x.
@@ -313,7 +318,10 @@ Proof.
   rewrite shift_count_span_E in Hk.
   apply: (best_abstraction_equiv _ (div_progression c2 c0 _ _ k (Z.max 1 m1))).
   { apply: cong_div_progression_preimage_best; lia. }
-  have E x t : 0 <= t -> x / (ZInBits.pow2 (ZInBits.of_Z e (shift_count_to_int e (count_in_range e He')))
+  have E x t : 0 <= t ->
+    x / (ZInBits.pow2
+           (ZInBits.of_Z e (shift_count_to_int e
+              (ZIntervalCongruenceOps.count_in_range e He')))
                               * ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)) ^ t) = Z.shiftr x (e + m1 * t).
   { move=> Ht. rewrite pow2_progression // Z.shiftr_div_pow2 //. move: Hm => [? _]; nia. }
   apply/propset_equiv_iff => x.
@@ -370,7 +378,9 @@ Lemma class_step_overapproximation (f : Z -> Z -> Z)
      match fst (`a1) with
      | (WithTop.NotTop l1, WithTop.NotTop h1) =>
          match Sumbool.sumbool_of_bool ((0 <=? ZIntervalCongruence.Fields.modulus (`a1)) && (ZIntervalCongruence.Fields.modulus (`a1) <=? shiftl_alloc_limit)) with
-         | left Hm => left_class_answer a2 (cls (snd (`a2)) (snd (`a0)) l1 h1 _ (count_in_range _ Hm))
+         | left Hm =>
+             left_class_answer a2 (cls (snd (`a2)) (snd (`a0)) l1 h1 _
+               (ZIntervalCongruenceOps.count_in_range _ Hm))
          | right _ => WithBottom.NotBot (None, None)
          end
      | _ => WithBottom.NotBot (None, None)
@@ -386,7 +396,7 @@ Proof.
   apply: (left_class_answer_overapproximation (collecting_binary_backward_empty_iff f)
             (collecting_binary_backward_left_sub f) (collecting_binary_backward_right_sub f)).
   move=> x [n [y [Hx [Hn [Hy E]]]]].
-  have HM : 0 <= cmod a1 := proj1 (count_in_range _ Hm).
+  have HM : 0 <= cmod a1 := proj1 (ZIntervalCongruenceOps.count_in_range _ Hm).
   move: (count_set_decomp a1 l1 h1 n Ei Hn) Hx Hy.
   rewrite !nb_gamma_car => Hc /rawzic_gammaE [_ Hx] /rawzic_gammaE [_ Hy].
   apply/Hcls/(proj2 (count_set_shift_set _ _ _ _ _ _ HM)). split=> //. exists n. by rewrite E.
@@ -456,7 +466,8 @@ Section Shiftl.
     case E1: (ZInterval.is_singleton _) => [n|//].
     case: (Sumbool.sumbool_of_bool _) => [Hn|//].
     exact: BackwardTheory.binary_spec_at_exact_overapproximation
-             (impl_backward_zic_shiftl_exact_at_count _ (count_in_range n Hn) E1).
+             (impl_backward_zic_shiftl_exact_at_count _
+                (ZIntervalCongruenceOps.count_in_range n Hn) E1).
   Qed.
 
   Theorem impl_backward_zic_shiftl_le_lift :
@@ -472,7 +483,8 @@ Section Shiftl.
     case E1: (ZInterval.is_singleton _) => [n|]; last exact: Hc.
     case: (Sumbool.sumbool_of_bool _) => [Hn|_]; last exact: Hc.
     exact: exact_le_overapproximation
-             (impl_backward_zic_shiftl_exact_at_count _ (count_in_range n Hn) E1) Hl.
+             (impl_backward_zic_shiftl_exact_at_count _
+                (ZIntervalCongruenceOps.count_in_range n Hn) E1) Hl.
   Qed.
 End Shiftl.
 

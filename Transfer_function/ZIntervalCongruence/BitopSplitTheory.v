@@ -298,15 +298,18 @@ Qed.
 Lemma zic_boxes_unneeded_shift (r2 m2 r1 m1 : Z) (Hm2 : 0 <= m2) (Hm1 : 0 <= m1) :
   pow2_fragment (mk_cong r2 m2 Hm2) -> pow2_fragment (mk_cong r1 m1 Hm1) ->
   zic_valuations_differ (mk_cong r2 m2 Hm2) (mk_cong r1 m1 Hm1) = false ->
-  (m2 = 0 \/ m2 = ZInBits.pow2 (lor_shift m2 m1))
-  /\ (m1 = 0 \/ m1 = ZInBits.pow2 (lor_shift m2 m1)).
+  (m2 = 0 \/ m2 = ZInBits.pow2 (ZIntervalCongruenceOps.lor_shift m2 m1))
+  /\ (m1 = 0 \/ m1 = ZInBits.pow2 (ZIntervalCongruenceOps.lor_shift m2 m1)).
 Proof.
   rewrite /zic_valuations_differ /pow2_fragment. cbn [proj1_sig snd mk_cong].
   move=> Hf2 Hf1 Hg.
-  have Hshift : forall n, Z.gcd m2 m1 = ZInBits.pow2 n -> ZInBits.pow2 (lor_shift m2 m1) = ZInBits.pow2 n.
+  have Hshift : forall n,
+    Z.gcd m2 m1 = ZInBits.pow2 n ->
+    ZInBits.pow2 (ZIntervalCongruenceOps.lor_shift m2 m1) = ZInBits.pow2 n.
   { move=> n Hgn.
     have Hpos : 0 < Z.gcd m2 m1 by rewrite Hgn; exact: ZInBits.pow2_pos.
-    rewrite (ZicBitwise.lor_shift_E _ _ Hpos) Hgn. exact: low_mask_pow2_id. }
+    rewrite /ZIntervalCongruenceOps.lor_shift (ZicBitwise.lor_shift_E _ _ Hpos) Hgn.
+    exact: low_mask_pow2_id. }
   case: Hf2 => [E2 | [n2 E2]]; case: Hf1 => [E1 | [n1 E1]].
   - by split; left.
   - have Hgn : Z.gcd m2 m1 = ZInBits.pow2 n1.
@@ -341,10 +344,10 @@ Lemma raw_itv_best_unneeded (opZ : Z -> Z -> Z)
      BestAbstraction (A:=itv)
        (fst (raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge)))
        (collecting_binary_forward opZ
-          (γ[rawzic] (i2, mk_cong r2 (ZInBits.pow2 (lor_shift m2 m1))
-                            (ZInBits.pow2_nonneg (lor_shift m2 m1))))
-          (γ[rawzic] (i1, mk_cong r1 (ZInBits.pow2 (lor_shift m2 m1))
-                            (ZInBits.pow2_nonneg (lor_shift m2 m1)))))) :
+          (γ[rawzic] (i2, mk_cong r2 (ZInBits.pow2 (ZIntervalCongruenceOps.lor_shift m2 m1))
+                            (ZInBits.pow2_nonneg (ZIntervalCongruenceOps.lor_shift m2 m1))))
+          (γ[rawzic] (i1, mk_cong r1 (ZInBits.pow2 (ZIntervalCongruenceOps.lor_shift m2 m1))
+                            (ZInBits.pow2_nonneg (ZIntervalCongruenceOps.lor_shift m2 m1)))))) :
   raw_best_unneeded opZ raw.
 Proof.
   move=> l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hlh2 Hl2 Hh2 Hlh1 Hl1 Hh1 Hf2 Hf1 Hg.
@@ -357,26 +360,23 @@ Proof.
   reflexivity.
 Qed.
 
-#[local] Lemma fst_zic_lnot (p : ZIntervalCongruence.t) :
-  fst (zic_lnot p) = interval_lnot (fst p).
-Proof. by case: p. Qed.
-
 (** [land_raw]'s, by De Morgan from [lor_raw]'s: the guard reads only the
     moduli, which [zic_lnot] keeps. *)
-Lemma land_raw_itv_best_unneeded : raw_best_unneeded Z.land land_raw.
+Lemma land_raw_itv_best_unneeded : raw_best_unneeded Z.land ZIntervalCongruenceOps.land_raw.
 Proof.
   move=> l2 h2 r2 m2 Hm2 l1 h1 r1 m1 Hm1 Hlh2 Hl2 Hh2 Hlh1 Hl1 Hh1 Hf2 Hf1 Hg.
   have Hneg : forall m x y, (m | x - y) -> (m | Z.lnot x - Z.lnot y).
   { move=> m x y Hd. rewrite !Zlnot_alt.
     have -> : - x - 1 - (- y - 1) = - (x - y) by lia.
     by apply/Z.divide_opp_r. }
-  have Hlor := raw_itv_best_unneeded Z.lor lor_raw ZicBitwise.lor_raw_itv_best_gen
+  have Hlor :=
+    raw_itv_best_unneeded Z.lor ZIntervalCongruenceOps.lor_raw ZicBitwise.lor_raw_itv_best_gen
                  (Z.lnot h2) (Z.lnot l2) (Z.lnot r2) m2 Hm2
                  (Z.lnot h1) (Z.lnot l1) (Z.lnot r1) m1 Hm1
                  (Zlnot_antitone _ _ Hlh2) (Hneg _ _ _ Hh2) (Hneg _ _ _ Hl2)
                  (Zlnot_antitone _ _ Hlh1) (Hneg _ _ _ Hh1) (Hneg _ _ _ Hl1)
                  Hf2 Hf1 Hg.
-  rewrite /land_raw fst_zic_lnot.
+  rewrite /ZIntervalCongruenceOps.land_raw ZicBitwise.fst_zic_lnot.
   apply: (best_abstraction_equiv _ _ _ (best_abstraction_lnot _ _ Hlor)).
   apply/propset_equiv_iff => z. split.
   - move=> [x2 [x1 [Hx2 [Hx1 Ez]]]].

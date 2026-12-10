@@ -58,6 +58,8 @@ Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   DivisorProgressionTheory.
 
+Import ZIntervalCongruenceOps.Private.
+
 Open Scope Z_scope.
 
 (** * Inverting [classify_divisor] on a sign-definite interval.

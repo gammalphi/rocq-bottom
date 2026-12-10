@@ -49,13 +49,13 @@ Module Private.
     The forward step is best but not γ-exact, and α does not commute with
     [∩]: exact against a point, not best in general. *)
 Definition solve_zic_add_left (a2 a1 a0 : non_empty) : ZIntervalCongruence.t :=
-  sub_raw (`a0) (`a1).
+  ZIntervalCongruenceOps.sub_raw (`a0) (`a1).
 Definition solve_zic_add_right (a2 a1 a0 : non_empty) : ZIntervalCongruence.t :=
-  sub_raw (`a0) (`a2).
+  ZIntervalCongruenceOps.sub_raw (`a0) (`a2).
 Definition solve_zic_sub_left (a2 a1 a0 : non_empty) : ZIntervalCongruence.t :=
-  add_raw (`a0) (`a1).
+  ZIntervalCongruenceOps.add_raw (`a0) (`a1).
 Definition solve_zic_sub_right (a2 a1 a0 : non_empty) : ZIntervalCongruence.t :=
-  sub_raw (`a2) (`a0).
+  ZIntervalCongruenceOps.sub_raw (`a2) (`a0).
 
 (** * [Z.mul] by a constant, and [Z.mul].
 
@@ -279,7 +279,8 @@ Definition shiftl_nonneg_class (c2 c0 : zcongruence) (r : Z * Z) (m1 : Z)
   | left He =>
       if scan_fits e k (Z.max 1 m1) then
         cong_times_progression_preimage shift_count_fuel c2 c0
-          (ZInBits.pow2 (ZInBits.of_Z e (shift_count_to_int e (count_in_range e He))))
+          (ZInBits.pow2
+             (ZInBits.of_Z e (shift_count_to_int e (ZIntervalCongruenceOps.count_in_range e He))))
           (ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)))
           (strictly_positive_non_zero _ (ZInBits.pow2_pos _))
           (strictly_positive_non_zero _ (ZInBits.pow2_pos _)) k (Z.max 1 m1)
@@ -294,7 +295,8 @@ Definition shiftr_nonneg_class (c2 c0 : zcongruence) (r : Z * Z) (m1 : Z)
   | left He =>
       if scan_fits e k (Z.max 1 m1) then
         cong_div_progression_preimage shift_count_fuel c2 c0
-          (ZInBits.pow2 (ZInBits.of_Z e (shift_count_to_int e (count_in_range e He))))
+          (ZInBits.pow2
+             (ZInBits.of_Z e (shift_count_to_int e (ZIntervalCongruenceOps.count_in_range e He))))
           (ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)))
           (ZInBits.pow2_pos _) (ZInBits.pow2_pos _) k (Z.max 1 m1)
       else WithBottom.NotBot c2
@@ -344,7 +346,9 @@ Definition shiftl_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
   match fst (`a1) with
   | (WithTop.NotTop l1, WithTop.NotTop h1) =>
       match Sumbool.sumbool_of_bool ((0 <=? modulus (`a1)) && (modulus (`a1) <=? shiftl_alloc_limit)) with
-      | left Hm => left_class_answer a2 (shiftl_class (snd (`a2)) (snd (`a0)) l1 h1 _ (count_in_range _ Hm))
+      | left Hm =>
+          left_class_answer a2 (shiftl_class (snd (`a2)) (snd (`a0)) l1 h1 _
+            (ZIntervalCongruenceOps.count_in_range _ Hm))
       | right _ => WithBottom.NotBot (None, None)
       end
   | _ => WithBottom.NotBot (None, None)
@@ -359,7 +363,10 @@ Definition impl_backward_zic_shiftl (a2 a1 a0 : non_empty) : zic_binary_result :
       match Sumbool.sumbool_of_bool ((0 <=? n) && (n <=? shiftl_alloc_limit)) with
       | left Hn =>
           Backward.pair
-            (impl_backward_zic_times (ZInBits.pow2 (ZInBits.of_Z n (shift_count_to_int n (count_in_range n Hn)))) a2 a0)
+            (impl_backward_zic_times
+               (ZInBits.pow2
+                  (ZInBits.of_Z n (shift_count_to_int n
+                     (ZIntervalCongruenceOps.count_in_range n Hn)))) a2 a0)
             (WithBottom.NotBot None)
       | right _ => shiftl_counts a2 a1 a0
       end
@@ -373,7 +380,9 @@ Definition shiftr_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
   match fst (`a1) with
   | (WithTop.NotTop l1, WithTop.NotTop h1) =>
       match Sumbool.sumbool_of_bool ((0 <=? modulus (`a1)) && (modulus (`a1) <=? shiftl_alloc_limit)) with
-      | left Hm => left_class_answer a2 (shiftr_class (snd (`a2)) (snd (`a0)) l1 h1 _ (count_in_range _ Hm))
+      | left Hm =>
+          left_class_answer a2 (shiftr_class (snd (`a2)) (snd (`a0)) l1 h1 _
+            (ZIntervalCongruenceOps.count_in_range _ Hm))
       | right _ => WithBottom.NotBot (None, None)
       end
   | _ => WithBottom.NotBot (None, None)
@@ -391,8 +400,8 @@ Definition impl_backward_zic_shiftr : non_empty -> non_empty -> non_empty -> zic
     of [{0}] leaves no pair. *)
 Definition quot_class_by (i2 : interval) (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k)
   : WithBottom.with_bottom zcongruence :=
-  if itv_positive_or_zerob i2 then cong_div_preimage_in c2 c0 k Hk
-  else if itv_negative_or_zerob i2 then cong_quot_preimage_nonpos c2 c0 k Hk
+  if ZIntervalCongruenceOps.itv_positive_or_zerob i2 then cong_div_preimage_in c2 c0 k Hk
+  else if ZIntervalCongruenceOps.itv_negative_or_zerob i2 then cong_quot_preimage_nonpos c2 c0 k Hk
   else WithBottom.join cong_join (cong_div_preimage_in c2 c0 k Hk) (cong_quot_preimage_nonpos c2 c0 k Hk).
 
 Definition quot_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
