@@ -420,7 +420,7 @@ Qed.
 
 Lemma residue_class_sound (w : rawzic) (n : Z) (Hn : 0 <= n) (x c0 : Z) :
   c0 ∈ γ[rawzic] w -> (n | x - c0) ->
-  x ∈ γ[cong] (cong_add (snd w) (ZCongruence.mk_cong 0 n Hn)).
+  x ∈ γ[cong] (ZCongruenceOps.cong_add (snd w) (ZCongruence.mk_cong 0 n Hn)).
 Proof.
   move=> Hw Hd. apply: cong_add_sound. exists c0, (x - c0).
   split; first exact: gamma_snd_cong _ _ Hw.
@@ -429,7 +429,7 @@ Qed.
 
 Lemma residue_class_point (w : rawzic) (n : Z) (Hn : 0 <= n) (p x : Z) :
   (forall z, z ∈ γ[cong] (snd w) -> z = p) ->
-  x ∈ γ[cong] (cong_add (snd w) (ZCongruence.mk_cong 0 n Hn)) -> (n | x - p).
+  x ∈ γ[cong] (ZCongruenceOps.cong_add (snd w) (ZCongruence.mk_cong 0 n Hn)) -> (n | x - p).
 Proof.
   move=> Hp /(cong_add_gamma_complete _ _ x) [u [v [/Hp -> [/cong_gammaE Hv <-]]]].
   move: Hv. rewrite Z.sub_0_r. by have -> : p + v - p = v by ring.

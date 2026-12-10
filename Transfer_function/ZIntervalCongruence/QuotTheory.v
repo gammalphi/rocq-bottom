@@ -1752,7 +1752,8 @@ Proof.
       have Hover := best_abstraction_overapproximates (A:=WithBottom.ad cong)
                       _ _ (BestAbstraction:=Hbest).
       move: (Hover c Hcong); rewrite /quot_cong.
-      by case: (cong_quot (snd (rd_car x)) (snd (rd_car y))). }
+      rewrite /ZCongruenceOps.cong_quot.
+      by case: (ZCongruenceOps.Private.cong_quot (snd (rd_car x)) (snd (rd_car y))). }
     case Hw : (divisor_walk_cong (dividend_parts (rd_car x))
                  (snd (proj1_sig (snd (rd_car x)))) (rd_car y)) => [c'|];
       last by rewrite /quot_cong_unopt Hw.

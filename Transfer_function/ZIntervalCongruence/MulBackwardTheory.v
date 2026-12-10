@@ -44,7 +44,8 @@ Proof.
       try by split=> [/Hbot | []].
     split=> // _. apply/rawzic_gammaE. split; [by [] | exact: cong_gamma_top].
   - move: (cong_times_preimage_gammaE (snd a0) k Hk z).
-    case: (cong_times_preimage _ _ _) => [|c] Hc.
+    rewrite /ZCongruenceOps.cong_times_preimage.
+    case: (ZCongruenceOps.Private.cong_times_preimage _ _ _) => [|c] Hc.
     + split=> [/Hbot // | [_ /Hc //]].
     + rewrite rawzic_gammaE /= (mul_block_iff (fst a0) k Hk z).
       by split=> -[Hi Hc']; split=> //; apply/Hc.

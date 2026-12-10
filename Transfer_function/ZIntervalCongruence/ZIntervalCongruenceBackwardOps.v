@@ -70,7 +70,7 @@ Definition solve_zic_times (k : Z) (a0 : ZIntervalCongruence.t) : ZIntervalCongr
       if ZInterval.itv_gammab (fst a0) 0 && ZCongruence.gammab (snd a0) 0
       then zic_top else ZIntervalCongruence.bottom
   | right Hk =>
-      match cong_times_preimage (snd a0) k Hk with
+      match ZCongruenceOps.cong_times_preimage (snd a0) k Hk with
       | WithBottom.Bot => ZIntervalCongruence.bottom
       | WithBottom.NotBot c => (mul_block (fst a0) k Hk, c)
       end
@@ -128,7 +128,7 @@ Definition solve_zic_rem_left (k : Z) (d : interval) (a0 : non_empty) : ZInterva
     let w := ZIntervalCongruence.meet (`a0) (rem_window k) in
     if ZIntervalCongruence.is_bottomb w then ZIntervalCongruence.bottom
     else (ZInterval.meet d (rem_sign_itv (fst w)),
-          cong_add (snd w) (ZCongruence.mk_cong 0 (Z.abs k) (Z.abs_nonneg k))).
+          ZCongruenceOps.cong_add (snd w) (ZCongruence.mk_cong 0 (Z.abs k) (Z.abs_nonneg k))).
 
 (** A point divisor learns nothing but emptiness, as for [Z.mul], and the
     interval step is run once for both: its dividend is met in, and an empty
@@ -187,7 +187,7 @@ Definition land_low_mask_class (m : Z) (a0 : non_empty) (c : zcongruence)
   if is_low_maskb m then
     let w := ZIntervalCongruence.meet (`a0) (low_mask_window m) in
     if ZIntervalCongruence.is_bottomb w then WithBottom.Bot
-    else cong_meet c (cong_add (snd w)
+    else cong_meet c (ZCongruenceOps.cong_add (snd w)
            (ZCongruence.mk_cong 0 (low_mask (Z.succ m)) (low_mask_nonneg _)))
   else WithBottom.NotBot c.
 
@@ -278,7 +278,7 @@ Definition shiftl_nonneg_class (c2 c0 : zcongruence) (r : Z * Z) (m1 : Z)
   match Sumbool.sumbool_of_bool ((0 <=? e) && (e <=? shiftl_alloc_limit)) with
   | left He =>
       if scan_fits e k (Z.max 1 m1) then
-        cong_times_progression_preimage shift_count_fuel c2 c0
+        ZCongruenceOps.cong_times_progression_preimage shift_count_fuel c2 c0
           (ZInBits.pow2
              (ZInBits.of_Z e (shift_count_to_int e (ZIntervalCongruenceOps.count_in_range e He))))
           (ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)))
@@ -294,7 +294,7 @@ Definition shiftr_nonneg_class (c2 c0 : zcongruence) (r : Z * Z) (m1 : Z)
   match Sumbool.sumbool_of_bool ((0 <=? e) && (e <=? shiftl_alloc_limit)) with
   | left He =>
       if scan_fits e k (Z.max 1 m1) then
-        cong_div_progression_preimage shift_count_fuel c2 c0
+        ZCongruenceOps.cong_div_progression_preimage shift_count_fuel c2 c0
           (ZInBits.pow2
              (ZInBits.of_Z e (shift_count_to_int e (ZIntervalCongruenceOps.count_in_range e He))))
           (ZInBits.pow2 (ZInBits.of_Z m1 (shift_count_to_int m1 Hm)))
@@ -400,9 +400,13 @@ Definition impl_backward_zic_shiftr : non_empty -> non_empty -> non_empty -> zic
     of [{0}] leaves no pair. *)
 Definition quot_class_by (i2 : interval) (c2 c0 : zcongruence) (k : Z) (Hk : 0 < k)
   : WithBottom.with_bottom zcongruence :=
-  if ZIntervalCongruenceOps.itv_positive_or_zerob i2 then cong_div_preimage_in c2 c0 k Hk
-  else if ZIntervalCongruenceOps.itv_negative_or_zerob i2 then cong_quot_preimage_nonpos c2 c0 k Hk
-  else WithBottom.join cong_join (cong_div_preimage_in c2 c0 k Hk) (cong_quot_preimage_nonpos c2 c0 k Hk).
+  if ZIntervalCongruenceOps.itv_positive_or_zerob i2
+  then ZCongruenceOps.cong_div_preimage_in c2 c0 k Hk
+  else if ZIntervalCongruenceOps.itv_negative_or_zerob i2
+       then ZCongruenceOps.cong_quot_preimage_nonpos c2 c0 k Hk
+       else WithBottom.join cong_join
+              (ZCongruenceOps.cong_div_preimage_in c2 c0 k Hk)
+              (ZCongruenceOps.cong_quot_preimage_nonpos c2 c0 k Hk).
 
 Definition quot_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
   match ZInterval.is_singleton (fst (`a1)) with
@@ -412,7 +416,8 @@ Definition quot_class_step (a2 a1 a0 : non_empty) : zic_binary_result :=
       | right _ =>
           match Z_lt_dec k 0 with
           | left Hk =>
-              left_class_answer a2 (quot_class_by (fst (`a2)) (snd (`a2)) (cong_opp (snd (`a0)))
+              left_class_answer a2 (quot_class_by (fst (`a2)) (snd (`a2))
+                                      (ZCongruenceOps.cong_opp (snd (`a0)))
                                       (- k) (proj2 (Z.opp_pos_neg k) Hk))
           | right _ => WithBottom.Bot
           end

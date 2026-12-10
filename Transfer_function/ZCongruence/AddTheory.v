@@ -28,6 +28,8 @@ Require Import ZCongruence.
 Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Require Import ZTheory.
+Import ZCongruenceOps.Private.
+
 Open Scope Z_scope.
 Generalizable All Variables.
 

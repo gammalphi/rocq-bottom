@@ -17,6 +17,8 @@ Require Import Stdlib.ZArith.Znumtheory.
 Require Import ZCongruence.
 Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
+Import ZCongruenceOps.Private.
+
 Open Scope Z_scope.
 
 Lemma cong_le_exact r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :

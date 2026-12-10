@@ -17,6 +17,8 @@ Require Import base. (* [`x] notation on [proj1_sig]. *)
 Require Import ZCongruence.
 Open Scope Z_scope.
 
+Module Private.
+
 (** * Z.add / Z.opp / Z.sub. See [AddTheory.v]. *)
 
 (** γ(r1, m1) + γ(r2, m2) = γ(r1 + r2, gcd(m1, m2)).
@@ -531,3 +533,27 @@ Definition cong_eqb (a1 a2 : zcongruence) : quadrivalent :=
   let (r1, m1) := `a1 in
   let (r2, m2) := `a2 in
   to_quadrivalent (may_be_true_eqb r1 m1 r2 m2) (may_be_false_eqb r1 m1 r2 m2).
+
+End Private.
+
+#[local] Definition cong_add := Private.cong_add.
+#[local] Definition cong_opp := Private.cong_opp.
+#[local] Definition cong_sub := Private.cong_sub.
+#[local] Definition cong_mul := Private.cong_mul.
+#[local] Definition cong_shiftl_at := Private.cong_shiftl_at.
+#[local] Definition cong_shiftl_at_coarse := Private.cong_shiftl_at_coarse.
+#[local] Definition cong_shiftl_gcd := Private.cong_shiftl_gcd.
+#[local] Definition cong_shiftr_at := Private.cong_shiftr_at.
+#[local] Definition cong_div := Private.cong_div.
+#[local] Definition cong_times_preimage := Private.cong_times_preimage.
+#[local] Definition cong_div_preimage_in := Private.cong_div_preimage_in.
+#[local] Definition cong_quot_preimage_nonpos := Private.cong_quot_preimage_nonpos.
+#[local] Definition scan_step := Private.scan_step.
+#[local] Definition cong_times_progression_preimage := Private.cong_times_progression_preimage.
+#[local] Definition cong_div_progression_preimage := Private.cong_div_progression_preimage.
+#[local] Definition quot_gcd_compute := Private.quot_gcd_compute.
+#[local] Definition cong_quot := Private.cong_quot.
+#[local] Definition cong_le := Private.cong_le.
+#[local] Definition may_be_true_eqb := Private.may_be_true_eqb.
+#[local] Definition may_be_false_eqb := Private.may_be_false_eqb.
+#[local] Definition cong_eqb := Private.cong_eqb.

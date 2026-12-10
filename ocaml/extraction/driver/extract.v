@@ -123,7 +123,7 @@ Extraction Inline
     pair constructor and nothing else. Inlining it keeps that plumbing out
     of the emitted code and out of [ZCongruence.mli]. *)
 Extraction Inline ZCongruence.mk_cong.
-Extraction Inline ZCongruenceOps.cong_shiftl_gcd.
+Extraction Inline ZCongruenceOps.cong_shiftl_gcd ZCongruenceOps.Private.cong_shiftl_gcd.
 
 (** [zic_bitop_split_raw] takes the split, the raw operation and the
     known-bits one as arguments; inlined, each [zic_*_split_raw] is a direct

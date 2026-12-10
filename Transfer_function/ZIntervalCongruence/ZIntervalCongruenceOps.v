@@ -44,7 +44,7 @@ Module Private.
 Definition add_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
-  (interval_add i2 i1, cong_add c2 c1).
+  (interval_add i2 i1, ZCongruenceOps.cong_add c2 c1).
 
 (** * Z.sub transfer function (raw).
 
@@ -54,7 +54,7 @@ Definition add_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
 Definition sub_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
-  (interval_sub i2 i1, cong_sub c2 c1).
+  (interval_sub i2 i1, ZCongruenceOps.cong_sub c2 c1).
 
 (** * Z.mul transfer function (raw).
 
@@ -64,7 +64,7 @@ Definition sub_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
 Definition mul_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
-  (interval_mul i2 i1, cong_mul c2 c1).
+  (interval_mul i2 i1, ZCongruenceOps.cong_mul c2 c1).
 
 (** * Comparisons. See [CompareTheory.v]. *)
 
@@ -300,7 +300,7 @@ Definition quot_itv_envelope (a2 a1 : ZIntervalCongruence.t) : interval :=
     mapped to an arbitrary congruence — that case is already bottom on
     the interval side, so [reduce] collapses the pair. *)
 Definition quot_cong (g2 g1 : zcongruence) : zcongruence :=
-  match cong_quot g2 g1 with
+  match ZCongruenceOps.cong_quot g2 g1 with
   | WithBottom.NotBot g => g
   | WithBottom.Bot => ZCongruence.singleton 0
   end.
@@ -548,13 +548,13 @@ Definition shiftl_cong (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
           match Sumbool.sumbool_of_bool
                   (snd (` (snd a1)) <=? shiftl_alloc_limit) with
           | left Hm =>
-              cong_shiftl_at (snd a2) k (snd (` (snd a1)))
+              ZCongruenceOps.cong_shiftl_at (snd a2) k (snd (` (snd a1)))
                 (count_in_range _ Hk)
                 (conj (proj2_sig (snd a1)) (proj1 (Z.leb_le _ _) Hm))
-          | right _ => cong_shiftl_at_coarse (snd a2) k (count_in_range _ Hk)
+          | right _ => ZCongruenceOps.cong_shiftl_at_coarse (snd a2) k (count_in_range _ Hk)
           end
       | right _ =>
-          if 0 <=? k then cong_shiftl_gcd (snd a2) else top_cong
+          if 0 <=? k then ZCongruenceOps.cong_shiftl_gcd (snd a2) else top_cong
       end
   end.
 
@@ -568,7 +568,7 @@ Definition shiftr_cong (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
       match Sumbool.sumbool_of_bool ((0 <=? h) && (h <=? shiftl_alloc_limit)) with
       | left Hh =>
           if (0 <=? k) && ((k =? h) || ZCongruence.gammab (snd a2) 0)
-          then cong_shiftr_at (snd a2) h (count_in_range h Hh)
+          then ZCongruenceOps.cong_shiftr_at (snd a2) h (count_in_range h Hh)
           else top_cong
       | right _ => top_cong
       end

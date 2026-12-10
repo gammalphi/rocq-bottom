@@ -18,6 +18,8 @@ Require Import ZCongruence.
 Require Import ZCongruenceTheory.
 From FastExtraction Require Import ZPrimitives.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
+Import ZCongruenceOps.Private.
+
 Open Scope Z_scope.
 
 Lemma may_be_true_eqb_spec r1 m1 r2 m2 (Hm1 : 0 <= m1) (Hm2 : 0 <= m2) :

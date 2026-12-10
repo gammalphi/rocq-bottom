@@ -75,14 +75,14 @@ Proof.
   case Hlm: (is_low_maskb m) => //. have [H0 Hl] := is_low_maskbE m Hlm.
   set w := ZIntervalCongruence.meet (nb_car a0) (low_mask_window m).
   have Hx x : x ∈ S2 ->
-      Z.land x m ∈ γ[rawzic] w /\ x ∈ γ[cong] (cong_add (snd w) (residues m)).
+      Z.land x m ∈ γ[rawzic] w /\ x ∈ γ[cong] (ZCongruenceOps.cong_add (snd w) (residues m)).
   { move=> [y [c0 [H2 [H1 [Hc0 E]]]]]. have Ey : y = m := Hm y H1. subst y.
     have [Hd Hr] := proj1 (land_low_mask_char x m c0 H0 Hl) E.
     have Hw : c0 ∈ γ[rawzic] w by apply/low_mask_window_meetE.
     split; first by rewrite E. apply: residue_class_sound Hw _. by rewrite Hl. }
   case Hb: (ZIntervalCongruence.is_bottomb w).
   { split=> // x /Hx [Hw _]. exact: (proj1 (is_bottomb_gamma_empty w Hb) _ Hw). }
-  move: (cong_meet_gammaE c (cong_add (snd w) (residues m))).
+  move: (cong_meet_gammaE c (ZCongruenceOps.cong_add (snd w) (residues m))).
   case: (cong_meet _ _) => [|c'] [_ E].
   - split=> // x Hx'. have [_ Hxa] := Hx x Hx'. exact: E x (conj (Hc x Hx') Hxa).
   - move=> x Hx'. have [_ Hxa] := Hx x Hx'. exact: E x (conj (Hc x Hx') Hxa).
@@ -178,7 +178,7 @@ Proof.
   move=> Hm Hlm [p Hp]. rewrite /land_low_mask_class Hlm.
   have [H0 Hl] := is_low_maskbE m Hlm.
   case Hb: (ZIntervalCongruence.is_bottomb _) => //.
-  move: (cong_meet_gammaE c (cong_add (snd (ZIntervalCongruence.meet (nb_car a0)
+  move: (cong_meet_gammaE c (ZCongruenceOps.cong_add (snd (ZIntervalCongruence.meet (nb_car a0)
            (low_mask_window m))) (residues m))).
   case: (cong_meet _ _) => [|c''] // [E _] [<-] x [H2 /E [_ Hxa]].
   have [Hpw [_ Hpc]] := meet_point_parts a0 (low_mask_window m) p Hp Hb.

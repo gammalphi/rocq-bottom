@@ -22,6 +22,8 @@ Require Import Stdlib.ZArith.Znumtheory.
 Require Import ZCongruence.
 Require Import ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
+Import ZCongruenceOps.Private.
+
 Open Scope Z_scope.
 Generalizable All Variables.
 

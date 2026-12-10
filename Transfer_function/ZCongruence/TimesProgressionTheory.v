@@ -12,6 +12,8 @@ From FastExtraction Require Import Fuel.
 Require Import ZCongruence ZCongruenceTheory.
 Require Import Transfer_function.ZCongruence.ZCongruenceOps.
 Require Import Transfer_function.ZCongruence.DivTheory.
+Import ZCongruenceOps.Private.
+
 Open Scope Z_scope.
 
 Notation progression_preimage c2 c0 p q k m :=
