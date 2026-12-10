@@ -331,7 +331,7 @@ Module Backward.
       ([impl_backward_interval_rem_exhaustive_most_precise],
       [RemBackwardTheory.v]). *)
   Definition rem (i2 i1 i0 : nb_interval) : itv_binary_result :=
-    impl_backward_interval_rem i2 i1 i0.
+    BackwardRemOps.impl_backward_interval_rem i2 i1 i0.
 
   (** O(W) using a digit-DP (dynamic programming). Best on every input, [Top]
       bounds included ([impl_backward_interval_{iand,ior,ixor}_most_precise],

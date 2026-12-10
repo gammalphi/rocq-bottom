@@ -101,7 +101,8 @@ Section PointDivisor.
   Qed.
 
   Lemma solve_zic_rem_left_sound :
-    S2 ⊆ γ[rawzic] (solve_zic_rem_left k (backward_interval_rem_dividend i2 i1 i0) a0).
+    S2 ⊆ γ[rawzic] (solve_zic_rem_left k
+      (BackwardRemOps.backward_interval_rem_dividend i2 i1 i0) a0).
   Proof using Hk.
     move=> c [c1 [c0 [H2 [H1 [H0 [Hnz Hr]]]]]].
     have E1 : c1 = k := proj1 (proj1 (propset_equiv_iff _ _) Hk c1) H1. subst c1.
@@ -142,7 +143,7 @@ Section PointDivisor.
 
   (** An empty divisor answer from the interval step: the relation is empty. *)
   Lemma rem_divisor_empty :
-    ZInterval.non_bottomb (backward_interval_rem_divisor i2 i1 i0) = false ->
+    ZInterval.non_bottomb (BackwardRemOps.backward_interval_rem_divisor i2 i1 i0) = false ->
     S2 ⊆⊇ ∅ /\ S1 ⊆⊇ ∅.
   Proof using.
     move=> Hd.
@@ -204,7 +205,7 @@ Qed.
     has nothing else to learn. *)
 Theorem impl_backward_zic_rem_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_rem a2 a1 a0)
-    (impl_backward_zic_of_itv impl_backward_interval_rem a2 a1 a0).
+    (impl_backward_zic_of_itv BackwardRemOps.impl_backward_interval_rem a2 a1 a0).
 Proof.
   rewrite /impl_backward_zic_rem.
   case E1: (ZInterval.is_singleton (fst (`a1))) => [k|]; last exact: BackwardTheory.binary_result_le_refl.
@@ -212,13 +213,16 @@ Proof.
   set i2 := ZIntervalCongruenceAPI.to_nb_interval a2.
   set i1 := ZIntervalCongruenceAPI.to_nb_interval a1.
   set i0 := ZIntervalCongruenceAPI.to_nb_interval a0.
-  rewrite /impl_backward_zic_of_itv /impl_backward_interval_rem /impl_backward_itv /hoist_itv
-          !operand_resultE.
-  move: (ZIntervalAPI.to_non_emptyP (backward_interval_rem_divisor i2 i1 i0)).
-  case: (ZIntervalAPI.to_non_empty (backward_interval_rem_divisor i2 i1 i0)) => [b1|] Hb1;
+  rewrite /impl_backward_zic_of_itv /BackwardRemOps.impl_backward_interval_rem
+          /BackwardRemOps.Private.impl_backward_interval_rem
+          /impl_backward_itv /hoist_itv !operand_resultE.
+  move: (ZIntervalAPI.to_non_emptyP (BackwardRemOps.backward_interval_rem_divisor i2 i1 i0)).
+  case: (ZIntervalAPI.to_non_empty
+           (BackwardRemOps.backward_interval_rem_divisor i2 i1 i0)) => [b1|] Hb1;
     last by exfalso; apply: Hb1; apply/non_bottombP.
-  move: (ZIntervalAPI.to_non_emptyP (backward_interval_rem_dividend i2 i1 i0)).
-  case: (ZIntervalAPI.to_non_empty (backward_interval_rem_dividend i2 i1 i0)) => [b2|] Hb2.
+  move: (ZIntervalAPI.to_non_emptyP (BackwardRemOps.backward_interval_rem_dividend i2 i1 i0)).
+  case: (ZIntervalAPI.to_non_empty
+           (BackwardRemOps.backward_interval_rem_dividend i2 i1 i0)) => [b2|] Hb2.
   - cbn [Backward.pair]. apply: BackwardTheory.pair_le.
     + case: (ZInterval.is_included _ _); first exact: zic_operand_result_le_none.
       apply: zic_operand_result_mono. rewrite /lift_itv_operand Hb2.

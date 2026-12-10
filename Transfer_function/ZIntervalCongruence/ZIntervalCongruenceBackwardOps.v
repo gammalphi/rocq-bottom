@@ -138,13 +138,13 @@ Definition solve_zic_rem_left (k : Z) (d : interval) (a0 : non_empty) : ZInterva
 Definition impl_backward_zic_rem (a2 a1 a0 : non_empty) : zic_binary_result :=
   match ZInterval.is_singleton (fst (`a1)) with
   | Some k =>
-      let p := rem_bwd_pair (ZIntervalCongruenceAPI.to_nb_interval a2)
+      let p := BackwardRemOps.rem_bwd_pair (ZIntervalCongruenceAPI.to_nb_interval a2)
                  (ZIntervalCongruenceAPI.to_nb_interval a1) (ZIntervalCongruenceAPI.to_nb_interval a0) in
       if ZInterval.non_bottomb (snd p)
       then Backward.pair (zic_operand_result a2 (solve_zic_rem_left k (fst p) a0))
                          (WithBottom.NotBot None)
       else WithBottom.Bot
-  | None => impl_backward_zic_of_itv impl_backward_interval_rem a2 a1 a0
+  | None => impl_backward_zic_of_itv BackwardRemOps.impl_backward_interval_rem a2 a1 a0
   end.
 
 (** * Bitwise operations.

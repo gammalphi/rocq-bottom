@@ -66,6 +66,8 @@ Require Import Transfer_function.ZInterval.BackwardInterface.
 
 Open Scope Z_scope.
 
+Module Private.
+
 
 (** *** The per-divisor image, as the one or two intervals it is.
 
@@ -667,3 +669,10 @@ Definition backward_interval_rem_divisor (i2 i1 i0 : nb_interval) : interval :=
 
 Definition impl_backward_interval_rem :=
   impl_backward_itv backward_interval_rem_dividend backward_interval_rem_divisor.
+
+End Private.
+
+#[local] Definition rem_bwd_pair := Private.rem_bwd_pair.
+#[local] Definition backward_interval_rem_dividend := Private.backward_interval_rem_dividend.
+#[local] Definition backward_interval_rem_divisor := Private.backward_interval_rem_divisor.
+#[local] Definition impl_backward_interval_rem := Private.impl_backward_interval_rem.

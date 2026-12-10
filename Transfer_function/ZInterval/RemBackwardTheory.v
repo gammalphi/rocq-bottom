@@ -33,6 +33,8 @@ Require Import
    Transfer_function.ZInterval.BackwardInterface
    Transfer_function.ZInterval.BackwardInterfaceTheory.
 
+Import BackwardRemOps.Private.
+
 Open Scope Z_scope.
 Generalizable All Variables.
 
@@ -626,7 +628,7 @@ Proof.
   elim: fuel c1 Hc1 => [|k IH] c1 Hc1 /=; first lia.
   case: (Z.ltb_spec hi c1) => Hh; first lia.
   case: (rem_img_meetsb l2 h2 c1 l0 h0 Hc1); first lia.
-  have := IH (c1 + 1) (BackwardRemOps.rem_div_scan_lo_obligation_1 c1 Hc1). lia.
+  have := IH (c1 + 1) (BackwardRemOps.Private.rem_div_scan_lo_obligation_1 c1 Hc1). lia.
 Qed.
 
 Lemma rem_div_scan_lo_skipped (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
@@ -639,7 +641,7 @@ Proof.
   case: (Z.ltb_spec hi c1) => Hh; first lia.
   case E : (rem_img_meetsb l2 h2 c1 l0 h0 Hc1); first lia.
   move=> Hx. case: (Z.eqb_spec x c1) => Hxc; first by rewrite Hxc => Hpos; exact: E.
-  apply: (IH (c1 + 1) (BackwardRemOps.rem_div_scan_lo_obligation_1 c1 Hc1)). lia.
+  apply: (IH (c1 + 1) (BackwardRemOps.Private.rem_div_scan_lo_obligation_1 c1 Hc1)). lia.
 Qed.
 
 (** With enough fuel the scan is *complete*: it either lands on a feasible
@@ -660,7 +662,7 @@ Proof.
     + split; first lia. move=> Hle. exfalso. lia.
     + case E : (rem_img_meetsb l2 h2 c1 l0 h0 Hc1).
       * by split; [lia | move=> _ Hpos; exact: E].
-      * apply: (IH (c1 + 1) (BackwardRemOps.rem_div_scan_lo_obligation_1 c1 Hc1));
+      * apply: (IH (c1 + 1) (BackwardRemOps.Private.rem_div_scan_lo_obligation_1 c1 Hc1));
           first lia.
         move: Hf. lia.
 Qed.
@@ -734,7 +736,7 @@ Proof.
   case E : (rem_img_meetsb l2 h2 c1 l0 h0 Hc1).
   - by move: E; rewrite (Hinf c1 Hc1 ltac:(lia)).
   - have -> : rem_div_scan_lo k l2 h2 l0 h0 (c1 + 1) hi
-                (BackwardRemOps.rem_div_scan_lo_obligation_1 c1 Hc1)
+                (BackwardRemOps.Private.rem_div_scan_lo_obligation_1 c1 Hc1)
               = c1 + 1 + Z.of_nat k
       by apply: IH; [lia | move=> x Hpos Hx; apply: Hinf; lia].
     lia.
@@ -751,9 +753,9 @@ Proof.
   elim: fuel c1 => [|k IH] c1 Hf Hinf; cbn [rem_div_scan_hi]; first lia.
   case: (Z_lt_dec c1 lo) => Hh; first by move: Hf; lia.
   case E : (rem_img_meetsb l2 h2 c1 l0 h0
-              (BackwardRemOps.rem_div_scan_hi_obligation_1 c1 lo Hlo Hh)).
+              (BackwardRemOps.Private.rem_div_scan_hi_obligation_1 c1 lo Hlo Hh)).
   - by move: E;
-      rewrite (Hinf c1 (BackwardRemOps.rem_div_scan_hi_obligation_1 c1 lo Hlo Hh)
+      rewrite (Hinf c1 (BackwardRemOps.Private.rem_div_scan_hi_obligation_1 c1 lo Hlo Hh)
                  ltac:(lia)).
   - have -> : rem_div_scan_hi k l2 h2 l0 h0 (c1 - 1) lo Hlo = c1 - 1 - Z.of_nat k
       by apply: IH; [lia | move=> x Hpos Hx; apply: Hinf; lia].
@@ -967,7 +969,7 @@ Proof.
         move=> c Hc y Hr HE.
         exact: (rem_acc_at_floor acc' floor y Hex (Hfl c Hc y HE)).
       * have [J1 [J2 J3]] :=
-          IH (c1 + 1) (BackwardRemOps.rem_dvd_scan_lo_obligation_1 c1 Hc1)
+          IH (c1 + 1) (BackwardRemOps.Private.rem_dvd_scan_lo_obligation_1 c1 Hc1)
              acc' Hacc'1.
         split; first exact: J1.
         split.
@@ -1004,7 +1006,7 @@ Proof.
     + split; first exact: Hac.
       split; first by move=> w ->; rewrite /rem_acc_ge; lia.
       move=> c Hc y Hr HE. lia.
-    + set Hpos := BackwardRemOps.rem_dvd_scan_hi_obligation_1 c1 lo Hlo Hh.
+    + set Hpos := BackwardRemOps.Private.rem_dvd_scan_hi_obligation_1 c1 lo Hlo Hh.
       set acc' := rem_acc_max acc (rem_block_last l2 h2 c1 l0 h0 Hpos).
       have Hacc'1 : forall w, acc' = Some w -> w <= ceil
         by apply: rem_acc_max_ub => // w; exact: (Hcl c1 Hpos w).
@@ -1075,7 +1077,7 @@ Proof.
     first exact: Hstep.
   move=> w Hw.
   have [Ha|[c [Hc [Hr HE]]]] :=
-    IH (c1 + 1) (BackwardRemOps.rem_dvd_scan_lo_obligation_1 c1 Hc1) acc'
+    IH (c1 + 1) (BackwardRemOps.Private.rem_dvd_scan_lo_obligation_1 c1 Hc1) acc'
        ltac:(move: Hf; lia) w Hw.
   - exact: Hstep.
   - right. exists c, Hc. split=> //. lia.
@@ -1092,7 +1094,7 @@ Lemma rem_dvd_scan_hi_attained (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z
 Proof.
   elim: fuel c1 acc => [|k IH] c1 acc Hf /=; first by move: Hf; lia.
   case: (Z_lt_dec c1 lo) => Hh; first by move=> w Hw; left.
-  set Hpos := BackwardRemOps.rem_dvd_scan_hi_obligation_1 c1 lo Hlo Hh.
+  set Hpos := BackwardRemOps.Private.rem_dvd_scan_hi_obligation_1 c1 lo Hlo Hh.
   set acc' := rem_acc_max acc (rem_block_last l2 h2 c1 l0 h0 Hpos).
   have Hstep : forall w, acc' = Some w ->
     acc = Some w \/ exists c (Hc : 0 < c),
@@ -1143,7 +1145,7 @@ Lemma rem_dvd_scan_hi_exhausted (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top 
 Proof.
   elim: fuel c1 => [|k IH] c1 Hf Hnone; cbn [rem_dvd_scan_hi] => //.
   case: (Z_lt_dec c1 lo) => Hh; first by move: Hf; lia.
-  rewrite (Hnone c1 (BackwardRemOps.rem_dvd_scan_hi_obligation_1 c1 lo Hlo Hh)
+  rewrite (Hnone c1 (BackwardRemOps.Private.rem_dvd_scan_hi_obligation_1 c1 lo Hlo Hh)
              ltac:(lia)) /rem_acc_max /=.
   apply: IH; [lia | move=> x Hx Hr; apply: Hnone; lia].
 Qed.
@@ -1309,12 +1311,12 @@ Proof.
                end.
     case: (Z.leb_spec (rem_div_scan_lo fuel l2 (WithTop.NotTop H2) l0 h0
                          (Z.max 1 (Z.max l1 (l0 + 1))) cap
-                         (BackwardRemOps.rem_bwd_d1lo_obligation_1 l1 l0)) c1)
+                         (BackwardRemOps.Private.rem_bwd_d1lo_obligation_1 l1 l0)) c1)
       => // Hgt.
     exfalso.
     have := rem_div_scan_lo_skipped fuel l2 (WithTop.NotTop H2) l0 h0
               (Z.max 1 (Z.max l1 (l0 + 1))) cap c1
-              (BackwardRemOps.rem_bwd_d1lo_obligation_1 l1 l0) ltac:(lia) Hc1.
+              (BackwardRemOps.Private.rem_bwd_d1lo_obligation_1 l1 l0) ltac:(lia) Hc1.
     by rewrite Hmb.
 Qed.
 
@@ -1382,11 +1384,11 @@ Proof.
     + case: (rem_block_first l2 h2 c1 l0 h0 Hc1) => [v|].
       * rewrite /rem_acc_min /=.
         case: (Z.min w v =? floor) => /=; first done.
-        exact: (IH (c1 + 1) (BackwardRemOps.rem_dvd_scan_lo_obligation_1 c1 Hc1)
+        exact: (IH (c1 + 1) (BackwardRemOps.Private.rem_dvd_scan_lo_obligation_1 c1 Hc1)
                   (Z.min w v)).
       * rewrite /rem_acc_min /=.
         case: (w =? floor) => /=; first done.
-        exact: (IH (c1 + 1) (BackwardRemOps.rem_dvd_scan_lo_obligation_1 c1 Hc1) w).
+        exact: (IH (c1 + 1) (BackwardRemOps.Private.rem_dvd_scan_lo_obligation_1 c1 Hc1) w).
 Qed.
 
 Lemma rem_dvd_scan_hi_acc_some (fuel : Fuel.t) (l2 : Z) (h2 : WithTop.with_top Z)
@@ -1398,7 +1400,7 @@ Proof.
   case: (Z_lt_dec c1 lo) => Hh.
   - done.
   - case: (rem_block_last l2 h2 c1 l0 h0
-             (BackwardRemOps.rem_dvd_scan_hi_obligation_1 c1 lo Hlo Hh)) => [v|].
+             (BackwardRemOps.Private.rem_dvd_scan_hi_obligation_1 c1 lo Hlo Hh)) => [v|].
     + rewrite /rem_acc_max /=.
       case: (Z.max w v =? ceil) => /=; first done.
       exact: (IH (c1 - 1) (Z.max w v)).
@@ -1417,7 +1419,7 @@ Proof.
   elim: fuel c1 Hc1 => [|k IH] c1 Hc1 Hr Hbl /=; first done.
   case: (Z.ltb_spec hi c1) => Hh.
   - exfalso. lia.
-  - set Hs := BackwardRemOps.rem_dvd_scan_lo_obligation_1 c1 Hc1.
+  - set Hs := BackwardRemOps.Private.rem_dvd_scan_lo_obligation_1 c1 Hc1.
     case: (Z.eqb_spec c1 c) => Hce.
     + have Hcbl : rem_block_first l2 h2 c1 l0 h0 Hc1 <> None
         by rewrite (rem_block_first_at l2 h2 c1 c l0 h0 Hc1 Hc Hce); exact: Hbl.
@@ -1444,7 +1446,7 @@ Proof.
   - done.
   - case: (Z_lt_dec c1 lo) => Hh.
     + exfalso. lia.
-    + set Hp := BackwardRemOps.rem_dvd_scan_hi_obligation_1 c1 lo Hlo Hh.
+    + set Hp := BackwardRemOps.Private.rem_dvd_scan_hi_obligation_1 c1 lo Hlo Hh.
       case: (Z.eqb_spec c1 c) => Hce.
       * have Hcbl : rem_block_last l2 h2 c1 l0 h0 Hp <> None
           by rewrite (rem_block_last_at l2 h2 c1 c l0 h0 Hp Hc Hce); exact: Hbl.
@@ -2402,7 +2404,7 @@ Proof.
      clamp to [1] is a no-op here -- [0 < l1] -- which is what [Hloeq] says,
      and what every arithmetic step below reads it through. *)
   set lo := Z.max 1 (Z.max l1 (l0 + 1)).
-  set Plo := BackwardRemOps.rem_bwd_d1lo_obligation_1 l1 l0.
+  set Plo := BackwardRemOps.Private.rem_bwd_d1lo_obligation_1 l1 l0.
   have Hloeq : lo = Z.max l1 (l0 + 1) by rewrite /lo; lia.
   (* [Plo] is the scan's proof argument, and the proofs are *not*
      interchangeable under a [fix] on a variable [fuel], so it has to be this
@@ -2715,7 +2717,7 @@ Proof.
   elim: fuel c1 Hc1 => [|k IH] c1 Hc1 /=; first lia.
   case: (Z.ltb_spec hi c1) => Hh; first lia.
   case: (rem_img_meetsb l2 h2 c1 l0 h0 Hc1); first lia.
-  have := IH (c1 + 1) (BackwardRemOps.rem_div_scan_lo_obligation_1 c1 Hc1). lia.
+  have := IH (c1 + 1) (BackwardRemOps.Private.rem_div_scan_lo_obligation_1 c1 Hc1). lia.
 Qed.
 
 (** With a solution in hand the divisor's low bound stays at or below
@@ -2742,7 +2744,7 @@ Proof.
                 Hl2 Hl1 H2ne H0ne Hsol Hc1.
   rewrite /rem_bwd_d1lo; cbv zeta.
   set lo := Z.max 1 (Z.max l1 (l0 + 1)).
-  set Plo := BackwardRemOps.rem_bwd_d1lo_obligation_1 l1 l0.
+  set Plo := BackwardRemOps.Private.rem_bwd_d1lo_obligation_1 l1 l0.
   have Hloeq : lo = Z.max l1 (l0 + 1) by rewrite /lo; lia.
   change (0 < lo) in (type of Plo). clearbody Plo.
   case: (match ZInterval.meet_ub h1 (WithTop.NotTop (H2 - l2 + 1)) with
@@ -3708,7 +3710,7 @@ Proof.
            move=> /Z.leb_le Hnb. exfalso.
            have := rem_div_scan_lo_lb fuel l2 (WithTop.NotTop H2) l0 h0
                      (Z.max 1 (Z.max l1 (l0 + 1))) (Z.min H1 (H2 + 1))
-                     (BackwardRemOps.rem_bwd_d1lo_obligation_1 l1 l0).
+                     (BackwardRemOps.Private.rem_bwd_d1lo_obligation_1 l1 l0).
            rewrite -Ed. lia.
         -- move: Ew => /Z.leb_gt Ew.
            case Em2 : (rem_bwd_meets l2 (WithTop.NotTop H2) l0 h0 && (H2 <? H1));
@@ -4793,7 +4795,7 @@ Local Fact rem_nbf_d1lo :
                200001 (WithTop.NotTop 399999) 0 (WithTop.NotTop 0) = 265537.
 Proof using Hfuel fuel.
   rewrite /rem_bwd_d1lo. cbn -[rem_div_scan_lo].
-  exact: (rem_nbf_div_lo (BackwardRemOps.rem_bwd_d1lo_obligation_1 200001 0)).
+  exact: (rem_nbf_div_lo (BackwardRemOps.Private.rem_bwd_d1lo_obligation_1 200001 0)).
 Qed.
 
 (** The [_at] forms carry the shared divisor bounds as literals, which is the
