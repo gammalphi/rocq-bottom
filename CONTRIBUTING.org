@@ -201,8 +201,11 @@ End Private.
 
 - *Callers* write the alias qualified: =RemConstOps.hull=. =#[local]=
   enforces it: =Import= of the file brings in neither the alias nor the
-  contents of =Private=, only its name. Nothing stops a reach-in; outside
-  the theory files of that Ops file, =git grep 'Private\.'= finds them.
+  contents of =Private=, only its name. Outside the theory files of that Ops
+  file, =git grep 'Private\.'= finds the uses. A =Private.f= whose =f= has a
+  public alias is legitimate when a proof has to see =f='s body (see the
+  rewrite bullet below); one whose =f= has no alias is a reach-in to fix, by
+  making =f= public or moving the proof.
 - *Its theory files* =Import <Ops>.Private= and use the short names. The
   =Import= comes last, after every =Require Import=: Rocq resolves a clash
   to the latest import, without warning. A theory file imports one
@@ -213,9 +216,13 @@ End Private.
   through its alias, =<Ops>.f=.
 - *Theorems are stated once, on the private name*, never twice on two
   convertible definitions. =apply:= and =exact:= use them on a goal that
-  shows the alias, by conversion; a =rewrite= needs one =rewrite /<Ops>.f=
-  first. The public statements are the export layer's (=*TransferAPI.v=),
-  on its own definitions.
+  shows the alias, by conversion. A =rewrite= needs =/<Ops>.f= first; when
+  the step inspects the *body* (a =case=, =cbn=, or an arithmetic goal for
+  =lia=), unfold through the alias too:
+  =rewrite /<Ops>.f /<Ops>.Private.f=. The second unfold is licensed by the
+  first: it only supplies the body the alias names, so it is not a reach-in
+  under the rule above. The public statements are the export layer's
+  (=*TransferAPI.v=), on its own definitions.
 - *Use =Definition=, not =Abbreviation=.* The alias extracts to
   =let hull = Private.hull=, so OCaml callers never name =Private=; an
   abbreviation leaves them only =RemConstOps.Private.hull=.
