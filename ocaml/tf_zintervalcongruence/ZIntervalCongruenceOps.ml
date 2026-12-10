@@ -211,6 +211,37 @@ let single_part z =
   else { part_base = z; part_modulus = Z.zero; part_steps = (Some Z.zero);
          part_neg = false }
 
+(** val prog_part :
+    Z.t -> Z.t -> bool -> Z.t WithTop.with_top -> dividend_part **)
+
+let prog_part x m neg b =
+  { part_base = x; part_modulus = m; part_steps =
+    (match b with
+     | WithTop.Top -> None
+     | WithTop.NotTop b0 -> Some (Z.fdiv (Z.sub b0 x) m));
+    part_neg = neg }
+
+(** val dividend_parts_across :
+    Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top ->
+    dividend_part option * dividend_part option **)
+
+let dividend_parts_across r m lo hi =
+  ((Some
+    (prog_part (Z.neg (high_bound_reduce_z (Z.neg Z.one) r m)) m true
+      (bound_opp lo))),
+    (Some (prog_part (low_bound_reduce_z Z.zero r m) m false hi)))
+
+(** val dividend_parts_below :
+    Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top ->
+    dividend_part option * dividend_part option **)
+
+let dividend_parts_below r m lo hi = match hi with
+| WithTop.Top -> dividend_parts_across r m lo hi
+| WithTop.NotTop h ->
+  if Z.lt h Z.zero
+  then ((Some (prog_part (Z.neg h) m true (bound_opp lo))), None)
+  else dividend_parts_across r m lo hi
+
 (** val dividend_parts : t -> dividend_part option * dividend_part option **)
 
 let dividend_parts = function
@@ -218,38 +249,12 @@ let dividend_parts = function
   let (lo, hi) = i in
   let (r, m) = z in
   if Z.lt Z.zero m
-  then let hn =
-         high_bound_reduce_z
-           (match hi with
-            | WithTop.Top -> Z.neg Z.one
-            | WithTop.NotTop h -> Z.min (Z.neg Z.one) h)
-           r m
-       in
-       let lp =
-         low_bound_reduce_z
-           (match lo with
-            | WithTop.Top -> Z.zero
-            | WithTop.NotTop l -> Z.max Z.zero l)
-           r m
-       in
-       ((match lo with
-         | WithTop.Top ->
-           Some { part_base = (Z.neg hn); part_modulus = m; part_steps =
-             None; part_neg = true }
-         | WithTop.NotTop l ->
-           if Z.leq l hn
-           then Some { part_base = (Z.neg hn); part_modulus = m; part_steps =
-                  (Some (Z.fdiv (Z.sub hn l) m)); part_neg = true }
-           else None),
-       (match hi with
-        | WithTop.Top ->
-          Some { part_base = lp; part_modulus = m; part_steps = None;
-            part_neg = false }
-        | WithTop.NotTop h ->
-          if Z.leq lp h
-          then Some { part_base = lp; part_modulus = m; part_steps = (Some
-                 (Z.fdiv (Z.sub h lp) m)); part_neg = false }
-          else None))
+  then (match lo with
+        | WithTop.Top -> dividend_parts_below r m lo hi
+        | WithTop.NotTop l ->
+          if Z.leq Z.zero l
+          then (None, (Some (prog_part l m false hi)))
+          else dividend_parts_below r m lo hi)
   else if Z.lt r Z.zero
        then ((Some (single_part r)), None)
        else (None, (Some (single_part r)))

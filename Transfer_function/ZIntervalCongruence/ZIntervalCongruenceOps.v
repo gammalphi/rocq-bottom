@@ -345,33 +345,47 @@ Definition single_part (z : Z) : dividend_part :=
   if z <? 0 then DividendPart (- z) 0 (Some 0) true (Z.le_refl 0)
   else DividendPart z 0 (Some 0) false (Z.le_refl 0).
 
-(** The negative part and the non-negative part, each [None] when empty. *)
+(** The part [ε·(x + j·m)], [0 ≤ j], whose magnitude stays below [b]. *)
+Definition prog_part (x m : Z) (Hm : 0 <= m) (Hm' : 0 < m) (neg : bool)
+                     (b : WithTop.with_top Z) : dividend_part :=
+  DividendPart x m
+    (match b with
+     | WithTop.Top => None
+     | WithTop.NotTop b => Some (fdiv_non_zero (b - x) m (Z.neq_sym _ _ (Z.lt_neq _ _ Hm')))
+     end) neg Hm.
+
+(** Across zero: each part starts at the class member nearest zero. *)
+Definition dividend_parts_across (r m : Z) (Hm : 0 <= m) (Hm' : 0 < m)
+                                 (lo hi : WithTop.with_top Z)
+  : option dividend_part * option dividend_part :=
+  (Some (prog_part (- high_bound_reduce_z (-1) r m Hm') m Hm Hm' true (bound_opp lo)),
+   Some (prog_part (low_bound_reduce_z 0 r m Hm') m Hm Hm' false hi)).
+
+Definition dividend_parts_below (r m : Z) (Hm : 0 <= m) (Hm' : 0 < m)
+                                (lo hi : WithTop.with_top Z)
+  : option dividend_part * option dividend_part :=
+  match hi with
+  | WithTop.NotTop h =>
+      if h <? 0 then (Some (prog_part (- h) m Hm Hm' true (bound_opp lo)), None)
+      else dividend_parts_across r m Hm Hm' lo hi
+  | WithTop.Top => dividend_parts_across r m Hm Hm' lo hi
+  end.
+
+(** The negative part and the non-negative part, each [None] when empty.
+    On a reduced dividend a finite bound is a member, so a dividend of one
+    sign is one part from its bound, with no [mod]. *)
 Definition dividend_parts (a2 : ZIntervalCongruence.t)
   : option dividend_part * option dividend_part :=
   let '((lo, hi), exist _ (r, m) Hm) := a2 in
   match Z_lt_dec 0 m with
   | right _ => if r <? 0 then (Some (single_part r), None) else (None, Some (single_part r))
   | left Hm' =>
-      let hn := high_bound_reduce_z
-                  (match hi with WithTop.Top => -1 | WithTop.NotTop h => Z.min (-1) h end)
-                  r m Hm' in
-      let lp := low_bound_reduce_z
-                  (match lo with WithTop.Top => 0 | WithTop.NotTop l => Z.max 0 l end)
-                  r m Hm' in
-      (match lo with
-       | WithTop.Top => Some (DividendPart (- hn) m None true Hm)
-       | WithTop.NotTop l =>
-           if l <=? hn
-           then Some (DividendPart (- hn) m (Some (fdiv_non_zero (hn - l) m (Z.neq_sym _ _ (Z.lt_neq _ _ Hm')))) true Hm)
-           else None
-       end,
-       match hi with
-       | WithTop.Top => Some (DividendPart lp m None false Hm)
-       | WithTop.NotTop h =>
-           if lp <=? h
-           then Some (DividendPart lp m (Some (fdiv_non_zero (h - lp) m (Z.neq_sym _ _ (Z.lt_neq _ _ Hm')))) false Hm)
-           else None
-       end)
+      match lo with
+      | WithTop.NotTop l =>
+          if 0 <=? l then (None, Some (prog_part l m Hm Hm' false hi))
+          else dividend_parts_below r m Hm Hm' lo hi
+      | WithTop.Top => dividend_parts_below r m Hm Hm' lo hi
+      end
   end.
 
 (** ** The quotient of a part by one divisor.

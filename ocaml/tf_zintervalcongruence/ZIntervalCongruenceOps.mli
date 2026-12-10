@@ -68,6 +68,16 @@ type dividend_part = { part_base : Z.t; part_modulus : Z.t;
 
 val single_part : Z.t -> dividend_part
 
+val prog_part : Z.t -> Z.t -> bool -> Z.t WithTop.with_top -> dividend_part
+
+val dividend_parts_across :
+  Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top -> dividend_part
+  option * dividend_part option
+
+val dividend_parts_below :
+  Z.t -> Z.t -> Z.t WithTop.with_top -> Z.t WithTop.with_top -> dividend_part
+  option * dividend_part option
+
 val dividend_parts : t -> dividend_part option * dividend_part option
 
 val magnitude_quot_modulus : Z.t -> Z.t -> Z.t -> Z.t option -> Z.t

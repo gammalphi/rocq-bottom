@@ -1079,14 +1079,91 @@ Definition parts_ok (op : option dividend_part) (S : ℘ Z) : Prop :=
   (match hi with WithTop.Top => True | WithTop.NotTop h => z <= h end).
 Proof. case: lo hi => [|l] [|h]; unfold_set; simpl; intuition. Qed.
 
+#[local] Definition upto (b : WithTop.with_top Z) (y : Z) : Prop :=
+  match b with WithTop.Top => True | WithTop.NotTop h => y <= h end.
+
+#[local] Lemma rawzic_uptoE (lo hi : WithTop.with_top Z) (r m : Z) Hm (z : Z) :
+  z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) <->
+  (upto (bound_opp lo) (- z) /\ upto hi z) /\ (m | z - r).
+Proof. rewrite rawzic_gammaE itv_memE. case: lo hi => [|l] [|h] /=; intuition lia. Qed.
+
+#[local] Lemma prog_from (x r m z : Z) : 0 < m -> (m | x - r) ->
+  ((m | z - r) /\ x <= z) <-> exists j, 0 <= j /\ z = x + j * m.
+Proof.
+  move=> Hm [k Hk]; split.
+  - move=> [[k' Hk'] Hz]. exists (k' - k). split; nia.
+  - move=> [j [Hj ->]]. split; last nia. exists (j + k). nia.
+Qed.
+
+#[local] Lemma prog_part_ok (x m : Z) Hm Hm' (neg : bool) (b : WithTop.with_top Z) (S : ℘ Z) :
+  0 <= x -> upto b x ->
+  (forall z, z ∈ S <-> upto b (if neg then - z else z) /\
+                       exists j, 0 <= j /\ (if neg then - z else z) = x + j * m) ->
+  parts_ok (Some (prog_part x m Hm Hm' neg b)) S.
+Proof.
+  move=> Hx Hb HS; split.
+  - split; first done. split; first by move=> /= E; exfalso; move: Hm'; rewrite E; lia.
+    case: b Hb {HS} => [|h] /= Hb n; first done.
+    case=> <-. rewrite /fdiv_non_zero. apply: Z.div_pos; lia.
+  - move=> z; rewrite HS /part_mem {HS}; cbn [part_base part_modulus part_steps part_neg]; split.
+    + move=> [Hu [j [Hj Hy]]]. exists j; split=> //; split.
+      * case: b Hb Hu => [|h] //= Hb Hu. rewrite /fdiv_non_zero.
+        apply: Z.div_le_lower_bound; nia.
+      * case: neg Hy {Hu} => /= Hy; lia.
+    + move=> [j [Hj [Hs Hz]]].
+      have Hy : (if neg then - z else z) = x + j * m by move: Hz; clear; case: neg => /= ->; lia.
+      rewrite Hy {Hz}. split; last by exists j.
+      case: b Hb Hs => [|h] //= Hb Hs. move: Hs; rewrite /fdiv_non_zero => Hs.
+      have := Z.mul_div_le (h - x) m Hm'. nia.
+Qed.
+
+(** The non-negative members from [x], the least of them. *)
+#[local] Lemma pos_part_ok (lo hi : WithTop.with_top Z) (r m x : Z) Hm Hm' :
+  0 <= x -> (m | x - r) -> upto (bound_opp lo) (- x) -> upto hi x ->
+  (forall z, 0 <= z -> upto (bound_opp lo) (- z) -> (m | z - r) -> x <= z) ->
+  parts_ok (Some (prog_part x m Hm Hm' false hi))
+    {[ z | z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) /\ 0 <= z ]}.
+Proof.
+  move=> Hx Hxr Hxl Hxh Hmin.
+  apply: prog_part_ok => // z; split.
+  - move=> [/rawzic_uptoE [[Hl Hh] Hr] Hz]. split=> //.
+    apply/(prog_from x r m z Hm' Hxr). split=> //. exact: Hmin.
+  - move=> [Hh /(prog_from x r m z Hm' Hxr) [Hr Hxz]]. split; last lia.
+    apply/rawzic_uptoE. split=> //. split=> //.
+    move: Hxl; case: lo {Hmin} => [|l] //=; lia.
+Qed.
+
+(** The negative members from [- y], the greatest of them. *)
+#[local] Lemma neg_part_ok (lo hi : WithTop.with_top Z) (r m y : Z) Hm Hm' :
+  0 < y -> (m | - y - r) -> upto (bound_opp lo) y -> upto hi (- y) ->
+  (forall z, z < 0 -> upto hi z -> (m | z - r) -> z <= - y) ->
+  parts_ok (Some (prog_part y m Hm Hm' true (bound_opp lo)))
+    {[ z | z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) /\ z < 0 ]}.
+Proof.
+  move=> Hy Hyr Hyl Hyh Hmax.
+  have Hyr' : (m | y - - r).
+  { have -> : y - - r = - (- y - r) by ring. exact/Z.divide_opp_r. }
+  have Hopp : forall z, (m | z - r) <-> (m | - z - - r).
+  { move=> z. have -> : - z - - r = - (z - r) by ring. by rewrite -Z.divide_opp_r. }
+  apply: prog_part_ok; [lia | done | move=> z; split].
+  - move=> [/rawzic_uptoE [[Hl Hh] Hr] Hz]. split=> //.
+    apply/(prog_from y (- r) m (- z) Hm' Hyr'). split; first exact/Hopp.
+    have := Hmax z Hz Hh Hr. lia.
+  - move=> [Hl /(prog_from y (- r) m (- z) Hm' Hyr') [/Hopp Hr Hyz]]. split; last lia.
+    apply/rawzic_uptoE. split=> //. split=> //.
+    move: Hyh; case: hi {Hmax} => [|h] //=; lia.
+Qed.
+
 (** The dividend's parts are exactly its negative and non-negative
-    members. *)
-Lemma dividend_parts_spec (a2 : rawzic) (z0 : Z) :
-  z0 ∈ γ[rawzic] a2 ->
+    members. On a reduced dividend, since the single-sign shortcuts read
+    the part off a bound. *)
+Lemma dividend_parts_spec (a2 : rawzic) :
+  MaximallyReduced (A:=rawzic) a2 ->
   parts_ok (fst (dividend_parts a2)) {[ z | z ∈ γ[rawzic] a2 /\ z < 0 ]} /\
   parts_ok (snd (dividend_parts a2)) {[ z | z ∈ γ[rawzic] a2 /\ 0 <= z ]}.
 Proof.
-  case: a2 => [[lo hi] [[r m] Hm]] Hz0.
+  case: a2 => [[lo hi] [[r m] Hm]] Hmr.
+  have [z0 Hz0] := rawzic_maximally_reduced_nonempty _ Hmr.
   have Hmem : forall z, z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) <->
       ((match lo with WithTop.Top => True | WithTop.NotTop l => l <= z end) /\
        (match hi with WithTop.Top => True | WithTop.NotTop h => z <= h end)) /\ (m | z - r).
@@ -1094,99 +1171,69 @@ Proof.
   have Hm' : 0 <= m := Hm.
   rewrite /dividend_parts.
   case: (Z_lt_dec 0 m) => Hmpos.
-  - (* a progression: the parts are read off the reduced bounds *)
-    have Hhcap :
-      (match hi with WithTop.Top => -1 | WithTop.NotTop h => Z.min (-1) h end) <= -1 /\
-      (forall h, hi = WithTop.NotTop h ->
-         (match hi with WithTop.Top => -1 | WithTop.NotTop h => Z.min (-1) h end) <= h) /\
-      (forall z, z <= -1 -> (match hi with WithTop.Top => True | WithTop.NotTop h => z <= h end) ->
-         z <= (match hi with WithTop.Top => -1 | WithTop.NotTop h => Z.min (-1) h end)).
-    { case: hi {Hmem Hz0} => [|h]; split; try lia; split=> [h' //|z]; try case=> <-; lia. }
-    have Hlcap :
-      0 <= (match lo with WithTop.Top => 0 | WithTop.NotTop l => Z.max 0 l end) /\
-      (forall l, lo = WithTop.NotTop l ->
-         l <= (match lo with WithTop.Top => 0 | WithTop.NotTop l => Z.max 0 l end)) /\
-      (forall z, 0 <= z -> (match lo with WithTop.Top => True | WithTop.NotTop l => l <= z end) ->
-         (match lo with WithTop.Top => 0 | WithTop.NotTop l => Z.max 0 l end) <= z).
-    { case: lo {Hmem Hz0} => [|l]; split; try lia; split=> [l' //|z]; try case=> <-; lia. }
-    set hcap := match hi with WithTop.Top => -1 | WithTop.NotTop h => Z.min (-1) h end in Hhcap *.
-    set lcap := match lo with WithTop.Top => 0 | WithTop.NotTop l => Z.max 0 l end in Hlcap *.
-    set hn := high_bound_reduce_z hcap r m Hmpos.
-    set lp := low_bound_reduce_z lcap r m Hmpos.
-    have Hhn := high_bound_reduce_z_le hcap r m Hmpos.
-    have Hhnr := high_bound_reduce_z_cong hcap r m Hmpos.
-    have Hhnl := fun z => high_bound_reduce_z_largest hcap r m z Hmpos.
-    have Hlp := low_bound_reduce_z_ge lcap r m Hmpos.
-    have Hlpr := low_bound_reduce_z_cong lcap r m Hmpos.
-    have Hlps := fun z => low_bound_reduce_z_smallest lcap r m z Hmpos.
-    rewrite -/hn -/lp in Hhn Hhnr Hhnl Hlp Hlpr Hlps.
-    clearbody hn lp hcap lcap.
-    (* the members on each side, as a progression from the near-zero end *)
-    have Hneg : forall z, (z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) /\ z < 0) <->
-        (match lo with WithTop.Top => True | WithTop.NotTop l => l <= z end) /\
-        exists j, 0 <= j /\ z = hn - j * m.
-    { move=> z; rewrite Hmem; split.
-      - move=> [[[Hl Hh] Hr] Hz]; split=> //.
-        have Hzh : z <= hn by apply: Hhnl => //; apply: (proj2 (proj2 Hhcap)) => //; lia.
-        have [t Ht] : (m | hn - z).
-        { have -> : hn - z = (hn - r) - (z - r) by ring. exact: Z.divide_sub_r. }
-        exists t; split; [nia | lia].
-      - move=> [Hl [j [Hj Ez]]]; subst z. have Hc := proj1 Hhcap.
-        split; last nia. split; first (split=> //).
-        + clear Hmem Hz0. move: Hhcap. case: hi => [|h] [_ [Hh _]]; first done.
-          have := Hh h erefl. nia.
-        + have -> : hn - j * m - r = (hn - r) - j * m by ring.
-          apply: Z.divide_sub_r => //; exact: Z.divide_mul_r (Z.divide_refl m). }
-    have Hpos : forall z, (z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) /\ 0 <= z) <->
-        (match hi with WithTop.Top => True | WithTop.NotTop h => z <= h end) /\
-        exists j, 0 <= j /\ z = lp + j * m.
-    { move=> z; rewrite Hmem; split.
-      - move=> [[[Hl Hh] Hr] Hz]; split=> //.
-        have Hzl : lp <= z by apply: Hlps => //; apply: (proj2 (proj2 Hlcap)) => //; lia.
-        have [t Ht] : (m | z - lp).
-        { have -> : z - lp = (z - r) - (lp - r) by ring. exact: Z.divide_sub_r. }
-        exists t; split; [nia | lia].
-      - move=> [Hh [j [Hj Ez]]]; subst z. have Hc := proj1 Hlcap.
-        split; last nia. split; first (split=> //).
-        + clear Hmem Hz0 Hneg. move: Hlcap. case: lo => [|l] [_ [Hl _]]; first done.
-          have := Hl l erefl. nia.
-        + have -> : lp + j * m - r = (lp - r) + j * m by ring.
-          apply: Z.divide_add_r => //; exact: Z.divide_mul_r (Z.divide_refl m). }
-    cbn [fst snd]; split.
-    + case: lo Hneg {Hmem Hz0 Hpos Hlcap} => [|l] Hneg /=.
-      * split; first by split=> /=; [lia | split=> [?|n //]; lia].
-        move=> z; apply: iff_trans (Hneg z) _; split.
-        -- move=> [_ [j [Hj ->]]]; exists j; split=> //; split=> //=; ring.
-        -- move=> [j [Hj [_ ->]]]; split=> //; exists j; split=> //=; ring.
-      * case: (Z.leb_spec l hn) => Hlh /=.
-        -- split.
-           ++ split=> /=; first lia.
-              split=> [?|n [<-]]; first lia.
-              rewrite /fdiv_non_zero; apply: Z.div_pos; lia.
-           ++ move=> z; apply: iff_trans (Hneg z) _; rewrite /fdiv_non_zero; split.
-              ** move=> [Hl [j [Hj Ez]]]; subst z; exists j.
-                 split; first done. split; last by cbn; ring.
-                 apply: Z.div_le_lower_bound; lia.
-              ** move=> [j [Hj [HjJ ->]]]; split; last by exists j; split=> //; cbn; ring.
-                 have := Z.mul_div_le (hn - l) m Hmpos. move: HjJ => /= HjJ. nia.
-        -- by move=> z /Hneg [Hl [j [Hj Hz]]]; nia.
-    + case: hi Hpos {Hmem Hz0 Hneg Hhcap} => [|h] Hpos /=.
-      * split; first by split=> /=; [lia | split=> [?|n //]; lia].
-        move=> z; apply: iff_trans (Hpos z) _; split.
-        -- move=> [_ [j [Hj ->]]]; by exists j.
-        -- move=> [j [Hj [_ ->]]]; split=> //; by exists j.
-      * case: (Z.leb_spec lp h) => Hlh /=.
-        -- split.
-           ++ split=> /=; first lia.
-              split=> [?|n [<-]]; first lia.
-              rewrite /fdiv_non_zero; apply: Z.div_pos; lia.
-           ++ move=> z; apply: iff_trans (Hpos z) _; rewrite /fdiv_non_zero; split.
-              ** move=> [Hh [j [Hj Ez]]]; subst z; exists j.
-                 split; first done. split; last done.
-                 apply: Z.div_le_lower_bound; lia.
-              ** move=> [j [Hj [HjJ ->]]]; split; last by exists j.
-                 have := Z.mul_div_le (h - lp) m Hmpos. move: HjJ => /= HjJ. nia.
-        -- by move=> z /Hpos [Hh [j [Hj Hz]]]; nia.
+  - have [Hbl Hbh] := maximally_reduced_bound_reduced _ _ _ _ _ Hmr Hmpos.
+    have [[Hz0l Hz0h] _] := proj1 (rawzic_uptoE _ _ _ _ _ _) Hz0.
+    clear Hmem Hmr Hz0.
+    have Hacross : (forall l, lo = WithTop.NotTop l -> l < 0) ->
+                   (forall h, hi = WithTop.NotTop h -> 0 <= h) ->
+      parts_ok (fst (dividend_parts_across r m Hm Hmpos lo hi))
+        {[ z | z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) /\ z < 0 ]} /\
+      parts_ok (snd (dividend_parts_across r m Hm Hmpos lo hi))
+        {[ z | z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) /\ 0 <= z ]}.
+    { move=> Hl Hh. rewrite /dividend_parts_across. cbn [fst snd].
+      have Hhn := high_bound_reduce_z_le (-1) r m Hmpos.
+      have Hhnr := high_bound_reduce_z_cong (-1) r m Hmpos.
+      have Hhnl := fun z => high_bound_reduce_z_largest (-1) r m z Hmpos.
+      have Hlp := low_bound_reduce_z_ge 0 r m Hmpos.
+      have Hlpr := low_bound_reduce_z_cong 0 r m Hmpos.
+      have Hlps := fun z => low_bound_reduce_z_smallest 0 r m z Hmpos.
+      move: Hhn Hhnr Hhnl Hlp Hlpr Hlps.
+      move: (high_bound_reduce_z (-1) r m Hmpos) (low_bound_reduce_z 0 r m Hmpos) => hn lp.
+      move=> Hhn Hhnr Hhnl Hlp Hlpr Hlps.
+      split.
+      - apply: neg_part_ok.
+        + lia.
+        + by rewrite Z.opp_involutive.
+        + move: Hbl; case: lo Hl {Hz0l} => [|l] //= Hl Hbl.
+          have Hl0 := Hl l erefl.
+          have := Hhnl l ltac:(lia) Hbl. lia.
+        + case: hi Hh {Hbh Hz0h} => [|h] //= Hh. have := Hh h erefl. lia.
+        + move=> z Hz _ Hr. rewrite Z.opp_involutive. apply: Hhnl => //; lia.
+      - apply: pos_part_ok.
+        + done.
+        + done.
+        + case: lo Hl {Hbl Hz0l} => [|l] //= Hl. have := Hl l erefl. lia.
+        + move: Hbh; case: hi Hh {Hz0h} => [|h] //= Hh Hbh.
+          have Hh0 := Hh h erefl.
+          have := Hlps h Hh0 Hbh. lia.
+        + move=> z Hz _ Hr. exact: Hlps. }
+    have Hbelow : (forall l, lo = WithTop.NotTop l -> l < 0) ->
+      parts_ok (fst (dividend_parts_below r m Hm Hmpos lo hi))
+        {[ z | z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) /\ z < 0 ]} /\
+      parts_ok (snd (dividend_parts_below r m Hm Hmpos lo hi))
+        {[ z | z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) /\ 0 <= z ]}.
+    { move=> Hl. rewrite /dividend_parts_below.
+      case Ehi : hi Hacross Hbh Hz0h => [|h] Hacross Hbh Hz0h.
+      - by apply: Hacross.
+      - case: (Z.ltb_spec h 0) => Hh; last by apply: Hacross => // h' [<-].
+        split.
+        + apply: neg_part_ok.
+          * lia.
+          * by rewrite Z.opp_involutive.
+          * move: Hz0l; case: lo {Hl Hbl Hacross} => [|l] //=; cbn in Hz0h; lia.
+          * cbn; lia.
+          * move=> z Hz Hzh _. cbn in Hzh; lia.
+        + move=> z [/rawzic_uptoE [[_ Hzh] _] Hz]. cbn in Hzh; lia. }
+    case Elo : lo Hbl Hz0l Hbelow => [|l] Hbl Hz0l Hbelow; first by apply: Hbelow.
+    case: (Z.leb_spec 0 l) => Hl; last by apply: Hbelow => l' [<-].
+    split.
+    + move=> z [/rawzic_uptoE [[Hzl _] _] Hz]. cbn in Hzl; lia.
+    + apply: pos_part_ok.
+      * done.
+      * exact: Hbl.
+      * cbn; lia.
+      * move: Hz0h; case: hi {Hbh Hacross Hbelow} => [|h] //=; cbn in Hz0l; lia.
+      * move=> z _ Hzl _. cbn in Hzl; lia.
   - (* a single member [r] *)
     have Hm0 : m = 0 by lia. subst m.
     have Hrz : forall z, z ∈ γ[rawzic] ((lo, hi), exist _ (r, 0) Hm) <-> z = r.
@@ -1212,13 +1259,14 @@ Proof.
            split; last lia. apply/Hrz; ring.
 Qed.
 
-Lemma dividend_piece_is_alpha (a2 : rawzic) (z0 d : Z) (Hd : d <> 0) :
-  z0 ∈ γ[rawzic] a2 ->
+Lemma dividend_piece_is_alpha (a2 : rawzic) (d : Z) (Hd : d <> 0) :
+  MaximallyReduced (A:=rawzic) a2 ->
   IsAlpha (A:=cong) (dividend_piece (dividend_parts a2) d Hd)
     (collecting_quot (γ[rawzic] a2) {[ z | z = d ]}).
 Proof.
-  move=> Hz0.
-  have [Hn Hp] := dividend_parts_spec a2 z0 Hz0.
+  move=> Hmr.
+  have [z0 Hz0] := rawzic_maximally_reduced_nonempty _ Hmr.
+  have [Hn Hp] := dividend_parts_spec a2 Hmr.
   set N := {[ z | z ∈ γ[rawzic] a2 /\ z < 0 ]} in Hn.
   set P := {[ z | z ∈ γ[rawzic] a2 /\ 0 <= z ]} in Hp.
   have Hsplit : forall z, z ∈ collecting_quot (γ[rawzic] a2) {[ z | z = d ]} <->
@@ -1610,15 +1658,15 @@ Proof.
 Qed.
 
 (** The congruence component: the walk where it completes. *)
-Lemma quot_cong_unopt_walked (a2 a1 : ZIntervalCongruence.t) (z2 : Z) (c : zcongruence) :
-  MaximallyReduced (A:=rawzic) a1 -> z2 ∈ γ[rawzic] a2 ->
+Lemma quot_cong_unopt_walked (a2 a1 : ZIntervalCongruence.t) (c : zcongruence) :
+  MaximallyReduced (A:=rawzic) a2 -> MaximallyReduced (A:=rawzic) a1 ->
   divisor_walk_cong (dividend_parts a2) (snd (proj1_sig (snd a2))) a1 = Some c ->
   quot_cong_unopt a2 a1 = c /\
   IsAlpha (A:=cong) c (collecting_quot (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> Hmr Hz2 Hw. rewrite /quot_cong_unopt Hw; split=> //.
+  move=> Hmr2 Hmr Hw. rewrite /quot_cong_unopt Hw; split=> //.
   apply: (divisor_walk_cong_is_alpha a1 _ _ _ c Hmr _ Hw) => d Hd.
-  exact: dividend_piece_is_alpha a2 z2 d Hd Hz2.
+  exact: dividend_piece_is_alpha a2 d Hd Hmr2.
 Qed.
 
 (** Stated on [nbzic] operands: maximal reduction is their carrier proof. *)
@@ -1631,7 +1679,7 @@ Lemma quot_raw_best_walked (x y : nbzic) (d0 : Z) (c : zcongruence) :
 Proof.
   move=> Hd0 Hd0nz Hw.
   have [z2 Hz2] := nb_nonempty x.
-  have [Ec Hc] := quot_cong_unopt_walked _ _ z2 c (nb_maximally_reduced y) Hz2 Hw.
+  have [Ec Hc] := quot_cong_unopt_walked _ _ c (nb_maximally_reduced x) (nb_maximally_reduced y) Hw.
   apply/(rawzic_is_alpha_split (quot_itv_envelope (rd_car x) (rd_car y))
            (quot_cong_unopt (rd_car x) (rd_car y)) _).
   split; last by rewrite Ec.
@@ -1649,10 +1697,9 @@ Lemma quot_raw_best (x y : nbzic) (d0 : Z) :
     (collecting_quot (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
 Proof.
   move=> Hm Hd0 Hd0nz Hall.
-  have [z2 Hz2] := nb_nonempty x.
   have [c Hw] := divisor_walk_cong_complete_divides (rd_car y) _ _ _ d0
                    (nb_maximally_reduced y) Hm
-                   (fun d Hd => dividend_piece_is_alpha _ z2 d Hd Hz2) Hd0 Hd0nz Hall.
+                   (fun d Hd => dividend_piece_is_alpha _ d Hd (nb_maximally_reduced x)) Hd0 Hd0nz Hall.
   exact: quot_raw_best_walked x y d0 c Hd0 Hd0nz Hw.
 Qed.
 
@@ -1662,12 +1709,11 @@ Lemma quot_raw_best_const (x y : nbzic) (d : Z) :
     (collecting_quot (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
 Proof.
   move=> Hsing Hd.
-  have [z2 Hz2] := nb_nonempty x.
   have [z1 Hz1] := nb_nonempty y.
   have HS1 := const_divisor_set (rd_car y) d z1 Hsing Hz1.
   have [c Hw] := divisor_walk_cong_complete_const (rd_car y) _ _
                    (snd (proj1_sig (snd (rd_car x)))) d (nb_maximally_reduced y)
-                   (fun d Hd => dividend_piece_is_alpha _ z2 d Hd Hz2) Hsing Hd.
+                   (fun d Hd => dividend_piece_is_alpha _ d Hd (nb_maximally_reduced x)) Hsing Hd.
   exact: quot_raw_best_walked x y d c (proj2 (HS1 d) erefl) Hd Hw.
 Qed.
 
@@ -1708,7 +1754,7 @@ Proof.
     case Hw : (divisor_walk_cong (dividend_parts (rd_car x))
                  (snd (proj1_sig (snd (rd_car x)))) (rd_car y)) => [c'|];
       last by rewrite /quot_cong_unopt Hw.
-    have [-> Halpha] := quot_cong_unopt_walked _ _ c2 c' (nb_maximally_reduced y) Hc2 Hw.
+    have [-> Halpha] := quot_cong_unopt_walked _ _ c' (nb_maximally_reduced x) (nb_maximally_reduced y) Hw.
     exact: (is_alpha_overapproximates _ _ Halpha c Hc).
 Qed.
 
