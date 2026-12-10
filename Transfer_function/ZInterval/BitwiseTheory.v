@@ -45,6 +45,8 @@ Require Import Stdlib.ZArith.ZArith.
 Require Import ZInterval.
 Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.BitwiseOps.
+Import BitwiseOps.Private.
+
 Open Scope Z_scope.
 Generalizable All Variables.
 

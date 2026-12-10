@@ -110,7 +110,9 @@ Section Bitop_sign.
     - ZInBits.pow2 h <= c -> d < ZInBits.pow2 h ->
     (0 <= a \/ b < 0) -> (0 <= c \/ d < 0) ->
     a <= x <= b -> c <= y <= d ->
-    opZ (x + qoff (InBits.succ h) a) (y + qoff (InBits.succ h) c) = opZ x y + ooff op (InBits.succ h) a c.
+    opZ (x + BitwiseOps.qoff (InBits.succ h) a)
+        (y + BitwiseOps.qoff (InBits.succ h) c) =
+    opZ x y + ooff op (InBits.succ h) a c.
   Proof using Hag Hff op opZ.
     move=> Ha1 Hb1 Hc1 Hd1 Ha Hc Hx Hy.
     have Hxr : - ZInBits.pow2 h <= x < ZInBits.pow2 h by lia.
@@ -213,8 +215,12 @@ Definition fwin_sfits (h : InBits.t) (w : FWin) : Prop :=
 Definition fwin_quadrant (w : FWin) : Prop :=
   (0 <= fw_lo2 w \/ fw_hi2 w < 0) /\ (0 <= fw_lo1 w \/ fw_hi1 w < 0).
 
-Lemma qoff_cases (W : InBits.t) (a : Z) : qoff W a = 0 \/ qoff W a = ZInBits.pow2 W.
-Proof. rewrite /qoff. by case: (Z.leb_spec 0 a) => _; [left | right]. Qed.
+Lemma qoff_cases (W : InBits.t) (a : Z) :
+  BitwiseOps.qoff W a = 0 \/ BitwiseOps.qoff W a = ZInBits.pow2 W.
+Proof.
+  rewrite /BitwiseOps.qoff /BitwiseOps.Private.qoff.
+  by case: (Z.leb_spec 0 a) => _; [left | right].
+Qed.
 
 Lemma fwin_enc_fits (h : InBits.t) (w : FWin) :
   fwin_sfits h w -> fwin_quadrant w -> fwin_fits (fwin_enc (InBits.succ h) w) (InBits.succ h).
@@ -222,7 +228,8 @@ Proof.
   move=> [S2 [S2' [S1 S1']]] [Q2 Q1].
   have [A2 B2] := qoff_interval h (fw_lo2 w) (fw_hi2 w) S2 S2' Q2.
   have [A1 B1] := qoff_interval h (fw_lo1 w) (fw_hi1 w) S1 S1' Q1.
-  rewrite /fwin_fits /fwin_enc /=. by repeat split; lia.
+  rewrite /fwin_fits /fwin_enc /= /BitwiseOps.qoff.
+  by repeat split; lia.
 Qed.
 
 (** The bridge: the encoded window's solutions are the original's, translated
@@ -239,33 +246,47 @@ Proof.
   have Hq2 := qoff_cases (InBits.succ h) (fw_lo2 w). have Hq1 := qoff_cases (InBits.succ h) (fw_lo1 w).
   rewrite /fwin_solutions /fwin_enc /=. split.
   - move=> [c2 [c1 [[Hb2 Hk2] [[Hb1 Hk1] Hv]]]].
-    have Hx : fw_lo2 w <= c2 - qoff (InBits.succ h) (fw_lo2 w) <= fw_hi2 w by lia.
-    have Hy : fw_lo1 w <= c1 - qoff (InBits.succ h) (fw_lo1 w) <= fw_hi1 w by lia.
-    have Kx : kb_val (InBits.succ h) (fw_may2 w) (fw_mst2 w) (c2 - qoff (InBits.succ h) (fw_lo2 w)).
-    { apply: (proj1 (kb_val_qoff (InBits.succ h) _ _ (c2 - qoff (InBits.succ h) (fw_lo2 w))
-                       (qoff (InBits.succ h) (fw_lo2 w)) Hq2)).
-      by have -> : c2 - qoff (InBits.succ h) (fw_lo2 w) + qoff (InBits.succ h) (fw_lo2 w) = c2 by lia. }
-    have Ky : kb_val (InBits.succ h) (fw_may1 w) (fw_mst1 w) (c1 - qoff (InBits.succ h) (fw_lo1 w)).
-    { apply: (proj1 (kb_val_qoff (InBits.succ h) _ _ (c1 - qoff (InBits.succ h) (fw_lo1 w))
-                       (qoff (InBits.succ h) (fw_lo1 w)) Hq1)).
-      by have -> : c1 - qoff (InBits.succ h) (fw_lo1 w) + qoff (InBits.succ h) (fw_lo1 w) = c1 by lia. }
+    have Hx : fw_lo2 w <= c2 - BitwiseOps.qoff (InBits.succ h) (fw_lo2 w) <= fw_hi2 w by lia.
+    have Hy : fw_lo1 w <= c1 - BitwiseOps.qoff (InBits.succ h) (fw_lo1 w) <= fw_hi1 w by lia.
+    have Kx : kb_val (InBits.succ h) (fw_may2 w) (fw_mst2 w)
+                (c2 - BitwiseOps.qoff (InBits.succ h) (fw_lo2 w)).
+    { apply: (proj1 (kb_val_qoff (InBits.succ h) _ _
+                       (c2 - BitwiseOps.qoff (InBits.succ h) (fw_lo2 w))
+                       (BitwiseOps.qoff (InBits.succ h) (fw_lo2 w)) Hq2)).
+      by have -> : c2 - BitwiseOps.qoff (InBits.succ h) (fw_lo2 w)
+                  + BitwiseOps.qoff (InBits.succ h) (fw_lo2 w) = c2 by lia. }
+    have Ky : kb_val (InBits.succ h) (fw_may1 w) (fw_mst1 w)
+                (c1 - BitwiseOps.qoff (InBits.succ h) (fw_lo1 w)).
+    { apply: (proj1 (kb_val_qoff (InBits.succ h) _ _
+                       (c1 - BitwiseOps.qoff (InBits.succ h) (fw_lo1 w))
+                       (BitwiseOps.qoff (InBits.succ h) (fw_lo1 w)) Hq1)).
+      by have -> : c1 - BitwiseOps.qoff (InBits.succ h) (fw_lo1 w)
+                  + BitwiseOps.qoff (InBits.succ h) (fw_lo1 w) = c1 by lia. }
     have Hsh := bitop_shift_quadrant opZ op Hag Hff h
                   (fw_lo2 w) (fw_hi2 w) (fw_lo1 w) (fw_hi1 w)
-                  (c2 - qoff (InBits.succ h) (fw_lo2 w)) (c1 - qoff (InBits.succ h) (fw_lo1 w))
+                  (c2 - BitwiseOps.qoff (InBits.succ h) (fw_lo2 w))
+                  (c1 - BitwiseOps.qoff (InBits.succ h) (fw_lo1 w))
                   ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) Q2 Q1 Hx Hy.
-    have E2 : c2 - qoff (InBits.succ h) (fw_lo2 w) + qoff (InBits.succ h) (fw_lo2 w) = c2 by lia.
-    have E1 : c1 - qoff (InBits.succ h) (fw_lo1 w) + qoff (InBits.succ h) (fw_lo1 w) = c1 by lia.
+    have E2 : c2 - BitwiseOps.qoff (InBits.succ h) (fw_lo2 w)
+              + BitwiseOps.qoff (InBits.succ h) (fw_lo2 w) = c2 by lia.
+    have E1 : c1 - BitwiseOps.qoff (InBits.succ h) (fw_lo1 w)
+              + BitwiseOps.qoff (InBits.succ h) (fw_lo1 w) = c1 by lia.
     rewrite E2 E1 in Hsh.
-    exists (opZ (c2 - qoff (InBits.succ h) (fw_lo2 w)) (c1 - qoff (InBits.succ h) (fw_lo1 w))). split; last lia.
-    by exists (c2 - qoff (InBits.succ h) (fw_lo2 w)), (c1 - qoff (InBits.succ h) (fw_lo1 w)).
+    exists (opZ (c2 - BitwiseOps.qoff (InBits.succ h) (fw_lo2 w))
+                (c1 - BitwiseOps.qoff (InBits.succ h) (fw_lo1 w))). split; last lia.
+    by exists (c2 - BitwiseOps.qoff (InBits.succ h) (fw_lo2 w)),
+               (c1 - BitwiseOps.qoff (InBits.succ h) (fw_lo1 w)).
   - move=> [u [[x [y [[Hb2 Hk2] [[Hb1 Hk1] Hu]]]] Hv]].
-    exists (x + qoff (InBits.succ h) (fw_lo2 w)), (y + qoff (InBits.succ h) (fw_lo1 w)).
+    exists (x + BitwiseOps.qoff (InBits.succ h) (fw_lo2 w)),
+           (y + BitwiseOps.qoff (InBits.succ h) (fw_lo1 w)).
     have Hsh := bitop_shift_quadrant opZ op Hag Hff h
                   (fw_lo2 w) (fw_hi2 w) (fw_lo1 w) (fw_hi1 w) x y
                   ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) Q2 Q1 Hb2 Hb1.
     repeat split; try lia.
-    + exact: (proj2 (kb_val_qoff (InBits.succ h) _ _ x (qoff (InBits.succ h) (fw_lo2 w)) Hq2) Hk2).
-    + exact: (proj2 (kb_val_qoff (InBits.succ h) _ _ y (qoff (InBits.succ h) (fw_lo1 w)) Hq1) Hk1).
+    + exact: (proj2 (kb_val_qoff (InBits.succ h) _ _ x
+                       (BitwiseOps.qoff (InBits.succ h) (fw_lo2 w)) Hq2) Hk2).
+    + exact: (proj2 (kb_val_qoff (InBits.succ h) _ _ y
+                       (BitwiseOps.qoff (InBits.succ h) (fw_lo1 w)) Hq1) Hk1).
 Qed.
 
 (** One quadrant: the DP's answer, decoded, brackets the signed image. *)

@@ -163,7 +163,7 @@ Definition lor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let t := ZInBits.pow2 (lor_shift m2 m1) in
   let c := Z.lor (mod_positive r2 t (ZInBits.pow2_pos (lor_shift m2 m1)))
                  (mod_positive r1 t (ZInBits.pow2_pos (lor_shift m2 m1))) in
-  (itv_scale t c (interval_lor (itv_shiftr (lor_shift m2 m1) i2)
+  (itv_scale t c (BitwiseOps.interval_lor (itv_shiftr (lor_shift m2 m1) i2)
                                (itv_shiftr (lor_shift m2 m1) i1)),
    mk_cong c t (ZInBits.pow2_nonneg (lor_shift m2 m1))).
 
@@ -174,7 +174,7 @@ Definition cong_lnot (c : zcongruence) : zcongruence :=
   let '(exist _ (r, m) Hm) := c in mk_cong (Z.lnot r) m Hm.
 
 Definition zic_lnot (a : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
-  let (i, c) := a in (interval_lnot i, cong_lnot c).
+  let (i, c) := a in (BitwiseOps.interval_lnot i, cong_lnot c).
 
 Definition land_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   zic_lnot (lor_raw (zic_lnot a2) (zic_lnot a1)).
@@ -191,7 +191,7 @@ Definition lxor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let t := ZInBits.pow2 (lor_shift m2 m1) in
   let c := Z.lxor (mod_positive r2 t (ZInBits.pow2_pos (lor_shift m2 m1)))
                   (mod_positive r1 t (ZInBits.pow2_pos (lor_shift m2 m1))) in
-  (itv_scale t c (interval_lxor (itv_shiftr (lor_shift m2 m1) i2)
+  (itv_scale t c (BitwiseOps.interval_lxor (itv_shiftr (lor_shift m2 m1) i2)
                                 (itv_shiftr (lor_shift m2 m1) i1)),
    mk_cong c t (ZInBits.pow2_nonneg (lor_shift m2 m1))).
 

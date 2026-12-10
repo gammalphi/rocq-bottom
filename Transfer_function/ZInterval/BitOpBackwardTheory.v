@@ -2546,12 +2546,15 @@ End Normalise.
 Lemma itv_fits_absmax (k : InBits.t) (i : interval) :
   itv_absmax i < ZInBits.pow2 k -> itv_fits k i.
 Proof.
-  rewrite /itv_fits /itv_absmax /bound_absmax /bnd_fits.
+  rewrite /itv_fits /itv_absmax /BitwiseOps.bound_absmax /BitwiseOps.Private.bound_absmax /bnd_fits.
   by case: (fst i) => [|z]; case: (snd i) => [|z']; lia.
 Qed.
 
 Lemma itv_absmax_nonneg (i : interval) : 0 <= itv_absmax i.
-Proof. rewrite /itv_absmax /bound_absmax. by case: (fst i); case: (snd i); lia. Qed.
+Proof.
+  rewrite /itv_absmax /BitwiseOps.bound_absmax /BitwiseOps.Private.bound_absmax.
+  by case: (fst i); case: (snd i); lia.
+Qed.
 
 (** The spec form: one named step to the shape the proofs below work in,
     where unfolding reaches it only through [Z.numbits]. *)
@@ -3108,7 +3111,7 @@ Proof. rewrite (Z.lxor_comm c2 c1). exact: Zlxor_inverse_left. Qed.
 
 Lemma interval_lxor_solve_left_is_alpha (i1 i0 : interval) :
   non_bottom i1 -> non_bottom i0 ->
-  IsAlpha (A:=itv) (interval_lxor i0 i1)
+  IsAlpha (A:=itv) (BitwiseOps.interval_lxor i0 i1)
     (collecting_binary_solve_left Z.lxor (γ[itv] i1) (γ[itv] i0)).
 Proof.
   move=> Hnb1 Hnb0.
@@ -3121,7 +3124,7 @@ Qed.
 
 Lemma interval_lxor_solve_left_best (i1 i0 : interval) :
   non_bottom i1 -> non_bottom i0 ->
-  BestAbstraction (A:=itv) (interval_lxor i0 i1)
+  BestAbstraction (A:=itv) (BitwiseOps.interval_lxor i0 i1)
     (collecting_binary_solve_left Z.lxor (γ[itv] i1) (γ[itv] i0)).
 Proof.
   move=> Hnb1 Hnb0.
@@ -3131,7 +3134,7 @@ Qed.
 
 
 Local Definition backward_interval_lxor_left (i2 i1 i0 : nb_interval) : interval :=
-  ZInterval.meet (`i2) (interval_lxor (`i0) (`i1)).
+  ZInterval.meet (`i2) (BitwiseOps.interval_lxor (`i0) (`i1)).
 
 (** * Precision: sound, not exact, not best.
 

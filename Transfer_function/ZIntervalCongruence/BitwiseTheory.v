@@ -246,10 +246,10 @@ Section Bitop_generic.
                         (itv_shiftr (lor_shift m2 m1) i1)),
      mk_cong c t (ZInBits.pow2_nonneg (lor_shift m2 m1))).
 
-  Lemma lor_rawE : lor_raw = bitop_raw Z.lor interval_lor.
+  Lemma lor_rawE : lor_raw = bitop_raw Z.lor BitwiseOps.interval_lor.
   Proof using. by []. Qed.
 
-  Lemma lxor_rawE : lxor_raw = bitop_raw Z.lxor interval_lxor.
+  Lemma lxor_rawE : lxor_raw = bitop_raw Z.lxor BitwiseOps.interval_lxor.
   Proof using. by []. Qed.
 
 End Bitop_generic.
@@ -308,7 +308,7 @@ Lemma lor_raw_sound :
     (collecting_binary_forward Z.lor).
 Proof.
   rewrite lor_rawE.
-  exact: (bitop_raw_sound Z.lor interval_lor lor_div_pow2 lor_mod_pow2
+  exact: (bitop_raw_sound Z.lor BitwiseOps.interval_lor lor_div_pow2 lor_mod_pow2
             interval_lor_sound).
 Qed.
 
@@ -317,7 +317,7 @@ Lemma lxor_raw_sound :
     (collecting_binary_forward Z.lxor).
 Proof.
   rewrite lxor_rawE.
-  exact: (bitop_raw_sound Z.lxor interval_lxor lxor_div_pow2 lxor_mod_pow2
+  exact: (bitop_raw_sound Z.lxor BitwiseOps.interval_lxor lxor_div_pow2 lxor_mod_pow2
             interval_lxor_sound).
 Qed.
 
@@ -329,7 +329,7 @@ Qed.
     congruence, since complementing leaves the modulus alone. *)
 
 Lemma fst_zic_lnot (p : ZIntervalCongruence.t) :
-  fst (zic_lnot p) = interval_lnot (fst p).
+  fst (zic_lnot p) = BitwiseOps.interval_lnot (fst p).
 Proof. by case: p. Qed.
 
 Section Land_sound.
@@ -651,7 +651,7 @@ Section Aligned.
                            (ZInBits.pow2_nonneg (lor_shift m2 m1))))).
   Proof.
     rewrite lor_rawE.
-    exact: (bitop_raw_itv_best_gen Z.lor interval_lor lor_div_pow2 lor_mod_pow2
+    exact: (bitop_raw_itv_best_gen Z.lor BitwiseOps.interval_lor lor_div_pow2 lor_mod_pow2
               interval_lor_is_alpha).
   Qed.
 
@@ -669,7 +669,7 @@ Section Aligned.
                            (ZInBits.pow2_nonneg (lor_shift m2 m1))))).
   Proof.
     rewrite lxor_rawE.
-    exact: (bitop_raw_itv_best_gen Z.lxor interval_lxor lxor_div_pow2
+    exact: (bitop_raw_itv_best_gen Z.lxor BitwiseOps.interval_lxor lxor_div_pow2
               lxor_mod_pow2 interval_lxor_is_alpha).
   Qed.
 
@@ -773,7 +773,7 @@ Section Aligned.
     bound_reduced r2 m2 (fst i2) -> bound_reduced r2 m2 (snd i2) ->
     bound_reduced r1 m1 (fst i1) -> bound_reduced r1 m1 (snd i1) ->
     fst (lor_raw (i2, mk_cong r2 m2 H2ge) (i1, mk_cong r1 m1 H1ge))
-      ⊑[itv] interval_lor i2 i1.
+      ⊑[itv] BitwiseOps.interval_lor i2 i1.
   Proof.
     move=> Hnb2 Hnb1 H2l H2h H1l H1h.
     apply: lor_raw_itv_refines => // z Hz.
@@ -817,7 +817,7 @@ Section Aligned.
       on the class survives it. This is what carries the result to [land],
       whose [lor] is wrapped in [zic_lnot] on both sides. *)
   Lemma bound_reduced_lnot (r m : Z) (b : WithTop.with_top Z) :
-    bound_reduced r m b -> bound_reduced (Z.lnot r) m (bound_lnot b).
+    bound_reduced r m b -> bound_reduced (Z.lnot r) m (BitwiseOps.bound_lnot b).
   Proof. case: b => [|z] //= [k Hk]. exists (- k). rewrite /Z.lnot. lia. Qed.
 
   Theorem land_raw_itv_reduce_id (a2 a1 : ZIntervalCongruence.t) :

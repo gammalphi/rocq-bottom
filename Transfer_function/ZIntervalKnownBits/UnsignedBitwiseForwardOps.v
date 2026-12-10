@@ -407,11 +407,11 @@ Definition ooff (op : bool -> bool -> bool) (W : InBits.t) (a c : Z) : Z :=
 (** Encoding shifts the bounds and leaves the masks alone: adding [2 ^ W]
     changes no bit below [W], and [kb_val W] reads no other. *)
 Definition fwin_enc (W : InBits.t) (w : FWin) : FWin :=
-  {| fw_lo2 := fw_lo2 w + qoff W (fw_lo2 w);
-     fw_hi2 := fw_hi2 w + qoff W (fw_lo2 w);
+  {| fw_lo2 := fw_lo2 w + BitwiseOps.qoff W (fw_lo2 w);
+     fw_hi2 := fw_hi2 w + BitwiseOps.qoff W (fw_lo2 w);
      fw_may2 := fw_may2 w; fw_mst2 := fw_mst2 w;
-     fw_lo1 := fw_lo1 w + qoff W (fw_lo1 w);
-     fw_hi1 := fw_hi1 w + qoff W (fw_lo1 w);
+     fw_lo1 := fw_lo1 w + BitwiseOps.qoff W (fw_lo1 w);
+     fw_hi1 := fw_hi1 w + BitwiseOps.qoff W (fw_lo1 w);
      fw_may1 := fw_may1 w; fw_mst1 := fw_mst1 w |}.
 
 (** Replacing one operand's bounds, for the split at zero. *)

@@ -56,6 +56,8 @@ Require Import
 
 Open Scope Z_scope.
 
+Module Private.
+
 (** * Z.lnot. See [BitwiseTheory.v].
 
     [Z.lnot] is [-x-1], an antitone involution, so like [interval_opp] this
@@ -472,3 +474,26 @@ Definition lxor_low_top (i2 i1 : interval) : bool :=
 
 Definition interval_lxor (i2 i1 : interval) : interval :=
   bitw_interval min_lxor_fin max_lxor_fin lxor_low_top lxor_high_top i2 i1.
+
+End Private.
+
+#[local] Definition bound_lnot := Private.bound_lnot.
+#[local] Definition interval_lnot := Private.interval_lnot.
+#[local] Definition max_lor_free := Private.max_lor_free.
+#[local] Definition max_lor := Private.max_lor.
+#[local] Definition qoff := Private.qoff.
+#[local] Definition split_quadrant {A : Type} (join : A -> A -> A)
+    (q : InBits.t -> Z -> Z -> Z -> Z -> A) (W : InBits.t) (a b c d : Z) : A :=
+  Private.split_quadrant join q W a b c d.
+#[local] Definition split_fin {A : Type} (join : A -> A -> A)
+    (r : InBits.t -> Z -> Z -> Z -> Z -> A) (W : InBits.t) (a b c d : Z) : A :=
+  Private.split_fin join r W a b c d.
+#[local] Definition bound_absmax := Private.bound_absmax.
+#[local] Definition bitw_exp := Private.bitw_exp.
+#[local] Definition trunc_lo := Private.trunc_lo.
+#[local] Definition trunc_hi := Private.trunc_hi.
+#[local] Definition lor_low_top := Private.lor_low_top.
+#[local] Definition interval_lor := Private.interval_lor.
+#[local] Definition interval_land := Private.interval_land.
+#[local] Definition lxor_high_top := Private.lxor_high_top.
+#[local] Definition interval_lxor := Private.interval_lxor.

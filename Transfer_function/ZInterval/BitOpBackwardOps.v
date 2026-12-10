@@ -420,7 +420,7 @@ Definition bitop_backward_pair (op : InBits.t -> bool -> bool -> bool)
    and they are the ones paying it. *)
 
 Definition itv_absmax (i : interval) : Z :=
-  Z.max (bound_absmax (fst i)) (bound_absmax (snd i)).
+  Z.max (BitwiseOps.bound_absmax (fst i)) (BitwiseOps.bound_absmax (snd i)).
 
 (** [Z.log2 s + 1] of the positive [s], the largest magnitude plus one. *)
 Definition bitop_width (i2 i1 i0 : interval) : InBits.t :=

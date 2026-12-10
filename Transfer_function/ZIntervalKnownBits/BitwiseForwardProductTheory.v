@@ -291,8 +291,10 @@ Proof.
   have [[Ha2l Hab2] Hb2] := trunc_facts _ _ Hnb2 Hf2.
   have [[Hc1l Hcd1] Hd1] := trunc_facts _ _ Hnb1 Hf1.
   move: Ha2l Hab2 Hb2 Hc1l Hcd1 Hd1.
-  cbn [trunc_lo trunc_hi fst snd] => Ha2l Hab2 Hb2 Hc1l Hcd1 Hd1.
-  set h := InBits.succ (bitw_exp (WithTop.NotTop l2, WithTop.NotTop h2)
+  cbn [BitwiseOps.trunc_lo BitwiseOps.trunc_hi
+       BitwiseOps.Private.trunc_lo BitwiseOps.Private.trunc_hi fst snd]
+    => Ha2l Hab2 Hb2 Hc1l Hcd1 Hd1.
+  set h := InBits.succ (BitwiseOps.bitw_exp (WithTop.NotTop l2, WithTop.NotTop h2)
                                  (WithTop.NotTop l1, WithTop.NotTop h1))
     in Ha2l Hab2 Hb2 Hc1l Hcd1 Hd1 |- *.
   have Hw : zikb_dp_width (WithTop.NotTop l2, WithTop.NotTop h2)

@@ -39,7 +39,7 @@ Definition fwin_of_zikb (l2 h2 : Z) (kb2 : must0_must1)
 (** [BitwiseOps.bitw_exp]'s choice, one bit for the sign and one for the
     quadrant encoding. *)
 Definition zikb_dp_width (i2 i1 : interval) : InBits.t :=
-  InBits.add (bitw_exp i2 i1) 2%inbits.
+  InBits.add (BitwiseOps.bitw_exp i2 i1) 2%inbits.
 
 (** One cell of the quadrant grid: the DP over one piece of each operand.
 
@@ -81,6 +81,6 @@ Definition zikb_bitop_dp (opZ : Z -> Z -> Z) (op : bool -> bool -> bool)
   | _, _, _, _ => ZIntervalKnownBits.reduce_ne (itvop i2 i1, kbop kb2 kb1)
   end.
 
-Definition zikb_lor  := zikb_bitop_dp Z.lor  orb  interval_lor  kb_lor.
-Definition zikb_land := zikb_bitop_dp Z.land andb interval_land kb_land.
-Definition zikb_lxor := zikb_bitop_dp Z.lxor xorb interval_lxor kb_lxor.
+Definition zikb_lor  := zikb_bitop_dp Z.lor  orb  BitwiseOps.interval_lor  kb_lor.
+Definition zikb_land := zikb_bitop_dp Z.land andb BitwiseOps.interval_land kb_land.
+Definition zikb_lxor := zikb_bitop_dp Z.lxor xorb BitwiseOps.interval_lxor kb_lxor.

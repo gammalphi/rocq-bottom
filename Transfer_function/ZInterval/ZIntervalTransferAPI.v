@@ -95,7 +95,7 @@ Proof.
 Qed.
 
 Lemma interval_lor_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (interval_lor a b).
+  non_bottom a -> non_bottom b -> non_bottom (BitwiseOps.interval_lor a b).
 Proof.
   move=> /non_bottom_non_empty [ca Hca] /non_bottom_non_empty [cb Hcb].
   apply/non_bottom_non_empty. exists (Z.lor ca cb).
@@ -103,7 +103,7 @@ Proof.
 Qed.
 
 Lemma interval_land_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (interval_land a b).
+  non_bottom a -> non_bottom b -> non_bottom (BitwiseOps.interval_land a b).
 Proof.
   move=> /non_bottom_non_empty [ca Hca] /non_bottom_non_empty [cb Hcb].
   apply/non_bottom_non_empty. exists (Z.land ca cb).
@@ -111,7 +111,7 @@ Proof.
 Qed.
 
 Lemma interval_lxor_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (interval_lxor a b).
+  non_bottom a -> non_bottom b -> non_bottom (BitwiseOps.interval_lxor a b).
 Proof.
   move=> /non_bottom_non_empty [ca Hca] /non_bottom_non_empty [cb Hcb].
   apply/non_bottom_non_empty. exists (Z.lxor ca cb).
@@ -252,15 +252,15 @@ Module Forward.
       [iand] / [ior] / [ixor] for that reason, and the OCaml wrapper has to
       bridge the two. *)
   Definition land (a b : nb_interval) : nb_interval :=
-    exist _ (interval_land (` a) (` b))
+    exist _ (BitwiseOps.interval_land (` a) (` b))
             (interval_land_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
   Definition lor (a b : nb_interval) : nb_interval :=
-    exist _ (interval_lor (` a) (` b))
+    exist _ (BitwiseOps.interval_lor (` a) (` b))
             (interval_lor_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
   Definition lxor (a b : nb_interval) : nb_interval :=
-    exist _ (interval_lxor (` a) (` b))
+    exist _ (BitwiseOps.interval_lxor (` a) (` b))
             (interval_lxor_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
   (** [Z.shiftl] / [Z.shiftr] as Rocq defines them: _total_, a negative count
