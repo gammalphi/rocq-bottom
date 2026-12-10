@@ -140,8 +140,8 @@ Extraction Inline ZPrimitives.low_mask.
     equation, which erases; inlining it leaves a plain [if]. *)
 Extraction Inline Sumbool.sumbool_of_bool.
 
-Extract Inlined Constant ZIntervalCongruenceBackwardOps.shift_count_span => "(Z.of_int 65)".
-Remark shift_count_span_pinned : ZIntervalCongruenceBackwardOps.shift_count_span = 65%Z.
+Extract Inlined Constant ZIntervalCongruenceBackwardOps.Private.shift_count_span => "(Z.of_int 65)".
+Remark shift_count_span_pinned : ZIntervalCongruenceBackwardOps.Private.shift_count_span = 65%Z.
 Proof. reflexivity. Qed.
 
 

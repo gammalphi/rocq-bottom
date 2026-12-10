@@ -329,7 +329,7 @@ End Forward.
 
 Definition backward_eqb_left (a2 a1 : non_empty) (q0 : nb_quadrivalent)
   : zic_unary_result :=
-  zic_answer a2 (eqb_refine_left (`a2) (`a1) (`q0))
+  zic_answer a2 (ZIntervalCongruenceBackwardOps.eqb_refine_left (`a2) (`a1) (`q0))
     (eqb_refine_left_reduced (`a2) (`a1) (`q0)).
 
 Definition backward_eqb (a2 a1 : non_empty) (q0 : nb_quadrivalent)
@@ -342,22 +342,24 @@ Module Backward.
       the three is a point ([backward_add_exact_at_point]); not best in general
       ([backward_zic_add_left_not_best_cong], [backward_zic_add_left_not_best_bounds]). *)
   Definition add : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-    impl_backward_zic_solve solve_zic_add_left solve_zic_add_right.
+    impl_backward_zic_solve ZIntervalCongruenceBackwardOps.solve_zic_add_left
+      ZIntervalCongruenceBackwardOps.solve_zic_add_right.
 
   (** O(1), as [add] ([backward_sub_overapproximation], [backward_sub_exact_at_point]). *)
   Definition sub : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-    impl_backward_zic_solve solve_zic_sub_left solve_zic_sub_right.
+    impl_backward_zic_solve ZIntervalCongruenceBackwardOps.solve_zic_sub_left
+      ZIntervalCongruenceBackwardOps.solve_zic_sub_right.
 
   (** [c · k = c0], refining [c]. O(1), exact ([backward_times_exact]). *)
   Definition times : Z -> non_empty -> non_empty -> zic_unary_result :=
-    impl_backward_zic_times.
+    ZIntervalCongruenceBackwardOps.impl_backward_zic_times.
 
   (** [times] when an operand is a point, and then exact
       ([backward_mul_exact_at_point]); otherwise the interval step, whose
       cost is [ZIntervalTransferAPI.Backward.mul]'s. Sound
       ([backward_mul_overapproximation]). *)
   Definition mul : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-    impl_backward_zic_mul.
+    ZIntervalCongruenceBackwardOps.impl_backward_zic_mul.
 
   (** Against a point divisor [k], O(1): the dividend is met with the class
       [γ a0 + kℤ] and the sign of [a0], after [a0] is cut to [|c0| < |k|], and
@@ -366,7 +368,7 @@ Module Backward.
       is [ZIntervalTransferAPI.Backward.rem]'s. Sound
       ([backward_rem_overapproximation]). *)
   Definition rem : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-    impl_backward_zic_rem.
+    ZIntervalCongruenceBackwardOps.impl_backward_zic_rem.
 
   (** Up to [land_rounds] + 1 rounds, each the forward image met into the
       result, the interval step (cost [ZIntervalTransferAPI.Backward.land]'s),
@@ -375,18 +377,18 @@ Module Backward.
       point too ([backward_land_exact_at_low_mask]). Sound
       ([backward_land_overapproximation]). *)
   Definition land : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-    impl_backward_zic_land.
+    ZIntervalCongruenceBackwardOps.impl_backward_zic_land.
 
   (** As [land], with the operands solved as known bits only (cost
       [ZIntervalTransferAPI.Backward.lor]'s for the interval step). Sound
       ([backward_lor_overapproximation]). *)
   Definition lor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-    impl_backward_zic_lor.
+    ZIntervalCongruenceBackwardOps.impl_backward_zic_lor.
 
   (** As [lor], the interval step costing [ZIntervalTransferAPI.Backward.lxor]'s
       ([backward_lxor_overapproximation]). *)
   Definition lxor : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-    impl_backward_zic_lxor.
+    ZIntervalCongruenceBackwardOps.impl_backward_zic_lxor.
 
   (** Against a singleton count [n ∈ [0, shiftl_alloc_limit]], [times 2^n],
       O(1) and exact ([backward_shiftl_exact_at_count]); otherwise the
@@ -398,7 +400,7 @@ Module Backward.
       settled, it stops at the second non-empty piece, when that gcd does not
       divide the result's residue, or after [gcd(m2, m0)] empty pieces). Sound ([backward_shiftl_overapproximation]). *)
   Definition shiftl : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-    impl_backward_zic_shiftl.
+    ZIntervalCongruenceBackwardOps.impl_backward_zic_shiftl.
 
   (** The interval step (cost [ZIntervalTransferAPI.Backward.shiftr]'s),
       then the operand's class joined over the counts, one
@@ -407,22 +409,24 @@ Module Backward.
       negative counts are left shifts. Sound
       ([backward_shiftr_overapproximation]). *)
   Definition shiftr : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-    impl_backward_zic_shiftr.
+    ZIntervalCongruenceBackwardOps.impl_backward_zic_shiftr.
 
   (** The interval step (cost [ZIntervalTransferAPI.Backward.quot]'s), then,
       against a nonzero singleton divisor, the dividend's class by sign
       half through [cong_div_preimage_in], O(1). Sound
       ([backward_quot_overapproximation]). *)
   Definition quot : non_empty -> non_empty -> non_empty -> zic_binary_result :=
-    impl_backward_zic_quot.
+    ZIntervalCongruenceBackwardOps.impl_backward_zic_quot.
 
   (** O(1), exact ([backward_leb_exact]). *)
   Definition leb : non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result :=
-    impl_backward_zic_solve solve_zic_leb_left solve_zic_leb_right.
+    impl_backward_zic_solve ZIntervalCongruenceBackwardOps.solve_zic_leb_left
+      ZIntervalCongruenceBackwardOps.solve_zic_leb_right.
 
   (** O(1), exact ([backward_ltb_exact]). *)
   Definition ltb : non_empty -> non_empty -> nb_quadrivalent -> zic_binary_result :=
-    impl_backward_zic_solve solve_zic_ltb_left solve_zic_ltb_right.
+    impl_backward_zic_solve ZIntervalCongruenceBackwardOps.solve_zic_ltb_left
+      ZIntervalCongruenceBackwardOps.solve_zic_ltb_right.
 
   (** O(1) but for a meet on [QTrue] and on a removed endpoint; best, and
       provably not exact ([backward_eqb_most_precise],
@@ -516,7 +520,7 @@ Theorem backward_land_overapproximation :
 Proof. exact: impl_backward_zic_land_overapproximation. Qed.
 
 Theorem backward_land_exact_at_low_mask (a2 a1 a0 : non_empty) (m : Z) :
-  ZInterval.is_singleton (fst (`a1)) = Some m -> is_low_maskb m -> nbzic_point a0 ->
+  ZInterval.is_singleton (fst (`a1)) = Some m -> ZIntervalCongruenceBackwardOps.is_low_maskb m -> nbzic_point a0 ->
   BackwardTheory.binary_spec_at (ExactlyRepresents (A:=nbzic)) (ExactlyRepresents (A:=nbzic))
     (Backward.land a2 a1 a0) a2 a1
     (collecting_binary_backward_left Z.land (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0))
@@ -547,12 +551,7 @@ Theorem backward_shiftl_exact_at_count (a2 a1 a0 : non_empty) (n : Z) :
     (Backward.shiftl a2 a1 a0) a2 a1
     (collecting_binary_backward_left Z.shiftl (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0))
     (collecting_binary_backward_right Z.shiftl (γ[nbzic] a2) (γ[nbzic] a1) (γ[nbzic] a0)).
-Proof.
-  move=> E1 Hn. rewrite /Backward.shiftl /impl_backward_zic_shiftl E1.
-  case: (Sumbool.sumbool_of_bool _) => [Hn'|Hn'].
-  - exact: impl_backward_zic_shiftl_exact_at_count E1.
-  - exfalso. move: Hn'. by move: Hn => [/Z.leb_spec0 -> /Z.leb_spec0 ->].
-Qed.
+Proof. move=> E1 Hn. exact: impl_backward_zic_shiftl_exact_at_singleton E1 Hn. Qed.
 
 Theorem backward_shiftr_overapproximation :
   BackwardTheory.binary_overapproximation (A2:=nbzic) (A1:=nbzic) (A0:=nbzic)

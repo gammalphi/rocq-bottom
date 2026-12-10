@@ -40,6 +40,8 @@ Import ZIntervalCongruence.Fields.
 
 Open Scope Z_scope.
 
+Module Private.
+
 (** * [Z.add] / [Z.sub].
 
     Both are invertible in each argument, so an operand is met with the
@@ -500,3 +502,25 @@ Definition eqb_refine_left (a2 a1 : ZIntervalCongruence.t) (q0 : quadrivalent)
   | QTop    => Keep
   | QBottom => Meet ZIntervalCongruence.bottom
   end.
+
+End Private.
+
+#[local] Definition solve_zic_add_left := Private.solve_zic_add_left.
+#[local] Definition solve_zic_add_right := Private.solve_zic_add_right.
+#[local] Definition solve_zic_sub_left := Private.solve_zic_sub_left.
+#[local] Definition solve_zic_sub_right := Private.solve_zic_sub_right.
+#[local] Definition impl_backward_zic_times := Private.impl_backward_zic_times.
+#[local] Definition impl_backward_zic_mul := Private.impl_backward_zic_mul.
+#[local] Definition impl_backward_zic_rem := Private.impl_backward_zic_rem.
+#[local] Definition is_low_maskb := Private.is_low_maskb.
+#[local] Definition impl_backward_zic_land := Private.impl_backward_zic_land.
+#[local] Definition impl_backward_zic_lor := Private.impl_backward_zic_lor.
+#[local] Definition impl_backward_zic_lxor := Private.impl_backward_zic_lxor.
+#[local] Definition impl_backward_zic_shiftl := Private.impl_backward_zic_shiftl.
+#[local] Definition impl_backward_zic_shiftr := Private.impl_backward_zic_shiftr.
+#[local] Definition impl_backward_zic_quot := Private.impl_backward_zic_quot.
+#[local] Definition solve_zic_leb_left := Private.solve_zic_leb_left.
+#[local] Definition solve_zic_leb_right := Private.solve_zic_leb_right.
+#[local] Definition solve_zic_ltb_left := Private.solve_zic_ltb_left.
+#[local] Definition solve_zic_ltb_right := Private.solve_zic_ltb_right.
+#[local] Definition eqb_refine_left := Private.eqb_refine_left.

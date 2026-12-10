@@ -27,6 +27,8 @@ Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.
 Require BackwardTheory.
 
+Import ZIntervalCongruenceBackwardOps.Private.
+
 Open Scope Z_scope.
 
 (** * The pieces of the solve set. *)

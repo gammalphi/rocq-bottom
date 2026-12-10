@@ -37,6 +37,8 @@ Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.
 Require BackwardTheory.
 
+Import ZIntervalCongruenceBackwardOps.Private.
+
 Open Scope Z_scope.
 
 (** * The meet with the forward image of an inverse. *)

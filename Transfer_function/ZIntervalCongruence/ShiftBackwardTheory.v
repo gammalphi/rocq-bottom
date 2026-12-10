@@ -35,6 +35,8 @@ Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceBackwardOps.
 Require BackwardTheory.
 
+Import ZIntervalCongruenceBackwardOps.Private.
+
 Open Scope Z_scope.
 
 (** * [Z.shiftl]. *)
@@ -431,6 +433,18 @@ Section Shiftl.
         by split=> //; split=> //; split.
     - move=> Hne. split=> //. apply: (exactly_represents_point _ n) => //; first by rewrite Hk.
       exact: collecting_binary_backward_right_sub.
+  Qed.
+
+  Theorem impl_backward_zic_shiftl_exact_at_singleton (n : Z)
+      (E1 : ZInterval.is_singleton (fst (nb_car a1)) = Some n)
+      (Hn : 0 <= n <= shiftl_alloc_limit) :
+    BackwardTheory.binary_spec_at (ExactlyRepresents (A:=nbzic)) (ExactlyRepresents (A:=nbzic))
+      (impl_backward_zic_shiftl a2 a1 a0) a2 a1 S2 S1.
+  Proof using.
+    rewrite /impl_backward_zic_shiftl E1.
+    case: (Sumbool.sumbool_of_bool _) => [Hn'|Hn'].
+    - exact: impl_backward_zic_shiftl_exact_at_count E1.
+    - exfalso. move: Hn'. by move: Hn => [/Z.leb_spec0 -> /Z.leb_spec0 ->].
   Qed.
 
   Theorem impl_backward_zic_shiftl_overapproximation_at :

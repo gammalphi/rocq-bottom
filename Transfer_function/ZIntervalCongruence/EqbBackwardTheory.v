@@ -31,6 +31,8 @@ Require Import
 Require BackwardTheory ZIntervalCongruenceAPI.
 Import ZIntervalCongruence.Fields.
 
+Import ZIntervalCongruenceBackwardOps.Private.
+
 Open Scope Z_scope.
 
 (** * Backward [Z.eqb], best.

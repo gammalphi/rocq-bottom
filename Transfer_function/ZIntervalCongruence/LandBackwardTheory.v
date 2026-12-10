@@ -34,6 +34,8 @@ Require Import
   Transfer_function.ZIntervalCongruence.BitopBackwardTheory.
 Require BackwardTheory.
 
+Import ZIntervalCongruenceBackwardOps.Private.
+
 Open Scope Z_scope.
 
 (** * The low-mask rule. *)

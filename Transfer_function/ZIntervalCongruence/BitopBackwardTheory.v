@@ -29,6 +29,8 @@ Require Import
   Transfer_function.ZIntervalCongruence.BitopCongTheory.
 Require BackwardTheory.
 
+Import ZIntervalCongruenceBackwardOps.Private.
+
 Open Scope Z_scope.
 
 (** * The class step. *)

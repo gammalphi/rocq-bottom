@@ -26,6 +26,8 @@ Require Import
   Transfer_function.ZIntervalCongruence.BackwardInterfaceTheory.
 Require BackwardTheory ZIntervalCongruenceAPI.
 
+Import ZIntervalCongruenceBackwardOps.Private.
+
 Open Scope Z_scope.
 
 (** * Backward [Z.leb], exact.
