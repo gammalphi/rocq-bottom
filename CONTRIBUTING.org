@@ -185,6 +185,41 @@ left unrealized, so an unguarded use fails the OCaml build with
 =Unbound module "BinInt"=. Use =InBits.t= for widths and shift amounts, and
 =13%inbits= / =64%fuel= literals for counts.
 
+** Interfaces: a =Private= module, then aliases
+
+Rocq has no private definitions. An =*Ops.v= file that has helpers puts
+/all/ its definitions, the public ones included, in one =Module Private=,
+in dependency order, and then re-exports the public ones after it:
+
+#+begin_src coq
+Module Private.
+  ... (helpers and public definitions, interleaved as needed)
+End Private.
+
+#[local] Definition hull := Private.hull.
+#+end_src
+
+- *Callers* write the alias qualified: =RemConstOps.hull=. =#[local]=
+  enforces it: =Import= of the file brings in neither the alias nor the
+  contents of =Private=, only its name. Nothing stops a reach-in; outside
+  the theory files of that Ops file, =git grep 'Private\.'= finds them.
+- *Its theory files* =Import <Ops>.Private= and use the short names.
+- *Lemmas have two layers.* Internal lemmas are stated on =Private.*=, and
+  the published ones on the alias. The bridge is one
+  =rewrite /RemConstOps.hull /hull= (alias, then body), or nothing: =apply:=
+  and =exact:= see through an alias by conversion.
+- *Use =Definition=, not =Abbreviation=.* The alias extracts to
+  =let hull = Private.hull=, so OCaml callers never name =Private=; an
+  abbreviation leaves them only =RemConstOps.Private.hull=.
+- *No =Arguments hull /=.* It would let =/== unfold the alias, but =/==
+  also unfolds everything else (γ included), and in /client/ files it
+  would expose =Private.hull= in their goals.
+- Extraction cannot hide a definition from the =.mli=: it shows
+  =module Private : sig … end=. The public surface is the export layer
+  (=API.v=), not an Ops file's =.mli=.
+
+=Transfer_function/ZIntervalCongruence/RemConstOps.v= is the example.
+
 ** Backward functions
 
 The =_exact= / =_best= lemmas above use the /declarative/ backward function

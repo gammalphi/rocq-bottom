@@ -8,7 +8,8 @@
 From Stdlib Require Import ZArith Zwf Lia ssreflect.
 From FastExtraction Require Import ZPrimitives.
 Require Import AbstractionCombination.
-Require Import Transfer_function.ZIntervalCongruence.RemConstOps.
+Require Transfer_function.ZIntervalCongruence.RemConstOps.
+Import RemConstOps.Private.
 
 Open Scope Z_scope.
 

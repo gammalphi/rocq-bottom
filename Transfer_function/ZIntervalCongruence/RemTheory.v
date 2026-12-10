@@ -15,7 +15,7 @@
      ([rem_itv_envelope_singleton_best]). Each sign half of the dividend
      is an arithmetic progression, and [RemConstOps.hull] takes the extremes
      of its residues mod [|n|] by an [O(log |n|)] recursion, Euclid on the
-     modulus ([RemConstOps.mod_walk_min], [ModWalkTheory.v]). The interval domain
+     modulus ([mod_walk_min], [ModWalkTheory.v]). The interval domain
      alone cannot reach it: [[0,45] cap 15Z] rem {7} is {0, 1, 2, 3},
      where [interval_rem] gives [[0,6]];
    - on [interval_narrow_divb] inputs ([rem_itv_envelope_narrow_best]),
@@ -47,6 +47,7 @@ Require Import
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps
   Transfer_function.ZIntervalCongruence.ModWalkTheory.
 Require Transfer_function.ZIntervalCongruence.RemConstOps.
+Import RemConstOps.Private.
 
 Open Scope Z_scope.
 
@@ -288,9 +289,9 @@ Proof.
     + split; first done. exists (k - r / m). lia.
 Qed.
 
-#[local] Lemma prog_start_pos (r m : Z) : 0 < m -> RemConstOps.prog_start r m = r mod m.
+#[local] Lemma prog_start_pos (r m : Z) : 0 < m -> prog_start r m = r mod m.
 Proof.
-  move=> Hm. rewrite /RemConstOps.prog_start.
+  move=> Hm. rewrite /prog_start.
   destruct (Sumbool.sumbool_of_bool (0 <? m)) as [H|H]; first by [].
   move/Z.ltb_ge: H. lia.
 Qed.
@@ -311,7 +312,7 @@ Definition rem_set (a2 : rawzic) (n : Z) : ℘ Z :=
 #[local] Lemma rem_hull_nonneg_alpha (l : Z) (h2 : WithTop.with_top Z) (r2 m2 n : Z) Hm
       (Hn : n <> 0) (HN : 0 < Z.abs n) :
   MaximallyReduced (A:=rawzic) ((WithTop.NotTop l, h2), exist _ (r2, m2) Hm) -> 0 <= l ->
-  IsAlpha (A:=itv) (RemConstOps.hull_nonneg l m2 h2 (Z.abs n) HN)
+  IsAlpha (A:=itv) (hull_nonneg l m2 h2 (Z.abs n) HN)
     (rem_set ((WithTop.NotTop l, h2), exist _ (r2, m2) Hm) n).
 Proof.
   move=> Hmr Hl.
@@ -326,7 +327,7 @@ Proof.
   have Hhl : below h2 l.
   { move: Hzl Hzh. clear. rewrite /above. case: h2 => [|h] //=. lia. }
   have [Hb [[xlo [Hxlo Hvlo]] [xhi [Hxhi Hvhi]]]] := prog_rem_hull l m2 h2 (Z.abs n) HN Hl Hm0 Hhl.
-  rewrite /RemConstOps.hull_nonneg. apply: is_alpha_itv_attained.
+  rewrite /hull_nonneg. apply: is_alpha_itv_attained.
   - apply/propset_elem_of_iff. exists xlo. split; first exact/Hmem.
     by rewrite (Z_rem_nonneg_mod xlo n Hn ltac:(case: Hxlo; lia)) Hvlo.
   - apply/propset_elem_of_iff. exists xhi. split; first exact/Hmem.
@@ -338,7 +339,7 @@ Qed.
 #[local] Lemma rem_hull_nonpos_alpha (l2 : WithTop.with_top Z) (h r2 m2 n : Z) Hm
       (Hn : n <> 0) (HN : 0 < Z.abs n) :
   MaximallyReduced (A:=rawzic) ((l2, WithTop.NotTop h), exist _ (r2, m2) Hm) -> h <= 0 ->
-  IsAlpha (A:=itv) (RemConstOps.hull_nonpos (- h) m2 l2 (Z.abs n) HN)
+  IsAlpha (A:=itv) (hull_nonpos (- h) m2 l2 (Z.abs n) HN)
     (rem_set ((l2, WithTop.NotTop h), exist _ (r2, m2) Hm) n).
 Proof.
   move=> Hmr Hh.
@@ -357,7 +358,7 @@ Proof.
     prog_rem_hull (- h) m2 (bound_opp l2) (Z.abs n) HN ltac:(lia) Hm0 Hhl.
   have Hrem : forall x, in_prog (- h) m2 (bound_opp l2) x -> Z.rem (- x) n = - (x mod Z.abs n).
   { move=> x [Hx _]. rewrite (Z_rem_nonpos_mod (- x) n Hn ltac:(lia)) Z.opp_involutive //. }
-  rewrite /RemConstOps.hull_nonpos. apply: is_alpha_itv_attained.
+  rewrite /hull_nonpos. apply: is_alpha_itv_attained.
   - apply/propset_elem_of_iff. exists (- xhi).
     split; first by apply/Hmem; rewrite Z.opp_involutive.
     by rewrite Hrem // Hvhi.
@@ -372,7 +373,7 @@ Qed.
       (Hn : n <> 0) (HN : 0 < Z.abs n) :
   MaximallyReduced (A:=rawzic) ((l2, h2), exist _ (r2, m2) Hm) ->
   above l2 (-1) -> below h2 1 ->
-  IsAlpha (A:=itv) (RemConstOps.hull_mixed r2 m2 l2 h2 (Z.abs n) HN)
+  IsAlpha (A:=itv) (hull_mixed r2 m2 l2 h2 (Z.abs n) HN)
     (rem_set ((l2, h2), exist _ (r2, m2) Hm) n).
 Proof.
   move=> Hmr Hl2 Hh2.
@@ -381,7 +382,7 @@ Proof.
   have Hmp : 0 < m2.
   { case: (Z.eq_dec m2 0) => E; last lia.
     have [r [El Eh]] := Hsing E. rewrite El in Hl2. rewrite Eh in Hh2. move: Hl2 Hh2 => /= ? ?. lia. }
-  rewrite /RemConstOps.hull_mixed !prog_start_pos //.
+  rewrite /hull_mixed !prog_start_pos //.
   (* the non-negative half *)
   have Hpos : forall c, (c ∈ γ[rawzic] ((l2, h2), exist _ (r2, m2) Hm) /\ 0 <= c)
                         <-> in_prog (r2 mod m2) m2 h2 c.
@@ -432,11 +433,11 @@ Lemma rem_const_hull_alpha (a2 : rawzic) (n : Z) (Hn : n <> 0) (HN : 0 < Z.abs n
   MaximallyReduced (A:=rawzic) a2 ->
   IsAlpha (A:=itv) (RemConstOps.hull a2 (Z.abs n) HN) (rem_set a2 n).
 Proof.
-  case: a2 => [[l2 h2] [[r2 m2] Hm]] Hmr. rewrite /RemConstOps.hull /=.
+  case: a2 => [[l2 h2] [[r2 m2] Hm]] Hmr. rewrite /RemConstOps.hull /hull /=.
   have Hbelow : above l2 (-1) ->
-    IsAlpha (A:=itv) (RemConstOps.hull_below r2 m2 l2 h2 (Z.abs n) HN)
+    IsAlpha (A:=itv) (hull_below r2 m2 l2 h2 (Z.abs n) HN)
       (rem_set ((l2, h2), exist _ (r2, m2) Hm) n).
-  { move=> Hl. rewrite /RemConstOps.hull_below.
+  { move=> Hl. rewrite /hull_below.
     case: h2 Hmr => [|h] Hmr; first exact: rem_hull_mixed_alpha.
     case: (Z.leb_spec h 0) => Hh; first exact: rem_hull_nonpos_alpha.
     apply: rem_hull_mixed_alpha => //=. lia. }

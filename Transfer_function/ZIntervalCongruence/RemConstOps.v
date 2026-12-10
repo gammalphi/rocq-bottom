@@ -22,6 +22,10 @@ Require Import
 
 Open Scope Z_scope.
 
+(** The helpers live in [Private], the interface below it: callers name
+    [RemConstOps.hull]; the theory files [Import RemConstOps.Private]. *)
+Module Private.
+
 Lemma mod_walk_up_ne0 (n s : Z) : (0 <? s) = true -> (s <=? n - s) = true -> n <> 0.
 Proof. move=> /Z.ltb_lt ? /Z.leb_le ?. lia. Qed.
 
@@ -157,3 +161,7 @@ Definition hull (a2 : ZIntervalCongruence.t) (N : Z) (HN : 0 < N) : interval :=
       else hull_below r2 m2 l2 h2 N HN
   | WithTop.Top => hull_below r2 m2 l2 h2 N HN
   end.
+
+End Private.
+
+#[local] Definition hull := Private.hull.
