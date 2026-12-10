@@ -207,7 +207,9 @@ End Private.
   =Import= comes last, after every =Require Import=: Rocq resolves a clash
   to the latest import, without warning. A theory file imports one
   =Private= only, its own Ops file's: two would shadow each other's short
-  names silently, and a bare =Private.f= means whichever was imported last. Another Ops file's definitions are reached
+  names silently, and a bare =Private.f= means whichever was imported last.
+  So a theory file verifies one Ops file: one that needs two =Private=s is
+  split along the Ops files. Another Ops file's definitions are reached
   through its alias, =<Ops>.f=.
 - *Theorems are stated once, on the private name*, never twice on two
   convertible definitions. =apply:= and =exact:= use them on a goal that
