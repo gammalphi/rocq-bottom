@@ -11,29 +11,31 @@
    bottom branch (empty result <-> divisor trivially {0}, the only empty
    case once arguments are non-bottom).
 
-   The result interval is [rem_itv_envelope], which dispatches on three
-   detectors and is *best* on each:
-   - [const_block]: constant divisor, dividend within a single quotient
-     block ([rem_itv_envelope_const_block_best], via [itv_add_const_best]);
-   - [narrow_divb]: every dividend value strictly smaller in magnitude
-     than every divisor value, so [Z.rem] is the identity
-     ([rem_itv_envelope_narrow_best], via [rem_itv_identity_best]);
+   The result interval is [rem_itv_envelope]: the point [rho] where
+   [const_residue] pins the residue, [interval_rem] on the two interval
+   components everywhere else. It is *best* on three cases:
    - [const_residue]: constant divisor n with |n| dividing the dividend
      modulus m2 and a single-sign dividend, so the remainder is the
      constant rho = +-(r2 mod |n|) even across many quotient blocks
      ([rem_itv_envelope_const_residue_best]; flagship example
-     [[0,100] cap (3 + 10Z)] rem {10} = [3,3]).
-   It is the top interval on all other inputs (sound only).
+     [[0,100] cap (3 + 10Z)] rem {10} = [3,3]). The interval domain alone
+     cannot reach it;
+   - [const_block]: constant divisor, dividend within a single quotient
+     block ([rem_itv_envelope_const_block_best], via [itv_add_const_best]);
+   - [interval_narrow_divb]: every dividend value strictly smaller in
+     magnitude than every divisor value, so [Z.rem] is the identity
+     ([rem_itv_envelope_narrow_best], via [rem_itv_identity_best]).
+   The last two are not tests of their own: [interval_rem] answers them, and
+   [rem_itv_envelope_best_of_itv] carries its bestness over. Elsewhere it is
+   not best in general, because the congruence thins the operand sets out:
+   [[5,15] cap (5 + 10Z)] rem {7} is {5, 1}, hull [[1,5]], where
+   [interval_rem] gives [[0,6]] and the gcd congruence is trivial.
 
    The result congruence is [rem_cong]: [(r2, gcd m2 (gcd r1 m1))],
    sound for every input pair ([rem_cong_sound], from the algebraic rule
-   [rem_cong_divide]). Remaining precision work: the general interval
-   envelope (const-divisor multi-block, non-constant bounded divisors),
-   and bestness of the congruence beyond the trivial regimes.
-
-   The old [rawzic]-typed [rem_itv] (and its WithBottom
-   interval result)
-   are kept for now as scaffolding toward that envelope. *)
+   [rem_cong_divide]). Remaining precision work: the interval beyond the
+   three cases, and bestness of the congruence beyond the trivial
+   regimes. *)
 
 
 From Stdlib Require Import ZArith Lia Zquot.
@@ -47,6 +49,7 @@ Require Import
   ZTheory
   Transfer_function.ZInterval.ZIntervalOps
   Transfer_function.ZInterval.AddTheory
+  Transfer_function.ZInterval.RemTheory
   Transfer_function.ZIntervalCongruence.ZIntervalCongruenceOps.
 
 Open Scope Z_scope.
@@ -264,46 +267,29 @@ Proof.
               (nb_nonempty y) Hconst Hblock).
 Qed.
 
-(** *** Best result interval [rem_itv].
+(** *** Constant-divisor / single-block detection.
 
-    [rem_itv a2 a1] is the best interval over-approximating the partial
-    collecting [Z.rem] set. Since [itv] has no [⊑]-minimum (γ-empty
-    intervals are not below every interval), the result is wrapped in
-    [WithBottom]: [Bot] is the best abstraction of the empty result.
-
-    The empty result arises exactly when either operand is [is_bottom],
-    or the divisor abstraction concretizes into [{0}] (no valid divisor
-    under the partial semantics). All other inputs go to
-    [rem_itv_envelope], the genuine best interval for a non-empty result
-    — currently a sound placeholder (the top interval); replacing it and
-    proving [rem_itv_envelope_best] is the remaining work (case 2). *)
-
-(** [γ[rawzic] a1 ⊆ {0}]: detected via the interval component being the
-    point interval [[0,0]] (or [a1] being γ-empty). Sound for *any* [a1],
-    not just reduced ones, because [γ[rawzic]] refines the
-    interval γ. *)
-Definition divisor_trivialb (a1 : rawzic) : bool :=
-  is_bottomb a1 ||
-  match fst a1 with
-  | (WithTop.NotTop l, WithTop.NotTop h) => (l =? 0) && (h =? 0)
-  | _ => false
-  end.
-
-Lemma divisor_trivial_empty (a1 : rawzic) :
-  divisor_trivialb a1 -> forall c1, c1 ∈ γ[rawzic] a1 -> c1 = 0.
-Proof.
-  move=> Ht c1 Hc1.
-  move: Ht. rewrite /divisor_trivialb => /orP [Hb | Hz].
-  - exfalso.
-    move/is_bottomP: Hb => Hbot.
-    have := proj1 (is_bottom_gamma_empty a1 Hbot) c1 Hc1. by [].
-  - move: Hz Hc1. case: a1 => [[l h] c]. rewrite /fst.
-    case: l => [|lz] //; case: h => [|hz] //.
-    move=> /andP [/Z.eqb_eq -> /Z.eqb_eq ->] [Hc1i _].
-    move/itv_gammaP: Hc1i.
-    rewrite /itv_gammab /ZInterval.glb_gammab /ZInterval.lub_gammab => /andP [Hle Hge].
-    move: Hle Hge => /Z.leb_le ? /Z.leb_le ?. lia.
-Qed.
+    [const_block a2 a1 = Some (n, q)] when the divisor [a1] is a nonzero
+    constant [n] ([is_singleton]) and the dividend's interval [fst a2] lies
+    within a single [Z.quot _ n] block (both endpoints have quotient [q]).
+    In that case [Z.rem _ n] is the affine map [c2 ↦ c2 - n*q] over
+    [γ a2], whose best interval is [fst a2] shifted by [-(n*q)] — the
+    shift itself is [itv_add_const] ([ZIntervalOps.v]).  *)
+Definition const_block (a2 a1 : ZIntervalCongruence.t) : option (Z * Z) :=
+  match ZInterval.is_singleton (fst a1) with
+  | Some n =>
+      match Z.eq_dec n 0 with
+      | left _ => None
+      | right Hn =>
+          match fst a2 with
+          | (WithTop.NotTop l2, WithTop.NotTop h2) =>
+              if quot_non_zero l2 n Hn =? quot_non_zero h2 n Hn
+              then Some (n, quot_non_zero l2 n Hn) else None
+          | _ => None
+          end
+      end
+   | None => None
+   end.
 
 (** When [const_block] fires it certifies the three facts feeding
     [rem_collecting_const_block] / [rem_itv_const_block_best]: a nonzero
@@ -332,73 +318,44 @@ Proof.
     exact: Z_quot_const_on_interval l2 h2 m c2 Hb Hq.
 Qed.
 
-(** *** Narrow-dividend (identity) detection.
-
-    [narrow_divb a2 a1] certifies, from the interval components alone,
-    that every dividend value is strictly smaller in magnitude than every
-    divisor value (all of which are then nonzero): the dividend interval
-    is bounded, and the divisor interval is single-signed with a magnitude
-    lower bound above the dividend's magnitude upper bound. On such inputs
-    [Z.rem] is the identity ([Z_rem_small_abs]), so the best result
-    interval is the dividend's own interval [fst a2]
-    ([rem_itv_identity_best]). This wires the identity math into the
-    envelope; it complements [const_block], which covers the same
-    situation only for singleton divisors. *)
-
-Lemma itv_abs_min_spec (i : interval) (B : Z) :
-  itv_abs_min i = Some B ->
-  0 < B /\ (forall c, c ∈ γ[itv] i -> B <= Z.abs c).
+(** The same certificate read on the interval components: a singleton
+    divisor, and a bounded dividend whose endpoints share the quotient. *)
+Lemma const_block_shape (a2 a1 : rawzic) (n q : Z) :
+  const_block a2 a1 = Some (n, q) ->
+  fst a1 = (WithTop.NotTop n, WithTop.NotTop n) /\
+  exists l2 h2, fst a2 = (WithTop.NotTop l2, WithTop.NotTop h2) /\
+                Z.quot l2 n = q /\ Z.quot h2 n = q.
 Proof.
-  case: i => [[|l] [|h]] //=.
-  - (* (Top, NotTop h) *)
-    case Hh: (h <? 0) => // [= <-]. move: Hh => /Z.ltb_lt Hh.
-    split; first lia.
-    move=> c [_ Hhi]. have : c <= h by exact: Hhi. lia.
-  - (* (NotTop l, Top) *)
-    case Hl: (0 <? l) => // [= <-]. move: Hl => /Z.ltb_lt Hl.
-    split; first lia.
-    move=> c [Hlo _]. have : l <= c by exact: Hlo. lia.
-  - (* (NotTop l, NotTop h) *)
-    case Hl: (0 <? l) => [|]; last case Hh: (h <? 0) => //.
-    + move=> [= <-]. move: Hl => /Z.ltb_lt Hl.
-      split; first lia.
-      move=> c [Hlo _]. have : l <= c by exact: Hlo. lia.
-    + move=> [= <-]. move: Hh => /Z.ltb_lt Hh.
-      split; first lia.
-      move=> c [_ Hhi]. have : c <= h by exact: Hhi. lia.
+  rewrite /const_block /ZInterval.is_singleton.
+  case: (fst a1) => [[|l1] [|h1]] //.
+  case: (Z.eqb_spec l1 h1) => [<-|] //.
+  case: (Z.eq_dec l1 0) => Hn //.
+  case: (fst a2) => [[|l2] [|h2]] //.
+  rewrite /quot_non_zero.
+  case: (Z.eqb_spec (Z.quot l2 l1) (Z.quot h2 l1)) => // Hq [<- <-].
+  split=> //. by exists l2, h2.
 Qed.
 
-(** A dividend in [[-5, 5]] is untouched by a divisor in [[10, 20]]:
-    the envelope returns the dividend's interval. *)
-Example narrow_divb_example :
-  narrow_divb ((WithTop.NotTop (-5), WithTop.NotTop 5), mk_cong 0 1 Z.le_0_1)
-              ((WithTop.NotTop 10, WithTop.NotTop 20), mk_cong 0 1 Z.le_0_1).
-Proof. by vm_compute. Qed.
+(** *** Narrow-dividend (identity) detection.
 
-(** What [narrow_divb] certifies: the divisor values are all nonzero,
-    and each strictly exceeds every dividend value in magnitude. *)
+    [interval_narrow_divb (fst a2) (fst a1)] certifies, from the interval
+    components alone, that every dividend value is strictly smaller in
+    magnitude than every divisor value (all of which are then nonzero). On
+    such inputs [Z.rem] is the identity ([Z_rem_small_abs]), so the best
+    result interval is the dividend's own interval [fst a2]
+    ([rem_itv_identity_best]). *)
+
+(** [interval_narrow_divb_spec] read on the product, through
+    [gamma_fst_itv]. *)
 Lemma narrow_divb_spec (a2 a1 : rawzic) :
-  narrow_divb a2 a1 ->
+  interval_narrow_divb (fst a2) (fst a1) ->
   (forall c1, c1 ∈ γ[rawzic] a1 -> c1 <> 0) /\
   (forall c2, c2 ∈ γ[rawzic] a2 ->
    forall c1, c1 ∈ γ[rawzic] a1 -> Z.abs c2 < Z.abs c1).
 Proof.
-  rewrite /narrow_divb.
-  case Hi2: (fst a2) => [l2b h2b].
-  case: l2b Hi2 => [|l2] Hi2 //; case: h2b Hi2 => [|h2] Hi2 //.
-  case HB: (itv_abs_min (fst a1)) => [B|] //.
-  move=> /andP [/Z.ltb_lt Hl2 /Z.ltb_lt Hh2].
-  have [HBpos HBlow] := itv_abs_min_spec _ _ HB.
-  split.
-  - move=> c1 Hc1.
-    have := HBlow c1 (gamma_fst_itv _ _ Hc1). lia.
-  - move=> c2 Hc2 c1 Hc1.
-    have HB1 := HBlow c1 (gamma_fst_itv _ _ Hc1).
-    have Hitv2 := gamma_fst_itv _ _ Hc2. rewrite Hi2 in Hitv2.
-    move: Hitv2 => [Hlo Hhi].
-    have : l2 <= c2 by exact: Hlo.
-    have : c2 <= h2 by exact: Hhi.
-    lia.
+  move=> /interval_narrow_divb_spec [Hnz Hlt]. split.
+  - move=> c1 /gamma_fst_itv. exact: Hnz.
+  - move=> c2 /gamma_fst_itv Hc2 c1 /gamma_fst_itv. exact: Hlt.
 Qed.
 
 (** *** Constant-divisor, congruence-pinned residue (multi-block).
@@ -524,54 +481,26 @@ Proof.
       by apply/andP; split; apply/Z.leb_le.
 Qed.
 
-(** Soundness of the envelope for *all* inputs. On the [const_block]
-    branch it is the precise shifted interval; on the [narrow_divb] branch
-    [Z.rem] is the identity and the envelope is the dividend's interval;
-    otherwise the top interval. *)
-Lemma rem_itv_envelope_sound (a2 a1 : rawzic) :
-  Overapproximates (A:=itv) (rem_itv_envelope a2 a1)
+(** Soundness of the envelope for *all* inputs: the point on the
+    [const_residue] branch, and otherwise the interval domain's [Z.rem],
+    whose soundness carries over because each operand set lies in its
+    interval component's γ and the collecting set grows with its operands. *)
+Lemma rem_itv_envelope_sound (a2 a1 : rawzic) (H1 : non_bottom (fst a1)) :
+  Overapproximates (A:=itv) (rem_itv_envelope a2 a1 H1)
     (collecting_rem
        (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
   rewrite /rem_itv_envelope.
-  case Hcb: (const_block a2 a1) => [[n q]|].
-  - have [Hn [Hconst Hblock]] := const_block_some a2 a1 n q Hcb.
+  case Hcr: (const_residue a2 a1) => [rho|].
+  - have [n [Hn0 [Hconst Hrem]]] := const_residue_some a2 a1 rho Hcr.
     move=> c [c2 [c1 [Hc2 [Hc1 [_ Heq]]]]].
-    have Hc1n := Hconst c1 Hc1. subst c1.
-    rewrite (Z_rem_quot_eq c2 n) (Hblock c2 Hc2) in Heq.
-    apply/itv_add_const_gamma.
-    have -> : c - - (n * q) = c2 by lia.
-    exact: gamma_fst_itv a2 c2 Hc2.
-  - case Hnb: (narrow_divb a2 a1).
-    + have [_ Hnarrow] := narrow_divb_spec a2 a1 Hnb.
-      move=> c [c2 [c1 [Hc2 [Hc1 [_ Heq]]]]].
-      rewrite -Heq (Z_rem_small_abs c2 c1 (Hnarrow c2 Hc2 c1 Hc1)).
-      exact: gamma_fst_itv a2 c2 Hc2.
-    + case Hcr: (const_residue a2 a1) => [rho|].
-      * have [n [Hn0 [Hconst Hrem]]] := const_residue_some a2 a1 rho Hcr.
-        move=> c [c2 [c1 [Hc2 [Hc1 [_ Heq]]]]].
-        rewrite -Heq (Hconst c1 Hc1) (Hrem c2 Hc2).
-        apply/itv_gammaP.
-        by rewrite /itv_gammab /ZInterval.glb_gammab /ZInterval.lub_gammab /= !Z.leb_refl.
-      * move=> c _. apply/itv_gammaP. by [].
-Qed.
-
-(** On the [narrow_divb] branch the envelope is the *best* interval, by
-    [rem_itv_identity_best]. *)
-Lemma rem_itv_envelope_narrow_best (x y : nbzic) :
-  const_block (rd_car x) (rd_car y) = None ->
-  narrow_divb (rd_car x) (rd_car y) ->
-  BestAbstraction (A:=itv) (rem_itv_envelope (rd_car x) (rd_car y))
-    (collecting_rem
-       (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
-Proof.
-  move=> Hcb Hnb.
-  have [c1 Hc1] := nb_nonempty y.
-  have [Hnz Hnarrow] := narrow_divb_spec (rd_car x) (rd_car y) Hnb.
-  rewrite /rem_itv_envelope Hcb Hnb.
-  apply: rem_itv_identity_best.
-  - by exists c1; split; [ | exact: Hnz].
-  - move=> c2 Hc2 d1 Hd1 _. exact: Hnarrow.
+    rewrite -Heq (Hconst c1 Hc1) (Hrem c2 Hc2).
+    apply/itv_gammaP.
+    by rewrite /itv_gammab /ZInterval.glb_gammab /ZInterval.lub_gammab /= !Z.leb_refl.
+  - have Hsub : collecting_rem (γ[rawzic] a2) (γ[rawzic] a1) ⊆
+                collecting_rem (γ[itv] (fst a2)) (γ[itv] (fst a1)).
+    { apply: collecting_binary_forward_partial_mono => c Hc; exact: gamma_fst_itv. }
+    move=> c Hc. exact: (interval_rem_sound (fst a2) (exist _ _ H1) c (Hsub c Hc)).
 Qed.
 
 (** On the [const_residue] branch the envelope is the *best* interval:
@@ -579,18 +508,16 @@ Qed.
     interval is its best abstraction. Maximal reduction of the operands
     plays no part, which is why this one stays on [rawzic] where its two
     siblings take [nbzic]. *)
-Lemma rem_itv_envelope_const_residue_best (a2 a1 : rawzic) (rho : Z) :
-  const_block a2 a1 = None ->
-  narrow_divb a2 a1 = false ->
+Lemma rem_itv_envelope_const_residue_best (a2 a1 : rawzic)
+      (H1 : non_bottom (fst a1)) (rho : Z) :
   const_residue a2 a1 = Some rho ->
   (exists c2, c2 ∈ γ[rawzic] a2) ->
   (exists c1, c1 ∈ γ[rawzic] a1) ->
-  BestAbstraction (A:=itv) (rem_itv_envelope a2 a1)
+  BestAbstraction (A:=itv) (rem_itv_envelope a2 a1 H1)
     (collecting_rem
        (γ[rawzic] a2) (γ[rawzic] a1)).
 Proof.
-  move=> Hcb Hnb Hcr Hne2 Hne1.
-  rewrite /rem_itv_envelope Hcb Hnb Hcr.
+  move=> Hcr Hne2 Hne1. rewrite /rem_itv_envelope Hcr.
   apply: (best_abstraction_equiv (A:=itv)
             (WithTop.NotTop rho, WithTop.NotTop rho) _ _ (itv_point_best rho)).
   symmetry.
@@ -598,78 +525,93 @@ Proof.
 Qed.
 
 (** Flagship: the dividend [[0,100] ∩ (3 + 10ℤ)] with the constant
-    divisor [{10}] produces the point interval [[3,3]]. [const_block]
-    rejects this input (the dividend spans eleven quotient blocks); the
-    congruence pins the residue. Together with [rem_cong] (which yields
-    [(3, 10)] here) the reduced result concretizes to [{3}]. *)
+    divisor [{10}] produces the point interval [[3,3]], where the interval
+    domain alone gives [[0,9]]; the congruence pins the residue. Together
+    with [rem_cong] (which yields [(3, 10)] here) the reduced result
+    concretizes to [{3}]. *)
 Example rem_itv_envelope_flagship :
   rem_itv_envelope ((WithTop.NotTop 0, WithTop.NotTop 100),
                     mk_cong 3 10 ltac:(lia))
                    ((WithTop.NotTop 10, WithTop.NotTop 10), ZCongruence.singleton 10)
+                   ltac:(cbn; lia)
   = (WithTop.NotTop 3, WithTop.NotTop 3).
 Proof. by vm_compute. Qed.
 
-(** On the [const_block] branch the envelope is the *best* interval, by
-    [rem_itv_const_block_best]. *)
+(** The envelope is best wherever the interval domain's [Z.rem] is best on
+    the interval components and the product's best interval [i] stays sound
+    for their (larger) collecting set: [interval_rem] is then below [i]. *)
+Lemma rem_itv_envelope_best_of_itv (x y : nbzic) (i : interval) :
+  rem_fuel_suffices (fst (rd_car x)) (fst (rd_car y)) ->
+  (exists c1, c1 ∈ γ[rawzic] (rd_car y) /\ c1 <> 0) ->
+  BestAbstraction (A:=itv) i
+    (collecting_rem (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))) ->
+  Overapproximates (A:=itv) i
+    (collecting_rem (γ[itv] (fst (rd_car x))) (γ[itv] (fst (rd_car y)))) ->
+  BestAbstraction (A:=itv)
+    (rem_itv_envelope (rd_car x) (rd_car y) (nb_itv_non_bottom y))
+    (collecting_rem (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
+Proof.
+  move=> Hcov [c1 [Hc1 Hc10]] Hbest Hsound.
+  case Hcr: (const_residue (rd_car x) (rd_car y)) => [rho|].
+  { apply: (rem_itv_envelope_const_residue_best _ _ _ rho Hcr (nb_nonempty x)).
+    by exists c1. }
+  apply: (best_abstraction_below Hbest); last exact: rem_itv_envelope_sound.
+  rewrite /rem_itv_envelope Hcr.
+  have Hwit : exists c1, c1 ∈ γ[itv] (fst (rd_car y)) /\ c1 <> 0
+    by exists c1; split; [exact: gamma_fst_itv |].
+  move: (interval_rem_best_itv (fst (rd_car x)) (exist _ _ (nb_itv_non_bottom y))
+           (nb_itv_non_bottom x) Hwit Hcov).
+  by move=> /best_abstraction_iff [_]; apply.
+Qed.
+
+(** On a narrow input the envelope is the dividend's interval, the *best*
+    interval by [rem_itv_identity_best]: [interval_rem] sees the same
+    identity on the interval components, whatever the divisor's width. *)
+Lemma rem_itv_envelope_narrow_best (x y : nbzic) :
+  interval_narrow_divb (fst (rd_car x)) (fst (rd_car y)) ->
+  BestAbstraction (A:=itv)
+    (rem_itv_envelope (rd_car x) (rd_car y) (nb_itv_non_bottom y))
+    (collecting_rem
+       (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
+Proof.
+  move=> Hnb.
+  have [c1 Hc1] := nb_nonempty y.
+  have [Hnz Hnarrow] := narrow_divb_spec (rd_car x) (rd_car y) Hnb.
+  have [_ Hlt] := interval_narrow_divb_spec _ _ Hnb.
+  apply: (rem_itv_envelope_best_of_itv x y (fst (rd_car x))).
+  - by apply/orP; right.
+  - by exists c1; split; [ | exact: Hnz].
+  - apply: rem_itv_identity_best.
+    + by exists c1; split; [ | exact: Hnz].
+    + move=> c2 Hc2 d1 Hd1 _. exact: Hnarrow.
+  - move=> c [c2 [d1 [Hc2 [Hd1 [_ <-]]]]].
+    by rewrite Z_rem_small_abs //; exact: Hlt c2 Hc2 d1 Hd1.
+Qed.
+
+(** On a [const_block] input the envelope is the *best* interval, by
+    [rem_itv_const_block_best]: [interval_rem] answers the same shift on the
+    interval components ([interval_rem_const_shift_best]), and a singleton
+    divisor is always within the fuel. *)
 Lemma rem_itv_envelope_const_block_best (x y : nbzic) (n q : Z) :
   const_block (rd_car x) (rd_car y) = Some (n, q) ->
-  BestAbstraction (A:=itv) (rem_itv_envelope (rd_car x) (rd_car y))
+  BestAbstraction (A:=itv)
+    (rem_itv_envelope (rd_car x) (rd_car y) (nb_itv_non_bottom y))
     (collecting_rem
        (γ[rawzic] (rd_car x)) (γ[rawzic] (rd_car y))).
 Proof.
   move=> Hcb.
   have [Hn [Hconst Hblock]] := const_block_some (rd_car x) (rd_car y) n q Hcb.
-  rewrite /rem_itv_envelope Hcb.
-  exact: rem_itv_const_block_best x y n q Hn Hconst Hblock.
-Qed.
-
-Definition rem_itv (a2 a1 : rawzic)
-  : WithBottom.with_bottom interval :=
-  if is_bottomb a2 || is_bottomb a1 || divisor_trivialb a1
-  then WithBottom.Bot
-  else WithBottom.NotBot (rem_itv_envelope a2 a1).
-
-(** The collecting [Z.rem] set is empty whenever the [Bot] dispatch
-    condition holds. *)
-Lemma rem_collecting_empty (a2 a1 : rawzic) :
-  is_bottomb a2 || is_bottomb a1 || divisor_trivialb a1 ->
-  forall c, c ∈ collecting_rem
-                 (γ[rawzic] a2) (γ[rawzic] a1) -> False.
-Proof.
-  move=> Hcond c [c2 [c1 [Hc2 [Hc1 [Hc1ne Heq]]]]].
-  move: Hcond => /orP [/orP [Hb | Hb] | Ht].
-  - move/is_bottomP: Hb => Hbot.
-    have := proj1 (is_bottom_gamma_empty a2 Hbot) c2 Hc2. by [].
-  - move/is_bottomP: Hb => Hbot.
-    have := proj1 (is_bottom_gamma_empty a1 Hbot) c1 Hc1. by [].
-  - apply: Hc1ne. exact: divisor_trivial_empty a1 Ht c1 Hc1.
-Qed.
-
-(** Soundness of [rem_itv]: holds for all inputs. On the [NotBot] branch
-    it delegates to [rem_itv_envelope_sound], which is precise on the
-    [const_block] case and the top interval otherwise. *)
-Lemma rem_itv_sound (a2 a1 : rawzic) :
-  Overapproximates (A:=WithBottom.ad itv) (rem_itv a2 a1)
-    (collecting_rem
-       (γ[rawzic] a2) (γ[rawzic] a1)).
-Proof.
-  move=> c Hc. rewrite /rem_itv.
-  case Hcond: (is_bottomb a2 || is_bottomb a1 || divisor_trivialb a1).
-  - exfalso. exact: rem_collecting_empty a2 a1 Hcond c Hc.
-  - change (c ∈ γ[itv] (rem_itv_envelope a2 a1)).
-    exact: rem_itv_envelope_sound a2 a1 c Hc.
-Qed.
-
-(** Optimality, empty branch: [Bot] is the best abstraction whenever the
-    dispatch condition holds. *)
-Lemma rem_itv_bot_best (a2 a1 : rawzic) :
-  is_bottomb a2 || is_bottomb a1 || divisor_trivialb a1 ->
-  BestAbstraction (A:=WithBottom.ad itv) WithBottom.Bot
-    (collecting_rem
-       (γ[rawzic] a2) (γ[rawzic] a1)).
-Proof.
-  move=> Hcond. apply: WithBottom.BestAbstraction_Bot.
-  exact: rem_collecting_empty a2 a1 Hcond.
+  have [Hy [l2 [h2 [Hx [Hql Hqh]]]]] := const_block_shape (rd_car x) (rd_car y) n q Hcb.
+  have [c1 Hc1] := nb_nonempty y.
+  apply: (rem_itv_envelope_best_of_itv x y
+           (itv_add_const (- (n * q)) (fst (rd_car x)))).
+  - by rewrite Hy; apply/orP; left; exact: rem_fuel_covers_singleton.
+  - by exists c1; split; [| rewrite (Hconst c1 Hc1)].
+  - exact: rem_itv_const_block_best x y n q Hn Hconst Hblock.
+  - have Hl2h2 : l2 <= h2 by move: (nb_itv_non_bottom x); rewrite /= Hx.
+    rewrite Hx Hy.
+    exact: (proj1 (proj1 (best_abstraction_iff _ _)
+                     (interval_rem_const_shift_best l2 h2 n q Hn Hl2h2 Hql Hqh))).
 Qed.
 
 (** ** [rem] on the convention-compliant signature.
@@ -681,17 +623,12 @@ Qed.
     under the partial [d <> 0] semantics).
 
     With non-bottom arguments the empty-result condition collapses to a
-    single test: the [is_bottomb a2 || is_bottomb a1] cases of the old
-    [rawzic]-typed [rem_itv] cannot arise. So the only dispatch is
-    [divisor_trivialb_nb]; otherwise we land a raw result into [zic]
-    via [reduce_zic].
+    single test, [divisor_trivialb_nb]; otherwise we land a raw result
+    into [zic] via [reduce_zic].
 
     PRECISION STATUS: the bottom branch is exact. On the non-bottom
-    branch the interval is now [rem_itv_envelope], which is *best* on the
-    constant-divisor single-block case ([const_block] /
-    [rem_itv_envelope_const_block_best]) and the top interval otherwise;
-    the congruence is still the placeholder [(0,1)] (= ℤ). Remaining
-    precision work: the general interval envelope, and a real [rem_cong]. *)
+    branch the interval is [rem_itv_envelope] (see the header), and the
+    congruence [rem_cong], the gcd rule. *)
 
 Lemma divisor_trivial_nb_empty (a1 : rawzic) :
   divisor_trivialb_nb a1 -> forall c1, c1 ∈ γ[rawzic] a1 -> c1 = 0.
@@ -784,10 +721,10 @@ Proof.
   move=> c Hc. rewrite /rem_final.
   case Hcond: (divisor_trivialb_nb (rd_car y)).
   - exfalso. exact: rem_final_empty x y Hcond c Hc.
-  - have [_ Hsub] := reduce_zic_gamma (rem_raw (rd_car x) (rd_car y)).
+  - have [_ Hsub] := reduce_zic_gamma (rem_raw (rd_car x) (rd_car y) (nb_itv_non_bottom y)).
     apply: (Hsub c). split.
     + rewrite !nb_gamma_car in Hc.
-      exact: rem_itv_envelope_sound (rd_car x) (rd_car y) c Hc.
+      exact: rem_itv_envelope_sound (rd_car x) (rd_car y) _ c Hc.
     + rewrite !nb_gamma_car in Hc.
       move: Hc => [c2 [c1 [Hc2 [Hc1 [_ Heq]]]]].
       rewrite -Heq.

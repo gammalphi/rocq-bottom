@@ -12,6 +12,7 @@
    an optimised form proved equal to it. *)
 
 From Stdlib Require Import ZArith Bool Lia ssreflect.
+From Stdlib Require ssrbool.
 From FastExtraction Require InBits.
 From FastExtraction Require Import ZPrimitives.
 Import InBits.Notations.
@@ -25,6 +26,7 @@ Require Import
   Transfer_function.Quadrivalent.QuadrivalentOps (* [abs_negb], for ltb *)
   Transfer_function.ZInterval.ZIntervalOps
   Transfer_function.ZInterval.BitwiseOps
+  Transfer_function.ZInterval.RemOps
   Transfer_function.ZCongruence.ZCongruenceOps.
 
 Open Scope Z_scope.
@@ -192,37 +194,6 @@ Definition lxor_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
 
 (** * Z.rem. See [RemTheory.v]. *)
 
-(** *** Constant-divisor / single-block detection.
-
-    [const_block a2 a1 = Some (n, q)] when the divisor [a1] is a nonzero
-    constant [n] ([is_singleton]) and the dividend's interval [fst a2] lies
-    within a single [Z.quot _ n] block (both endpoints have quotient [q]).
-    In that case [Z.rem _ n] is the affine map [c2 ↦ c2 - n*q] over
-    [γ a2], whose best interval is [fst a2] shifted by [-(n*q)] — the
-    shift itself is [itv_add_const] ([ZIntervalOps.v]).  *)
-Definition const_block (a2 a1 : ZIntervalCongruence.t) : option (Z * Z) :=
-  match ZInterval.is_singleton (fst a1) with
-  | Some n =>
-      match Z.eq_dec n 0 with
-      | left _ => None
-      | right Hn =>
-          match fst a2 with
-          | (WithTop.NotTop l2, WithTop.NotTop h2) =>
-              if quot_non_zero l2 n Hn =? quot_non_zero h2 n Hn
-              then Some (n, quot_non_zero l2 n Hn) else None
-          | _ => None
-          end
-      end
-   | None => None
-   end.
-
-Definition narrow_divb (a2 a1 : ZIntervalCongruence.t) : bool :=
-  match fst a2, itv_abs_min (fst a1) with
-  | (WithTop.NotTop l2, WithTop.NotTop h2), Some B =>
-      (Z.abs l2 <? B) && (Z.abs h2 <? B)
-  | _, _ => false
-  end.
-
 Definition itv_positive_or_zerob (i : interval) : bool :=
   match fst i with
   | WithTop.NotTop l => 0 <=? l
@@ -262,14 +233,15 @@ Definition const_residue (a2 a1 : ZIntervalCongruence.t) : option Z :=
   | None => None
   end.
 
-Definition rem_itv_envelope (a2 a1 : ZIntervalCongruence.t) : interval :=
-  match const_block a2 a1 with
-  | Some (n, q) => itv_add_const (- (n * q)) (fst a2)
-  | None => if narrow_divb a2 a1 then fst a2
-            else match const_residue a2 a1 with
-                 | Some rho => ZInterval.singleton rho
-                 | None => (WithTop.Top, WithTop.Top)
-                 end
+(** The result interval.  A constant divisor dividing the dividend's modulus
+    pins the residue to a singleton, which the interval domain alone cannot
+    see; everywhere else the interval domain's [Z.rem] on the interval
+    components. *)
+Definition rem_itv_envelope (a2 a1 : ZIntervalCongruence.t)
+                            (H1 : ZInterval.non_bottom (fst a1)) : interval :=
+  match const_residue a2 a1 with
+  | Some rho => ZInterval.singleton rho
+  | None => interval_rem (fst a2) (exist _ (fst a1) H1)
   end.
 
 (** Divisor-trivial test for non-bottom arguments: no [is_bottomb] case
@@ -291,17 +263,16 @@ Definition rem_cong (g2 g1 : zcongruence) : zcongruence :=
   let '(r1, m1) := `g1 in
   mk_cong r2 (Z.gcd m2 (Z.gcd r1 m1)) (Z.gcd_nonneg _ _).
 
-(** Raw (unreduced) result. The interval is [rem_itv_envelope] — best on
-    the constant-divisor single-block, narrow-dividend, and
-    congruence-pinned-residue cases, the top interval otherwise. The
-    congruence is [rem_cong] — sound on all inputs. *)
-Definition rem_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
-  (rem_itv_envelope a2 a1, rem_cong (snd a2) (snd a1)).
+(** Raw (unreduced) result: [rem_itv_envelope] and [rem_cong], the gcd
+    rule, sound on all inputs. *)
+Definition rem_raw (a2 a1 : ZIntervalCongruence.t) (H1 : ZInterval.non_bottom (fst a1))
+  : ZIntervalCongruence.t :=
+  (rem_itv_envelope a2 a1 H1, rem_cong (snd a2) (snd a1)).
 
 Definition rem_final (x y : nbzic) : zic :=
   if divisor_trivialb_nb (rd_car y)
   then bottom_zic
-  else reduce_zic (rem_raw (rd_car x) (rd_car y)).
+  else reduce_zic (rem_raw (rd_car x) (rd_car y) (nb_itv_non_bottom y)).
 
 (** * Z.quot (truncating division). See [QuotTheory.v]. *)
 
@@ -309,14 +280,10 @@ Definition rem_final (x y : nbzic) : zic :=
     interval, which is what the empty collecting semantics asks for. The
     subset type is what [interval_quot] needs to rule out division by
     zero; here the boolean test provides it. *)
-Lemma non_bottomb_non_bottom (i : interval) : non_bottomb i = true -> non_bottom i.
-Proof.
-  destruct i as [[|l] [|h]]; simpl; try (intros; exact I). apply Z.leb_le.
-Qed.
 
 Definition interval_quot_tot (i2 i1 : interval) : interval :=
   match Sumbool.sumbool_of_bool (non_bottomb i1) with
-  | left H => interval_quot i2 (exist _ i1 (non_bottomb_non_bottom i1 H))
+  | left H => interval_quot i2 (exist _ i1 (ssrbool.elimT (ZIntervalTheory.non_bottombP i1) H))
   | right _ => ZInterval.bottom
   end.
 
@@ -352,7 +319,7 @@ Definition divisor_strictly_positive_half (a1 : ZIntervalCongruence.t) : ZInterv
     why no case analysis on the two halves survives there.
 
     [interval_quot_tot] is used rather than threading the
-    [exist _ _ (non_bottomb_non_bottom _ H)] construction through each
+    [exist _ _ (elimT (non_bottombP _) H)] construction through each
     branch: it is a single call that [reduce]'s proofs below dispatch on. *)
 Definition quot_itv_envelope (a2 a1 : ZIntervalCongruence.t) : interval :=
   ZInterval.join_possibly_bottom

@@ -272,23 +272,27 @@ Module Forward.
   Definition quot (a b : non_empty) : possibly_empty :=
     reduce_pe (quot_raw (`a) (`b)).
 
-  (** [Z.rem], the truncated remainder matching [quot]. A constant number
-      of divisions, plus the two [Z.gcd]s of the result congruence.
+  (** [Z.rem], the truncated remainder matching [quot]: the interval
+      domain's [interval_rem] on the interval components, or the point a
+      congruence-pinned residue gives, and the gcd rule on the
+      congruences. The cost is [interval_rem]'s — O(1) outside its
+      residual case, a scan bounded by its fuel there — plus the two
+      [Z.gcd]s.
 
       Sound on every input ([rem_final_sound]), and bottom exactly when
       the divisor is [{0}] ([rem_final_empty]). The interval component is
-      best in three cases and ⊤ otherwise: a constant divisor whose
-      [Z.quot] block the dividend does not leave
-      ([rem_itv_envelope_const_block_best]), a dividend narrower than the
-      smallest divisor magnitude ([rem_itv_envelope_narrow_best]), and a
-      constant divisor dividing the dividend's modulus, which pins the
-      residue to a point ([rem_itv_envelope_const_residue_best]). The
-      last of these is the congruence earning its keep; the interval
-      domain alone cannot reach it. *)
+      best in three cases: a constant divisor whose [Z.quot] block the
+      dividend does not leave ([rem_itv_envelope_const_block_best]), a
+      dividend narrower than the smallest divisor magnitude
+      ([rem_itv_envelope_narrow_best]), and a constant divisor dividing
+      the dividend's modulus, which pins the residue to a point
+      ([rem_itv_envelope_const_residue_best]). The last of these is the
+      congruence earning its keep; the interval domain alone cannot
+      reach it. *)
   Definition rem (a b : non_empty) : possibly_empty :=
     if divisor_trivialb_nb (`b)
     then bottom_pe
-    else reduce_pe (rem_raw (`a) (`b)). (* TODO: We can use reduce instead of reduce_pe here.  *)
+    else reduce_pe (rem_raw (`a) (`b) (nb_itv_non_bottom b)). (* TODO: We can use reduce instead of reduce_pe here.  *)
 
   (** The three comparisons. The result is a [quadrivalent], so nothing is
       reduced; [nb_quadrivalent] holds because non-empty operands realise at

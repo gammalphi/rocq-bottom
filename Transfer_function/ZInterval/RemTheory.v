@@ -7,8 +7,9 @@
    question is only how much precision the sign cases buy.
 
    STATUS: rem (Z.rem): sound for all inputs ([interval_rem_sound]), and best
-   for all inputs whose divisor the shipped fuel covers ([interval_rem_best],
-   side condition [rem_fuel_covers]) — no hypothesis on the operands at all.
+   for all inputs whose divisor the shipped fuel covers, or whose dividend is
+   narrower than every divisor ([interval_rem_best], side condition
+   [rem_fuel_suffices]) — no other hypothesis on the operands.
    An empty image (a γ-empty dividend, a [{0}] divisor) gets the [bottom]
    sentinel, which *is* its best abstraction; the statement is on
    [itv_canon_ad] for that reason alone, [⊑[itv]] being the pointwise bound
@@ -518,6 +519,21 @@ Definition rem_half_fuel_ok (i : interval) : bool :=
 Definition rem_fuel_covers (i1 : interval) : bool :=
   rem_half_fuel_ok (ZInterval.itv_strictly_positive_part i1)
   && rem_half_fuel_ok (interval_opp (ZInterval.itv_strictly_negative_part i1)).
+
+(** No scan runs on a narrow input, so it needs no fuel at all. *)
+Definition rem_fuel_suffices (i2 i1 : interval) : bool :=
+  rem_fuel_covers i1 || interval_narrow_divb i2 i1.
+
+(** A singleton divisor is always covered: each sign half has at most one
+    value. *)
+Lemma rem_fuel_covers_singleton (n : Z) :
+  rem_fuel_covers (WithTop.NotTop n, WithTop.NotTop n).
+Proof.
+  have Hle : forall a b, b <= a -> (rem_fuel_for a b <= rem_min_fuel)%nat.
+  { move=> a b Hab. apply: (Nat.le_trans _ 1); last by apply/Nat.leb_le; vm_compute.
+    rewrite /rem_fuel_for. lia. }
+  apply/andP; split; apply/Nat.leb_le; apply: Hle; cbn; lia.
+Qed.
 
 (** The dispatch, guard by guard — the shape every bestness lemma below is
     stated against.  In order, each case best: a dividend reaching [h1-1] and
@@ -3048,7 +3064,8 @@ Qed.
     - both unbounded: [interval_rem_below_topb], image [[0, Top]].
 
     The fuel hypothesis is stated per finite divisor range, so it is vacuous on
-    the three unbounded shapes — where no scan runs anyway.  A constant divisor
+    the three unbounded shapes — where no scan runs anyway — and a narrow
+    dividend stands in for it.  A constant divisor
     in a single block is not a shape of its own: [narrow], [high] and
     [residual] each answer it exactly (see
     [interval_rem_const_shift_best]). *)
@@ -3056,7 +3073,8 @@ Lemma interval_rem_pos_pos_best (l2 l1 : Z) (h2 h1 : WithTop.with_top Z)
       (Hl2 : 0 <= l2) (Hl1 : 0 < l1)
       (Hn2 : non_bottom (WithTop.NotTop l2, h2))
       (Hn1 : non_bottom (WithTop.NotTop l1, h1)) :
-  (forall b, h1 = WithTop.NotTop b -> (rem_fuel_for l1 b <= rem_min_fuel)%nat) ->
+  (forall b, h1 = WithTop.NotTop b -> (rem_fuel_for l1 b <= rem_min_fuel)%nat) \/
+  interval_narrow_divb (WithTop.NotTop l2, h2) (WithTop.NotTop l1, h1) ->
   BestAbstraction (A:=itv)
     (interval_rem_pos_pos l2 h2 l1 h1 Hl2 Hl1 Hn2 Hn1)
     (collecting_rem (γ[itv] (WithTop.NotTop l2, h2))
@@ -3070,7 +3088,7 @@ Proof.
   have Hwit : exists c1, c1 ∈ γ[itv] (WithTop.NotTop l1, h1) /\ c1 <> 0.
   { exists l1. split; last lia.
     exact: (gamma_itv_low_mem (WithTop.NotTop l1, h1) l1 erefl Hn1). }
-  case: h2 Hn2 => [|h2] Hn2.
+  case: h2 Hn2 Hcov => [|h2] Hn2 Hcov.
   - (* dividend unbounded above *)
     case: h1 Hn1 Hcov Hwit => [|h1] Hn1 Hcov Hwit.
     + (* divisor unbounded too: image [[0, Top]] *)
@@ -3138,7 +3156,8 @@ Proof.
                                          (WithTop.NotTop l1, WithTop.NotTop h1)).
       { apply: (interval_rem_pos_pos_residual_shipped_best _ _
                   Hn2 Hfull Hsp Hn Hbl Hhd Hrd).
-        by exists l1, h1; split; [ | exact: Hcov h1 erefl]. }
+        exists l1, h1; split=> //.
+        by case: Hcov => [H|]; [exact: H h1 erefl | rewrite Hn]. }
       (* all six false contradicts totality *)
       exfalso.
       have Htot := rem_pos_total l2 h2 l1 h1 Hl2 Hl2h2 Hl1 Hl1h1.
@@ -3307,7 +3326,8 @@ Lemma interval_rem_pos_pos_spec_is_alpha (a b : interval) (la lb : Z) :
   fst a = WithTop.NotTop la -> 0 <= la ->
   fst b = WithTop.NotTop lb -> 0 < lb ->
   non_bottom a -> non_bottom b ->
-  (forall c, snd b = WithTop.NotTop c -> (rem_fuel_for lb c <= rem_min_fuel)%nat) ->
+  (forall c, snd b = WithTop.NotTop c -> (rem_fuel_for lb c <= rem_min_fuel)%nat) \/
+  interval_narrow_divb a b ->
   IsAlpha (A:=itv) (interval_rem_pos_pos_spec a b) (collecting_rem (γ[itv] a) (γ[itv] b)).
 Proof.
   move: a b => [la' ha] [lb' hb] /= Ha Hla Hb Hlb Hna Hnb Hcov.
@@ -3433,6 +3453,39 @@ Proof.
             ?rem_split_dividend_E //.
 Qed.
 
+(** A narrow input stays narrow through both splits: each half's bounds are
+    no larger in magnitude than the whole's.  The divisor half has to be
+    non-empty, since a γ-empty half can carry a low bound below [itv_abs_min]
+    of the whole. *)
+Lemma interval_narrow_divb_dividend_halves (i2 i1 : interval) (l1 : Z) :
+  fst i1 = WithTop.NotTop l1 -> 0 < l1 ->
+  interval_narrow_divb i2 i1 ->
+  interval_narrow_divb (interval_opp (ZInterval.itv_negative_or_zero_part i2)) i1 /\
+  interval_narrow_divb (ZInterval.itv_positive_or_zero_part i2) i1.
+Proof.
+  case: i1 => [l h] /= -> Hl1.
+  have Ha : itv_abs_min (WithTop.NotTop l1, h) = Some l1.
+  { have H0 : (0 <? l1) = true by apply/Z.ltb_lt.
+    by case: h => [|h] /=; rewrite H0. }
+  rewrite /interval_narrow_divb Ha.
+  case: i2 => [[|l2] [|h2]] // /andP [/Z.ltb_lt H1 /Z.ltb_lt H2] /=.
+  split; apply/andP; split; apply/Z.ltb_lt; lia.
+Qed.
+
+Lemma interval_narrow_divb_divisor_half (i2 i1 h : interval) :
+  h = interval_opp (ZInterval.itv_strictly_negative_part i1) \/
+  h = ZInterval.itv_strictly_positive_part i1 ->
+  non_bottom h -> interval_narrow_divb i2 i1 -> interval_narrow_divb i2 h.
+Proof.
+  rewrite /interval_narrow_divb.
+  case: i2 => [[|l2] [|h2]] //.
+  case: i1 => [[|l1] [|h1]] [->|->] /=;
+    repeat (case: ifP => /=; rewrite ?Z.ltb_lt ?Z.ltb_ge);
+    rewrite ?Z.leb_le; move=> *; try done;
+    repeat match goal with H : is_true (_ && _) |- _ => case/andP: H => /Z.ltb_lt ? /Z.ltb_lt ? end;
+    try (apply/andP; split; apply/Z.ltb_lt); lia.
+Qed.
+
 (** * The dividend split is best.
 
     For a strictly positive divisor, [rem_split_dividend_spec] is the best
@@ -3443,13 +3496,21 @@ Qed.
     abstract one. *)
 Lemma rem_split_dividend_is_alpha (i2 i1 : interval) (l1 : Z) :
   fst i1 = WithTop.NotTop l1 -> 0 < l1 -> non_bottom i1 -> non_bottom i2 ->
-  (forall c, snd i1 = WithTop.NotTop c -> (rem_fuel_for l1 c <= rem_min_fuel)%nat) ->
+  (forall c, snd i1 = WithTop.NotTop c -> (rem_fuel_for l1 c <= rem_min_fuel)%nat) \/
+  interval_narrow_divb i2 i1 ->
   IsAlpha (A:=itv) (rem_split_dividend_spec i2 i1)
     (collecting_rem (γ[itv] i2) (γ[itv] i1)).
 Proof.
   move=> H_l1 Hl1 Hn1 Hn2 Hcov.
   set n := ZInterval.itv_negative_or_zero_part i2.
   set p := ZInterval.itv_positive_or_zero_part i2.
+  have [Hcovn Hcovp] :
+    ((forall c, snd i1 = WithTop.NotTop c -> (rem_fuel_for l1 c <= rem_min_fuel)%nat) \/
+     interval_narrow_divb (interval_opp n) i1) /\
+    ((forall c, snd i1 = WithTop.NotTop c -> (rem_fuel_for l1 c <= rem_min_fuel)%nat) \/
+     interval_narrow_divb p i1).
+  { case: Hcov => [H | /(interval_narrow_divb_dividend_halves i2 i1 l1 H_l1 Hl1) [H H']];
+      split; by [left | right]. }
   rewrite /rem_split_dividend_spec -/n -/p.
   apply: (rem_guarded_join_is_alpha n p _ _ _
             (collecting_rem (γ[itv] n) (γ[itv] i1))
@@ -3468,7 +3529,7 @@ Proof.
     have [la [Hla Hla0]] := itv_negative_or_zero_part_opp_low i2.
     have Hinner : IsAlpha (A:=itv) (interval_rem_pos_pos_spec (interval_opp n) i1)
                     (collecting_rem (γ[itv] (interval_opp n)) (γ[itv] i1))
-      := interval_rem_pos_pos_spec_is_alpha _ _ la l1 Hla Hla0 H_l1 Hl1 Hno Hn1 Hcov.
+      := interval_rem_pos_pos_spec_is_alpha _ _ la l1 Hla Hla0 H_l1 Hl1 Hno Hn1 Hcovn.
     apply: (is_alpha_set_equiv _ _ _ _ ((is_alpha_opp_iff _ _).1 Hinner)).
     apply: propset_opp_equiv_inv.
     transitivity (collecting_rem {[ z | -z ∈ γ[itv] n ]} (γ[itv] i1)).
@@ -3482,7 +3543,7 @@ Proof.
     move=> Ep.
     have Hnp : non_bottom p := elimT (non_bottombP p) Ep.
     have [la [Hla Hla0]] := itv_positive_or_zero_part_low i2.
-    exact: (interval_rem_pos_pos_spec_is_alpha _ _ la l1 Hla Hla0 H_l1 Hl1 Hnp Hn1 Hcov).
+    exact: (interval_rem_pos_pos_spec_is_alpha _ _ la l1 Hla Hla0 H_l1 Hl1 Hnp Hn1 Hcovp).
   - (* the non-negative half is empty *)
     move=> Ep c [c2 [c1 [Hc2 _]]].
     have Hnp : ~ non_bottom p by move=> /(introT (non_bottombP p)); rewrite Ep.
@@ -3519,11 +3580,11 @@ Proof. move: i => [[|x] [|y]] //= H [<-] b [<-]. by apply/Nat.leb_le. Qed.
 Lemma rem_split_divisor_is_alpha (i2 i1 : interval) :
   non_bottom i2 ->
   (exists c1, c1 ∈ γ[itv] i1 /\ c1 <> 0) ->
-  rem_fuel_covers i1 ->
+  rem_fuel_suffices i2 i1 ->
   IsAlpha (A:=itv) (rem_split_divisor_spec i2 i1)
     (collecting_rem (γ[itv] i2) (γ[itv] i1)).
 Proof.
-  move=> Hn2 [cw [Hcw Hcw0]] /andP [Hfp Hfn].
+  move=> Hn2 [cw [Hcw Hcw0]] Hcov.
   set n := interval_opp (ZInterval.itv_strictly_negative_part i1).
   set p := ZInterval.itv_strictly_positive_part i1.
   have [an [Han Han0]] := itv_strictly_negative_part_opp_low i1.
@@ -3551,15 +3612,17 @@ Proof.
     split=> z Hz.
     + case: (A1 z Hz) => Hz'; [left; exact: B2 | right; exact: C2].
     + apply A2. case: Hz => Hz'; [left; exact: B1 | right; exact: C1].
-  - move=> En.
-    exact: (rem_split_dividend_is_alpha i2 n an Han Han0
-              (elimT (non_bottombP n) En) Hn2 (rem_half_fuel_okP n an Hfn Han)).
+  - move=> /(elimT (non_bottombP n)) Hnn.
+    apply: (rem_split_dividend_is_alpha i2 n an Han Han0 Hnn Hn2).
+    case/orP: Hcov => [/andP [_ Hfn] | Hna]; first by left; exact: rem_half_fuel_okP.
+    by right; apply: (interval_narrow_divb_divisor_half i2 i1 n); [left | |].
   - move=> En c [c2 [c1 [_ [Hc1 _]]]].
     have Hnn : ~ non_bottom n by move=> /(introT (non_bottombP n)); rewrite En.
     by case: (proj1 (non_bottom_empty n Hnn) c1 Hc1).
-  - move=> Ep.
-    exact: (rem_split_dividend_is_alpha i2 p ap Hap Hap0
-              (elimT (non_bottombP p) Ep) Hn2 (rem_half_fuel_okP p ap Hfp Hap)).
+  - move=> /(elimT (non_bottombP p)) Hnp.
+    apply: (rem_split_dividend_is_alpha i2 p ap Hap Hap0 Hnp Hn2).
+    case/orP: Hcov => [/andP [Hfp _] | Hna]; first by left; exact: rem_half_fuel_okP.
+    by right; apply: (interval_narrow_divb_divisor_half i2 i1 p); [right | |].
   - move=> Ep c [c2 [c1 [_ [Hc1 _]]]].
     have Hnp : ~ non_bottom p by move=> /(introT (non_bottombP p)); rewrite Ep.
     by case: (proj1 (non_bottom_empty p Hnp) c1 Hc1).
@@ -3793,7 +3856,7 @@ Proof.
 Qed.
 
 Theorem interval_rem_best (i2 : interval) (i1 : nb_interval) :
-  rem_fuel_covers (`i1) ->
+  rem_fuel_suffices i2 (`i1) ->
   BestAbstraction (A:=itv_canon_ad) (interval_rem i2 i1)
     (collecting_rem (γ[itv] i2) (γ[itv] (`i1))).
 Proof.
@@ -3827,7 +3890,7 @@ Qed.
     precise than [interval_rem]'s answer.  [MostPrecise] compares through γ,
     so the empty image is no obstacle here and no hypothesis is needed. *)
 Corollary interval_rem_most_precise (i2 : interval) (i1 : nb_interval) :
-  rem_fuel_covers (`i1) ->
+  rem_fuel_suffices i2 (`i1) ->
   MostPrecise (A:=itv) (interval_rem i2 i1)
     (collecting_rem (γ[itv] i2) (γ[itv] (`i1))).
 Proof.
@@ -3840,7 +3903,7 @@ Qed.
 Corollary interval_rem_best_itv (i2 : interval) (i1 : nb_interval) :
   non_bottom i2 ->
   (exists c1, c1 ∈ γ[itv] (`i1) /\ c1 <> 0) ->
-  rem_fuel_covers (`i1) ->
+  rem_fuel_suffices i2 (`i1) ->
   BestAbstraction (A:=itv) (interval_rem i2 i1)
     (collecting_rem (γ[itv] i2) (γ[itv] (`i1))).
 Proof.

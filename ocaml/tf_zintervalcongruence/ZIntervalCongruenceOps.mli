@@ -2,6 +2,7 @@ open AbstractionCombination
 open BitwiseOps
 open Quadrivalent
 open QuadrivalentOps
+open RemOps
 open ZCongruence
 open ZCongruenceOps
 open ZInterval
@@ -39,10 +40,6 @@ val zic_lnot : t -> t
 val land_raw : t -> t -> t
 
 val lxor_raw : t -> t -> t
-
-val const_block : t -> t -> (Z.t * Z.t) option
-
-val narrow_divb : t -> t -> bool
 
 val itv_positive_or_zerob : interval -> bool
 

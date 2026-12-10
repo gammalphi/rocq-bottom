@@ -216,8 +216,9 @@ Module Forward.
 
   (** [Z.rem], the truncated remainder matching [quot]. O(1) in five of its
       six cases; O(fuel) for the last, which early exits and is often O(1).
-      Sound on every input, best when the fuel covers the divisor range
-      ([interval_rem_best], [RemTheory.rem_fuel_covers]). *)
+      Sound on every input, best when the fuel covers the divisor range or
+      the dividend is narrower than every divisor ([interval_rem_best],
+      [RemTheory.rem_fuel_suffices]). *)
   Definition rem (a b : nb_interval) : interval :=
     interval_rem (` a) b.
 

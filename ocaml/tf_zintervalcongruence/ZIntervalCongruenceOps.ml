@@ -2,6 +2,7 @@ open AbstractionCombination
 open BitwiseOps
 open Quadrivalent
 open QuadrivalentOps
+open RemOps
 open ZCongruence
 open ZCongruenceOps
 open ZInterval
@@ -119,39 +120,6 @@ let lxor_raw a2 a1 =
        (itv_shiftr (lor_shift m2 m1) i1))),
   (c, t0))
 
-(** val const_block : t -> t -> (Z.t * Z.t) option **)
-
-let const_block a2 a1 =
-  match is_singleton (fst a1) with
-  | Some n ->
-    if Z.equal n Z.zero
-    then None
-    else let (w, w0) = fst a2 in
-         (match w with
-          | WithTop.Top -> None
-          | WithTop.NotTop l2 ->
-            (match w0 with
-             | WithTop.Top -> None
-             | WithTop.NotTop h2 ->
-               if Z.equal (Z.div l2 n) (Z.div h2 n)
-               then Some (n, (Z.div l2 n))
-               else None))
-  | None -> None
-
-(** val narrow_divb : t -> t -> bool **)
-
-let narrow_divb a2 a1 =
-  let (w, w0) = fst a2 in
-  (match w with
-   | WithTop.Top -> false
-   | WithTop.NotTop l2 ->
-     (match w0 with
-      | WithTop.Top -> false
-      | WithTop.NotTop h2 ->
-        (match itv_abs_min (fst a1) with
-         | Some b -> (&&) (Z.lt (Z.abs l2) b) (Z.lt (Z.abs h2) b)
-         | None -> false)))
-
 (** val itv_positive_or_zerob : interval -> bool **)
 
 let itv_positive_or_zerob i =
@@ -185,14 +153,9 @@ let const_residue a2 a1 =
 (** val rem_itv_envelope : t -> t -> interval **)
 
 let rem_itv_envelope a2 a1 =
-  match const_block a2 a1 with
-  | Some p -> let (n, q) = p in itv_add_const (Z.neg (Z.mul n q)) (fst a2)
-  | None ->
-    if narrow_divb a2 a1
-    then fst a2
-    else (match const_residue a2 a1 with
-          | Some rho -> ZInterval.singleton rho
-          | None -> (WithTop.Top, WithTop.Top))
+  match const_residue a2 a1 with
+  | Some rho -> ZInterval.singleton rho
+  | None -> interval_rem (fst a2) (fst a1)
 
 (** val divisor_trivialb_nb : t -> bool **)
 

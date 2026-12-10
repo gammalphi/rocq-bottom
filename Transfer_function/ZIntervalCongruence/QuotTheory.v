@@ -257,7 +257,7 @@ Proof.
   case: (Sumbool.sumbool_of_bool (non_bottomb ih)) => [H|H]; last first.
   - by move: (introT (non_bottombP ih) Hnb1); rewrite H.
   - exact: (interval_quot_neg_div_alpha_complete i2
-              (exist _ ih (non_bottomb_non_bottom ih H)) S2 S1
+              (exist _ ih (elimT (non_bottombP ih) H)) S2 S1
               Hnb2 Hex2 Hex1 Hneg Ha2 Ha1).
 Qed.
 
@@ -275,7 +275,7 @@ Proof.
   case: (Sumbool.sumbool_of_bool (non_bottomb ih)) => [H|H]; last first.
   - by move: (introT (non_bottombP ih) Hnb1); rewrite H.
   - exact: (interval_quot_pos_div_alpha_complete i2
-              (exist _ ih (non_bottomb_non_bottom ih H)) S2 S1
+              (exist _ ih (elimT (non_bottombP ih) H)) S2 S1
               Hnb2 Hex2 Hex1 Hpos Ha2 Ha1).
 Qed.
 
@@ -499,16 +499,16 @@ Program Definition zic_divisor_snap (a1 : ZIntervalCongruence.t) : divisor_snap 
   | right _, right _ => SnapZero
   end.
 Next Obligation.
-  split; [exact: non_bottomb_non_bottom | exact: divisor_strictly_negative_half_high_neg].
+  split; [exact/non_bottombP | exact: divisor_strictly_negative_half_high_neg].
 Qed.
 Next Obligation.
-  split; [exact: non_bottomb_non_bottom | exact: divisor_strictly_positive_half_low_pos].
+  split; [exact/non_bottombP | exact: divisor_strictly_positive_half_low_pos].
 Qed.
 Next Obligation.
-  split; [exact: non_bottomb_non_bottom | exact: divisor_strictly_negative_half_high_neg].
+  split; [exact/non_bottombP | exact: divisor_strictly_negative_half_high_neg].
 Qed.
 Next Obligation.
-  split; [exact: non_bottomb_non_bottom | exact: divisor_strictly_positive_half_low_pos].
+  split; [exact/non_bottombP | exact: divisor_strictly_positive_half_low_pos].
 Qed.
 
 (** The product discharges [divisor_snap_is_alpha], stated on the divisor's
@@ -647,7 +647,7 @@ Proof.
   rewrite (interval_quot_unopt_eq _ _ Hnb2) /itv_divisor_snap.
   have Hhn : is_high_strictly_negative (snd ih) by case: nn Hcar => [[l h] [_ Hh]] /= <-.
   have [nn' [Hnn' Hcd]] := classify_divisor_high_neg
-                             (exist _ ih (non_bottomb_non_bottom ih H)) Hhn.
+                             (exist _ ih (elimT (non_bottombP ih) H)) Hhn.
   rewrite Hcd. apply: snap_neg_carrier. by rewrite Hnn' /= Hcar.
 Qed.
 
@@ -660,7 +660,7 @@ Proof.
   rewrite (interval_quot_unopt_eq _ _ Hnb2) /itv_divisor_snap.
   have Hlp : is_low_strictly_positive (fst ih) by case: pp Hcar => [[l h] [_ Hl]] /= <-.
   have [pp' [Hpp' Hcd]] := classify_divisor_low_pos
-                             (exist _ ih (non_bottomb_non_bottom ih H)) Hlp.
+                             (exist _ ih (elimT (non_bottombP ih) H)) Hlp.
   rewrite Hcd. apply: snap_pos_carrier. by rewrite Hpp' /= Hcar.
 Qed.
 
@@ -709,10 +709,10 @@ Proof.
     rewrite /ZInterval.join_possibly_bottom.
     rewrite (introT (non_bottombP _) Hqn) (introT (non_bottombP _) Hqp).
     rewrite (interval_quot_tot_as_snap_neg (fst a2) _
-               (exist _ _ (conj (non_bottomb_non_bottom _ Hn)
+               (exist _ _ (conj (elimT (non_bottombP _) Hn)
                                 (divisor_strictly_negative_half_high_neg a1 Hn))) Hnb2 eq_refl Hn)
             (interval_quot_tot_as_snap_pos (fst a2) _
-               (exist _ _ (conj (non_bottomb_non_bottom _ Hp)
+               (exist _ _ (conj (elimT (non_bottombP _) Hp)
                                 (divisor_strictly_positive_half_low_pos a1 Hp))) Hnb2 eq_refl Hp)
             interval_quot_unopt_across_split.
     by [].
@@ -723,13 +723,13 @@ Proof.
     rewrite /ZInterval.join_possibly_bottom (introT (non_bottombP _) Hqn)
             (Hdead _ Hp).
     rewrite (interval_quot_tot_as_snap_neg (fst a2) _
-               (exist _ _ (conj (non_bottomb_non_bottom _ Hn)
+               (exist _ _ (conj (elimT (non_bottombP _) Hn)
                                 (divisor_strictly_negative_half_high_neg a1 Hn))) Hnb2 eq_refl Hn).
     by [].
   - (* only the positive half *)
     rewrite /ZInterval.join_possibly_bottom (Hdead _ Hn).
     rewrite (interval_quot_tot_as_snap_pos (fst a2) _
-               (exist _ _ (conj (non_bottomb_non_bottom _ Hp)
+               (exist _ _ (conj (elimT (non_bottombP _) Hp)
                                 (divisor_strictly_positive_half_low_pos a1 Hp))) Hnb2 eq_refl Hp).
     by [].
   - (* neither: the witness [d] rules this out *)
