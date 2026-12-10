@@ -9,8 +9,6 @@ open ZIntervalCongruenceOps
 
 val reduce_pe : t -> possibly_empty
 
-val bottom_pe : possibly_empty
-
 module Forward :
  sig
   val const : Z.t -> non_empty

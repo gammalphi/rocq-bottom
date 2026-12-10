@@ -244,14 +244,6 @@ Definition rem_itv_envelope (a2 a1 : ZIntervalCongruence.t)
   | None => interval_rem (fst a2) (exist _ (fst a1) H1)
   end.
 
-(** Divisor-trivial test for non-bottom arguments: no [is_bottomb] case
-    (the argument is structurally non-empty). *)
-Definition divisor_trivialb_nb (a1 : ZIntervalCongruence.t) : bool :=
-  match fst a1 with
-  | (WithTop.NotTop l, WithTop.NotTop h) => (l =? 0) && (h =? 0)
-  | _ => false
-  end.
-
 (** Projection of a [nbzic] element to its raw [rawzic]
     carrier. The pattern match forces the [abs_car]/[ad_car] reductions
     a bare backtick leaves stuck. *)
@@ -270,9 +262,7 @@ Definition rem_raw (a2 a1 : ZIntervalCongruence.t) (H1 : ZInterval.non_bottom (f
   (rem_itv_envelope a2 a1 H1, rem_cong (snd a2) (snd a1)).
 
 Definition rem_final (x y : nbzic) : zic :=
-  if divisor_trivialb_nb (rd_car y)
-  then bottom_zic
-  else reduce_zic (rem_raw (rd_car x) (rd_car y) (nb_itv_non_bottom y)).
+  reduce_zic (rem_raw (rd_car x) (rd_car y) (nb_itv_non_bottom y)).
 
 (** * Z.quot (truncating division). See [QuotTheory.v]. *)
 

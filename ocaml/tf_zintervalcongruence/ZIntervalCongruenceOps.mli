@@ -49,8 +49,6 @@ val const_residue : t -> t -> Z.t option
 
 val rem_itv_envelope : t -> t -> interval
 
-val divisor_trivialb_nb : t -> bool
-
 val rem_cong : zcongruence -> zcongruence -> zcongruence
 
 val rem_raw : t -> t -> t

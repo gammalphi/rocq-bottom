@@ -279,8 +279,7 @@ Module Forward.
       residual case, a scan bounded by its fuel there — plus the two
       [Z.gcd]s.
 
-      Sound on every input ([rem_final_sound]), and bottom exactly when
-      the divisor is [{0}] ([rem_final_empty]). The interval component is
+      Sound on every input ([rem_final_sound]). The interval component is
       best in three cases: a constant divisor whose [Z.quot] block the
       dividend does not leave ([rem_itv_envelope_const_block_best]), a
       dividend narrower than the smallest divisor magnitude
@@ -290,9 +289,7 @@ Module Forward.
       congruence earning its keep; the interval domain alone cannot
       reach it. *)
   Definition rem (a b : non_empty) : possibly_empty :=
-    if divisor_trivialb_nb (`b)
-    then bottom_pe
-    else reduce_pe (rem_raw (`a) (`b) (nb_itv_non_bottom b)). (* TODO: We can use reduce instead of reduce_pe here.  *)
+    reduce_pe (rem_raw (`a) (`b) (nb_itv_non_bottom b)). (* TODO: We can use reduce instead of reduce_pe here.  *)
 
   (** The three comparisons. The result is a [quadrivalent], so nothing is
       reduced; [nb_quadrivalent] holds because non-empty operands realise at

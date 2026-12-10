@@ -157,17 +157,6 @@ let rem_itv_envelope a2 a1 =
   | Some rho -> ZInterval.singleton rho
   | None -> interval_rem (fst a2) (fst a1)
 
-(** val divisor_trivialb_nb : t -> bool **)
-
-let divisor_trivialb_nb a1 =
-  let (w, w0) = fst a1 in
-  (match w with
-   | WithTop.Top -> false
-   | WithTop.NotTop l ->
-     (match w0 with
-      | WithTop.Top -> false
-      | WithTop.NotTop h -> (&&) (Z.equal l Z.zero) (Z.equal h Z.zero)))
-
 (** val rem_cong : zcongruence -> zcongruence -> zcongruence **)
 
 let rem_cong g2 g1 =

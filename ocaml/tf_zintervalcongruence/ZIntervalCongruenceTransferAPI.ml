@@ -12,11 +12,6 @@ open ZIntervalCongruenceOps
 let reduce_pe =
   reduce
 
-(** val bottom_pe : possibly_empty **)
-
-let bottom_pe =
-  bottom
-
 module Forward =
  struct
   (** val const : Z.t -> non_empty **)
@@ -77,7 +72,7 @@ module Forward =
   (** val rem : non_empty -> non_empty -> possibly_empty **)
 
   let rem a b =
-    if divisor_trivialb_nb b then bottom_pe else reduce_pe (rem_raw a b)
+    reduce_pe (rem_raw a b)
 
   (** val eqb : non_empty -> non_empty -> nb_quadrivalent **)
 

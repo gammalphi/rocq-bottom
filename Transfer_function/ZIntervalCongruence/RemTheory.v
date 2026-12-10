@@ -622,25 +622,12 @@ Qed.
     — namely when the divisor concretizes to [{0}] (no valid divisor
     under the partial [d <> 0] semantics).
 
-    With non-bottom arguments the empty-result condition collapses to a
-    single test, [divisor_trivialb_nb]; otherwise we land a raw result
-    into [zic] via [reduce_zic].
+    No test for the empty case: a [{0}] divisor has two γ-empty sign
+    halves, so [interval_rem] already returns bottom, and [reduce_zic]
+    lands it in [zic].
 
-    PRECISION STATUS: the bottom branch is exact. On the non-bottom
-    branch the interval is [rem_itv_envelope] (see the header), and the
-    congruence [rem_cong], the gcd rule. *)
-
-Lemma divisor_trivial_nb_empty (a1 : rawzic) :
-  divisor_trivialb_nb a1 -> forall c1, c1 ∈ γ[rawzic] a1 -> c1 = 0.
-Proof.
-  rewrite /divisor_trivialb_nb.
-  case: a1 => [[l h] c]. rewrite /fst.
-  case: l => [|lz] //; case: h => [|hz] //.
-  move=> /andP [/Z.eqb_eq -> /Z.eqb_eq ->] c1 [Hc1i _].
-  move/itv_gammaP: Hc1i.
-  rewrite /itv_gammab /ZInterval.glb_gammab /ZInterval.lub_gammab => /andP [Hle Hge].
-  move: Hle Hge => /Z.leb_le ? /Z.leb_le ?. lia.
-Qed.
+    PRECISION STATUS: the interval is [rem_itv_envelope] (see the header),
+    and the congruence [rem_cong], the gcd rule. *)
 
 (** *** Result congruence.
 
@@ -701,32 +688,15 @@ Proof.
   exact: rem_cong_divide.
 Qed.
 
-(** With non-bottom arguments, the collecting [Z.rem] set is empty
-    exactly when the divisor is trivial. *)
-Lemma rem_final_empty (x y : nbzic) :
-  divisor_trivialb_nb (rd_car y) ->
-  forall c, c ∈ collecting_rem
-                 (γ[nbzic] x) (γ[nbzic] y) -> False.
-Proof.
-  move=> Ht c [c2 [c1 [_ [Hc1 [Hc1ne _]]]]].
-  apply: Hc1ne. move: Ht Hc1. case: y => [ay my] Ht Hc1.
-  exact: (divisor_trivial_nb_empty ay Ht c1 Hc1).
-Qed.
-
 Lemma rem_final_sound (x y : nbzic) :
   Overapproximates (A:=zic) (rem_final x y)
     (collecting_rem
        (γ[nbzic] x) (γ[nbzic] y)).
 Proof.
-  move=> c Hc. rewrite /rem_final.
-  case Hcond: (divisor_trivialb_nb (rd_car y)).
-  - exfalso. exact: rem_final_empty x y Hcond c Hc.
-  - have [_ Hsub] := reduce_zic_gamma (rem_raw (rd_car x) (rd_car y) (nb_itv_non_bottom y)).
-    apply: (Hsub c). split.
-    + rewrite !nb_gamma_car in Hc.
-      exact: rem_itv_envelope_sound (rd_car x) (rd_car y) _ c Hc.
-    + rewrite !nb_gamma_car in Hc.
-      move: Hc => [c2 [c1 [Hc2 [Hc1 [_ Heq]]]]].
-      rewrite -Heq.
-      exact: rem_cong_sound (rd_car x) (rd_car y) c2 c1 Hc2 Hc1.
+  move=> c Hc. rewrite !nb_gamma_car in Hc.
+  have [_ Hsub] := reduce_zic_gamma (rem_raw (rd_car x) (rd_car y) (nb_itv_non_bottom y)).
+  apply: (Hsub c). split.
+  - exact: rem_itv_envelope_sound (rd_car x) (rd_car y) _ c Hc.
+  - move: Hc => [c2 [c1 [Hc2 [Hc1 [_ <-]]]]].
+    exact: rem_cong_sound (rd_car x) (rd_car y) c2 c1 Hc2 Hc1.
 Qed.
