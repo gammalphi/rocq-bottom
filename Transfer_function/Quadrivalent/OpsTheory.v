@@ -7,6 +7,8 @@ Require Import ssrbool ssreflect.
 Require Import autoreflect.
 Require Import QuadrivalentTheory.
 Require Import Transfer_function.Quadrivalent.QuadrivalentOps.
+Import QuadrivalentOps.Private.
+
 Include QuadrivalentTheory.
 
 (** Svaquadrivalent: extends a boolean lattice with boolean

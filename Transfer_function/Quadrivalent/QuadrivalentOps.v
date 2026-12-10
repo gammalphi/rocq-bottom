@@ -35,17 +35,6 @@ Proof. destruct q; try discriminate; auto. Qed.
 Definition nb_abs_negb (q : nb_quadrivalent) : nb_quadrivalent :=
   exist _ (abs_negb (` q)) (abs_negb_non_bottom _ (proj2_sig q)).
 
-Definition backward_abs_negb (a1:quadrivalent) (a0:quadrivalent) : quadrivalent :=
-  match a1,a0 with
-  | _, QBottom => QBottom
-  | a, QTop => a    
-  | QBottom, _ => QBottom        (* Nothing to learn. *)
-  | QTop, _ => abs_negb a0
-  | QTrue, QFalse => QTrue
-  | QFalse, QTrue => QFalse
-  | _, _ => QBottom
-  end.
-
 (** [impl_backward_abs_negb] is a direct match, and so are the three binary
     functions below: on a four-element domain writing the answer out is
     cheaper than computing it. The two cases where the raw
@@ -86,8 +75,6 @@ Definition backward_abs_andb_left (a2 a1 a0:quadrivalent) : quadrivalent :=
   | _, _, _ => a2
   end.
 
-Definition backward_abs_andb_right a2 a1 a0 := backward_abs_andb_left a1 a2 a0.
-
 Definition impl_backward_abs_andb (a2 a1 a0 : nb_quadrivalent) : qv_result2 :=
   match `a2, `a1, `a0 with
   | QBottom, _, _ | _, QBottom, _ | _, _, QBottom => WithBottom.Bot
@@ -125,8 +112,6 @@ Definition backward_abs_orb_left (a2 a1 a0:quadrivalent) : quadrivalent :=
   | QTop, _, QFalse => QFalse
   | _, _, _ => a2
   end.
-
-Definition backward_abs_orb_right a2 a1 a0 := backward_abs_orb_left a1 a2 a0.
 
 Definition impl_backward_abs_orb (a2 a1 a0 : nb_quadrivalent) : qv_result2 :=
   match `a2, `a1, `a0 with
@@ -168,8 +153,6 @@ Definition backward_abs_xorb_left (a2 a1 a0:quadrivalent) : quadrivalent :=
   | _, _, _ => a2
   end.
 
-Definition backward_abs_xorb_right a2 a1 a0 := backward_abs_xorb_left a1 a2 a0.
-
 Definition impl_backward_abs_xorb (a2 a1 a0 : nb_quadrivalent) : qv_result2 :=
   match `a2, `a1, `a0 with
   | QBottom, _, _ | _, QBottom, _ | _, _, QBottom => WithBottom.Bot
@@ -201,3 +184,23 @@ Module Boolean_Backward.
   Definition orb := impl_backward_abs_orb.
   Definition xorb := impl_backward_abs_xorb.  
 End Boolean_Backward.
+
+Module Private.
+
+(* The right-handed variants swap the operands; only the theory reads them. *)
+Definition backward_abs_negb (a1 a0 : quadrivalent) : quadrivalent :=
+  match a1, a0 with
+  | _, QBottom => QBottom
+  | a, QTop => a
+  | QBottom, _ => QBottom        (* Nothing to learn. *)
+  | QTop, _ => abs_negb a0
+  | QTrue, QFalse => QTrue
+  | QFalse, QTrue => QFalse
+  | _, _ => QBottom
+  end.
+
+Definition backward_abs_andb_right a2 a1 a0 := backward_abs_andb_left a1 a2 a0.
+Definition backward_abs_orb_right a2 a1 a0 := backward_abs_orb_left a1 a2 a0.
+Definition backward_abs_xorb_right a2 a1 a0 := backward_abs_xorb_left a1 a2 a0.
+
+End Private.
