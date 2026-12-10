@@ -160,7 +160,7 @@ Qed.
     the answer is exact. *)
 Theorem impl_backward_zic_mul_le_lift (a2 a1 a0 : nbzic) :
   BackwardTheory.binary_result_le a2 a1 (impl_backward_zic_mul a2 a1 a0)
-    (impl_backward_zic_of_itv impl_backward_interval_mul a2 a1 a0).
+    (impl_backward_zic_of_itv BackwardMulOps.impl_backward_interval_mul a2 a1 a0).
 Proof.
   have Hl := impl_backward_zic_of_itv_total_overapproximation Z.mul _
                impl_backward_interval_mul_overapproximation a2 a1 a0.

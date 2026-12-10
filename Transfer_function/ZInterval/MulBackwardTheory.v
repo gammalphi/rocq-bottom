@@ -64,6 +64,8 @@ Require Import Transfer_function.ZInterval.BackwardMulOps.
 Require Import Transfer_function.ZInterval.QuotTheory.
 Require Import Transfer_function.ZInterval.AddBackwardTheory.
 Require Import Transfer_function.ZInterval.BackwardInterfaceTheory.
+Import BackwardMulOps.Private.
+
 Open Scope Z_scope.
 Generalizable All Variables.
 

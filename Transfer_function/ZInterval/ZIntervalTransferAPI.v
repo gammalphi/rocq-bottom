@@ -319,7 +319,7 @@ Module Backward.
       that end. O(√m) worst case, where [m] is the magnitude of the product;
       but likely O(1). *)
   Definition mul (i2 i1 i0 : nb_interval) : itv_binary_result :=
-    impl_backward_interval_mul i2 i1 i0.
+    BackwardMulOps.impl_backward_interval_mul i2 i1 i0.
 
   (** O(1), best ([impl_backward_interval_quot_most_precise]). *)
   Definition quot (i2 i1 i0 : nb_interval) : itv_binary_result :=

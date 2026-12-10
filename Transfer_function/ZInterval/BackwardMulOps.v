@@ -19,6 +19,8 @@ Require Import Transfer_function.ZInterval.ZIntervalOps.   (* [interval_opp] *)
 Require Import Transfer_function.ZInterval.BackwardInterface.
 
 Open Scope Z_scope.
+
+Module Private.
 (** * Backward [Z.mul]. See [MulBackwardTheory.v].
 
     Unlike backward add/sub, [Z.mul] is not invertible, so the backward
@@ -914,3 +916,8 @@ Definition impl_backward_interval_mul_unopt :=
     is one [ZInterval.is_included] on an operand already known non-bottom. *)
 Definition impl_backward_interval_mul :=
   impl_backward_itv backward_interval_mul_left backward_interval_mul_right.
+
+End Private.
+
+#[local] Definition mul_block := Private.mul_block.
+#[local] Definition impl_backward_interval_mul := Private.impl_backward_interval_mul.

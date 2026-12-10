@@ -72,7 +72,7 @@ Definition solve_zic_times (k : Z) (a0 : ZIntervalCongruence.t) : ZIntervalCongr
   | right Hk =>
       match ZCongruenceOps.cong_times_preimage (snd a0) k Hk with
       | WithBottom.Bot => ZIntervalCongruence.bottom
-      | WithBottom.NotBot c => (mul_block (fst a0) k Hk, c)
+      | WithBottom.NotBot c => (BackwardMulOps.mul_block (fst a0) k Hk, c)
       end
   end.
 
@@ -89,7 +89,7 @@ Definition impl_backward_zic_mul (a2 a1 a0 : non_empty) : zic_binary_result :=
   | None =>
       match ZInterval.is_singleton (fst (`a2)) with
       | Some k => Backward.pair (WithBottom.NotBot None) (impl_backward_zic_times k a1 a0)
-      | None => impl_backward_zic_of_itv impl_backward_interval_mul a2 a1 a0
+      | None => impl_backward_zic_of_itv BackwardMulOps.impl_backward_interval_mul a2 a1 a0
       end
   end.
 
