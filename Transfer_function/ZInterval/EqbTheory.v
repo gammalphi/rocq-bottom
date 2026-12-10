@@ -20,6 +20,8 @@ Require Import Stdlib.ZArith.ZArith.
 Require Import ZInterval.
 Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.ZIntervalOps.
+Import ZIntervalOps.Private.
+
 Open Scope Z_scope.
 Generalizable All Variables.
 

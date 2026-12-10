@@ -123,7 +123,7 @@ Definition hull_nonneg (x0 m2 : Z) (h2 : WithTop.with_top Z) (N : Z) (HN : 0 < N
 Definition hull_nonpos (y0 m2 : Z) (l2 : WithTop.with_top Z) (N : Z) (HN : 0 < N)
   : interval :=
   let s := mod_positive m2 N HN in
-  let t := prog_count y0 m2 (bound_opp l2) N in
+  let t := prog_count y0 m2 (ZIntervalOps.bound_opp l2) N in
   let b := mod_positive y0 N HN in
   (WithTop.NotTop (- mod_walk_max t N s b HN (mod_positive_lt m2 N HN)),
    WithTop.NotTop (- mod_walk_min t N s b (mod_positive_lt m2 N HN))).
@@ -135,7 +135,7 @@ Definition hull_mixed (r2 m2 : Z) (l2 h2 : WithTop.with_top Z) (N : Z) (HN : 0 <
   let s := mod_positive m2 N HN in
   let x0 := prog_start r2 m2 in
   let y0 := prog_start (- r2) m2 in
-  (WithTop.NotTop (- mod_walk_max (prog_count y0 m2 (bound_opp l2) N) N s
+  (WithTop.NotTop (- mod_walk_max (prog_count y0 m2 (ZIntervalOps.bound_opp l2) N) N s
                                   (mod_positive y0 N HN) HN (mod_positive_lt m2 N HN)),
    WithTop.NotTop (mod_walk_max (prog_count x0 m2 h2 N) N s
                                 (mod_positive x0 N HN) HN (mod_positive_lt m2 N HN))).

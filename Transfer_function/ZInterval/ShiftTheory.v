@@ -37,6 +37,8 @@ Require Import ZInterval.
 Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.ZIntervalOps.
 Require Import Transfer_function.ZInterval.OppTheory.
+Import ZIntervalOps.Private.
+
 Open Scope Z_scope.
 
 (** * Arithmetic of [Z.shiftl] over the whole of [Z].

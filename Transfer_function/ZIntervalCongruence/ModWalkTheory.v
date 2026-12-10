@@ -370,7 +370,8 @@ Proof.
     move: Hl Hh; case: l2 h2 => [|l] [|h]; unfold_set; simpl; intuition.
 Qed.
 
-#[local] Lemma below_opp (l : WithTop.with_top Z) (x : Z) : below (bound_opp l) x <-> above l (- x).
+#[local] Lemma below_opp (l : WithTop.with_top Z) (x : Z) :
+  below (ZIntervalOps.bound_opp l) x <-> above l (- x).
 Proof. case: l => [|l] /=; lia. Qed.
 
 (** Reduction, in the syntactic form the hull uses: finite bounds are
@@ -479,16 +480,17 @@ Proof.
   have [k0 Hk0] := Hhm h eq_refl.
   have Hm0 : 0 <= m2 by cbn [snd] in Hm.
   have Hmem : forall c, c ∈ γ[rawzic] ((l2, WithTop.NotTop h), exist _ (r2, m2) Hm)
-                        <-> in_prog (- h) m2 (bound_opp l2) (- c).
+                        <-> in_prog (- h) m2 (ZIntervalOps.bound_opp l2) (- c).
   { move=> c. rewrite rawzic_memE /in_prog below_opp Z.opp_involutive /below. split.
     - move=> [Hcl [Hc [k Hk]]]. split; first lia. split; last done. exists (k0 - k). lia.
     - move=> [Hc [[k Hk] Hcl]]. split; first done. split; first lia. exists (k0 - k). lia. }
-  have Hhl : below (bound_opp l2) (- h).
+  have Hhl : below (ZIntervalOps.bound_opp l2) (- h).
   { rewrite below_opp Z.opp_involutive. move: Hzl Hzh. clear. rewrite /below.
     case: l2 => [|l] //=. lia. }
   have [Hb [[xlo [Hxlo Hvlo]] [xhi [Hxhi Hvhi]]]] :=
-    prog_rem_hull (- h) m2 (bound_opp l2) (Z.abs n) HN ltac:(lia) Hm0 Hhl.
-  have Hrem : forall x, in_prog (- h) m2 (bound_opp l2) x -> Z.rem (- x) n = - (x mod Z.abs n).
+    prog_rem_hull (- h) m2 (ZIntervalOps.bound_opp l2) (Z.abs n) HN ltac:(lia) Hm0 Hhl.
+  have Hrem : forall x, in_prog (- h) m2 (ZIntervalOps.bound_opp l2) x ->
+              Z.rem (- x) n = - (x mod Z.abs n).
   { move=> x [Hx _]. rewrite (Z_rem_nonpos_mod (- x) n Hn ltac:(lia)) Z.opp_involutive //. }
   rewrite /hull_nonpos. apply: is_alpha_itv_attained.
   - apply/propset_elem_of_iff. exists (- xhi).
@@ -522,18 +524,19 @@ Proof.
   { move=> c. rewrite -(nonneg_members_prog l2 h2 r2 m2 c Hmp Hl2) rawzic_memE. tauto. }
   (* the non-positive half, mirrored *)
   have Hneg : forall c, (c ∈ γ[rawzic] ((l2, h2), exist _ (r2, m2) Hm) /\ c <= 0)
-                        <-> in_prog ((- r2) mod m2) m2 (bound_opp l2) (- c).
-  { have Hh2' : above (bound_opp h2) (-1)
+                        <-> in_prog ((- r2) mod m2) m2 (ZIntervalOps.bound_opp l2) (- c).
+  { have Hh2' : above (ZIntervalOps.bound_opp h2) (-1)
       by move: Hh2; clear; case: h2 => [|h] /=; lia.
     move=> c.
-    rewrite -(nonneg_members_prog (bound_opp h2) (bound_opp l2) (- r2) m2 (- c) Hmp Hh2')
+    rewrite -(nonneg_members_prog (ZIntervalOps.bound_opp h2) (ZIntervalOps.bound_opp l2)
+                (- r2) m2 (- c) Hmp Hh2')
             rawzic_memE below_opp Z.opp_involutive.
     clear Hlm Hhm Hmr Hsing Hpos Hl2 Hh2 Hh2'. rewrite /above /below.
     have -> : (m2 | - c - - r2) <-> (m2 | c - r2)
       by split=> -[k Hk]; exists (- k); lia.
     case: l2 h2 => [|l] [|h] /=; intuition lia. }
   have Hxs : below h2 (r2 mod m2) by apply: below_start.
-  have Hys : below (bound_opp l2) ((- r2) mod m2).
+  have Hys : below (ZIntervalOps.bound_opp l2) ((- r2) mod m2).
   { apply: below_start => //.
     - rewrite below_opp. move: Hl2. clear. case: l2 => [|l] /=; lia.
     - move=> h E. move: E Hlm. clear. case: l2 => [|l] //= [<-] Hlm.
@@ -541,7 +544,8 @@ Proof.
   have Hx0 : 0 <= r2 mod m2 by have := Z.mod_pos_bound r2 m2 Hmp; lia.
   have Hy0 : 0 <= (- r2) mod m2 by have := Z.mod_pos_bound (- r2) m2 Hmp; lia.
   have [Hbp [_ [xp [Hxp Hvp]]]] := prog_rem_hull _ m2 h2 (Z.abs n) HN Hx0 Hm0 Hxs.
-  have [Hbn [_ [xn [Hxn Hvn]]]] := prog_rem_hull _ m2 (bound_opp l2) (Z.abs n) HN Hy0 Hm0 Hys.
+  have [Hbn [_ [xn [Hxn Hvn]]]] :=
+    prog_rem_hull _ m2 (ZIntervalOps.bound_opp l2) (Z.abs n) HN Hy0 Hm0 Hys.
   have Hnn : forall x, 0 <= x mod Z.abs n by move=> x; have := Z.mod_pos_bound x _ HN; lia.
   apply: is_alpha_itv_attained.
   - apply/propset_elem_of_iff. exists (- xn).

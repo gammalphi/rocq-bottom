@@ -2027,7 +2027,7 @@ Lemma rem_lb_ge_positive_or_zero_part (i : interval) :
 Proof. by move: i => [[|l] h]; rewrite /rem_lb_ge /=; lia. Qed.
 
 Lemma rem_lb_ge_opp_negative_or_zero_part (i : interval) :
-  rem_lb_ge 0 (interval_opp (ZInterval.itv_negative_or_zero_part i)).
+  rem_lb_ge 0 (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i)).
 Proof. by move: i => [l [|h]]; rewrite /rem_lb_ge /=; lia. Qed.
 
 Lemma rem_lb_ge_strictly_positive_part (i : interval) :
@@ -2035,7 +2035,7 @@ Lemma rem_lb_ge_strictly_positive_part (i : interval) :
 Proof. by move: i => [[|l] h]; rewrite /rem_lb_ge /=; lia. Qed.
 
 Lemma rem_lb_ge_opp_strictly_negative_part (i : interval) :
-  rem_lb_ge 1 (interval_opp (ZInterval.itv_strictly_negative_part i)).
+  rem_lb_ge 1 (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i)).
 Proof. by move: i => [l [|h]]; rewrite /rem_lb_ge /=; lia. Qed.
 
 (** The leaf on intervals.  Where a low bound is [Top] the operands come back
@@ -2083,17 +2083,17 @@ Proof.
     have Hrle : Z.rem c2 c1 <= 0 by lia.
     have Hn : c2 ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i2)
       by apply/itv_negative_or_zero_partE; split.
-    have Hn' : - c2 ∈ γ[itv] (interval_opp (ZInterval.itv_negative_or_zero_part i2)).
+    have Hn' : - c2 ∈ γ[itv] (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i2)).
     { apply/gamma_interval_opp. by rewrite Z.opp_involutive. }
     have Hjn : Z.rem (- c2) c1
-               ∈ γ[itv] (interval_opp (ZInterval.itv_negative_or_zero_part i0)).
+               ∈ γ[itv] (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i0)).
     { apply/gamma_interval_opp.
       rewrite Hro Z.opp_involutive.
       by apply/itv_negative_or_zero_partE; split. }
     rewrite (itv_mem_non_bottomb _ _ Hn) (itv_mem_non_bottomb _ _ Hjn).
     have [Hf Hs'] := rem_bwd_leaf_itv_sound fuel
-      (interval_opp (ZInterval.itv_negative_or_zero_part i2)) M
-      (interval_opp (ZInterval.itv_negative_or_zero_part i0)) (- c2) c1
+      (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i2)) M
+      (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i0)) (- c2) c1
       (rem_lb_ge_opp_negative_or_zero_part i2) HM (rem_lb_ge_opp_negative_or_zero_part i0)
       Hn' Hg1 Hjn.
     split; apply: join_possibly_bottom_sound_l => //.
@@ -2130,13 +2130,13 @@ Proof.
   - have Hn : c1 ∈ γ[itv] (ZInterval.itv_strictly_negative_part i1)
       by apply/itv_strictly_negative_partE; split=> //; lia.
     have Hn' : - c1
-               ∈ γ[itv] (interval_opp (ZInterval.itv_strictly_negative_part i1)).
+               ∈ γ[itv] (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1)).
     { apply/gamma_interval_opp. by rewrite Z.opp_involutive. }
     have Hr : Z.rem c2 (- c1) ∈ γ[itv] i0
       by rewrite (Z.rem_opp_r c2 c1 Hne).
     rewrite (itv_mem_non_bottomb _ _ Hn).
     have [Hf Hs'] := rem_bwd_dividend_split_sound fuel i2
-      (interval_opp (ZInterval.itv_strictly_negative_part i1)) i0 c2 (- c1)
+      (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1)) i0 c2 (- c1)
       (rem_lb_ge_opp_strictly_negative_part i1) Hg2 Hn' Hr.
     split; apply: join_possibly_bottom_sound_l => //.
     apply/gamma_interval_opp. exact: Hs'.
@@ -3860,12 +3860,12 @@ Lemma itv_positive_or_zero_part_pair (i : interval) :
 Proof. by move: i => [[|l] h]. Qed.
 
 Lemma itv_opp_negative_or_zero_part_pair (i : interval) :
-  interval_opp (ZInterval.itv_negative_or_zero_part i)
-  = (WithTop.NotTop (rem_np_lb (snd i)), bound_opp (fst i)).
+  ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i)
+  = (WithTop.NotTop (rem_np_lb (snd i)), ZIntervalOps.bound_opp (fst i)).
 Proof. by move: i => [l [|h]]. Qed.
 
 Lemma itv_opp_non_bottomb (i : interval) :
-  ZInterval.non_bottomb (interval_opp i) = ZInterval.non_bottomb i.
+  ZInterval.non_bottomb (ZIntervalOps.interval_opp i) = ZInterval.non_bottomb i.
 Proof.
   move: i => [[|l] [|h]] //=.
   apply/Bool.eq_true_iff_eq; split=> /Z.leb_le H; apply/Z.leb_le; lia.
@@ -3873,7 +3873,7 @@ Qed.
 
 (** Membership through the negation, in the shape the transports consume. *)
 Lemma rem_gamma_opp (i : interval) (z : Z) :
-  (- z) ∈ γ[itv] (interval_opp i) <-> z ∈ γ[itv] i.
+  (- z) ∈ γ[itv] (ZIntervalOps.interval_opp i) <-> z ∈ γ[itv] i.
 Proof.
   rewrite -gamma_interval_opp.
   rewrite interval_opp_involutive.
@@ -3885,8 +3885,8 @@ Qed.
     leaves the two cuts together reach. *)
 Definition rem_bwd_fuel_ok_itv (fuel : Fuel.t) (i2 i0 : interval) : Prop :=
   rem_bwd_fuel_ok fuel (rem_nn_lb (fst i2)) (snd i2) (rem_nn_lb (fst i0)) (snd i0)
-  /\ rem_bwd_fuel_ok fuel (rem_np_lb (snd i2)) (bound_opp (fst i2))
-                          (rem_np_lb (snd i0)) (bound_opp (fst i0)).
+  /\ rem_bwd_fuel_ok fuel (rem_np_lb (snd i2)) (ZIntervalOps.bound_opp (fst i2))
+                          (rem_np_lb (snd i0)) (ZIntervalOps.bound_opp (fst i0)).
 
 (** [non_bottomb] on a finite-low interval is exactly [rem_ne]. *)
 Lemma rem_ne_non_bottombE (l : Z) (h : WithTop.with_top Z) :
@@ -4010,24 +4010,26 @@ Lemma rem_dvd_half_neg_is_alpha (fuel : Fuel.t) (i2 i0 : interval)
   0 < m1 -> rem_ne m1 mh -> rem_bwd_fuel_ok_itv fuel i2 i0 ->
   IsAlpha (A:=itv_canon_ad)
     (fst (if andb (ZInterval.non_bottomb (ZInterval.itv_negative_or_zero_part i2))
-                  (ZInterval.non_bottomb (interval_opp (ZInterval.itv_negative_or_zero_part i0)))
+                  (ZInterval.non_bottomb
+                     (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i0)))
           then (let r := rem_bwd_leaf_itv fuel
-                           (interval_opp (ZInterval.itv_negative_or_zero_part i2))
+                           (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i2))
                            (WithTop.NotTop m1, mh)
-                           (interval_opp (ZInterval.itv_negative_or_zero_part i0)) in
-                (interval_opp (fst r), snd r))
+                           (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i0)) in
+                (ZIntervalOps.interval_opp (fst r), snd r))
           else rem_bwd_bot))
     {[ c | c ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i2) /\
            exists c1, c1 ∈ γ[itv] (WithTop.NotTop m1, mh) /\
                       Z.rem c c1 ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i0) ]}
   /\ IsAlpha (A:=itv_canon_ad)
     (snd (if andb (ZInterval.non_bottomb (ZInterval.itv_negative_or_zero_part i2))
-                  (ZInterval.non_bottomb (interval_opp (ZInterval.itv_negative_or_zero_part i0)))
+                  (ZInterval.non_bottomb
+                     (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i0)))
           then (let r := rem_bwd_leaf_itv fuel
-                           (interval_opp (ZInterval.itv_negative_or_zero_part i2))
+                           (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i2))
                            (WithTop.NotTop m1, mh)
-                           (interval_opp (ZInterval.itv_negative_or_zero_part i0)) in
-                (interval_opp (fst r), snd r))
+                           (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i0)) in
+                (ZIntervalOps.interval_opp (fst r), snd r))
           else rem_bwd_bot))
     {[ c | c ∈ γ[itv] (WithTop.NotTop m1, mh) /\
            exists c2, c2 ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i2) /\
@@ -4036,11 +4038,11 @@ Proof.
   move=> Hm1 Hmne [_ Hfn].
   (* membership on the negated operands, both ways *)
   have Hbr2 : forall z,
-      (- z) ∈ γ[itv] (WithTop.NotTop (rem_np_lb (snd i2)), bound_opp (fst i2))
+      (- z) ∈ γ[itv] (WithTop.NotTop (rem_np_lb (snd i2)), ZIntervalOps.bound_opp (fst i2))
       <-> z ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i2).
   { move=> z. rewrite -(itv_opp_negative_or_zero_part_pair i2). exact: rem_gamma_opp. }
   have Hbr0 : forall z,
-      (- z) ∈ γ[itv] (WithTop.NotTop (rem_np_lb (snd i0)), bound_opp (fst i0))
+      (- z) ∈ γ[itv] (WithTop.NotTop (rem_np_lb (snd i0)), ZIntervalOps.bound_opp (fst i0))
       <-> z ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i0).
   { move=> z. rewrite -(itv_opp_negative_or_zero_part_pair i0). exact: rem_gamma_opp. }
   (* a divisor from [M] is positive, which is what [Z.rem_opp_l] needs *)
@@ -4052,22 +4054,22 @@ Proof.
   have HN0 : 0 <= rem_np_lb (snd i0) := rem_np_lb_nonneg _.
   move: Hfn. rewrite /rem_bwd_fuel_ok_itv => Hfn.
   case Eg : (andb (ZInterval.non_bottomb
-                     (WithTop.NotTop (rem_np_lb (snd i2)), bound_opp (fst i2)))
+                     (WithTop.NotTop (rem_np_lb (snd i2)), ZIntervalOps.bound_opp (fst i2)))
                   (ZInterval.non_bottomb
-                     (WithTop.NotTop (rem_np_lb (snd i0)), bound_opp (fst i0)))).
+                     (WithTop.NotTop (rem_np_lb (snd i0)), ZIntervalOps.bound_opp (fst i0)))).
   - move: Eg => /andP [Eg2 Eg0].
-    have H2ne : rem_ne (rem_np_lb (snd i2)) (bound_opp (fst i2))
+    have H2ne : rem_ne (rem_np_lb (snd i2)) (ZIntervalOps.bound_opp (fst i2))
       by apply/rem_ne_non_bottombE.
-    have H0ne : rem_ne (rem_np_lb (snd i0)) (bound_opp (fst i0))
+    have H0ne : rem_ne (rem_np_lb (snd i0)) (ZIntervalOps.bound_opp (fst i0))
       by apply/rem_ne_non_bottombE.
     (* expose [interval_opp (fst leaf)] for the transport below *)
     cbv beta iota zeta.
     (* the two set bridges, in the ⊆⊇ shape [is_alpha_set_equiv] wants *)
     have Hdvd : {[ z | (- z) ∈ {[ x | x ∈ γ[itv] (WithTop.NotTop (rem_np_lb (snd i2)),
-                                                  bound_opp (fst i2)) /\
+                                                  ZIntervalOps.bound_opp (fst i2)) /\
                           exists c1, c1 ∈ γ[itv] (WithTop.NotTop m1, mh) /\
                             Z.rem x c1 ∈ γ[itv] (WithTop.NotTop (rem_np_lb (snd i0)),
-                                                 bound_opp (fst i0)) ]} ]}
+                                                 ZIntervalOps.bound_opp (fst i0)) ]} ]}
               ⊆⊇ {[ c | c ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i2) /\
                      exists c1, c1 ∈ γ[itv] (WithTop.NotTop m1, mh) /\
                        Z.rem c c1 ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i0) ]}.
@@ -4081,9 +4083,9 @@ Proof.
         by apply/Hbr0. }
     have Hdiv : {[ c | c ∈ γ[itv] (WithTop.NotTop m1, mh) /\
                     exists c2, c2 ∈ γ[itv] (WithTop.NotTop (rem_np_lb (snd i2)),
-                                            bound_opp (fst i2)) /\
+                                            ZIntervalOps.bound_opp (fst i2)) /\
                       Z.rem c2 c ∈ γ[itv] (WithTop.NotTop (rem_np_lb (snd i0)),
-                                           bound_opp (fst i0)) ]}
+                                           ZIntervalOps.bound_opp (fst i0)) ]}
               ⊆⊇ {[ c | c ∈ γ[itv] (WithTop.NotTop m1, mh) /\
                      exists c2, c2 ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i2) /\
                        Z.rem c2 c ∈ γ[itv] (ZInterval.itv_negative_or_zero_part i0) ]}.
@@ -4098,41 +4100,41 @@ Proof.
         + rewrite (Z.rem_opp_l c2 c ltac:(have := Hpos c Hc; lia)).
           by apply/Hbr0. }
     case Enb : (orb (ZInterval.non_bottomb (fst (rem_bwd_leaf_itv fuel
-                       (WithTop.NotTop (rem_np_lb (snd i2)), bound_opp (fst i2))
+                       (WithTop.NotTop (rem_np_lb (snd i2)), ZIntervalOps.bound_opp (fst i2))
                        (WithTop.NotTop m1, mh)
-                       (WithTop.NotTop (rem_np_lb (snd i0)), bound_opp (fst i0)))))
+                       (WithTop.NotTop (rem_np_lb (snd i0)), ZIntervalOps.bound_opp (fst i0)))))
                     (ZInterval.non_bottomb (snd (rem_bwd_leaf_itv fuel
-                       (WithTop.NotTop (rem_np_lb (snd i2)), bound_opp (fst i2))
+                       (WithTop.NotTop (rem_np_lb (snd i2)), ZIntervalOps.bound_opp (fst i2))
                        (WithTop.NotTop m1, mh)
-                       (WithTop.NotTop (rem_np_lb (snd i0)), bound_opp (fst i0)))))).
+                       (WithTop.NotTop (rem_np_lb (snd i0)), ZIntervalOps.bound_opp (fst i0)))))).
     + have [c2 [c1 Hsol]] := rem_bwd_leaf_itv_nonbottom_sol fuel
-        (rem_np_lb (snd i2)) (bound_opp (fst i2)) m1 mh
-        (rem_np_lb (snd i0)) (bound_opp (fst i0))
+        (rem_np_lb (snd i2)) (ZIntervalOps.bound_opp (fst i2)) m1 mh
+        (rem_np_lb (snd i0)) (ZIntervalOps.bound_opp (fst i0))
         HN2 Hm1 HN0 H2ne Hmne H0ne Hfn (proj1 (Bool.orb_true_iff _ _) Enb).
       split.
       * (* [is_alpha_itv_canon_opp_iff] matches on either side, so the
            direction is pinned by hand *)
         have Hleaf := rem_bwd_leaf_itv_dvd_is_alpha fuel
-          (rem_np_lb (snd i2)) (bound_opp (fst i2)) m1 mh
-          (rem_np_lb (snd i0)) (bound_opp (fst i0)) c2 c1
+          (rem_np_lb (snd i2)) (ZIntervalOps.bound_opp (fst i2)) m1 mh
+          (rem_np_lb (snd i0)) (ZIntervalOps.bound_opp (fst i0)) c2 c1
           HN2 Hm1 HN0 H2ne H0ne Hfn Hsol.
         exact: (is_alpha_set_equiv (A:=itv_canon_ad) _ _ _ Hdvd
                   ((is_alpha_itv_canon_opp_iff _ _).1 Hleaf)).
       * have Hleaf := rem_bwd_leaf_itv_div_is_alpha fuel
-          (rem_np_lb (snd i2)) (bound_opp (fst i2)) m1 mh
-          (rem_np_lb (snd i0)) (bound_opp (fst i0)) c2 c1
+          (rem_np_lb (snd i2)) (ZIntervalOps.bound_opp (fst i2)) m1 mh
+          (rem_np_lb (snd i0)) (ZIntervalOps.bound_opp (fst i0)) c2 c1
           HN2 Hm1 HN0 H2ne H0ne Hfn Hsol.
         exact: (is_alpha_set_equiv (A:=itv_canon_ad) _ _ _ Hdiv Hleaf).
     + move: Enb => /Bool.orb_false_iff [Enf Ens].
       have Hno : forall c2 c1,
-          rem_leaf_sol (rem_np_lb (snd i2)) (bound_opp (fst i2)) m1 mh
-                       (rem_np_lb (snd i0)) (bound_opp (fst i0)) c2 c1 -> False.
+          rem_leaf_sol (rem_np_lb (snd i2)) (ZIntervalOps.bound_opp (fst i2)) m1 mh
+                       (rem_np_lb (snd i0)) (ZIntervalOps.bound_opp (fst i0)) c2 c1 -> False.
       { move=> c2 c1 Hsol.
         have [Hg2 [Hg1 Hg0]] := Hsol.
         have [Hf _] := rem_bwd_leaf_itv_sound fuel
-                         (WithTop.NotTop (rem_np_lb (snd i2)), bound_opp (fst i2))
+                         (WithTop.NotTop (rem_np_lb (snd i2)), ZIntervalOps.bound_opp (fst i2))
                          (WithTop.NotTop m1, mh)
-                         (WithTop.NotTop (rem_np_lb (snd i0)), bound_opp (fst i0))
+                         (WithTop.NotTop (rem_np_lb (snd i0)), ZIntervalOps.bound_opp (fst i0))
                          c2 c1 HN2 ltac:(rewrite /rem_lb_ge /=; lia) HN0 Hg2 Hg1 Hg0.
         exact: (rem_non_bottomb_false_empty _ c2 Enf Hf). }
       split; apply: is_alpha_canon_of_bottom.
@@ -4242,14 +4244,14 @@ Lemma itv_spos_part_pair (i : interval) :
 Proof. by move: i => [[|l] h]. Qed.
 
 Lemma itv_opp_sneg_part_pair (i : interval) :
-  interval_opp (ZInterval.itv_strictly_negative_part i)
-  = (WithTop.NotTop (rem_sn_lb (snd i)), bound_opp (fst i)).
+  ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i)
+  = (WithTop.NotTop (rem_sn_lb (snd i)), ZIntervalOps.bound_opp (fst i)).
 Proof. by move: i => [l [|h]]. Qed.
 
 (** The other orientation of [rem_gamma_opp], for reading a member of a
     negated interval back. *)
 Lemma rem_gamma_opp' (i : interval) (z : Z) :
-  z ∈ γ[itv] (interval_opp i) <-> (- z) ∈ γ[itv] i.
+  z ∈ γ[itv] (ZIntervalOps.interval_opp i) <-> (- z) ∈ γ[itv] i.
 Proof. have := rem_gamma_opp i (- z). by rewrite Z.opp_involutive. Qed.
 
 (** *** The divisor cut, best. *)
@@ -4284,34 +4286,34 @@ Proof.
     IsAlpha (A:=itv_canon_ad)
       (fst (if ZInterval.non_bottomb (ZInterval.itv_strictly_negative_part i1)
             then (let r := rem_bwd_dividend_split fuel i2
-                    (interval_opp (ZInterval.itv_strictly_negative_part i1)) i0 in
-                  (fst r, interval_opp (snd r)))
+                    (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1)) i0 in
+                  (fst r, ZIntervalOps.interval_opp (snd r)))
             else rem_bwd_bot)) Sn_dvd
     /\ IsAlpha (A:=itv_canon_ad)
       (snd (if ZInterval.non_bottomb (ZInterval.itv_strictly_negative_part i1)
             then (let r := rem_bwd_dividend_split fuel i2
-                    (interval_opp (ZInterval.itv_strictly_negative_part i1)) i0 in
-                  (fst r, interval_opp (snd r)))
+                    (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1)) i0 in
+                  (fst r, ZIntervalOps.interval_opp (snd r)))
             else rem_bwd_bot)) Sn_div.
   { rewrite /Sn_dvd /Sn_div
             -(itv_opp_non_bottomb (ZInterval.itv_strictly_negative_part i1))
             (itv_opp_sneg_part_pair i1).
     have Hbr : forall z, z ∈ γ[itv] (WithTop.NotTop (rem_sn_lb (snd i1)),
-                                     bound_opp (fst i1))
+                                     ZIntervalOps.bound_opp (fst i1))
                          <-> (- z) ∈ γ[itv] (ZInterval.itv_strictly_negative_part i1).
     { move=> z. rewrite -(itv_opp_sneg_part_pair i1). exact: rem_gamma_opp'. }
     have Hbr2 : forall z, (- z) ∈ γ[itv] (WithTop.NotTop (rem_sn_lb (snd i1)),
-                                          bound_opp (fst i1))
+                                          ZIntervalOps.bound_opp (fst i1))
                           <-> z ∈ γ[itv] (ZInterval.itv_strictly_negative_part i1).
     { move=> z. rewrite -(itv_opp_sneg_part_pair i1). exact: rem_gamma_opp. }
     case Eg : (ZInterval.non_bottomb
-                 (WithTop.NotTop (rem_sn_lb (snd i1)), bound_opp (fst i1))).
-    - have Hmne : rem_ne (rem_sn_lb (snd i1)) (bound_opp (fst i1))
+                 (WithTop.NotTop (rem_sn_lb (snd i1)), ZIntervalOps.bound_opp (fst i1))).
+    - have Hmne : rem_ne (rem_sn_lb (snd i1)) (ZIntervalOps.bound_opp (fst i1))
         by apply/rem_ne_non_bottombE.
       have [Hf Hs] := rem_bwd_dividend_split_is_alpha fuel i2 i0
-                        (rem_sn_lb (snd i1)) (bound_opp (fst i1)) HN Hmne Hfuel.
+                        (rem_sn_lb (snd i1)) (ZIntervalOps.bound_opp (fst i1)) HN Hmne Hfuel.
       have Hmpos : forall z, z ∈ γ[itv] (WithTop.NotTop (rem_sn_lb (snd i1)),
-                                         bound_opp (fst i1)) -> 0 < z.
+                                         ZIntervalOps.bound_opp (fst i1)) -> 0 < z.
       { move=> z Hz. have := gamma_itv_low _ _ z Hz. lia. }
       cbv beta iota zeta.
       split.
@@ -4487,8 +4489,8 @@ Proof. by rewrite /rem_bwd_fuel_need /rem_bwd_fuel_ok; case: h2. Qed.
 Definition rem_bwd_fuel_for (i2 i0 : interval) : nat :=
   Nat.max
     (rem_bwd_fuel_need (rem_nn_lb (fst i2)) (snd i2) (rem_nn_lb (fst i0)) (snd i0))
-    (rem_bwd_fuel_need (rem_np_lb (snd i2)) (bound_opp (fst i2))
-                       (rem_np_lb (snd i0)) (bound_opp (fst i0))).
+    (rem_bwd_fuel_need (rem_np_lb (snd i2)) (ZIntervalOps.bound_opp (fst i2))
+                       (rem_np_lb (snd i0)) (ZIntervalOps.bound_opp (fst i0))).
 
 Lemma rem_bwd_fuel_for_ok (fuel : Fuel.t) (i2 i0 : interval) :
   (rem_bwd_fuel_for i2 i0 <= fuel)%nat -> rem_bwd_fuel_ok_itv fuel i2 i0.

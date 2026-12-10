@@ -133,7 +133,7 @@ Definition shiftl_count_pos_side (i2 i0 : interval) : interval :=
   shiftl_count_nonneg i2 i0.
 
 Definition shiftl_count_neg_side (i2 i0 : interval) : interval :=
-  interval_opp (shiftl_count_neg_k i2 i0).
+  ZIntervalOps.interval_opp (shiftl_count_neg_k i2 i0).
 
 (** The preimage endpoints at a finite count. [- Z.shiftr (- l) n] is the
     *ceiling* of [l / 2^n] when [n >= 0] and [l * 2^(-n)] when [n < 0] — the
@@ -224,10 +224,10 @@ Definition backward_interval_shiftl_value (i2 i1 i0 : nb_interval) : interval :=
     the value answer needs no adjustment, since the value operand is not the
     one that moved. *)
 Definition backward_interval_shiftr_count (i2 i1 i0 : nb_interval) : interval :=
-  interval_opp (shiftl_count_refine (`i2) (interval_opp (`i1)) (`i0)).
+  ZIntervalOps.interval_opp (shiftl_count_refine (`i2) (ZIntervalOps.interval_opp (`i1)) (`i0)).
 
 Definition backward_interval_shiftr_value (i2 i1 i0 : nb_interval) : interval :=
-  shiftl_value_refine (`i2) (interval_opp (`i1)) (`i0).
+  shiftl_value_refine (`i2) (ZIntervalOps.interval_opp (`i1)) (`i0).
 
 (** * The extracted refinements: the same endpoints, count capped.
 
@@ -328,7 +328,7 @@ Definition backward_interval_shiftl_value_capped (i2 i1 i0 : nb_interval)
   : interval := shiftl_value_refine_capped (`i2) (`i1) (`i0).
 
 Definition backward_interval_shiftr_value_capped (i2 i1 i0 : nb_interval)
-  : interval := shiftl_value_refine_capped (`i2) (interval_opp (`i1)) (`i0).
+  : interval := shiftl_value_refine_capped (`i2) (ZIntervalOps.interval_opp (`i1)) (`i0).
 
 (** * Packaging.
 
@@ -367,14 +367,14 @@ Definition impl_backward_interval_shiftl (i2 i1 i0 : nb_interval)
     and the count answer is negated back — the value operand did not move. *)
 Definition impl_backward_interval_shiftr (i2 i1 i0 : nb_interval)
   : itv_binary_result :=
-  let k := interval_opp (`i1) in
+  let k := ZIntervalOps.interval_opp (`i1) in
   let Cp := ZInterval.meet k (shiftl_count_pos_side (`i2) (`i0)) in
   let Cn := ZInterval.meet k (shiftl_count_neg_side (`i2) (`i0)) in
   hoist_itv i2 i1
     (ZInterval.join_possibly_bottom
        (shiftl_value_half (`i2) (`i0) Cp)
        (shiftl_value_half (`i2) (`i0) Cn))
-    (interval_opp (ZInterval.join_possibly_bottom Cp Cn)).
+    (ZIntervalOps.interval_opp (ZInterval.join_possibly_bottom Cp Cn)).
 
 (** The capped pair, and what [ZIntervalTransferAPI.Backward.shiftl] / [shiftr] are. Same shape as
     the two above with [shiftl_value_half_capped] in place of
@@ -399,11 +399,11 @@ Definition impl_backward_interval_shiftl_capped (i2 i1 i0 : nb_interval)
 
 Definition impl_backward_interval_shiftr_capped (i2 i1 i0 : nb_interval)
   : itv_binary_result :=
-  let k := interval_opp (`i1) in
+  let k := ZIntervalOps.interval_opp (`i1) in
   let Cp := ZInterval.meet k (shiftl_count_pos_side (`i2) (`i0)) in
   let Cn := ZInterval.meet k (shiftl_count_neg_side (`i2) (`i0)) in
   hoist_itv i2 i1
     (ZInterval.join_possibly_bottom
        (shiftl_value_half_capped (`i2) (`i0) Cp)
        (shiftl_value_half_capped (`i2) (`i0) Cn))
-    (interval_opp (ZInterval.join_possibly_bottom Cp Cn)).
+    (ZIntervalOps.interval_opp (ZInterval.join_possibly_bottom Cp Cn)).

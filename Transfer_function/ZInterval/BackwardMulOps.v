@@ -761,8 +761,8 @@ Program Definition mul_scan_hull_neg (fuel : Fuel.t) (i0 P h2 : interval) : inte
       let near := strictly_negative_part_high (snd h2) in
       let far := mul_neg_lo m near (fst h2) in
       mul_hull2_or_bot_neg i0
-        (mul_snap_out fuel i0 (interval_opp P) threshold (- near) (- far) _)
-        (mul_snap_in fuel i0 (interval_opp P) threshold (- far) (- near) _ _)
+        (mul_snap_out fuel i0 (ZIntervalOps.interval_opp P) threshold (- near) (- far) _)
+        (mul_snap_in fuel i0 (ZIntervalOps.interval_opp P) threshold (- far) (- near) _ _)
         _ _
   end.
 

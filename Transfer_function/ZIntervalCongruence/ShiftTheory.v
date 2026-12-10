@@ -176,11 +176,12 @@ Section Raw_alpha.
     are in range, so its α-completeness transfers verbatim. *)
 Lemma interval_shiftl_capped_alpha_complete (i2 i1 : interval) (S2 S1 : ℘ Z) :
   bound_in_shiftl_range (fst i1) -> bound_in_shiftl_range (snd i1) ->
-  binary_alpha_complete itv itv itv interval_shiftl_capped
+  binary_alpha_complete itv itv itv ZIntervalOps.interval_shiftl_capped
     (collecting_binary_forward Z.shiftl) i2 i1 S2 S1.
 Proof.
   move=> Hl Hh.
-  rewrite /binary_alpha_complete (interval_shiftl_capped_eq i2 i1 Hl Hh).
+  rewrite /binary_alpha_complete /ZIntervalOps.interval_shiftl_capped
+          (interval_shiftl_capped_eq i2 i1 Hl Hh).
   move=> Ha2 Ha1.
   apply: (itv_is_alpha_nonempty_witness i2 S2 Ha2) => Hne2.
   apply: (itv_is_alpha_nonempty_witness i1 S1 Ha1) => Hne1.

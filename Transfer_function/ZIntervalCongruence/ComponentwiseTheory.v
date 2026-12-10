@@ -151,7 +151,8 @@ Lemma add_raw_alpha_complete (a2 a1 : rawzic) (S2 S1 : ℘ Z) :
   binary_alpha_complete rawzic rawzic rawzic add_raw
     (collecting_binary_forward Z.add) a2 a1 S2 S1.
 Proof.
-  exact: (componentwise_raw_alpha_complete Z.add interval_add ZCongruenceOps.cong_add add_raw
+  exact: (componentwise_raw_alpha_complete Z.add ZIntervalOps.interval_add
+            ZCongruenceOps.cong_add add_raw
             interval_add_alpha_complete cong_add_alpha_complete
             (fun _ _ _ _ => eq_refl)).
 Qed.
@@ -205,7 +206,8 @@ Lemma sub_raw_alpha_complete (a2 a1 : rawzic) (S2 S1 : ℘ Z) :
   binary_alpha_complete rawzic rawzic rawzic sub_raw
     (collecting_binary_forward Z.sub) a2 a1 S2 S1.
 Proof.
-  exact: (componentwise_raw_alpha_complete Z.sub interval_sub ZCongruenceOps.cong_sub sub_raw
+  exact: (componentwise_raw_alpha_complete Z.sub ZIntervalOps.interval_sub
+            ZCongruenceOps.cong_sub sub_raw
             interval_sub_alpha_complete cong_sub_alpha_complete
             (fun _ _ _ _ => eq_refl)).
 Qed.
@@ -245,7 +247,8 @@ Lemma mul_raw_alpha_complete (a2 a1 : rawzic) (S2 S1 : ℘ Z) :
   binary_alpha_complete rawzic rawzic rawzic mul_raw
     (collecting_binary_forward Z.mul) a2 a1 S2 S1.
 Proof.
-  exact: (componentwise_raw_alpha_complete Z.mul interval_mul ZCongruenceOps.cong_mul mul_raw
+  exact: (componentwise_raw_alpha_complete Z.mul ZIntervalOps.interval_mul
+            ZCongruenceOps.cong_mul mul_raw
             interval_mul_alpha_complete cong_mul_alpha_complete
             (fun _ _ _ _ => eq_refl)).
 Qed.
@@ -508,7 +511,7 @@ Section AddSubPoint.
     ExactlyRepresents (A:=rawzic) (add_raw (nb_car a2) (nb_car a1))
       (collecting_binary_forward Z.add (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))).
   Proof.
-    move=> Hk. apply: (componentwise_point_right_exact Z.add interval_add
+    move=> Hk. apply: (componentwise_point_right_exact Z.add ZIntervalOps.interval_add
       ZCongruenceOps.cong_add add_raw
       (fun _ _ _ _ => eq_refl) (fun i2 i1 H2 H1 => proj1 (interval_add_exact i2 i1 H2 H1))
       (fun c2 c1 => proj1 (cong_add_exact c2 c1))
@@ -519,7 +522,7 @@ Section AddSubPoint.
     ExactlyRepresents (A:=rawzic) (add_raw (nb_car a2) (nb_car a1))
       (collecting_binary_forward Z.add (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))).
   Proof.
-    move=> Hk. apply: (componentwise_point_left_exact Z.add interval_add
+    move=> Hk. apply: (componentwise_point_left_exact Z.add ZIntervalOps.interval_add
       ZCongruenceOps.cong_add add_raw
       (fun _ _ _ _ => eq_refl) (fun i2 i1 H2 H1 => proj1 (interval_add_exact i2 i1 H2 H1))
       (fun c2 c1 => proj1 (cong_add_exact c2 c1))
@@ -530,7 +533,7 @@ Section AddSubPoint.
     ExactlyRepresents (A:=rawzic) (sub_raw (nb_car a2) (nb_car a1))
       (collecting_binary_forward Z.sub (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))).
   Proof.
-    move=> Hk. apply: (componentwise_point_right_exact Z.sub interval_sub
+    move=> Hk. apply: (componentwise_point_right_exact Z.sub ZIntervalOps.interval_sub
       ZCongruenceOps.cong_sub sub_raw
       (fun _ _ _ _ => eq_refl) (fun i2 i1 H2 H1 => proj1 (interval_sub_exact i2 i1 H2 H1))
       (fun c2 c1 => proj1 (cong_sub_exact c2 c1))
@@ -541,7 +544,7 @@ Section AddSubPoint.
     ExactlyRepresents (A:=rawzic) (sub_raw (nb_car a2) (nb_car a1))
       (collecting_binary_forward Z.sub (γ[rawzic] (nb_car a2)) (γ[rawzic] (nb_car a1))).
   Proof.
-    move=> Hk. apply: (componentwise_point_left_exact Z.sub interval_sub
+    move=> Hk. apply: (componentwise_point_left_exact Z.sub ZIntervalOps.interval_sub
       ZCongruenceOps.cong_sub sub_raw
       (fun _ _ _ _ => eq_refl) (fun i2 i1 H2 H1 => proj1 (interval_sub_exact i2 i1 H2 H1))
       (fun c2 c1 => proj1 (cong_sub_exact c2 c1))

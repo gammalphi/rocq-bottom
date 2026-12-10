@@ -31,6 +31,8 @@ Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.ZIntervalOps.
 Require Import Transfer_function.ZInterval.OppTheory.
 Require Import ZTheory.
+Import ZIntervalOps.Private.
+
 Open Scope Z_scope.
 Generalizable All Variables.
 

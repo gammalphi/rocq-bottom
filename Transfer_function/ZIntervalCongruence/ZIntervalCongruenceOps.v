@@ -44,7 +44,7 @@ Module Private.
 Definition add_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
-  (interval_add i2 i1, ZCongruenceOps.cong_add c2 c1).
+  (ZIntervalOps.interval_add i2 i1, ZCongruenceOps.cong_add c2 c1).
 
 (** * Z.sub transfer function (raw).
 
@@ -54,7 +54,7 @@ Definition add_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
 Definition sub_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
-  (interval_sub i2 i1, ZCongruenceOps.cong_sub c2 c1).
+  (ZIntervalOps.interval_sub i2 i1, ZCongruenceOps.cong_sub c2 c1).
 
 (** * Z.mul transfer function (raw).
 
@@ -64,7 +64,7 @@ Definition sub_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
 Definition mul_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
   let (i2, c2) := a2 in
   let (i1, c1) := a1 in
-  (interval_mul i2 i1, ZCongruenceOps.cong_mul c2 c1).
+  (ZIntervalOps.interval_mul i2 i1, ZCongruenceOps.cong_mul c2 c1).
 
 (** * Comparisons. See [CompareTheory.v]. *)
 
@@ -95,7 +95,7 @@ Definition eqb_raw (a2 a1 : ZIntervalCongruence.t) : quadrivalent :=
     extremes, so [interval_leb] decides both booleans
     ([CompareTheory.leb_raw_alpha_complete]). *)
 Definition leb_raw (a2 a1 : ZIntervalCongruence.t) : quadrivalent :=
-  interval_leb (fst a2) (fst a1).
+  ZIntervalOps.interval_leb (fst a2) (fst a1).
 
 (** Swapped and negated, exactly as [interval_ltb] is built from
     [interval_leb]: [Z.ltb a b = negb (Z.leb b a)]. Doing it here rather than
@@ -253,7 +253,9 @@ Definition rem_final (x y : nbzic) : zic :=
 
 Definition interval_quot_tot (i2 i1 : interval) : interval :=
   match Sumbool.sumbool_of_bool (non_bottomb i1) with
-  | left H => interval_quot i2 (exist _ i1 (ssrbool.elimT (ZIntervalTheory.non_bottombP i1) H))
+  | left H =>
+      ZIntervalOps.interval_quot i2
+        (exist _ i1 (ssrbool.elimT (ZIntervalTheory.non_bottombP i1) H))
   | right _ => ZInterval.bottom
   end.
 
@@ -338,7 +340,7 @@ Definition prog_part (x m : Z) (Hm : 0 <= m) (Hm' : 0 < m) (neg : bool)
 Definition dividend_parts_across (r m : Z) (Hm : 0 <= m) (Hm' : 0 < m)
                                  (lo hi : WithTop.with_top Z)
   : option dividend_part * option dividend_part :=
-  (Some (prog_part (- high_bound_reduce_z (-1) r m Hm') m Hm Hm' true (bound_opp lo)),
+  (Some (prog_part (- high_bound_reduce_z (-1) r m Hm') m Hm Hm' true (ZIntervalOps.bound_opp lo)),
    Some (prog_part (low_bound_reduce_z 0 r m Hm') m Hm Hm' false hi)).
 
 Definition dividend_parts_below (r m : Z) (Hm : 0 <= m) (Hm' : 0 < m)
@@ -346,7 +348,7 @@ Definition dividend_parts_below (r m : Z) (Hm : 0 <= m) (Hm' : 0 < m)
   : option dividend_part * option dividend_part :=
   match hi with
   | WithTop.NotTop h =>
-      if h <? 0 then (Some (prog_part (- h) m Hm Hm' true (bound_opp lo)), None)
+      if h <? 0 then (Some (prog_part (- h) m Hm Hm' true (ZIntervalOps.bound_opp lo)), None)
       else dividend_parts_across r m Hm Hm' lo hi
   | WithTop.Top => dividend_parts_across r m Hm Hm' lo hi
   end.
@@ -576,10 +578,10 @@ Definition shiftr_cong (a2 a1 : ZIntervalCongruence.t) : zcongruence :=
   end.
 
 Definition shiftl_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
-  (interval_shiftl_capped (fst a2) (fst a1), shiftl_cong a2 a1).
+  (ZIntervalOps.interval_shiftl_capped (fst a2) (fst a1), shiftl_cong a2 a1).
 
 Definition shiftr_raw (a2 a1 : ZIntervalCongruence.t) : ZIntervalCongruence.t :=
-  (interval_shiftr_capped (fst a2) (fst a1), shiftr_cong a2 a1).
+  (ZIntervalOps.interval_shiftr_capped (fst a2) (fst a1), shiftr_cong a2 a1).
 
 End Private.
 

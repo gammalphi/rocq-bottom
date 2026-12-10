@@ -1122,12 +1122,12 @@ Qed.
     image, in both directions. *)
 Lemma most_precise_opp (a : interval) (S : ℘ Z) :
   MostPrecise (A:=itv) a {[ z | (- z) ∈ S ]} ->
-  MostPrecise (A:=itv) (interval_opp a) S.
+  MostPrecise (A:=itv) (ZIntervalOps.interval_opp a) S.
 Proof.
   move=> [Hover Hopt]; split.
   - move=> c Hc. apply/gamma_interval_opp. apply: Hover. by unfold_set; rewrite Z.opp_involutive.
   - move=> b Hb c Hc.
-    have Hb' : Overapproximates (A:=itv) (interval_opp b) {[ z | (- z) ∈ S ]}.
+    have Hb' : Overapproximates (A:=itv) (ZIntervalOps.interval_opp b) {[ z | (- z) ∈ S ]}.
     { move=> z Hz. apply/gamma_interval_opp. apply: Hb. by unfold_set in Hz. }
     have := Hopt _ Hb' (- c) (proj1 (gamma_interval_opp a c) Hc).
     by move/gamma_interval_opp; rewrite Z.opp_involutive.
@@ -1138,7 +1138,7 @@ Qed.
 Lemma shiftr_right_setE (i2 i1 i0 : nb_interval) (n : Z) :
   n ∈ {[ z | (- z) ∈ collecting_binary_backward_right Z.shiftr
                        (γ[nbitv] i2) (γ[nbitv] i1) (γ[nbitv] i0) ]}
-  <-> n ∈ γ[itv] (interval_opp (`i1))
+  <-> n ∈ γ[itv] (ZIntervalOps.interval_opp (`i1))
       /\ exists c, c ∈ γ[itv] (`i2) /\ Z.shiftl c n ∈ γ[itv] (`i0).
 Proof.
   unfold_set; split.
@@ -1174,7 +1174,7 @@ Lemma shiftr_left_setE (i2 i1 i0 : nb_interval) (c : Z) :
   c ∈ collecting_binary_backward_left Z.shiftr
         (γ[nbitv] i2) (γ[nbitv] i1) (γ[nbitv] i0)
   <-> c ∈ γ[itv] (`i2)
-      /\ exists n, n ∈ γ[itv] (interval_opp (`i1)) /\ Z.shiftl c n ∈ γ[itv] (`i0).
+      /\ exists n, n ∈ γ[itv] (ZIntervalOps.interval_opp (`i1)) /\ Z.shiftl c n ∈ γ[itv] (`i0).
 Proof.
   unfold_set; split.
   - move=> [c1 [c0 [Hc2 [Hc1 [Hc0 Heq]]]]].
@@ -1670,9 +1670,9 @@ Qed.
 
 Lemma impl_backward_interval_shiftr_capped_uncapped (i2 i1 i0 : nb_interval) :
   count_in_shiftl_range
-    (ZInterval.meet (interval_opp (`i1)) (shiftl_count_pos_side (`i2) (`i0))) ->
+    (ZInterval.meet (ZIntervalOps.interval_opp (`i1)) (shiftl_count_pos_side (`i2) (`i0))) ->
   count_in_shiftl_range
-    (ZInterval.meet (interval_opp (`i1)) (shiftl_count_neg_side (`i2) (`i0))) ->
+    (ZInterval.meet (ZIntervalOps.interval_opp (`i1)) (shiftl_count_neg_side (`i2) (`i0))) ->
   impl_backward_interval_shiftr_capped i2 i1 i0
   = impl_backward_interval_shiftr i2 i1 i0.
 Proof.

@@ -22,6 +22,8 @@ Require Import Transfer_function.Quadrivalent.QuadrivalentOps. (* [abs_negb], fo
 
 Open Scope Z_scope.
 
+Module Private.
+
 (** * Z.opp. See [OppTheory.v]. *)
 
 Definition bound_opp (b : WithTop.with_top Z) : WithTop.with_top Z :=
@@ -400,3 +402,25 @@ Definition interval_eqb (i2 i1 : interval) : quadrivalent :=
   | Some x1, Some x2 => if Z.eqb x1 x2 then QTrue else QFalse
   | _, _ => if may_be_true_eqb l1 h1 l2 h2 then QTop else QFalse
   end.
+
+End Private.
+
+#[local] Definition bound_opp := Private.bound_opp.
+#[local] Definition interval_opp := Private.interval_opp.
+#[local] Definition itv_add_const := Private.itv_add_const.
+#[local] Definition itv_abs_min := Private.itv_abs_min.
+#[local] Definition interval_add := Private.interval_add.
+#[local] Definition interval_sub := Private.interval_sub.
+#[local] Definition bound_mul := Private.bound_mul.
+#[local] Definition interval_mul := Private.interval_mul.
+#[local] Definition interval_shiftl := Private.interval_shiftl.
+#[local] Definition interval_shiftr := Private.interval_shiftr.
+#[local] Definition interval_shiftl_capped := Private.interval_shiftl_capped.
+#[local] Definition interval_shiftr_capped := Private.interval_shiftr_capped.
+#[local] Definition quot_bound := Private.quot_bound.
+#[local] Definition interval_quot := Private.interval_quot.
+#[local] Definition may_be_true_leb := Private.may_be_true_leb.
+#[local] Definition may_be_false_leb := Private.may_be_false_leb.
+#[local] Definition interval_leb := Private.interval_leb.
+#[local] Definition interval_ltb := Private.interval_ltb.
+#[local] Definition interval_eqb := Private.interval_eqb.

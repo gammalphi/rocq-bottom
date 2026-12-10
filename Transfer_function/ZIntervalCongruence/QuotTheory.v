@@ -188,14 +188,15 @@ Lemma interval_quot_neg_div_alpha_complete
   (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
   (forall z, z ∈ S1 -> z < 0) ->
   IsAlpha (A:=itv) i2 S2 -> IsAlpha (A:=itv) (`i1) S1 ->
-  IsAlpha (A:=itv) (interval_quot i2 i1) (collecting_quot S2 S1).
+  IsAlpha (A:=itv) (ZIntervalOps.interval_quot i2 i1) (collecting_quot S2 S1).
 Proof.
   move=> Hnb2 Hex2 Hex1 Hneg Ha2 Ha1.
   have [c1 Hc1] := Hex1.
   have [nn [Hnn Hcd]] := classify_divisor_high_neg i1
                            (alpha_neg_high_neg _ _ c1 Ha1 Hc1 Hneg).
   have Ha1' : IsAlpha (A:=itv) (`nn) S1 by rewrite Hnn.
-  rewrite (interval_quot_unopt_eq i2 i1 Hnb2) /interval_quot_unopt /itv_divisor_snap Hcd.
+  rewrite /ZIntervalOps.interval_quot (interval_quot_unopt_eq i2 i1 Hnb2)
+          /interval_quot_unopt /itv_divisor_snap Hcd.
   case: i2 Hnb2 Ha2 => [l2 h2] Hnb2 Ha2.
   case Hc2 : (classify (l2, h2)).
   - have [l2' [Hl2eq Hl2']] := classify_Pos_inv _ _ Hc2.
@@ -217,14 +218,15 @@ Lemma interval_quot_pos_div_alpha_complete
   (exists c, c ∈ S2) -> (exists c, c ∈ S1) ->
   (forall z, z ∈ S1 -> 0 < z) ->
   IsAlpha (A:=itv) i2 S2 -> IsAlpha (A:=itv) (`i1) S1 ->
-  IsAlpha (A:=itv) (interval_quot i2 i1) (collecting_quot S2 S1).
+  IsAlpha (A:=itv) (ZIntervalOps.interval_quot i2 i1) (collecting_quot S2 S1).
 Proof.
   move=> Hnb2 Hex2 Hex1 Hpos Ha2 Ha1.
   have [c1 Hc1] := Hex1.
   have [pp [Hpp Hcd]] := classify_divisor_low_pos i1
                            (alpha_pos_low_pos _ _ c1 Ha1 Hc1 Hpos).
   have Ha1' : IsAlpha (A:=itv) (`pp) S1 by rewrite Hpp.
-  rewrite (interval_quot_unopt_eq i2 i1 Hnb2) /interval_quot_unopt /itv_divisor_snap Hcd.
+  rewrite /ZIntervalOps.interval_quot (interval_quot_unopt_eq i2 i1 Hnb2)
+          /interval_quot_unopt /itv_divisor_snap Hcd.
   case: i2 Hnb2 Ha2 => [l2 h2] Hnb2 Ha2.
   case Hc2 : (classify (l2, h2)).
   - have [l2' [Hl2eq Hl2']] := classify_Pos_inv _ _ Hc2.
@@ -646,7 +648,7 @@ Lemma interval_quot_tot_as_snap_neg (i2 ih : interval) (nn : strictly_negative_i
 Proof.
   move=> Hnb2 Hcar Hnbb; rewrite /interval_quot_tot.
   case: (Sumbool.sumbool_of_bool (non_bottomb ih)) => [H|H]; last by rewrite H in Hnbb.
-  rewrite (interval_quot_unopt_eq _ _ Hnb2) /itv_divisor_snap.
+  rewrite /ZIntervalOps.interval_quot (interval_quot_unopt_eq _ _ Hnb2) /itv_divisor_snap.
   have Hhn : is_high_strictly_negative (snd ih) by case: nn Hcar => [[l h] [_ Hh]] /= <-.
   have [nn' [Hnn' Hcd]] := classify_divisor_high_neg
                              (exist _ ih (elimT (non_bottombP ih) H)) Hhn.
@@ -659,7 +661,7 @@ Lemma interval_quot_tot_as_snap_pos (i2 ih : interval) (pp : strictly_positive_i
 Proof.
   move=> Hnb2 Hcar Hnbb; rewrite /interval_quot_tot.
   case: (Sumbool.sumbool_of_bool (non_bottomb ih)) => [H|H]; last by rewrite H in Hnbb.
-  rewrite (interval_quot_unopt_eq _ _ Hnb2) /itv_divisor_snap.
+  rewrite /ZIntervalOps.interval_quot (interval_quot_unopt_eq _ _ Hnb2) /itv_divisor_snap.
   have Hlp : is_low_strictly_positive (fst ih) by case: pp Hcar => [[l h] [_ Hl]] /= <-.
   have [pp' [Hpp' Hcd]] := classify_divisor_low_pos
                              (exist _ ih (elimT (non_bottombP ih) H)) Hlp.
@@ -1086,7 +1088,7 @@ Proof. case: lo hi => [|l] [|h]; unfold_set; simpl; intuition. Qed.
 
 #[local] Lemma rawzic_uptoE (lo hi : WithTop.with_top Z) (r m : Z) Hm (z : Z) :
   z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) <->
-  (upto (bound_opp lo) (- z) /\ upto hi z) /\ (m | z - r).
+  (upto (ZIntervalOps.bound_opp lo) (- z) /\ upto hi z) /\ (m | z - r).
 Proof. rewrite rawzic_gammaE itv_memE. case: lo hi => [|l] [|h] /=; intuition lia. Qed.
 
 #[local] Lemma prog_from (x r m z : Z) : 0 < m -> (m | x - r) ->
@@ -1121,8 +1123,8 @@ Qed.
 
 (** The non-negative members from [x], the least of them. *)
 #[local] Lemma pos_part_ok (lo hi : WithTop.with_top Z) (r m x : Z) Hm Hm' :
-  0 <= x -> (m | x - r) -> upto (bound_opp lo) (- x) -> upto hi x ->
-  (forall z, 0 <= z -> upto (bound_opp lo) (- z) -> (m | z - r) -> x <= z) ->
+  0 <= x -> (m | x - r) -> upto (ZIntervalOps.bound_opp lo) (- x) -> upto hi x ->
+  (forall z, 0 <= z -> upto (ZIntervalOps.bound_opp lo) (- z) -> (m | z - r) -> x <= z) ->
   parts_ok (Some (prog_part x m Hm Hm' false hi))
     {[ z | z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) /\ 0 <= z ]}.
 Proof.
@@ -1137,9 +1139,9 @@ Qed.
 
 (** The negative members from [- y], the greatest of them. *)
 #[local] Lemma neg_part_ok (lo hi : WithTop.with_top Z) (r m y : Z) Hm Hm' :
-  0 < y -> (m | - y - r) -> upto (bound_opp lo) y -> upto hi (- y) ->
+  0 < y -> (m | - y - r) -> upto (ZIntervalOps.bound_opp lo) y -> upto hi (- y) ->
   (forall z, z < 0 -> upto hi z -> (m | z - r) -> z <= - y) ->
-  parts_ok (Some (prog_part y m Hm Hm' true (bound_opp lo)))
+  parts_ok (Some (prog_part y m Hm Hm' true (ZIntervalOps.bound_opp lo)))
     {[ z | z ∈ γ[rawzic] ((lo, hi), exist _ (r, m) Hm) /\ z < 0 ]}.
 Proof.
   move=> Hy Hyr Hyl Hyh Hmax.

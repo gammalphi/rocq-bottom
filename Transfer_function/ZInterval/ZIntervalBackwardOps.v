@@ -54,10 +54,14 @@ Open Scope Z_scope.
     [ternary_*] theorems in [AddBackwardTheory.v] are stated on. Two views of
     one function. *)
 
-Definition solve_add_left  (i2 i1 i0 : nb_interval) : interval := interval_sub (`i0) (`i1).
-Definition solve_add_right (i2 i1 i0 : nb_interval) : interval := interval_sub (`i0) (`i2).
-Definition solve_sub_left  (i2 i1 i0 : nb_interval) : interval := interval_add (`i0) (`i1).
-Definition solve_sub_right (i2 i1 i0 : nb_interval) : interval := interval_sub (`i2) (`i0).
+Definition solve_add_left (i2 i1 i0 : nb_interval) : interval :=
+  ZIntervalOps.interval_sub (`i0) (`i1).
+Definition solve_add_right (i2 i1 i0 : nb_interval) : interval :=
+  ZIntervalOps.interval_sub (`i0) (`i2).
+Definition solve_sub_left (i2 i1 i0 : nb_interval) : interval :=
+  ZIntervalOps.interval_add (`i0) (`i1).
+Definition solve_sub_right (i2 i1 i0 : nb_interval) : interval :=
+  ZIntervalOps.interval_sub (`i2) (`i0).
 
 Definition backward_interval_add_left (i2 i1 i0 : nb_interval) : interval :=
   refine_by i2 (solve_add_left i2 i1 i0).
@@ -117,8 +121,8 @@ Definition quot_remainder_window (p i1 i0 : interval) : interval :=
        end.
 
 Definition interval_quot_solve_dividend (i1 i0 : interval) : interval :=
-  let p := interval_mul i0 i1 in
-  interval_add p (quot_remainder_window p i1 i0).
+  let p := ZIntervalOps.interval_mul i0 i1 in
+  ZIntervalOps.interval_add p (quot_remainder_window p i1 i0).
 
 (** The divisor of a division being inverted is never [0], so only its sign
     halves matter — and taking them serves both of the things a raw
@@ -215,7 +219,7 @@ Definition interval_quot_solve_dividend_split (i1 i0 : interval) : interval :=
     branch also supplies this argument, and no [Program] obligation arises. *)
 Definition quot_bound_nz (a : WithTop.with_top Z) (z : Z) (H : z <> 0)
   : WithTop.with_top Z :=
-  quot_bound a (WithTop.NotTop z) ltac:(congruence).
+  ZIntervalOps.quot_bound a (WithTop.NotTop z) ltac:(congruence).
 
 (** The constraint the *low* end of the quotient puts on a positive divisor
     [b]: some dividend at most [h2] must reach a quotient of at least [l0],
@@ -270,7 +274,7 @@ Definition interval_quot_solve_divisor_pos (i2 i0 : interval) : interval :=
     This is the specification. The version that gets extracted is the one
     below, with the round trip pushed through the computation. *)
 Definition interval_quot_solve_divisor_neg_unopt (i2 i0 : interval) : interval :=
-  interval_opp (interval_quot_solve_divisor_pos i2 (interval_opp i0)).
+  ZIntervalOps.interval_opp (interval_quot_solve_divisor_pos i2 (ZIntervalOps.interval_opp i0)).
 
 (** The same solve set, computed directly. [interval_opp] distributes over
     [ZInterval.meet] and exchanges the two sign halves, and [Z.quot_opp_r]

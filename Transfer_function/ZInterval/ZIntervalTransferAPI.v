@@ -71,7 +71,7 @@ Open Scope Z_scope.
     soundly abstracted must return a non-bottom abstraction. *)
 
 Lemma interval_add_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (interval_add a b).
+  non_bottom a -> non_bottom b -> non_bottom (ZIntervalOps.interval_add a b).
 Proof.
   move=> /non_bottom_non_empty [ca Hca] /non_bottom_non_empty [cb Hcb].
   apply/non_bottom_non_empty. exists (ca + cb)%Z.
@@ -79,7 +79,7 @@ Proof.
 Qed.
 
 Lemma interval_sub_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (interval_sub a b).
+  non_bottom a -> non_bottom b -> non_bottom (ZIntervalOps.interval_sub a b).
 Proof.
   move=> /non_bottom_non_empty [ca Hca] /non_bottom_non_empty [cb Hcb].
   apply/non_bottom_non_empty. exists (ca - cb)%Z.
@@ -87,7 +87,7 @@ Proof.
 Qed.
 
 Lemma interval_mul_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (interval_mul a b).
+  non_bottom a -> non_bottom b -> non_bottom (ZIntervalOps.interval_mul a b).
 Proof.
   move=> /non_bottom_non_empty [ca Hca] /non_bottom_non_empty [cb Hcb].
   apply/non_bottom_non_empty. exists (ca * cb)%Z.
@@ -119,7 +119,7 @@ Proof.
 Qed.
 
 Lemma interval_shiftl_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (interval_shiftl a b).
+  non_bottom a -> non_bottom b -> non_bottom (ZIntervalOps.interval_shiftl a b).
 Proof.
   move=> /non_bottom_non_empty [ca Hca] /non_bottom_non_empty [cb Hcb].
   apply/non_bottom_non_empty. exists (Z.shiftl ca cb).
@@ -127,7 +127,7 @@ Proof.
 Qed.
 
 Lemma interval_shiftr_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (interval_shiftr a b).
+  non_bottom a -> non_bottom b -> non_bottom (ZIntervalOps.interval_shiftr a b).
 Proof.
   move=> /non_bottom_non_empty [ca Hca] /non_bottom_non_empty [cb Hcb].
   apply/non_bottom_non_empty. exists (Z.shiftr ca cb).
@@ -135,7 +135,7 @@ Proof.
 Qed.
 
 Lemma interval_shiftl_capped_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (interval_shiftl_capped a b).
+  non_bottom a -> non_bottom b -> non_bottom (ZIntervalOps.interval_shiftl_capped a b).
 Proof.
   move=> /non_bottom_non_empty [ca Hca] /non_bottom_non_empty [cb Hcb].
   apply/non_bottom_non_empty. exists (Z.shiftl ca cb).
@@ -143,7 +143,7 @@ Proof.
 Qed.
 
 Lemma interval_shiftr_capped_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> non_bottom (interval_shiftr_capped a b).
+  non_bottom a -> non_bottom b -> non_bottom (ZIntervalOps.interval_shiftr_capped a b).
 Proof.
   move=> /non_bottom_non_empty [ca Hca] /non_bottom_non_empty [cb Hcb].
   apply/non_bottom_non_empty. exists (Z.shiftr ca cb).
@@ -153,7 +153,7 @@ Qed.
 (** The two comparisons are total, so on non-bottom operands the result is a
     well-defined boolean — never [QBottom]. *)
 Lemma interval_leb_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> interval_leb a b <> QBottom.
+  non_bottom a -> non_bottom b -> ZIntervalOps.interval_leb a b <> QBottom.
 Proof.
   move=> /ZIntervalTheory.non_bottom_non_empty [w1 Hw1]
           /ZIntervalTheory.non_bottom_non_empty [w2 Hw2].
@@ -162,7 +162,7 @@ Proof.
 Qed.
 
 Lemma interval_eqb_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> interval_eqb a b <> QBottom.
+  non_bottom a -> non_bottom b -> ZIntervalOps.interval_eqb a b <> QBottom.
 Proof.
   move=> /ZIntervalTheory.non_bottom_non_empty [w1 Hw1]
           /ZIntervalTheory.non_bottom_non_empty [w2 Hw2].
@@ -171,10 +171,12 @@ Proof.
 Qed.
 
 Lemma interval_ltb_non_bottom (a b : interval) :
-  non_bottom a -> non_bottom b -> interval_ltb a b <> QBottom.
+  non_bottom a -> non_bottom b -> ZIntervalOps.interval_ltb a b <> QBottom.
 Proof.
-  move=> Ha Hb. rewrite /interval_ltb.
-  by move: (interval_leb_non_bottom b a Hb Ha); case: (interval_leb b a).
+  move=> Ha Hb. rewrite /ZIntervalOps.interval_ltb /ZIntervalOps.Private.interval_ltb.
+  move: (interval_leb_non_bottom b a Hb Ha).
+  rewrite /ZIntervalOps.interval_leb.
+  by case: (ZIntervalOps.Private.interval_leb b a).
 Qed.
 
 (** * Forward (abstract) transfer functions. *)
@@ -188,18 +190,18 @@ Module Forward.
   (** O(1), α-complete and exact ([interval_add_alpha_complete],
       [nb_interval_add_exact]). *)
   Definition add (a b : nb_interval) : nb_interval :=
-    exist _ (interval_add (` a) (` b))
+    exist _ (ZIntervalOps.interval_add (` a) (` b))
             (interval_add_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
   (** O(1), α-complete and exact ([nb_interval_sub_exact]). *)
   Definition sub (a b : nb_interval) : nb_interval :=
-    exist _ (interval_sub (` a) (` b))
+    exist _ (ZIntervalOps.interval_sub (` a) (` b))
             (interval_sub_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
   (** O(1) — four products and a min/max. α-complete
       ([interval_mul_alpha_complete]). *)
   Definition mul (a b : nb_interval) : nb_interval :=
-    exist _ (interval_mul (` a) (` b))
+    exist _ (ZIntervalOps.interval_mul (` a) (` b))
             (interval_mul_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
   (** [k * a]. O(1), best: [mul] is α-complete and a singleton is an exact
@@ -212,7 +214,7 @@ Module Forward.
       Partial: a divisor of exactly [{0}] yields the bottom sentinel, which is
       why the result is a raw [interval]. *)
   Definition quot (a b : nb_interval) : interval :=
-    interval_quot (` a) b.
+    ZIntervalOps.interval_quot (` a) b.
 
   (** [Z.rem], the truncated remainder matching [quot]. O(1) in five of its
       six cases; O(fuel) for the last, which early exits and is often O(1).
@@ -225,17 +227,17 @@ Module Forward.
   (** O(1), exact ([nb_interval_eqb_unopt_exact], and [interval_eqb_unopt_eq]
       for the optimized form equalling the naive one). *)
   Definition eqb (a b : nb_interval) : nb_quadrivalent :=
-    exist _ (interval_eqb (` a) (` b))
+    exist _ (ZIntervalOps.interval_eqb (` a) (` b))
           (interval_eqb_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
   (** O(1), exact ([nb_interval_leb_exact]). *)
   Definition leb (a b : nb_interval) : nb_quadrivalent :=
-    exist _ (interval_leb (` a) (` b))
+    exist _ (ZIntervalOps.interval_leb (` a) (` b))
           (interval_leb_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
   (** O(1), exact ([nb_interval_ltb_exact]). *)
   Definition ltb (a b : nb_interval) : nb_quadrivalent :=
-    exist _ (interval_ltb (` a) (` b))
+    exist _ (ZIntervalOps.interval_ltb (` a) (` b))
           (interval_ltb_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
   (** [Z.land] / [Z.lor] / [Z.lxor], with negative integers read as prefixed by
@@ -276,11 +278,11 @@ Module Forward.
       the capped function being then the uncapped one
       ([bound_in_shift{l,r}_range], [interval_shift{l,r}_capped_best]). *)
   Definition shiftl (a b : nb_interval) : nb_interval :=
-    exist _ (interval_shiftl_capped (` a) (` b))
+    exist _ (ZIntervalOps.interval_shiftl_capped (` a) (` b))
             (interval_shiftl_capped_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
   Definition shiftr (a b : nb_interval) : nb_interval :=
-    exist _ (interval_shiftr_capped (` a) (` b))
+    exist _ (ZIntervalOps.interval_shiftr_capped (` a) (` b))
             (interval_shiftr_capped_non_bottom _ _ (proj2_sig a) (proj2_sig b)).
 
 End Forward.

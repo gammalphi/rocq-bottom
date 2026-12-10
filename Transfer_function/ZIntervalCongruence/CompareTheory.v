@@ -153,7 +153,7 @@ Definition ltb_nb (x y : nbzic) : nb_quadrivalent :=
 (** A concrete point between the two bounds, which is what the boolean test
     asserts the existence of. *)
 Lemma may_be_true_leb_point (l2 h1 : WithTop.with_top Z) :
-  may_be_true_leb l2 h1 = true ->
+  ZIntervalOps.may_be_true_leb l2 h1 = true ->
   exists t : Z, t ∈ γ[glbtop] l2 /\ t ∈ γ[lubtop] h1.
 Proof.
   case: l2 => [|a]; case: h1 => [|b] //= H.
@@ -165,7 +165,7 @@ Qed.
 
 (** ...and two points the wrong way round, for the [false] half. *)
 Lemma may_be_false_leb_points (h2 l1 : WithTop.with_top Z) :
-  may_be_false_leb h2 l1 = true ->
+  ZIntervalOps.may_be_false_leb h2 l1 = true ->
   exists t1 t2 : Z, t1 < t2 /\ t1 ∈ γ[glbtop] l1 /\ t2 ∈ γ[lubtop] h2.
 Proof.
   case: h2 => [|b]; case: l1 => [|a] //= H.
@@ -178,7 +178,7 @@ Qed.
 
 Lemma may_be_true_leb_complete (i2 i1 : ZInterval.interval) (S2 S1 : ℘ Z) :
   IsAlpha (A:=itv) i2 S2 -> IsAlpha (A:=itv) i1 S1 ->
-  may_be_true_leb (fst i2) (snd i1) = true ->
+  ZIntervalOps.may_be_true_leb (fst i2) (snd i1) = true ->
   ~ ~ (true ∈ collecting_binary_forward Z.leb S2 S1).
 Proof.
   move: i2 i1 => [l2 h2] [l1 h1].
@@ -192,7 +192,7 @@ Qed.
 
 Lemma may_be_false_leb_complete (i2 i1 : ZInterval.interval) (S2 S1 : ℘ Z) :
   IsAlpha (A:=itv) i2 S2 -> IsAlpha (A:=itv) i1 S1 ->
-  may_be_false_leb (snd i2) (fst i1) = true ->
+  ZIntervalOps.may_be_false_leb (snd i2) (fst i1) = true ->
   ~ ~ (false ∈ collecting_binary_forward Z.leb S2 S1).
 Proof.
   move: i2 i1 => [l2 h2] [l1 h1].
@@ -209,7 +209,7 @@ Qed.
 Lemma may_be_true_leb_sound (i2 i1 : ZInterval.interval) (S2 S1 : ℘ Z) :
   S2 ⊆ γ[itv] i2 -> S1 ⊆ γ[itv] i1 ->
   true ∈ collecting_binary_forward Z.leb S2 S1 ->
-  may_be_true_leb (fst i2) (snd i1) = true.
+  ZIntervalOps.may_be_true_leb (fst i2) (snd i1) = true.
 Proof.
   move: i2 i1 => [l2 h2] [l1 h1] Hs2 Hs1 [c2 [c1 [Hc2 [Hc1 /Z.leb_le Hle]]]].
   have Hi2 := Hs2 _ Hc2. have Hi1 := Hs1 _ Hc1. clear Hs2 Hs1.
@@ -221,7 +221,7 @@ Qed.
 Lemma may_be_false_leb_sound (i2 i1 : ZInterval.interval) (S2 S1 : ℘ Z) :
   S2 ⊆ γ[itv] i2 -> S1 ⊆ γ[itv] i1 ->
   false ∈ collecting_binary_forward Z.leb S2 S1 ->
-  may_be_false_leb (snd i2) (fst i1) = true.
+  ZIntervalOps.may_be_false_leb (snd i2) (fst i1) = true.
 Proof.
   move: i2 i1 => [l2 h2] [l1 h1] Hs2 Hs1 [c2 [c1 [Hc2 [Hc1 /Z.leb_gt Hgt]]]].
   have Hi2 := Hs2 _ Hc2. have Hi1 := Hs1 _ Hc1. clear Hs2 Hs1.
@@ -233,7 +233,7 @@ Qed.
 (** ** [interval_leb] is α-complete on the interval components. *)
 Lemma interval_leb_is_alpha (i2 i1 : ZInterval.interval) (S2 S1 : ℘ Z) :
   IsAlpha (A:=itv) i2 S2 -> IsAlpha (A:=itv) i1 S1 ->
-  IsAlpha (A:=qv) (interval_leb i2 i1)
+  IsAlpha (A:=qv) (ZIntervalOps.interval_leb i2 i1)
     (collecting_binary_forward Z.leb S2 S1).
 Proof.
   move: i2 i1 => [l2 h2] [l1 h1] Ha2 Ha1.

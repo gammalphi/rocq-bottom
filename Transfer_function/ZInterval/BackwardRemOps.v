@@ -616,11 +616,11 @@ Definition rem_bwd_dividend_split (fuel : Fuel.t) (i2 M i0 : interval)
   : interval * interval :=
   let n := ZInterval.itv_negative_or_zero_part i2 in
   let p := ZInterval.itv_positive_or_zero_part i2 in
-  let jn := interval_opp (ZInterval.itv_negative_or_zero_part i0) in
+  let jn := ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i0) in
   let jp := ZInterval.itv_positive_or_zero_part i0 in
   let rn := if andb (ZInterval.non_bottomb n) (ZInterval.non_bottomb jn)
-            then let r := rem_bwd_leaf_itv fuel (interval_opp n) M jn in
-                 (interval_opp (fst r), snd r)
+            then let r := rem_bwd_leaf_itv fuel (ZIntervalOps.interval_opp n) M jn in
+                 (ZIntervalOps.interval_opp (fst r), snd r)
             else rem_bwd_bot in
   let rp := if andb (ZInterval.non_bottomb p) (ZInterval.non_bottomb jp)
             then rem_bwd_leaf_itv fuel p M jp
@@ -639,8 +639,8 @@ Definition rem_bwd_divisor_split (fuel : Fuel.t) (i2 i1 i0 : interval)
   let n := ZInterval.itv_strictly_negative_part i1 in
   let p := ZInterval.itv_strictly_positive_part i1 in
   let rn := if ZInterval.non_bottomb n
-            then let r := rem_bwd_dividend_split fuel i2 (interval_opp n) i0 in
-                 (fst r, interval_opp (snd r))
+            then let r := rem_bwd_dividend_split fuel i2 (ZIntervalOps.interval_opp n) i0 in
+                 (fst r, ZIntervalOps.interval_opp (snd r))
             else rem_bwd_bot in
   let rp := if ZInterval.non_bottomb p
             then rem_bwd_dividend_split fuel i2 p i0

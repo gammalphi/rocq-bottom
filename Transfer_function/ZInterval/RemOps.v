@@ -285,16 +285,16 @@ Program Definition rem_split_dividend (l2 h2 : WithTop.with_top Z)
   : ZInterval.non_bottom (WithTop.NotTop l1, h1) -> interval :=
   fun Hn1 =>
   let ln := - ZInterval.negative_or_zero_part_high h2 in
-  let hn := bound_opp l2 in
+  let hn := ZIntervalOps.bound_opp l2 in
   let lp := ZInterval.positive_or_zero_part_low l2 in
   match ZInterval.half_non_bottom_dec ln hn, ZInterval.half_non_bottom_dec lp h2 with
   | right _, right _ => ZInterval.bottom
   | left Hnn, right _ =>
-      interval_opp (interval_rem_pos_pos ln hn l1 h1 _ Hl1 Hnn Hn1)
+      ZIntervalOps.interval_opp (interval_rem_pos_pos ln hn l1 h1 _ Hl1 Hnn Hn1)
   | right _, left Hnp => interval_rem_pos_pos lp h2 l1 h1 _ Hl1 Hnp Hn1
   | left Hnn, left Hnp =>
       ZInterval.join
-        (interval_opp (interval_rem_pos_pos ln hn l1 h1 _ Hl1 Hnn Hn1))
+        (ZIntervalOps.interval_opp (interval_rem_pos_pos ln hn l1 h1 _ Hl1 Hnn Hn1))
         (interval_rem_pos_pos lp h2 l1 h1 _ Hl1 Hnp Hn1)
   end.
 
@@ -305,7 +305,7 @@ Program Definition rem_split_divisor (i2 i1 : interval) : interval :=
   let (l2, h2) := i2 in
   let (l1, h1) := i1 in
   let ln := - ZInterval.strictly_negative_part_high h1 in
-  let hn := bound_opp l1 in
+  let hn := ZIntervalOps.bound_opp l1 in
   let lp := ZInterval.strictly_positive_part_low l1 in
   match ZInterval.half_non_bottom_dec ln hn, ZInterval.half_non_bottom_dec lp h1 with
   | right _, right _ => ZInterval.bottom

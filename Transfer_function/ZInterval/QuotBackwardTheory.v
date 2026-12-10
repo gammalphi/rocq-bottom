@@ -184,7 +184,7 @@ Qed.
     again, on arbitrary operand sets, by the α-completeness proof below. *)
 
 Lemma quot_prod_in_mul (i1 i0 : interval) (c1 c0 : Z) :
-  c1 ∈ γ[itv] i1 -> c0 ∈ γ[itv] i0 -> c0 * c1 ∈ γ[itv] (interval_mul i0 i1).
+  c1 ∈ γ[itv] i1 -> c0 ∈ γ[itv] i0 -> c0 * c1 ∈ γ[itv] (ZIntervalOps.interval_mul i0 i1).
 Proof.
   move=> Hc1 Hc0.
   have Hnb0 : non_bottom i0 by apply/non_bottom_non_empty; exists c0.
@@ -197,7 +197,7 @@ Qed.
 
 Lemma quot_rem_in_window (i1 i0 : interval) (c2 c1 c0 : Z) :
   c1 ∈ γ[itv] i1 -> c0 ∈ γ[itv] i0 -> c1 <> 0 -> Z.quot c2 c1 = c0 ->
-  Z.rem c2 c1 ∈ γ[itv] (quot_remainder_window (interval_mul i0 i1) i1 i0).
+  Z.rem c2 c1 ∈ γ[itv] (quot_remainder_window (ZIntervalOps.interval_mul i0 i1) i1 i0).
 Proof.
   move=> Hc1 Hc0 Hne Heq.
   have Hrb : Z.abs (Z.rem c2 c1) < Z.abs c1 by apply: Z.rem_bound_abs.
@@ -217,16 +217,16 @@ Proof.
     move: Hz.
     have -> : itv_gammab i0 0 = true by apply/itv_gammaP; rewrite -Hz0.
     done.
-  } move: Hmul; case Hcl: (classify (interval_mul i0 i1)) => Hmul.
+  } move: Hmul; case Hcl: (classify (ZIntervalOps.interval_mul i0 i1)) => Hmul.
   - (* the product is non-negative, hence so is the remainder *) have Hp : 0 <= c0 * c1.
-    { move: Hcl Hmul; move: (interval_mul i0 i1) => [lp hp] Hcl Hmul.
+    { move: Hcl Hmul; move: (ZIntervalOps.interval_mul i0 i1) => [lp hp] Hcl Hmul.
       have [l' [Hleq Hl'0]] := classify_Pos_inv _ _ Hcl.
       move: Hmul; rewrite Hleq => /gamma_itv_low Hlo; lia.
     } have Hr := quot_rem_sign_nonneg c2 c1 c0 Hne Hc0n0 Heq Hp.
     move: Hsym; move: (quot_remainder_window_sym i1) => [ls [|hs]] Hsym;
       unfold_set in Hsym; unfold_set; simpl in *; lia.
   - (* the product is non-positive, hence so is the remainder *) have Hp : c0 * c1 <= 0.
-    { move: Hcl Hmul; move: (interval_mul i0 i1) => [lp hp] Hcl Hmul.
+    { move: Hcl Hmul; move: (ZIntervalOps.interval_mul i0 i1) => [lp hp] Hcl Hmul.
       have [h' [Hheq Hh'0]] := classify_Neg_inv _ _ Hcl.
       move: Hmul; rewrite Hheq => /gamma_itv_high Hhi; lia.
     } have Hr := quot_rem_sign_nonpos c2 c1 c0 Hne Hc0n0 Heq Hp.
@@ -369,22 +369,25 @@ Qed.
 
 Lemma classify_mul_pos_pos (l1 : Z) (h1 : WithTop.with_top Z) (i0 : interval) :
   0 < l1 -> classify i0 = Pos ->
-  classify (interval_mul i0 (WithTop.NotTop l1, h1)) = Pos.
+  classify (ZIntervalOps.interval_mul i0 (WithTop.NotTop l1, h1)) = Pos.
 Proof.
   move: i0 => [l0 h0] Hl1 Hc0.
-  rewrite /interval_mul (classify_pos_of_low l1 h1 Hl1) Hc0.
-  rewrite /classify /bound_mul in Hc0 *.
+  rewrite /ZIntervalOps.interval_mul /ZIntervalOps.Private.interval_mul
+          (classify_pos_of_low l1 h1 Hl1) Hc0.
+  rewrite /classify /ZIntervalOps.bound_mul /ZIntervalOps.Private.bound_mul in Hc0 *.
   case: l0 Hc0 => [|b] Hc0; case: h0 Hc0 => [|d] Hc0; case: h1 => [|c]; bcase.
 Qed.
 
 Lemma classify_mul_pos_neg (l1 : Z) (h1 : WithTop.with_top Z) (i0 : interval) :
   0 < l1 -> non_bottom (WithTop.NotTop l1, h1) -> non_bottom i0 ->
   classify i0 = Neg ->
-  classify (interval_mul i0 (WithTop.NotTop l1, h1)) = Neg.
+  classify (ZIntervalOps.interval_mul i0 (WithTop.NotTop l1, h1)) = Neg.
 Proof.
   move: i0 => [l0 h0] Hl1 Hnb1 Hnb0 Hc0.
-  rewrite /interval_mul (classify_pos_of_low l1 h1 Hl1) Hc0.
-  rewrite /classify /bound_mul /non_bottom in Hc0 Hnb0 Hnb1 *.
+  rewrite /ZIntervalOps.interval_mul /ZIntervalOps.Private.interval_mul
+          (classify_pos_of_low l1 h1 Hl1) Hc0.
+  rewrite /classify /ZIntervalOps.bound_mul /ZIntervalOps.Private.bound_mul
+          /non_bottom in Hc0 Hnb0 Hnb1 *.
   case: l0 Hc0 Hnb0 => [|b] Hc0 Hnb0; case: h0 Hc0 Hnb0 => [|d] Hc0 Hnb0;
     case: h1 Hnb1 => [|c] Hnb1; bcase.
 Qed.
@@ -393,22 +396,26 @@ Lemma classify_mul_neg_pos (l1 : WithTop.with_top Z) (h1 l0 : Z)
     (h0 : WithTop.with_top Z) :
   h1 < 0 -> 0 < l0 -> non_bottom (l1, WithTop.NotTop h1) ->
   non_bottom (WithTop.NotTop l0, h0) ->
-  classify (interval_mul (WithTop.NotTop l0, h0) (l1, WithTop.NotTop h1)) = Neg.
+  classify (ZIntervalOps.interval_mul (WithTop.NotTop l0, h0) (l1, WithTop.NotTop h1)) = Neg.
 Proof.
   move=> Hh1 Hl0 Hnb1 Hnb0.
-  rewrite /interval_mul (classify_neg_of_high l1 h1 Hh1 Hnb1) (classify_pos_of_low l0 h0 Hl0).
-  rewrite /classify /bound_mul /non_bottom in Hnb0 Hnb1 *.
+  rewrite /ZIntervalOps.interval_mul /ZIntervalOps.Private.interval_mul
+          (classify_neg_of_high l1 h1 Hh1 Hnb1) (classify_pos_of_low l0 h0 Hl0).
+  rewrite /classify /ZIntervalOps.bound_mul /ZIntervalOps.Private.bound_mul
+          /non_bottom in Hnb0 Hnb1 *.
   case: h0 Hnb0 => [|d] Hnb0; case: l1 Hnb1 => [|a] Hnb1; bcase.
 Qed.
 
 Lemma classify_mul_neg_neg (l1 : WithTop.with_top Z) (h1 : Z) (i0 : interval) :
   h1 < 0 -> non_bottom (l1, WithTop.NotTop h1) -> non_bottom i0 ->
   classify i0 = Neg ->
-  classify (interval_mul i0 (l1, WithTop.NotTop h1)) = Pos.
+  classify (ZIntervalOps.interval_mul i0 (l1, WithTop.NotTop h1)) = Pos.
 Proof.
   move: i0 => [l0 h0] Hh1 Hnb1 Hnb0 Hc0.
-  rewrite /interval_mul (classify_neg_of_high l1 h1 Hh1 Hnb1) Hc0.
-  rewrite /classify /bound_mul /non_bottom in Hc0 Hnb0 Hnb1 *.
+  rewrite /ZIntervalOps.interval_mul /ZIntervalOps.Private.interval_mul
+          (classify_neg_of_high l1 h1 Hh1 Hnb1) Hc0.
+  rewrite /classify /ZIntervalOps.bound_mul /ZIntervalOps.Private.bound_mul
+          /non_bottom in Hc0 Hnb0 Hnb1 *.
   case: l0 Hc0 Hnb0 => [|b] Hc0 Hnb0; case: h0 Hc0 Hnb0 => [|d] Hc0 Hnb0;
     case: l1 Hnb1 => [|a] Hnb1; bcase.
 Qed.
@@ -691,7 +698,7 @@ Lemma quot_lower_disjunct_pos (l1 : Z) (h1 : WithTop.with_top Z) (i0 : interval)
     (S0 : ℘ Z) (c0 c1 r : Z) :
   0 < l1 -> IsAlpha (A:=itv) i0 S0 -> (exists c, c ∈ S0) -> c0 ∈ S0 ->
   0 < c1 ->
-  r ∈ γ[itv] (quot_remainder_window (interval_mul i0 (WithTop.NotTop l1, h1))
+  r ∈ γ[itv] (quot_remainder_window (ZIntervalOps.interval_mul i0 (WithTop.NotTop l1, h1))
     (WithTop.NotTop l1, h1) i0) ->
   ~ ~ lower_disjunct S0 c0 c1 r.
 
@@ -730,7 +737,7 @@ Lemma quot_upper_disjunct_pos (l1 : Z) (h1 : WithTop.with_top Z) (i0 : interval)
     (S0 : ℘ Z) (c0 c1 r : Z) :
   0 < l1 -> non_bottom (WithTop.NotTop l1, h1) -> non_bottom i0 ->
   IsAlpha (A:=itv) i0 S0 -> (exists c, c ∈ S0) -> c0 ∈ S0 -> 0 < c1 ->
-  r ∈ γ[itv] (quot_remainder_window (interval_mul i0 (WithTop.NotTop l1, h1))
+  r ∈ γ[itv] (quot_remainder_window (ZIntervalOps.interval_mul i0 (WithTop.NotTop l1, h1))
     (WithTop.NotTop l1, h1) i0) ->
   ~ ~ upper_disjunct S0 c0 c1 r.
 
@@ -784,7 +791,7 @@ Proof.
   have Hs0 := gamma_alpha_extensive itv _ _ Ha0.
   have Hp1 : forall c, c ∈ S1 -> 0 < c by move=> c Hc; have := gamma_itv_low _ _ _ (Hs1 _ Hc); lia.
   rewrite /interval_quot_solve_dividend.
-  set p := interval_mul i0 (WithTop.NotTop l1, h1).
+  set p := ZIntervalOps.interval_mul i0 (WithTop.NotTop l1, h1).
   set s := quot_remainder_window p (WithTop.NotTop l1, h1) i0.
   set T := collecting_quot_solve_left S1 S0.
   set P := collecting_binary_forward Z.mul S0 S1.
@@ -855,7 +862,8 @@ Proof.
         (ltac:(move=> hh Hhh; have := Hbound r Hr hh Hhh; lia)))
       (ltac:(move=> v Hv; have := Hb _ Hv; by unfold_set; simpl)).
     lia.
-  } exact: (proj2 (itv_same_alpha_same_bounds _ T (interval_add p s) Hsub Hglb Hlub) HSum).
+  } exact: (proj2 (itv_same_alpha_same_bounds _ T (ZIntervalOps.interval_add p s)
+                   Hsub Hglb Hlub) HSum).
 Qed.
 
 (** ** The negative divisor, by negation.
@@ -885,7 +893,7 @@ Qed.
 (** [itv_max_abs] and "does γ contain 0" are both negation-invariant, and the
     product is too ([interval_mul_opp_opp]) — which is everything
     [interval_quot_solve_dividend] reads. *)
-Lemma itv_max_abs_opp (i : interval) : itv_max_abs (interval_opp i) = itv_max_abs i.
+Lemma itv_max_abs_opp (i : interval) : itv_max_abs (ZIntervalOps.interval_opp i) = itv_max_abs i.
 
 Proof.
   move: i => [[|l] [|h]] //=.
@@ -893,7 +901,8 @@ Proof.
   lia.
 Qed.
 
-Lemma itv_gammab_opp_zero (i : interval) : itv_gammab (interval_opp i) 0 = itv_gammab i 0.
+Lemma itv_gammab_opp_zero (i : interval) :
+  itv_gammab (ZIntervalOps.interval_opp i) 0 = itv_gammab i 0.
 
 Proof.
   move: i => [[|l] [|h]]; rewrite /itv_gammab /glb_gammab /lub_gammab /=; bcase; by rewrite andbC.
@@ -901,12 +910,13 @@ Qed.
 
 Lemma interval_quot_solve_dividend_opp_opp (i1 i0 : interval) :
   non_bottom i1 -> non_bottom i0 ->
-  interval_quot_solve_dividend (interval_opp i1) (interval_opp i0) =
+  interval_quot_solve_dividend (ZIntervalOps.interval_opp i1) (ZIntervalOps.interval_opp i0) =
   interval_quot_solve_dividend i1 i0.
 
 Proof.
   move=> Hnb1 Hnb0.
-  rewrite /interval_quot_solve_dividend (interval_mul_opp_opp i0 i1 Hnb1 Hnb0)
+  rewrite /interval_quot_solve_dividend /ZIntervalOps.interval_mul
+          (interval_mul_opp_opp i0 i1 Hnb1 Hnb0)
     /quot_remainder_window !quot_remainder_window_sym_eq !itv_max_abs_opp
     itv_gammab_opp_zero.
   by [].
@@ -926,7 +936,7 @@ Proof.
   (* The negated divisor is strictly positive, so the [pos] theorem applies to
      the two negated operand sets. *)
   have Hpos := interval_quot_solve_dividend_pos_alpha_complete (- h1)
-    (bound_opp l1) (interval_opp i0) {[ z | -z ∈ S1 ]} {[ z | -z ∈ S0 ]}
+    (ZIntervalOps.bound_opp l1) (ZIntervalOps.interval_opp i0) {[ z | -z ∈ S1 ]} {[ z | -z ∈ S0 ]}
     ltac:(lia) (opp_nonempty _ Hex1) (opp_nonempty _ Hex0)
     ((is_alpha_opp_iff _ _).1 Ha1) ((is_alpha_opp_iff _ _).1 Ha0).
   rewrite -(interval_quot_solve_dividend_opp_opp _ i0 Hnb1 Hnb0).
@@ -1352,9 +1362,9 @@ Qed.
 Lemma quot_remainder_window_neg_half_eq (l : WithTop.with_top Z) (m : Z)
     (i0 : interval) :
   m < 0 -> non_bottom (l, WithTop.NotTop m) -> non_bottom i0 ->
-  quot_remainder_window (interval_mul i0 (l, WithTop.NotTop m))
+  quot_remainder_window (ZIntervalOps.interval_mul i0 (l, WithTop.NotTop m))
     (l, WithTop.NotTop m) i0 =
-  quot_remainder_window (interval_mul i0 (l, WithTop.NotTop (-1)))
+  quot_remainder_window (ZIntervalOps.interval_mul i0 (l, WithTop.NotTop (-1)))
     (l, WithTop.NotTop (-1)) i0.
 
 Proof.
@@ -1377,9 +1387,9 @@ Qed.
 Lemma quot_remainder_window_pos_half_eq (p : Z) (h : WithTop.with_top Z)
     (i0 : interval) :
   0 < p -> non_bottom (WithTop.NotTop p, h) -> non_bottom i0 ->
-  quot_remainder_window (interval_mul i0 (WithTop.NotTop p, h))
+  quot_remainder_window (ZIntervalOps.interval_mul i0 (WithTop.NotTop p, h))
     (WithTop.NotTop p, h) i0 =
-  quot_remainder_window (interval_mul i0 (WithTop.NotTop 1, h))
+  quot_remainder_window (ZIntervalOps.interval_mul i0 (WithTop.NotTop 1, h))
     (WithTop.NotTop 1, h) i0.
 
 Proof.
@@ -1406,13 +1416,15 @@ Lemma interval_mul_neg_half_eq_zero (l : WithTop.with_top Z) (m : Z)
     (i0 : interval) :
   m < 0 -> non_bottom (l, WithTop.NotTop m) -> non_bottom i0 ->
   itv_gammab i0 0 = true ->
-  interval_mul i0 (l, WithTop.NotTop m) = interval_mul i0 (l, WithTop.NotTop (-1)).
+  ZIntervalOps.interval_mul i0 (l, WithTop.NotTop m) =
+  ZIntervalOps.interval_mul i0 (l, WithTop.NotTop (-1)).
 
 Proof.
   move=> Hm Hnb _.
   have Hnb' := across_neg_half_non_bottom l (across_low_neg_of_half l m Hm Hnb).
   move: i0 => [l0 h0] E.
-  rewrite /interval_mul (classify_neg_of_high l m Hm Hnb)
+  rewrite /ZIntervalOps.interval_mul /ZIntervalOps.Private.interval_mul
+          (classify_neg_of_high l m Hm Hnb)
     (classify_neg_of_high l (-1) (ltac:(lia)) Hnb').
   case Ec: (classify (l0, h0)) => //.
   - by rewrite (classify_pos_zero _ _ Ec E) !bound_mul_0_r.
@@ -1423,12 +1435,13 @@ Lemma interval_mul_pos_half_eq_zero (p : Z) (h : WithTop.with_top Z)
     (i0 : interval) :
   0 < p -> non_bottom (WithTop.NotTop p, h) -> non_bottom i0 ->
   itv_gammab i0 0 = true ->
-  interval_mul i0 (WithTop.NotTop p, h) = interval_mul i0 (WithTop.NotTop 1, h).
+  ZIntervalOps.interval_mul i0 (WithTop.NotTop p, h) =
+  ZIntervalOps.interval_mul i0 (WithTop.NotTop 1, h).
 
 Proof.
   move=> Hp _ _.
   move: i0 => [l0 h0] E.
-  rewrite /interval_mul (classify_pos_of_low p h Hp)
+  rewrite /ZIntervalOps.interval_mul /ZIntervalOps.Private.interval_mul (classify_pos_of_low p h Hp)
     (classify_pos_of_low 1 h (ltac:(lia))).
   case Ec: (classify (l0, h0)) => //.
   - by rewrite (classify_pos_zero _ _ Ec E) !bound_mul_0_r.
@@ -1471,7 +1484,7 @@ Proof.
       have Hc0 := classify_pos_of_low l0 h0 Hs.
       rewrite (classify_mul_neg_pos l (-1) l0 h0 (ltac:(lia)) Hs Hnbn' Hnb0)
         (classify_mul_pos_pos 1 h _ (ltac:(lia)) Hc0)
-        /interval_mul
+        /ZIntervalOps.interval_mul /ZIntervalOps.Private.interval_mul
         (classify_neg_of_high l (-1) (ltac:(lia)) Hnbn')
         (classify_pos_of_low 1 h (ltac:(lia)))
         (classify_neg_of_high l m Hm Hnbn)
@@ -1479,19 +1492,23 @@ Proof.
       (* The negative half lies left of the positive one, whichever inner
          bounds: the join keeps the outer ones, which ignore them. *)
       rewrite !itv_join_outer //.
-      all: rewrite ?(bound_mul_fin 1) ?(bound_mul_fin (-1)) ?(Z.mul_opp_l 1) ?Z.mul_1_l; case_bounds l h h0; rewrite /bound_mul /=; bcase; nia.
+      all: rewrite ?(bound_mul_fin 1) ?(bound_mul_fin (-1))
+        ?(Z.mul_opp_l 1) ?Z.mul_1_l; case_bounds l h h0;
+        rewrite /ZIntervalOps.bound_mul /=; bcase; nia.
     + move: i0 Hnb0 E Hs => [l0 [|h0]] Hnb0 E Hs; first by case: Hs.
       simpl in Hs.
       have Hc0 := classify_neg_of_high l0 h0 Hs Hnb0.
       rewrite (classify_mul_neg_neg l (-1) _ (ltac:(lia)) Hnbn' Hnb0 Hc0)
         (classify_mul_pos_neg 1 h _ (ltac:(lia)) Hnbp' Hnb0 Hc0)
-        /interval_mul
+        /ZIntervalOps.interval_mul /ZIntervalOps.Private.interval_mul
         (classify_neg_of_high l (-1) (ltac:(lia)) Hnbn')
         (classify_pos_of_low 1 h (ltac:(lia)))
         (classify_neg_of_high l m Hm Hnbn)
         (classify_pos_of_low p h Hp) Hc0.
       rewrite !itv_join_outer_rev //.
-      all: rewrite ?(bound_mul_fin 1) ?(bound_mul_fin (-1)) ?(Z.mul_opp_l 1) ?Z.mul_1_l; case_bounds l h l0; rewrite /bound_mul /=; bcase; nia.
+      all: rewrite ?(bound_mul_fin 1) ?(bound_mul_fin (-1))
+        ?(Z.mul_opp_l 1) ?Z.mul_1_l; case_bounds l h l0;
+        rewrite /ZIntervalOps.bound_mul /=; bcase; nia.
 Qed.
 
 
@@ -2063,10 +2080,11 @@ Qed.
     primitive.
  *)
 Lemma quot_divisor_neg_qhigh_eq (h2 h0 : WithTop.with_top Z) :
-  quot_divisor_neg_qhigh h2 h0 = interval_opp (quot_divisor_pos_qlow h2 (bound_opp h0)).
+  quot_divisor_neg_qhigh h2 h0 =
+  ZIntervalOps.interval_opp (quot_divisor_pos_qlow h2 (ZIntervalOps.bound_opp h0)).
 
 Proof.
-  rewrite /quot_divisor_neg_qhigh /quot_divisor_pos_qlow /itv_top /interval_opp.
+  rewrite /quot_divisor_neg_qhigh /quot_divisor_pos_qlow /itv_top /ZIntervalOps.interval_opp.
   case: h0 => [|z] //=.
   case: (Z_lt_le_dec z 0) => Hz;
     case: (Z_lt_le_dec 0 (- z)) => Hz';
@@ -2078,10 +2096,11 @@ Proof.
 Qed.
 
 Lemma quot_divisor_neg_qlow_eq (l2 l0 : WithTop.with_top Z) :
-  quot_divisor_neg_qlow l2 l0 = interval_opp (quot_divisor_pos_qhigh l2 (bound_opp l0)).
+  quot_divisor_neg_qlow l2 l0 =
+  ZIntervalOps.interval_opp (quot_divisor_pos_qhigh l2 (ZIntervalOps.bound_opp l0)).
 
 Proof.
-  rewrite /quot_divisor_neg_qlow /quot_divisor_pos_qhigh /itv_top /interval_opp.
+  rewrite /quot_divisor_neg_qlow /quot_divisor_pos_qhigh /itv_top /ZIntervalOps.interval_opp.
   case: l0 => [|z] //=.
   case: (Z_lt_le_dec 0 z) => Hz;
     case: (Z_lt_le_dec (- z) 0) => Hz';
@@ -2116,7 +2135,7 @@ Proof.
   move=> Hc1 Hc2 Hc0.
   rewrite interval_quot_solve_divisor_neg_eq /interval_quot_solve_divisor_neg_unopt.
   apply/gamma_interval_opp.
-  apply: (interval_quot_solve_divisor_pos_sound i2 (interval_opp i0) c2 (- c1));
+  apply: (interval_quot_solve_divisor_pos_sound i2 (ZIntervalOps.interval_opp i0) c2 (- c1));
     [lia | exact: Hc2 |].
   apply/gamma_interval_opp.
   have Hne : c1 <> 0 by lia.
@@ -2139,7 +2158,8 @@ Proof.
   move=> /gamma_interval_opp Hin.
   have Hnb0' := interval_opp_preserves_non_bottom _ Hnb0.
   have [Hpos [c2 [Hc2 Hq]]] :=
-    interval_quot_solve_divisor_pos_complete i2 (interval_opp i0) (- c1) Hnb2 Hnb0' Hin.
+    interval_quot_solve_divisor_pos_complete i2 (ZIntervalOps.interval_opp i0)
+      (- c1) Hnb2 Hnb0' Hin.
   split; first lia.
   exists c2.
   split=> //.
@@ -2826,14 +2846,15 @@ Qed.
  *)
 Lemma dividend_from_divisor_half_opp_opp (i2 F i0 : interval) :
   non_bottom F -> non_bottom i0 ->
-  interval_quot_dividend_from_divisor_half i2 (interval_opp F) (interval_opp i0) =
+  interval_quot_dividend_from_divisor_half i2 (ZIntervalOps.interval_opp F)
+    (ZIntervalOps.interval_opp i0) =
   interval_quot_dividend_from_divisor_half i2 F i0.
 
 Proof.
   move=> HF H0.
   rewrite /interval_quot_dividend_from_divisor_half
           (interval_quot_solve_dividend_opp_opp F i0 HF H0).
-  have -> : ZInterval.non_bottomb (interval_opp F) = ZInterval.non_bottomb F.
+  have -> : ZInterval.non_bottomb (ZIntervalOps.interval_opp F) = ZInterval.non_bottomb F.
   { apply/Bool.eq_true_iff_eq; split=> /non_bottombP H; apply/non_bottombP;
       last exact: interval_opp_preserves_non_bottom.
     by rewrite -(interval_opp_involutive F); exact: interval_opp_preserves_non_bottom.
@@ -2854,8 +2875,8 @@ Proof.
   move=> Hnb2 Hnb0 Hex.
   (* The mirrored hypothesis: the same witness pair with the divisor negated. *)
   have Hex' : exists c2, c2 ∈ γ[itv] i2 /\ exists c1,
-      0 < c1 /\ c1 ∈ γ[itv] (interval_opp i1) /\
-      Z.quot c2 c1 ∈ γ[itv] (interval_opp i0).
+      0 < c1 /\ c1 ∈ γ[itv] (ZIntervalOps.interval_opp i1) /\
+      Z.quot c2 c1 ∈ γ[itv] (ZIntervalOps.interval_opp i0).
   { move: Hex => [c2 [Hc2 [c1 [Hs [Hi1 Hq]]]]].
     exists c2; split=> //; exists (- c1); split; first lia.
     split; first by apply/gamma_interval_opp; rewrite Z.opp_involutive.
@@ -2863,7 +2884,7 @@ Proof.
     by rewrite -(Z.quot_opp_r c2 (- c1) (ltac:(lia) : - c1 <> 0)) Z.opp_involutive.
   } have Hnb0' := interval_opp_preserves_non_bottom _ Hnb0.
   have Hpos := interval_quot_dividend_from_divisor_half_pos_is_alpha
-    i2 (interval_opp i1) (interval_opp i0) Hnb2 Hnb0' Hex'.
+    i2 (ZIntervalOps.interval_opp i1) (ZIntervalOps.interval_opp i0) Hnb2 Hnb0' Hex'.
   (* The abstract sides agree: [interval_quot_solve_divisor_neg_eq] is exactly
      the [interval_opp] of the positive solver, so the refined divisor the
      positive theorem was handed is the negation of this one's.
@@ -2873,6 +2894,7 @@ Proof.
     apply/non_bottom_non_empty; exists c1; apply/itv_meetE; split=> //.
     exact: (interval_quot_solve_divisor_neg_sound i2 i0 c2 c1).
   } rewrite -(dividend_from_divisor_half_opp_opp i2 _ i0 HnbF Hnb0)
+      /ZIntervalOps.interval_opp
       interval_opp_meet interval_quot_solve_divisor_neg_eq
       /interval_quot_solve_divisor_neg_unopt interval_opp_involutive in Hpos *.
   (* The concrete sides agree, by [c1 ↦ -c1] in both directions. *)

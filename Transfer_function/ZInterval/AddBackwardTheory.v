@@ -88,7 +88,8 @@ Proof.
   move=> [i2 H2] [i1 H1] [i0 H0].
   exact: (backward_binary_left_exact_of_inverse itv itv itv
             Z.add Z.sub Zadd_inverse_left        (* c2 + c1 = c0 <-> c0 - c1 = c2 *)
-            interval_sub ZInterval.meet itv_meet_exact (* abstract inverse; exact meet  *)
+            (* abstract inverse; exact meet *)
+            ZIntervalOps.interval_sub ZInterval.meet itv_meet_exact
             i2 i1 i0 (interval_sub_exact i0 i1 H0 H1)).
 Qed.
 
@@ -100,7 +101,7 @@ Proof.
   move=> [i2 H2] [i1 H1] [i0 H0].
   exact: (backward_binary_right_exact_of_inverse itv itv itv
             Z.add Z.sub Zadd_inverse_right        (* c2 + c1 = c0 <-> c0 - c2 = c1 *)
-            interval_sub ZInterval.meet itv_meet_exact
+            ZIntervalOps.interval_sub ZInterval.meet itv_meet_exact
             i2 i1 i0 (interval_sub_exact i0 i2 H0 H2)).
 Qed.
 
@@ -119,7 +120,7 @@ Proof.
   move=> [i2 H2] [i1 H1] [i0 H0].
   exact: (backward_binary_left_exact_of_inverse itv itv itv
             Z.sub Z.add Zsub_inverse_left         (* c2 - c1 = c0 <-> c0 + c1 = c2 *)
-            interval_add ZInterval.meet itv_meet_exact
+            ZIntervalOps.interval_add ZInterval.meet itv_meet_exact
             i2 i1 i0 (interval_add_exact i0 i1 H0 H1)).
 Qed.
 
@@ -133,13 +134,13 @@ Lemma backward_interval_sub_right_exact :
     (collecting_binary_backward_right Z.sub).
 Proof.
   move=> [i2 H2] [i1 H1] [i0 H0].
-  have Hg : γ[itv] (interval_sub i2 i0) ⊆⊇
+  have Hg : γ[itv] (ZIntervalOps.interval_sub i2 i0) ⊆⊇
             collecting_binary_forward (fun c0 c2 => c2 - c0) (γ[itv] i0) (γ[itv] i2).
   { rewrite (collecting_binary_forward_flip Z.sub).
     exact: (interval_sub_exact i2 i0 H2 H0). }
   exact: (backward_binary_right_exact_of_inverse itv itv itv
             Z.sub (fun c0 c2 => c2 - c0) Zsub_inverse_right
-            (fun a0 a2 => interval_sub a2 a0) ZInterval.meet itv_meet_exact
+            (fun a0 a2 => ZIntervalOps.interval_sub a2 a0) ZInterval.meet itv_meet_exact
             i2 i1 i0 Hg).
 Qed.
 

@@ -326,7 +326,7 @@ Qed.
     [B]), [Z.rem] is the identity ([Z_rem_small_abs]), so the best result
     interval is just [i2]. *)
 Definition interval_narrow_divb (i2 i1 : interval) : bool :=
-  match i2, itv_abs_min i1 with
+  match i2, ZIntervalOps.itv_abs_min i1 with
   | (WithTop.NotTop l2, WithTop.NotTop h2), Some b =>
       (Z.abs l2 <? b) && (Z.abs h2 <? b)
   | _, _ => false
@@ -518,7 +518,7 @@ Definition rem_half_fuel_ok (i : interval) : bool :=
 
 Definition rem_fuel_covers (i1 : interval) : bool :=
   rem_half_fuel_ok (ZInterval.itv_strictly_positive_part i1)
-  && rem_half_fuel_ok (interval_opp (ZInterval.itv_strictly_negative_part i1)).
+  && rem_half_fuel_ok (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1)).
 
 (** No scan runs on a narrow input, so it needs no fuel at all. *)
 Definition rem_fuel_suffices (i2 i1 : interval) : bool :=
@@ -596,7 +596,8 @@ Proof.
     have Eabsh : Z.abs h2 = h2 by apply: Z.abs_eq; lia.
     cbn [interval_rem_reaches_topb interval_rem_belowb interval_rem_high_divb
          interval_rem_residualb interval_rem_spanning_topb
-         interval_rem_pos_pos_fallbackb interval_narrow_divb itv_abs_min
+         interval_rem_pos_pos_fallbackb interval_narrow_divb ZIntervalOps.itv_abs_min
+         ZIntervalOps.Private.itv_abs_min
          interval_rem_below_topb interval_rem_below_top andb].
     rewrite E1 E2 Eabs2 Eabsh.
     case: (Z.lt_ge_cases h2 l1) => Hcmp.
@@ -622,7 +623,8 @@ Proof.
     have Eabs2 : Z.abs l2 = l2 by apply: Z.abs_eq; lia.
     have Eabsh : Z.abs h2 = h2 by apply: Z.abs_eq; lia.
     rewrite /interval_rem_quadrant /ZPrimitives.two.
-    cbn [interval_rem_reaches_topb interval_narrow_divb itv_abs_min
+    cbn [interval_rem_reaches_topb interval_narrow_divb ZIntervalOps.itv_abs_min
+         ZIntervalOps.Private.itv_abs_min
          interval_rem_belowb interval_rem_high_divb interval_rem_residualb
          interval_rem_spanning_topb interval_rem_below_topb
          interval_rem_pos_pos_fallbackb interval_rem_spanning
@@ -830,10 +832,10 @@ Qed.
 (** [itv_abs_min] spec: it certifies a positive lower bound on the
     magnitude of every element of the interval. *)
 Lemma itv_abs_min_spec (i : interval) (B : Z) :
-  itv_abs_min i = Some B ->
+  ZIntervalOps.itv_abs_min i = Some B ->
   0 < B /\ (forall c, c ∈ γ[itv] i -> B <= Z.abs c).
 Proof.
-  rewrite /itv_abs_min.
+  rewrite /ZIntervalOps.itv_abs_min.
   case: i => [[|l] [|h]] //=.
   - (* (Top, NotTop h) *)
     case Hh: (h <? 0) => // [= <-]. move: Hh => /Z.ltb_lt Hh.
@@ -863,7 +865,7 @@ Lemma interval_narrow_divb_spec (i2 i1 : interval) :
 Proof.
   rewrite /interval_narrow_divb.
   case: i2 => [l2b h2b]. case: l2b => [|l2] //; case: h2b => [|h2] //.
-  case HB: (itv_abs_min i1) => [B|] //.
+  case HB: (ZIntervalOps.itv_abs_min i1) => [B|] //.
   move=> /andP [/Z.ltb_lt Hl2 /Z.ltb_lt Hh2].
   have [HBpos HBlow] := itv_abs_min_spec i1 B HB.
   split.
@@ -2604,7 +2606,7 @@ Qed.
 Lemma interval_rem_const_shift_best (l2 h2 n q : Z) :
   n <> 0 -> l2 <= h2 -> Z.quot l2 n = q -> Z.quot h2 n = q ->
   BestAbstraction (A:=itv)
-    (itv_add_const (- (n * q)) (WithTop.NotTop l2, WithTop.NotTop h2))
+    (ZIntervalOps.itv_add_const (- (n * q)) (WithTop.NotTop l2, WithTop.NotTop h2))
     (collecting_rem (γ[itv] (WithTop.NotTop l2, WithTop.NotTop h2))
                     (γ[itv] (WithTop.NotTop n, WithTop.NotTop n))).
 Proof.
@@ -2623,7 +2625,7 @@ Proof.
     rewrite (Z_quot_const_on_interval l2 h2 n c2); by [ lia | rewrite Hql Hqh ]. }
   have Hbest : BestAbstraction (A:=itv) i2 (γ[itv] i2)
     := is_alpha_is_best_abstraction _ _ (non_bottom_is_alpha_gamma _ Hn2).
-  apply: (best_abstraction_equiv (A:=itv) (itv_add_const (- (n * q)) i2)
+  apply: (best_abstraction_equiv (A:=itv) (ZIntervalOps.itv_add_const (- (n * q)) i2)
            _ _ (itv_add_const_best (- (n * q)) i2 _ Hbest)).
   symmetry.
   exact: collecting_rem_const_block i2 i1 n q Hdiv_wit Hconst Hblock.
@@ -2970,9 +2972,9 @@ Qed.
 
 (** [itv_abs_min] on a positive interval is its low bound. *)
 Lemma itv_abs_min_pos_itv (l h : Z) : 0 < l -> l <= h ->
-  itv_abs_min (WithTop.NotTop l, WithTop.NotTop h) = Some l.
+  ZIntervalOps.itv_abs_min (WithTop.NotTop l, WithTop.NotTop h) = Some l.
 Proof.
-  move=> Hl Hh. rewrite /itv_abs_min /=. by rewrite (proj2 (Z.ltb_lt 0 l) Hl).
+  move=> Hl Hh. rewrite /ZIntervalOps.itv_abs_min /=. by rewrite (proj2 (Z.ltb_lt 0 l) Hl).
 Qed.
 
 (** With [h1 <= l2], one of spanning / high-div / residual fires. *)
@@ -3021,7 +3023,7 @@ Proof.
   have H0l1b : (0 <? l1) = true by apply Z.ltb_lt; lia.
   have Hl1h1b : (l1 <=? h1) = true by apply Z.leb_le; lia.
   have Hl2h2b : (l2 <=? h2) = true by apply Z.leb_le; lia.
-  have Hamin : itv_abs_min (WithTop.NotTop l1, WithTop.NotTop h1) = Some l1
+  have Hamin : ZIntervalOps.itv_abs_min (WithTop.NotTop l1, WithTop.NotTop h1) = Some l1
     := itv_abs_min_pos_itv l1 h1 Hl10 Hl1h1.
   case: (Z.lt_ge_cases h2 l1) => Hh2l1.
   - right; right; left.  (* narrow *)
@@ -3111,8 +3113,8 @@ Proof.
     have Hl2h2 : l2 <= h2 by simpl in Hn2; lia.
     case: h1 Hn1 Hcov Hwit => [|h1] Hn1 Hcov Hwit.
     + (* divisor unbounded above *)
-      have Hamin : itv_abs_min (WithTop.NotTop l1, WithTop.Top) = Some l1
-        by rewrite /itv_abs_min H0l1.
+      have Hamin : ZIntervalOps.itv_abs_min (WithTop.NotTop l1, WithTop.Top) = Some l1
+        by rewrite /ZIntervalOps.itv_abs_min /ZIntervalOps.Private.itv_abs_min H0l1.
       case Hn : (interval_narrow_divb (WithTop.NotTop l2, WithTop.NotTop h2)
                                       (WithTop.NotTop l1, WithTop.Top)).
       { (* every divisor exceeds the dividend in magnitude: [Z.rem] is the
@@ -3233,7 +3235,7 @@ Qed.
     [gamma_interval_opp] ([OppTheory.v]), in the shape the transports below
     rewrite with.  Named [_set] to keep it apart from the pointwise one. *)
 Lemma gamma_interval_opp_set (i : interval) :
-  γ[itv] (interval_opp i) ⊆⊇ {[ z | -z ∈ γ[itv] i ]}.
+  γ[itv] (ZIntervalOps.interval_opp i) ⊆⊇ {[ z | -z ∈ γ[itv] i ]}.
 Proof.
   move: i => [[|l] [|h]]; split=> z Hz; move: Hz; unfold_set; simpl;
     move=> *; repeat split; lia.
@@ -3341,7 +3343,7 @@ Qed.
     non-positive half and the non-negative half both start at a finite,
     non-negative value, whatever the shape of the original bounds. *)
 Lemma itv_negative_or_zero_part_opp_low (i : interval) :
-  exists la, fst (interval_opp (ZInterval.itv_negative_or_zero_part i))
+  exists la, fst (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i))
              = WithTop.NotTop la /\ 0 <= la.
 Proof. move: i => [l [|h]] /=; [exists 0 | exists (- Z.min h 0)]; split=> //; lia. Qed.
 
@@ -3362,14 +3364,14 @@ Definition rem_split_dividend_spec (i2 i1 : interval) : interval :=
   if ZInterval.non_bottomb n then
     if ZInterval.non_bottomb p
     then ZInterval.join
-           (interval_opp (interval_rem_pos_pos_spec (interval_opp n) i1))
+           (ZIntervalOps.interval_opp (interval_rem_pos_pos_spec (ZIntervalOps.interval_opp n) i1))
            (interval_rem_pos_pos_spec p i1)
-    else interval_opp (interval_rem_pos_pos_spec (interval_opp n) i1)
+    else ZIntervalOps.interval_opp (interval_rem_pos_pos_spec (ZIntervalOps.interval_opp n) i1)
   else if ZInterval.non_bottomb p then interval_rem_pos_pos_spec p i1
   else ZInterval.bottom.
 
 Definition rem_split_divisor_spec (i2 i1 : interval) : interval :=
-  let n := interval_opp (ZInterval.itv_strictly_negative_part i1) in
+  let n := ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1) in
   let p := ZInterval.itv_strictly_positive_part i1 in
   if ZInterval.non_bottomb n then
     if ZInterval.non_bottomb p
@@ -3388,8 +3390,8 @@ Lemma itv_positive_or_zero_part_E (l h : WithTop.with_top Z) :
 Proof. by case: l. Qed.
 
 Lemma itv_opp_negative_or_zero_part_E (l h : WithTop.with_top Z) :
-  interval_opp (ZInterval.itv_negative_or_zero_part (l, h))
-  = (WithTop.NotTop (- ZInterval.negative_or_zero_part_high h), bound_opp l).
+  ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part (l, h))
+  = (WithTop.NotTop (- ZInterval.negative_or_zero_part_high h), ZIntervalOps.bound_opp l).
 Proof. by case: h. Qed.
 
 Lemma itv_strictly_positive_part_E (l h : WithTop.with_top Z) :
@@ -3398,13 +3400,13 @@ Lemma itv_strictly_positive_part_E (l h : WithTop.with_top Z) :
 Proof. by case: l. Qed.
 
 Lemma itv_opp_strictly_negative_part_E (l h : WithTop.with_top Z) :
-  interval_opp (ZInterval.itv_strictly_negative_part (l, h))
-  = (WithTop.NotTop (- ZInterval.strictly_negative_part_high h), bound_opp l).
+  ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part (l, h))
+  = (WithTop.NotTop (- ZInterval.strictly_negative_part_high h), ZIntervalOps.bound_opp l).
 Proof. by case: h. Qed.
 
 (** Negating an interval does not change whether it is γ-empty. *)
 Lemma non_bottomb_opp (i : interval) :
-  ZInterval.non_bottomb (interval_opp i) = ZInterval.non_bottomb i.
+  ZInterval.non_bottomb (ZIntervalOps.interval_opp i) = ZInterval.non_bottomb i.
 Proof.
   case: i => [[|a] [|b]] //=.
   by apply/idP/idP => /Z.leb_le ?; apply/Z.leb_le; lia.
@@ -3422,11 +3424,12 @@ Proof.
   rewrite /rem_split_dividend /rem_split_dividend_spec.
   have Gn : ZInterval.non_bottomb (ZInterval.itv_negative_or_zero_part (l2, h2))
           = ZInterval.non_bottomb
-              (WithTop.NotTop (- ZInterval.negative_or_zero_part_high h2), bound_opp l2)
+              (WithTop.NotTop (- ZInterval.negative_or_zero_part_high h2),
+               ZIntervalOps.bound_opp l2)
     by rewrite -(itv_opp_negative_or_zero_part_E l2 h2) non_bottomb_opp.
   rewrite Gn (itv_opp_negative_or_zero_part_E l2 h2) (itv_positive_or_zero_part_E l2 h2).
   case: (ZInterval.half_non_bottom_dec (- ZInterval.negative_or_zero_part_high h2)
-                                       (bound_opp l2)) => Hnn;
+                                       (ZIntervalOps.bound_opp l2)) => Hnn;
     case: (ZInterval.half_non_bottom_dec (ZInterval.positive_or_zero_part_low l2) h2)
       => Hnp;
     rewrite ?(introT (non_bottombP _) Hnn)
@@ -3443,7 +3446,7 @@ Proof.
   rewrite /rem_split_divisor /rem_split_divisor_spec.
   rewrite (itv_opp_strictly_negative_part_E l1 h1) (itv_strictly_positive_part_E l1 h1).
   case: (ZInterval.half_non_bottom_dec (- ZInterval.strictly_negative_part_high h1)
-                                       (bound_opp l1)) => Hnn;
+                                       (ZIntervalOps.bound_opp l1)) => Hnn;
     case: (ZInterval.half_non_bottom_dec (ZInterval.strictly_positive_part_low l1) h1)
       => Hnp;
     rewrite ?(introT (non_bottombP _) Hnn)
@@ -3460,11 +3463,11 @@ Qed.
 Lemma interval_narrow_divb_dividend_halves (i2 i1 : interval) (l1 : Z) :
   fst i1 = WithTop.NotTop l1 -> 0 < l1 ->
   interval_narrow_divb i2 i1 ->
-  interval_narrow_divb (interval_opp (ZInterval.itv_negative_or_zero_part i2)) i1 /\
+  interval_narrow_divb (ZIntervalOps.interval_opp (ZInterval.itv_negative_or_zero_part i2)) i1 /\
   interval_narrow_divb (ZInterval.itv_positive_or_zero_part i2) i1.
 Proof.
   case: i1 => [l h] /= -> Hl1.
-  have Ha : itv_abs_min (WithTop.NotTop l1, h) = Some l1.
+  have Ha : ZIntervalOps.itv_abs_min (WithTop.NotTop l1, h) = Some l1.
   { have H0 : (0 <? l1) = true by apply/Z.ltb_lt.
     by case: h => [|h] /=; rewrite H0. }
   rewrite /interval_narrow_divb Ha.
@@ -3473,7 +3476,7 @@ Proof.
 Qed.
 
 Lemma interval_narrow_divb_divisor_half (i2 i1 h : interval) :
-  h = interval_opp (ZInterval.itv_strictly_negative_part i1) \/
+  h = ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1) \/
   h = ZInterval.itv_strictly_positive_part i1 ->
   non_bottom h -> interval_narrow_divb i2 i1 -> interval_narrow_divb i2 h.
 Proof.
@@ -3506,7 +3509,7 @@ Proof.
   set p := ZInterval.itv_positive_or_zero_part i2.
   have [Hcovn Hcovp] :
     ((forall c, snd i1 = WithTop.NotTop c -> (rem_fuel_for l1 c <= rem_min_fuel)%nat) \/
-     interval_narrow_divb (interval_opp n) i1) /\
+     interval_narrow_divb (ZIntervalOps.interval_opp n) i1) /\
     ((forall c, snd i1 = WithTop.NotTop c -> (rem_fuel_for l1 c <= rem_min_fuel)%nat) \/
      interval_narrow_divb p i1).
   { case: Hcov => [H | /(interval_narrow_divb_dividend_halves i2 i1 l1 H_l1 Hl1) [H H']];
@@ -3525,10 +3528,10 @@ Proof.
   - (* the non-positive half, through [Z.opp] on both sides *)
     move=> En.
     have Hnn : non_bottom n := elimT (non_bottombP n) En.
-    have Hno : non_bottom (interval_opp n) := interval_opp_preserves_non_bottom _ Hnn.
+    have Hno : non_bottom (ZIntervalOps.interval_opp n) := interval_opp_preserves_non_bottom _ Hnn.
     have [la [Hla Hla0]] := itv_negative_or_zero_part_opp_low i2.
-    have Hinner : IsAlpha (A:=itv) (interval_rem_pos_pos_spec (interval_opp n) i1)
-                    (collecting_rem (γ[itv] (interval_opp n)) (γ[itv] i1))
+    have Hinner : IsAlpha (A:=itv) (interval_rem_pos_pos_spec (ZIntervalOps.interval_opp n) i1)
+                    (collecting_rem (γ[itv] (ZIntervalOps.interval_opp n)) (γ[itv] i1))
       := interval_rem_pos_pos_spec_is_alpha _ _ la l1 Hla Hla0 H_l1 Hl1 Hno Hn1 Hcovn.
     apply: (is_alpha_set_equiv _ _ _ _ ((is_alpha_opp_iff _ _).1 Hinner)).
     apply: propset_opp_equiv_inv.
@@ -3563,7 +3566,7 @@ Qed.
 
 (** Each half the leaf sees starts at a finite, strictly positive bound. *)
 Lemma itv_strictly_negative_part_opp_low (i : interval) :
-  exists a, fst (interval_opp (ZInterval.itv_strictly_negative_part i))
+  exists a, fst (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i))
             = WithTop.NotTop a /\ 0 < a.
 Proof. move: i => [l [|h]] /=; [exists 1 | exists (- Z.min h (-1))]; split=> //; lia. Qed.
 
@@ -3585,7 +3588,7 @@ Lemma rem_split_divisor_is_alpha (i2 i1 : interval) :
     (collecting_rem (γ[itv] i2) (γ[itv] i1)).
 Proof.
   move=> Hn2 [cw [Hcw Hcw0]] Hcov.
-  set n := interval_opp (ZInterval.itv_strictly_negative_part i1).
+  set n := ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1).
   set p := ZInterval.itv_strictly_positive_part i1.
   have [an [Han Han0]] := itv_strictly_negative_part_opp_low i1.
   have [ap [Hap Hap0]] := itv_strictly_positive_part_low i1.
@@ -3669,16 +3672,17 @@ Qed.
     dividend in and the answer out is [Z.rem_opp_l] on both sides. *)
 Lemma rem_opp_half_sound (m i1 : interval) :
   collecting_rem (γ[itv] m) (γ[itv] i1) ⊆
-  γ[itv] (interval_opp (interval_rem_pos_pos_spec (interval_opp m) i1)).
+  γ[itv] (ZIntervalOps.interval_opp (interval_rem_pos_pos_spec (ZIntervalOps.interval_opp m) i1)).
 Proof.
   move=> c [c2 [c1 [Hc2 [Hc1 [Hne Heq]]]]].
-  have Hm : (- c2) ∈ γ[itv] (interval_opp m).
+  have Hm : (- c2) ∈ γ[itv] (ZIntervalOps.interval_opp m).
   { apply: (proj2 (gamma_interval_opp_set m)). by unfold_set; rewrite Z.opp_involutive. }
-  have Hin : (- c) ∈ collecting_rem (γ[itv] (interval_opp m)) (γ[itv] i1).
+  have Hin : (- c) ∈ collecting_rem (γ[itv] (ZIntervalOps.interval_opp m)) (γ[itv] i1).
   { exists (- c2), c1. split; first exact: Hm.
     split; first exact: Hc1. split; first exact: Hne.
     by rewrite (Z.rem_opp_l c2 c1 Hne) Heq. }
-  apply: (proj2 (gamma_interval_opp_set (interval_rem_pos_pos_spec (interval_opp m) i1))).
+  apply: (proj2 (gamma_interval_opp_set
+                   (interval_rem_pos_pos_spec (ZIntervalOps.interval_opp m) i1))).
   unfold_set. exact: interval_rem_pos_pos_spec_sound _ _ _ Hin.
 Qed.
 
@@ -3710,7 +3714,7 @@ Lemma rem_split_divisor_sound (i2 i1 : interval) :
   Overapproximates (A:=itv) (rem_split_divisor_spec i2 i1)
     (collecting_rem (γ[itv] i2) (γ[itv] i1)).
 Proof.
-  set n := interval_opp (ZInterval.itv_strictly_negative_part i1).
+  set n := ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1).
   set p := ZInterval.itv_strictly_positive_part i1.
   (* a negative divisor is its own negation, by [Z.rem_opp_r] *)
   have Hneg : collecting_rem (γ[itv] i2) {[ z | z ∈ γ[itv] i1 /\ z < 0 ]} ⊆
@@ -3783,7 +3787,7 @@ Proof.
     have [Hc1 Hc0] := proj1 (itv_strictly_positive_partE i1 c) Hc.
     by move: (Hz c Hc1); lia. }
   have Hn : ZInterval.non_bottomb
-              (interval_opp (ZInterval.itv_strictly_negative_part i1)) = false.
+              (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1)) = false.
   { case E : (ZInterval.non_bottomb _) => //.
     have [c Hc] := proj1 (non_bottom_non_empty _) (elimT (non_bottombP _) E).
     have Hc' : (- c) ∈ γ[itv] (ZInterval.itv_strictly_negative_part i1)
@@ -3819,7 +3823,7 @@ Proof. rewrite /interval_rem rem_split_divisor_E. exact: rem_split_divisor_sound
     non-empty — the same two guards [rem_split_divisor_spec] dispatches on. *)
 Lemma rem_divisor_nonzero_witness (i1 : interval) :
   ZInterval.non_bottomb (ZInterval.itv_strictly_positive_part i1)
-  || ZInterval.non_bottomb (interval_opp (ZInterval.itv_strictly_negative_part i1)) ->
+  || ZInterval.non_bottomb (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1)) ->
   exists c1, c1 ∈ γ[itv] i1 /\ c1 <> 0.
 Proof.
   move=> /orP [E | E];
@@ -3834,16 +3838,18 @@ Qed.
 
 Lemma rem_divisor_halves_empty (i1 : interval) :
   ZInterval.non_bottomb (ZInterval.itv_strictly_positive_part i1) = false ->
-  ZInterval.non_bottomb (interval_opp (ZInterval.itv_strictly_negative_part i1)) = false ->
+  ZInterval.non_bottomb
+    (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1)) = false ->
   forall c1, c1 ∈ γ[itv] i1 -> c1 = 0.
 Proof.
   move=> Hp Hn c1 Hc1.
   case: (Z.lt_trichotomy c1 0) => [Hlt | [// | Hgt]]; exfalso.
-  - have Hmem : (- c1) ∈ γ[itv] (interval_opp (ZInterval.itv_strictly_negative_part i1)).
+  - have Hmem : (- c1) ∈ γ[itv]
+      (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1)).
     { apply: (proj2 (gamma_interval_opp_set _)). unfold_set. rewrite Z.opp_involutive.
       apply/itv_strictly_negative_partE. split=> //; lia. }
     have Hex : exists c, c ∈ γ[itv]
-                 (interval_opp (ZInterval.itv_strictly_negative_part i1))
+                 (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part i1))
       by exists (- c1).
     move: (introT (non_bottombP _) (proj2 (non_bottom_non_empty _) Hex)).
     by rewrite Hn.
@@ -3872,7 +3878,7 @@ Proof.
   have Hn2' : non_bottom i2 := elimT (non_bottombP i2) Hn2.
   case Hz : (ZInterval.non_bottomb (ZInterval.itv_strictly_positive_part (`i1))
              || ZInterval.non_bottomb
-                  (interval_opp (ZInterval.itv_strictly_negative_part (`i1)))).
+                  (ZIntervalOps.interval_opp (ZInterval.itv_strictly_negative_part (`i1)))).
   - (* a non-zero divisor exists: the [itv] result lifts *)
     apply: is_alpha_itv_to_canon.
     exact: (rem_split_divisor_is_alpha i2 (`i1) Hn2'

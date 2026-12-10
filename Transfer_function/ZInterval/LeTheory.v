@@ -19,6 +19,8 @@ Require Import ZInterval.
 Require Import ZIntervalTheory.
 Require Import Transfer_function.ZInterval.ZIntervalOps.
 Require Transfer_function.Quadrivalent.OpsTheory. (* [abs_negb_exact] *)
+Import ZIntervalOps.Private.
+
 Open Scope Z_scope.
 Generalizable All Variables.
 

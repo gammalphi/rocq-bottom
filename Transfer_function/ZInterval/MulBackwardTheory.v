@@ -761,7 +761,7 @@ Qed.
     in [OppTheory.v] because it is the membership form, which the transfer
     lemmas there do not expose. *)
 Lemma mem_interval_opp (i : interval) (c : Z) :
-  c ∈ γ[itv] i -> - c ∈ γ[itv] (interval_opp i).
+  c ∈ γ[itv] i -> - c ∈ γ[itv] (ZIntervalOps.interval_opp i).
 Proof.
   move: i => [[|l] [|h]] /=; unfold_set => Hc; unfold_set; split=> //=; lia.
 Qed.
@@ -770,7 +770,7 @@ Qed.
     the scans are handed [interval_opp P], so reading a partner back out of a
     feasible magnitude has to un-negate it. *)
 Lemma mem_interval_oppE (i : interval) (c : Z) :
-  c ∈ γ[itv] (interval_opp i) <-> - c ∈ γ[itv] i.
+  c ∈ γ[itv] (ZIntervalOps.interval_opp i) <-> - c ∈ γ[itv] i.
 Proof.
   move: i => [[|l] [|h]] /=; split; unfold_set => Hc; unfold_set;
     move: Hc; unfold_set; move=> [H1 H2]; split=> //=; move: H1 H2 => /=; lia.
@@ -786,7 +786,7 @@ Qed.
     exactly the half [mul_scan_hull_neg] hands to its scans. *)
 Lemma mul_feasibleb_witness_mag (i0 P : interval) (c2 c1 : Z) (H : - c2 <> 0) :
   c1 ∈ γ[itv] P -> c1 * c2 ∈ γ[itv] i0 ->
-  mul_feasibleb i0 (interval_opp P) (- c2) H.
+  mul_feasibleb i0 (ZIntervalOps.interval_opp P) (- c2) H.
 Proof.
   move=> HP Hc. apply: (mul_feasibleb_witness i0 _ (- c2) (- c1)).
   - exact: mem_interval_opp.
@@ -1536,39 +1536,40 @@ Proof.
   (* Named, not [ltac:(lia)]: the scan's [n] is still a metavariable when the
      argument is elaborated, so [lia] has nothing to work on. *)
   have HnXc : - strictly_negative_part_high imh <= - c2 by lia.
-  have Hx'c : mul_snap_out fuel (a0, b0) (interval_opp P) Hthr (- strictly_negative_part_high imh)
+  have Hx'c : mul_snap_out fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
+                (- strictly_negative_part_high imh)
                 (- mul_neg_lo m (strictly_negative_part_high imh) iml) HnX <= - c2
     by apply: (mul_snap_out_le_feasible _ _ _ _ _ _ (- c2) _ _ HnXc Hfeas).
-  have Hx'max := mul_snap_out_le_max fuel (a0, b0) (interval_opp P) Hthr
+  have Hx'max := mul_snap_out_le_max fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                    (- strictly_negative_part_high imh)
                    (- mul_neg_lo m (strictly_negative_part_high imh) iml) HnX.
-  have Hx'p := mul_snap_out_pos fuel (a0, b0) (interval_opp P) Hthr
+  have Hx'p := mul_snap_out_pos fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                  (- strictly_negative_part_high imh)
                  (- mul_neg_lo m (strictly_negative_part_high imh) iml) HnX.
-  have Hy'le := mul_snap_in_le fuel (a0, b0) (interval_opp P) Hthr
+  have Hy'le := mul_snap_in_le fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                   (- mul_neg_lo m (strictly_negative_part_high imh) iml)
                   (- strictly_negative_part_high imh) HnX HnY.
-  have Hy'min := mul_snap_in_ge_min fuel (a0, b0) (interval_opp P) Hthr
+  have Hy'min := mul_snap_in_ge_min fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                    (- mul_neg_lo m (strictly_negative_part_high imh) iml)
                    (- strictly_negative_part_high imh) HnX HnY.
-  have Hy'p := mul_snap_in_pos fuel (a0, b0) (interval_opp P) Hthr
+  have Hy'p := mul_snap_in_pos fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                  (- mul_neg_lo m (strictly_negative_part_high imh) iml)
                  (- strictly_negative_part_high imh) HnX HnY.
-  have Hdisj : (- mul_snap_in fuel (a0, b0) (interval_opp P) Hthr
+  have Hdisj : (- mul_snap_in fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                     (- mul_neg_lo m (strictly_negative_part_high imh) iml)
                     (- strictly_negative_part_high imh) HnX HnY <= c2
-                \/ - mul_snap_in fuel (a0, b0) (interval_opp P) Hthr
+                \/ - mul_snap_in fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                        (- mul_neg_lo m (strictly_negative_part_high imh) iml)
                        (- strictly_negative_part_high imh) HnX HnY <= - m)
-               /\ - mul_snap_in fuel (a0, b0) (interval_opp P) Hthr
+               /\ - mul_snap_in fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                       (- mul_neg_lo m (strictly_negative_part_high imh) iml)
                       (- strictly_negative_part_high imh) HnX HnY
-                  <= - mul_snap_out fuel (a0, b0) (interval_opp P) Hthr
+                  <= - mul_snap_out fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                          (- strictly_negative_part_high imh)
                          (- mul_neg_lo m (strictly_negative_part_high imh) iml) HnX.
   { case: (Z_le_dec (mul_neg_lo m (strictly_negative_part_high imh) iml) c2) => Hcy.
     - have HnYc : - c2 <= - mul_neg_lo m (strictly_negative_part_high imh) iml by lia.
-      have Hc2y : - c2 <= mul_snap_in fuel (a0, b0) (interval_opp P) Hthr
+      have Hc2y : - c2 <= mul_snap_in fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                             (- mul_neg_lo m (strictly_negative_part_high imh) iml)
                             (- strictly_negative_part_high imh) HnX HnY
         by apply: (mul_snap_in_ge_feasible _ _ _ _ _ _ (- c2) _ _ _ HnYc Hfeas).
@@ -1594,20 +1595,21 @@ Proof.
       have Hyf := mul_feasibleb_witness_mag (a0, b0) P
                     (mul_neg_lo m (strictly_negative_part_high imh) iml) d
                     (strictly_positive_non_zero _ HnY) HdP Hdom.
-      have Hfix : mul_snap_in fuel (a0, b0) (interval_opp P) Hthr
+      have Hfix : mul_snap_in fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                     (- mul_neg_lo m (strictly_negative_part_high imh) iml)
                     (- strictly_negative_part_high imh) HnX HnY
                   = - mul_neg_lo m (strictly_negative_part_high imh) iml
-        by exact: (mul_snap_in_fixed fuel (a0, b0) (interval_opp P)
+        by exact: (mul_snap_in_fixed fuel (a0, b0) (ZIntervalOps.interval_opp P)
                      _ _ _ HnX HnY _ Hyf).
       rewrite Hfix. split; [by right; lia|lia]. }
   move: Hdisj => [Hd Hord].
-  have Hxc2 : c2 <= - mul_snap_out fuel (a0, b0) (interval_opp P) Hthr
+  have Hxc2 : c2 <= - mul_snap_out fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                         (- strictly_negative_part_high imh)
                         (- mul_neg_lo m (strictly_negative_part_high imh) iml) HnX by lia.
-  have Hxy2 : mul_snap_out fuel (a0, b0) (interval_opp P) Hthr (- strictly_negative_part_high imh)
+  have Hxy2 : mul_snap_out fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
+                 (- strictly_negative_part_high imh)
                  (- mul_neg_lo m (strictly_negative_part_high imh) iml) HnX
-              <= mul_snap_in fuel (a0, b0) (interval_opp P) Hthr
+              <= mul_snap_in fuel (a0, b0) (ZIntervalOps.interval_opp P) Hthr
                    (- mul_neg_lo m (strictly_negative_part_high imh) iml)
                    (- strictly_negative_part_high imh) HnX HnY by lia.
   exact: (mul_hull2_or_bot_neg_covers a0 b0 m _ _ c2 c1 _ _ Hm Hxc2 Hxy2 Hd Hc1).
@@ -1726,10 +1728,10 @@ Qed.
     negated to become a partner of [c2]. Inverse of
     [mul_feasibleb_witness_mag]. *)
 Lemma mul_feasibleb_inv_mag (i0 P : interval) (n : Z) (H : n <> 0) :
-  mul_feasibleb i0 (interval_opp P) n H ->
+  mul_feasibleb i0 (ZIntervalOps.interval_opp P) n H ->
   exists d, d ∈ γ[itv] P /\ d * (- n) ∈ γ[itv] i0.
 Proof.
-  move=> /(mul_feasibleb_inv i0 (interval_opp P) n H) [e [He Hen]].
+  move=> /(mul_feasibleb_inv i0 (ZIntervalOps.interval_opp P) n H) [e [He Hen]].
   exists (- e); split; first exact: (proj1 (mem_interval_oppE P e) He).
   by rewrite Z.mul_opp_opp.
 Qed.
@@ -2089,26 +2091,26 @@ Proof.
   have [k1 [Hlok1 [Hk1nh [Hk1n Hk1d]]]] :=
     mul_neg_feasible_in_range i0 P m nh k0 iml Hm Hnhn Hk0nh Hk0lo Hk0d.
   have Hk1mnz : - k1 <> 0 by lia.
-  have Hk1f : mul_feasibleb i0 (interval_opp P) (- k1) Hk1mnz.
+  have Hk1f : mul_feasibleb i0 (ZIntervalOps.interval_opp P) (- k1) Hk1mnz.
   { move: Hk1d => [d [HdP Hdk]].
     exact: (mul_feasibleb_witness_mag i0 P k1 d Hk1mnz HdP Hdk). }
   have Hrange : - lo - - nh < Z.of_nat fuel.
   { have Hcov := mul_snap_fuel_for_neg i0 m nh iml Hm Hnhn.
     have Hle := proj1 (Nat2Z.inj_le _ _) Hfuel. rewrite /lo. lia. }
-  set x' := mul_snap_out fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX.
-  set y' := mul_snap_in fuel i0 (interval_opp P) Hthr (- lo) (- nh) HnX HnY.
-  set Hx'p := (mul_snap_out_pos fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX).
-  set Hy'p := (mul_snap_in_pos fuel i0 (interval_opp P) Hthr (- lo) (- nh) HnX HnY).
+  set x' := mul_snap_out fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX.
+  set y' := mul_snap_in fuel i0 (ZIntervalOps.interval_opp P) Hthr (- lo) (- nh) HnX HnY.
+  set Hx'p := (mul_snap_out_pos fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX).
+  set Hy'p := (mul_snap_in_pos fuel i0 (ZIntervalOps.interval_opp P) Hthr (- lo) (- nh) HnX HnY).
   have Hnhk1 : - nh <= - k1 by lia.
   have Hk1lo : - k1 <= - lo by lia.
-  have Hx'f := mul_snap_out_complete fuel i0 (interval_opp P) Hthr (- nh) (- lo) (- k1)
+  have Hx'f := mul_snap_out_complete fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) (- k1)
                  HnX Hk1mnz Hrange Hnhk1 Hk1lo Hk1f (strictly_positive_non_zero _ Hx'p).
-  have Hy'f := mul_snap_in_complete fuel i0 (interval_opp P) Hthr (- lo) (- nh) (- k1)
+  have Hy'f := mul_snap_in_complete fuel i0 (ZIntervalOps.interval_opp P) Hthr (- lo) (- nh) (- k1)
                  HnX HnY Hk1mnz Hrange Hnhk1 Hk1lo Hk1f (strictly_positive_non_zero _ Hy'p).
   (* They have not crossed: both are on the same side of the magnitude [- k1]. *)
-  have Hx'le := mul_snap_out_le_feasible fuel i0 (interval_opp P) Hthr (- nh) (- lo)
+  have Hx'le := mul_snap_out_le_feasible fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo)
                   (- k1) HnX Hk1mnz Hnhk1 Hk1f.
-  have Hy'ge := mul_snap_in_ge_feasible fuel i0 (interval_opp P) Hthr (- lo) (- nh)
+  have Hy'ge := mul_snap_in_ge_feasible fuel i0 (ZIntervalOps.interval_opp P) Hthr (- lo) (- nh)
                   (- k1) HnX HnY Hk1mnz Hk1lo Hk1f.
   have Hxy' : x' <= y' by rewrite /x' /y'; lia.
   set Bx := mul_block i0 (- x') (strictly_negative_non_zero x' Hx'p).
@@ -2128,10 +2130,11 @@ Proof.
   have Hin : forall n, lo <= n -> n <= nh -> n ∈ γ[itv] ((iml, imh) : interval).
   { move=> n Hn1 Hn2; split;
       [exact: (glbtop_ge_mem iml n lo Hn1 Hloiml) | exact: strictly_negative_part_high_le_mem]. }
-  have Hx'max := mul_snap_out_le_max fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX.
-  have Hx'ge := mul_snap_out_ge fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX.
-  have Hy'le := mul_snap_in_le fuel i0 (interval_opp P) Hthr (- lo) (- nh) HnX HnY.
-  have Hy'min := mul_snap_in_ge_min fuel i0 (interval_opp P) Hthr (- lo) (- nh) HnX HnY.
+  have Hx'max := mul_snap_out_le_max fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX.
+  have Hx'ge := mul_snap_out_ge fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX.
+  have Hy'le := mul_snap_in_le fuel i0 (ZIntervalOps.interval_opp P) Hthr (- lo) (- nh) HnX HnY.
+  have Hy'min := mul_snap_in_ge_min fuel i0 (ZIntervalOps.interval_opp P) Hthr
+                   (- lo) (- nh) HnX HnY.
   have Hx'im : (- x') ∈ γ[itv] ((iml, imh) : interval)
     by apply: Hin; rewrite /x'; lia.
   have Hy'im : (- y') ∈ γ[itv] ((iml, imh) : interval)
@@ -2139,7 +2142,7 @@ Proof.
   (* Each endpoint block is a block of the union, so its members are in it. *)
   have Hblock : forall n (Hp : 0 < n) c,
       (- n) ∈ γ[itv] ((iml, imh) : interval) ->
-      mul_feasibleb i0 (interval_opp P) n (strictly_positive_non_zero n Hp) ->
+      mul_feasibleb i0 (ZIntervalOps.interval_opp P) n (strictly_positive_non_zero n Hp) ->
       c ∈ γ[itv] (mul_block i0 (- n) (strictly_negative_non_zero n Hp)) ->
       c ∈ mul_solve_set i0 P (iml, imh).
   { move=> n Hp c Hnim Hnf /mul_block_iff Hc.
@@ -2253,33 +2256,35 @@ Proof.
   { move=> n Hn1 Hn2; split;
       [exact: (glbtop_ge_mem iml n lo Hn1 Hloiml) | exact: strictly_negative_part_high_le_mem]. }
   have Hallinf : forall d (Hd : d <> 0), - nh <= d -> d <= - lo ->
-                   mul_feasibleb i0 (interval_opp P) d Hd = false.
-  { move=> d Hd H1 H2. case Hf: (mul_feasibleb i0 (interval_opp P) d Hd) => //.
+                   mul_feasibleb i0 (ZIntervalOps.interval_opp P) d Hd = false.
+  { move=> d Hd H1 H2. case Hf: (mul_feasibleb i0 (ZIntervalOps.interval_opp P) d Hd) => //.
     exfalso. apply: (Hinf (- d)). split; first by apply: Hin; lia.
     exact: (mul_feasibleb_inv_mag i0 P d Hd Hf). }
   have Hrange : - lo - - nh < Z.of_nat fuel.
   { have Hcov := mul_snap_fuel_for_neg i0 m nh iml Hm Hnhn.
     have Hle := proj1 (Nat2Z.inj_le _ _) Hfuel. rewrite /lo. lia. }
   have Hnhlo : - nh <= - lo by lia.
-  have Hx'v : mul_snap_out fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX = - lo
-    := mul_snap_out_exhausts fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX
+  have Hx'v : mul_snap_out fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX = - lo
+    := mul_snap_out_exhausts fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX
          Hrange Hnhlo Hallinf.
-  have Hy'v : mul_snap_in fuel i0 (interval_opp P) Hthr (- lo) (- nh) HnX HnY = - nh.
-  { apply: (mul_snap_in_exhausts fuel i0 (interval_opp P) Hthr (- lo) (- nh) HnX HnY);
+  have Hy'v : mul_snap_in fuel i0 (ZIntervalOps.interval_opp P) Hthr (- lo) (- nh) HnX HnY = - nh.
+  { apply: (mul_snap_in_exhausts fuel i0 (ZIntervalOps.interval_opp P) Hthr (- lo) (- nh) HnX HnY);
       [lia|lia|].
     move=> d Hd H1 H2. exact: (Hallinf d Hd H1 H2). }
   move: Hcs; rewrite /mul_scan_hull_neg Hm /mul_hull2_or_bot_neg.
   case: (Z.eq_dec lo nh) => Hpy.
-  - have -> : (mul_snap_out fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX
-               <=? mul_snap_in fuel i0 (interval_opp P) Hthr (- lo) (- nh) HnX HnY) = true
+  - have -> : (mul_snap_out fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX
+               <=? mul_snap_in fuel i0 (ZIntervalOps.interval_opp P) Hthr
+                     (- lo) (- nh) HnX HnY) = true
       by apply/Z.leb_le; rewrite Hx'v Hy'v; lia.
     rewrite /mul_hull2 !mul_block_eq_at Hx'v Hy'v !Z.opp_involutive Hpy
             itv_join_idem => Hc.
     apply: (Hinf nh). split; first by apply: Hin; lia.
     exists c; split=> //.
     by apply/(mul_block_at_iff i0 nh c (ltac:(lia) : nh <> 0)).
-  - have -> : (mul_snap_out fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX
-               <=? mul_snap_in fuel i0 (interval_opp P) Hthr (- lo) (- nh) HnX HnY) = false
+  - have -> : (mul_snap_out fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX
+               <=? mul_snap_in fuel i0 (ZIntervalOps.interval_opp P) Hthr
+                     (- lo) (- nh) HnX HnY) = false
       by apply/Z.leb_gt; rewrite Hx'v Hy'v; lia.
     exact: itv_gamma_bottom.
 Qed.
@@ -2499,13 +2504,13 @@ Proof.
   have Hrange : - lo - - nh < Z.of_nat fuel.
   { have Hcov := mul_snap_fuel_for_neg i0 m nh iml Hm Hnhn.
     have Hle := proj1 (Nat2Z.inj_le _ _) Hfuel. rewrite /lo. lia. }
-  set x' := mul_snap_out fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX.
-  set Hx'p := (mul_snap_out_pos fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX).
-  have Hx'ge := mul_snap_out_ge fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX.
-  have Hx'max := mul_snap_out_le_max fuel i0 (interval_opp P) Hthr (- nh) (- lo) HnX.
+  set x' := mul_snap_out fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX.
+  set Hx'p := (mul_snap_out_pos fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX).
+  have Hx'ge := mul_snap_out_ge fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX.
+  have Hx'max := mul_snap_out_le_max fuel i0 (ZIntervalOps.interval_opp P) Hthr (- nh) (- lo) HnX.
   have Hx'im : (- x') ∈ γ[itv] ((iml, imh) : interval)
     by apply: Hin; rewrite /x'; lia.
-  case Hf: (mul_feasibleb i0 (interval_opp P) x' (strictly_positive_non_zero x' Hx'p)).
+  case Hf: (mul_feasibleb i0 (ZIntervalOps.interval_opp P) x' (strictly_positive_non_zero x' Hx'p)).
   - left. exists (- x'). split=> //.
     exact: (mul_feasibleb_inv_mag i0 P x' (strictly_positive_non_zero x' Hx'p) Hf).
   - right => k [Hkim Hkd].
@@ -2515,12 +2520,13 @@ Proof.
     have [k1 [Hlok1 [Hk1nh [Hk1n Hk1d]]]] :=
       mul_neg_feasible_in_range i0 P m nh k iml Hm Hnhn Hknh Hklo Hkd.
     have Hk1mnz : - k1 <> 0 by lia.
-    have Hk1f : mul_feasibleb i0 (interval_opp P) (- k1) Hk1mnz.
+    have Hk1f : mul_feasibleb i0 (ZIntervalOps.interval_opp P) (- k1) Hk1mnz.
     { move: Hk1d => [d [HdP Hdk]].
       exact: (mul_feasibleb_witness_mag i0 P k1 d Hk1mnz HdP Hdk). }
     have Hnhk1 : - nh <= - k1 by lia.
     have Hk1lo : - k1 <= - lo by lia.
-    have Hx'f := mul_snap_out_complete fuel i0 (interval_opp P) Hthr (- nh) (- lo) (- k1)
+    have Hx'f := mul_snap_out_complete fuel i0 (ZIntervalOps.interval_opp P) Hthr
+                   (- nh) (- lo) (- k1)
                    HnX Hk1mnz Hrange Hnhk1 Hk1lo Hk1f (strictly_positive_non_zero _ Hx'p).
     by move: Hx'f; rewrite Hf.
 Qed.
