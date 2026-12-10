@@ -44,6 +44,8 @@ Require Import Transfer_function.ZInterval.BitwiseOps.
 Require Import Transfer_function.ZInterval.BitAutomatonOps.
 Require Import Transfer_function.ZInterval.BitAutomatonTheory.
 Require Import Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps.
+Import UnsignedBitwiseForwardOps.Private.
+
 Open Scope Z_scope.
 
 (** * Reachability of result prefixes.

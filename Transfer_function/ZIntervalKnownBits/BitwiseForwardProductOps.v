@@ -55,7 +55,7 @@ Definition zikb_dp_width (i2 i1 : interval) : InBits.t :=
     is in its γ — and the [⊤] fallback is there only for totality. *)
 Definition zikb_cell (opZ : Z -> Z -> Z) (op : bool -> bool -> bool) (W : InBits.t)
     (kb2 kb1 : must0_must1) (p2 p1 : Z * Z) : interval :=
-  match bitop_forward_fin_early opZ op W
+  match UnsignedBitwiseForwardOps.bitop_forward_fin_early opZ op W
           (fwin_of_zikb (fst p2) (snd p2) kb2 (fst p1) (snd p1) kb1) with
   | Some (lo, hi) => (WithTop.NotTop lo, WithTop.NotTop hi)
   | None => ZInterval.itv_top

@@ -35,6 +35,8 @@ Require Import
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardTheory.
 
+Import UnsignedBitwiseForwardOps.Private.
+
 Open Scope Z_scope.
 
 (** * A signed window from its bits.

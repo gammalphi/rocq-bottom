@@ -185,7 +185,8 @@ Proof.
   have Hq : fwin_quadrant (fwin_of_zikb (fst p2) (snd p2) kb2
                                         (fst p1) (snd p1) kb1)
     by rewrite /fwin_quadrant /fwin_of_zikb /=; split.
-  rewrite (bitop_forward_fin_earlyE opZ op h _ Hag Hff Hsf Hq
+  rewrite /UnsignedBitwiseForwardOps.bitop_forward_fin_early
+          (bitop_forward_fin_earlyE opZ op h _ Hag Hff Hsf Hq
              (kb_val_of_gamma _ kb2 _ D2) (kb_val_of_gamma _ kb1 _ D1)).
   have Ew2 : fwin_operand2 (InBits.succ h) (fwin_of_zikb (fst p2) (snd p2) kb2
                                            (fst p1) (snd p1) kb1)
@@ -199,8 +200,9 @@ Proof.
   have Hoc' := ocovers_equiv _ _ _
     (collecting_binary_forward_proper opZ _ _ Ew2 _ _ Ew1) Hoc.
   move: Hoc'.
-  case Ed: (bitop_forward_fin op (InBits.succ h) (fwin_of_zikb (fst p2) (snd p2) kb2
-                                                 (fst p1) (snd p1) kb1))
+  case Ed: (UnsignedBitwiseForwardOps.Private.bitop_forward_fin op
+              (InBits.succ h)
+              (fwin_of_zikb (fst p2) (snd p2) kb2 (fst p1) (snd p1) kb1))
     => [[lo hi] |] /= Hcov; first exact: covers_is_alpha Hcov.
   exfalso. apply: (Hcov (opZ (fst p2) (fst p1))). unfold_set.
   exists (fst p2), (fst p1). repeat split; try lia.

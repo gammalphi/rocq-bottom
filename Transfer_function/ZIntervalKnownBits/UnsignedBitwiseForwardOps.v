@@ -158,6 +158,9 @@ Record FWin := {
   fw_lo1 : Z; fw_hi1 : Z; fw_may1 : Z; fw_mst1 : Z;
 }.
 
+Module Private.
+
+
 (** The window's digit bits at one position. *)
 Record FDigits := {
   fd_lo2 : bool; fd_hi2 : bool; fd_may2 : bool; fd_mst2 : bool;
@@ -485,3 +488,22 @@ Definition bitop_forward_fin_early (opZ : Z -> Z -> Z)
   (op : bool -> bool -> bool) (W : InBits.t) (w : FWin) : option (Z * Z) :=
   fsplit_fin (bitop_forward_q_early opZ op) W w.
 
+End Private.
+
+#[local] Definition bitop_forward := Private.bitop_forward.
+#[local] Definition lor_forward := Private.lor_forward.
+#[local] Definition land_forward := Private.land_forward.
+#[local] Definition lxor_forward := Private.lxor_forward.
+#[local] Definition fwin_weff := Private.fwin_weff.
+#[local] Definition ooff := Private.ooff.
+#[local] Definition fwin_enc := Private.fwin_enc.
+#[local] Definition fwin_seg2 := Private.fwin_seg2.
+#[local] Definition fwin_seg1 := Private.fwin_seg1.
+#[local] Definition fopt_join := Private.fopt_join.
+#[local] Definition bitop_forward_decode := Private.bitop_forward_decode.
+#[local] Definition bitop_forward_q := Private.bitop_forward_q.
+#[local] Definition bitop_forward_q_early := Private.bitop_forward_q_early.
+#[local] Definition fsplit_r := Private.fsplit_r.
+#[local] Definition fsplit_fin := Private.fsplit_fin.
+#[local] Definition bitop_forward_fin := Private.bitop_forward_fin.
+#[local] Definition bitop_forward_fin_early := Private.bitop_forward_fin_early.
