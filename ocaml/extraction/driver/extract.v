@@ -49,6 +49,7 @@ From RocqBottom Require Import
 From RocqBottom Require Import Split KnownBits ZIntervalKnownBits ZCongruenceKnownBits.
 From RocqBottom Require Import Transfer_function.KnownBits.KnownBitsOps.
 From RocqBottom Require Import Transfer_function.KnownBits.MulOps.
+From RocqBottom Require Import Transfer_function.KnownBits.BackwardAddSubOps.
 From RocqBottom Require Import
   Transfer_function.ZIntervalKnownBits.UnsignedBitwiseForwardOps
   Transfer_function.ZIntervalKnownBits.BitwiseForwardProductOps.
@@ -169,6 +170,14 @@ Separate Extraction
 
   (* MulOps: multiplication on the integer known-bits domain. *)
   MulOps.kb_mul
+
+  (* Refine either operand or the result of integer addition and subtraction. *)
+  BackwardAddSubOps.kb_backward_add_left
+  BackwardAddSubOps.kb_backward_add_right
+  BackwardAddSubOps.kb_add_narrow
+  BackwardAddSubOps.kb_backward_sub_left
+  BackwardAddSubOps.kb_backward_sub_right
+  BackwardAddSubOps.kb_sub_narrow
 
   (* ZInterval: carrier and lattice operations. Pulled by ZIntervalAPI. *)
 
