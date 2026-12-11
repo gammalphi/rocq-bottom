@@ -4465,7 +4465,7 @@ Qed.
 
     [_exhaustive] is theorem-land only and **must not be extracted**:
     [rem_bwd_fuel_for] is a [Z.to_nat] of an operand magnitude, which is
-    exactly the value position [fast-extraction/ExtrOcamlNatProofOnly.v] keeps
+    exactly the value position [vendor/fast-extraction/ExtrOcamlNatProofOnly.v] keeps
     [nat = int] out of. *)
 
 (** The fuel one leaf needs, as a number rather than a proposition. *)

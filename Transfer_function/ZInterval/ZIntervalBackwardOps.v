@@ -260,7 +260,7 @@ Definition interval_quot_solve_dividend_split (i1 i0 : interval) : interval :=
       where the answer is below [1] — where the clamp to [b ≥ 1] erases the
       difference (checked exhaustively over [[-8,8]]);
     - it keeps the domain on one division primitive. Extraction realizes
-      [quot_non_zero] only ([fast-extraction/ExtrOcamlZarith.v]);
+      [quot_non_zero] only ([vendor/fast-extraction/ExtrOcamlZarith.v]);
       [Z.div] is deliberately left unrealized, so a floor here would be an
       unrealized primitive the day this function is extracted. *)
 

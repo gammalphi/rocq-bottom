@@ -184,7 +184,7 @@ The repository mirrors the layering of the library:
   - =AbstractionCombination.v= defines domain combinators (=WithBottom= / =Subset= / =NonEmpty= / =Conjunction=); =BoundAbstraction.v= / =BoundLattice.v= general machinery about bound reasoning; =Split.v= / =SplitTheory.v= the disjunction of two abstractions, as a cut at zero produces.
   - =Backward.v= / =BackwardTheory.v= define the packaged backward interface, shared by every domain.
   - =Tactics.v=, =autoreflect.v= proof automation; =DivisorProgressionTheory.v= a bound on progressions of divisors.
-- fast-extraction/ :: a separate theory for extracting to fast OCaml:
+- vendor/fast-extraction/ :: a separate theory for extracting to fast OCaml, vendored from its own repository (=git subtree=; =make check-vendor= checks the copy is unmodified):
   - =ZPrimitives.v= Zarith's partial operations, guarded by proofs instead of runtime tests;
   - =InBits.v= (bit counts), =Fuel.v= (loop bounds) and =Literals.v=, all extracted to native =int=;
   - =ExtrOcaml*.v= the mappings onto Zarith and OCaml.
@@ -196,7 +196,7 @@ The repository mirrors the layering of the library:
   - =<D>Ops.v= contains the computational core to be extracted to OCaml, split by operation when it grows;
   - =<Op>Theory.v= the proofs, which never reach the OCaml (grouped by operations that share machinery, like bitwise or add/sub);
   - =<D>TransferAPI.v= the export layer that extraction emits.
-- ocaml/ ::the extraction: =extraction/driver/extract.v= holds the single =Separate Extraction=: one call rewrites every reachable module; the mapping onto Zarith comes from =fast-extraction/=. The output is promoted by dune into one OCaml library per node of the Rocq module graph, whose =.ml= / =.mli= are checked in and build without Rocq: =dune build= refreshes them in place.
+- ocaml/ ::the extraction: =extraction/driver/extract.v= holds the single =Separate Extraction=: one call rewrites every reachable module; the mapping onto Zarith comes from =vendor/fast-extraction/=. The output is promoted by dune into one OCaml library per node of the Rocq module graph, whose =.ml= / =.mli= are checked in and build without Rocq: =dune build= refreshes them in place.
 
 ** Contributing
 

@@ -180,7 +180,7 @@ Reason at one of three levels, and stay as high as it goes:
 Only the =*Ops.v= files are extracted. Where Zarith is partial (=_ / 0=,
 =Z.log2= of a non-positive), do not guard in an =Extract Constant= string, which
 nothing checks: put the precondition in the type, as the primitives of
-=fast-extraction/ZPrimitives.v= do (=quot_non_zero=). The bare operations are
+=vendor/fast-extraction/ZPrimitives.v= do (=quot_non_zero=). The bare operations are
 left unrealized, so an unguarded use fails the OCaml build with
 =Unbound module "BinInt"=. Use =InBits.t= for widths and shift amounts, and
 =13%inbits= / =64%fuel= literals for counts.

@@ -1,7 +1,7 @@
 # Convenience wrapper around the dune build (see dune-project / dune).
 # dune is the real build system; every target just forwards to it.
 
-.PHONY: all clean doc tags validate artifact timing
+.PHONY: all clean doc tags validate check-vendor artifact timing
 
 # No CPU cap by default, as a slow machine could hang on it with a baffling
 # error message. This is useful during development (e.g. firstorder proofs can
@@ -74,6 +74,33 @@ validate: all
 	  echo "      switch the offending file to 'Require Import Lia'."; \
 	  exit 1; \
 	fi
+
+# Each vendor/<d> is a git subtree: its tree must be the upstream commit
+# recorded by its last `git subtree add/pull --squash`. The upstream URL is the
+# (source (uri ...)) of its dune-project; the commit is fetched only if absent.
+# A newer upstream HEAD is a warning, not an error. Override URLs with
+# VENDOR_URLS="<d>=<url> ..." (e.g. a local checkout).
+export VENDOR_URLS
+check-vendor:
+	@set -e; status=0; \
+	for dir in vendor/*/; do \
+	  dir=$${dir%/}; name=$${dir#vendor/}; \
+	  split=$$(git log -1 --format=%B --grep="^git-subtree-dir: $$dir/*\$$" HEAD \
+	           | sed -n 's/^git-subtree-split: //p'); \
+	  if [ -z "$$split" ]; then echo "$$dir: no git subtree commit"; status=1; continue; fi; \
+	  url=$$(echo " $$VENDOR_URLS " | sed -n "s| .*$$name=\([^ ]*\) .*|\1|p"); \
+	  [ -n "$$url" ] || url=$$(sed -n 's/.*(source *(uri *"\(git+\)\{0,1\}\([^"]*\)")).*/\2/p' $$dir/dune-project); \
+	  git cat-file -e "$$split^{tree}" 2>/dev/null || GIT_TERMINAL_PROMPT=0 git fetch -q "$$url" "$$split" \
+	    || { echo "$$dir: cannot fetch $$split from $$url"; status=1; continue; }; \
+	  if [ "$$(git rev-parse "$$split^{tree}")" = "$$(git rev-parse "HEAD:$$dir")" ]; then \
+	    echo "$$dir: matches upstream $$split"; \
+	  else \
+	    echo "$$dir: differs from upstream $$split (edit upstream, then git subtree pull)"; status=1; \
+	  fi; \
+	  head=$$(GIT_TERMINAL_PROMPT=0 git ls-remote "$$url" HEAD 2>/dev/null | cut -f1); \
+	  if [ -z "$$head" ]; then echo "  warning: cannot reach $$url"; \
+	  elif [ "$$head" != "$$split" ]; then echo "  warning: upstream HEAD is $$head"; fi; \
+	done; exit $$status
 
 # Release tarball for archival (Zenodo). Built with `git archive`, so what ships
 # is exactly the committed tree minus the export-ignore entries in .gitattributes

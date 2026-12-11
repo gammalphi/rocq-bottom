@@ -3286,7 +3286,7 @@ Qed.
 
     [_exhaustive] is theorem-land only and **must not be extracted**:
     [mul_snap_fuel_for] is a [Z.to_nat] of an operand magnitude, which is
-    exactly the value position [fast-extraction/ExtrOcamlNatProofOnly.v] keeps
+    exactly the value position [vendor/fast-extraction/ExtrOcamlNatProofOnly.v] keeps
     [nat = int] out of. It is not a second algorithm — it is
     [backward_interval_mul_right_unopt_at] at a fuel that always covers, so the
     "sufficient fuel and the two agree" bridge is the same lemma instantiated
