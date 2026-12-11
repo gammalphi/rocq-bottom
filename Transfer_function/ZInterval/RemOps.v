@@ -326,10 +326,5 @@ Definition interval_rem (i2 : interval) (i1 : nb_interval) : interval :=
 
 End Private.
 
-#[local] Definition rem_max_c1 := Private.rem_max_c1.
-#[local] Definition rem_min_c1 := Private.rem_min_c1.
 #[local] Definition rem_min_fuel := Private.rem_min_fuel.
-#[local] Definition rem_max_fuel := Private.rem_max_fuel.
-#[local] Definition rem_split_dividend := Private.rem_split_dividend.
-#[local] Definition rem_split_divisor := Private.rem_split_divisor.
 #[local] Definition interval_rem := Private.interval_rem.
