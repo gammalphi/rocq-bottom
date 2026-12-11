@@ -1,0 +1,206 @@
+(** ExtrOcamlZarith.v - Rocq's number types, mapped onto zarith.
+
+    The reusable half of extraction: [Z], [positive], [N] and their
+    operations, [ZPrimitives] included. *What* to extract is the driver's
+    job, which Requires this file and brings its own [Extraction Language],
+    [Separate Extraction] and [Extraction Inline]. The basic types are in
+    [ExtrOcamlBase.v], the [int]s in [ExtrOcamlInt.v], and [nat] in
+    [ExtrOcamlNatProofOnly.v], opt-in.
+
+    Not [ExtrOcamlZBigInt]: it targets [Big_int_Z.big_int], zarith's legacy
+    shim, and realizes only floor division, leaving [Z.quot] as the Rocq
+    binary algorithm. On [ZIntervalTransferAPI.Forward.quot], 200k divisions over 39-digit bounds:
+    29.5s, against 0.019s once [Z.quot] is realized.
+
+    Four rules.
+
+    1. Realizing a constant hides its body, but extraction still walks it for
+       dependencies, so follow a realization down: [Z.quot] is not done until
+       [N.pos_div_eucl] is.
+
+    2. No *copied* module may end up with [open BinInt]: that means an
+       unrealized [Z] operation, and [BinInt]'s inner [module Z] would shadow
+       zarith's. The OCaml build fails first, which is the alarm. Uncopied
+       files ([PosDef.ml], ...) may keep their dead code.
+
+    3. Realize only what the current roots reach, representations included;
+       the rest stays commented for the domains not yet extracted (KnownBits
+       the bits, ZIntervalCongruence the floor division, ZCongruence [Z.gcd]
+       and [Z.quot]). To re-derive the live set: comment one out, rebuild,
+       see whether the generated OCaml moves.
+
+    4. Spell [Pos]/[N] realizations [PosDef.Pos.add], never [Pos.add]: the
+       short names are [BinPos]/[BinNat] aliases and a realization on an
+       alias is silently ignored. Each operation also exists twice, in
+       [Corelib]'s [PosDef]/[NatDef]/[IntDef] and [Stdlib]'s
+       [BinPos]/[BinNat]/[BinInt]. *)
+
+From Stdlib Require Import ZArith NArith Extraction.
+(* ZPrimitives.v holds the operations that exist only to be realized here:
+   they carry the precondition that lets a zarith primitive be named
+   directly, instead of a guard standing in for Rocq's totality. *)
+From FastExtraction Require InBits.
+From FastExtraction Require Import ZPrimitives.
+
+(** Keep any Rocq module from being written to [Z.ml]/[N.ml]/[Q.ml], where
+    it would shadow zarith's. *)
+Extraction Blacklist Z N Q.
+
+
+(** * Representation
+
+    We want to extract Rocq's [Z] to zarith's [Z.t]. We also need [positive],
+    because every nonzero literal is built from it ([1] is [Zpos xH], [5] is
+    [Zpos (xI (xO xH))]). We want [Zpos] to cost nothing, which means it must
+    be the identity ("" here) — and that is what forces [positive] to [Z.t]. *)
+
+Extract Inductive positive => "Z.t"
+ [ "(fun p -> Z.succ (Z.shift_left p 1))"
+   "(fun p -> Z.shift_left p 1)"
+   "Z.one" ]
+ "(fun f2p1 f2p f1 p ->
+  if Z.leq p Z.one then f1 ()
+  else if Z.is_even p then f2p (Z.shift_right p 1)
+  else f2p1 (Z.shift_right p 1))".
+
+
+Extract Inductive Z => "Z.t"
+ [ "Z.zero" "" "Z.neg" ]
+ "(fun f0 fp fn z -> let s = Z.sign z in
+  if s = 0 then f0 () else if s > 0 then fp z else fn (Z.neg z))".
+
+
+(** * [Z] operations
+
+    Zarith raises where Rocq's [Z] is total ([_ / 0 = 0], [_ mod 0] is the
+    dividend, [log2 _ = 0] below 1), so those realizations guard. To avoid this,
+    we don't translate these operators, and use and redefine partial ones
+    instead, proving in Rocq that their uses is safe (and we need no guard). *)
+Extract Inlined Constant Z.add => "Z.add".
+Extract Inlined Constant Z.sub => "Z.sub".
+Extract Inlined Constant Z.mul => "Z.mul".
+Extract Inlined Constant Z.opp => "Z.neg".
+Extract Inlined Constant Z.succ => "Z.succ".
+Extract Inlined Constant Z.pred => "Z.pred".
+Extract Inlined Constant Z.abs => "Z.abs".
+(* Extract Inlined Constant Z.sgn => "(fun x -> Z.of_int (Z.sign x))". *)
+Extract Inlined Constant Z.min => "Z.min".
+Extract Inlined Constant Z.max => "Z.max".
+(** [Z.sqrt] is total on [Z] and returns [0] on a negative, but zarith's
+    [Z.sqrt] raises on a negative, so it is realized through
+    [ZPrimitives.sqrt_positive_or_zero], which carries the non-negativity of
+    the argument as a hypothesis. Used once per scan, in
+    [mul_snap_threshold]. *)
+Extract Inlined Constant sqrt_positive_or_zero => "Z.sqrt".
+Extract Inlined Constant Z.double => "(fun x -> Z.shift_left x 1)".
+(* Extract Inlined Constant Z.succ_double => "(fun x -> Z.succ (Z.shift_left x 1))". *)
+(* Extract Inlined Constant Z.pred_double => "(fun x -> Z.pred (Z.shift_left x 1))". *)
+(** [pos_sub p q] is [Zpos p - Zpos q]. *)
+(* Extract Inlined Constant Z.pos_sub => "Z.sub". *)
+
+(** Non-negative, and [gcd 0 0 = 0] on both sides. For ZCongruence. *)
+Extract Inlined Constant Z.gcd => "Z.gcd".
+
+Extract Inlined Constant Z.eqb => "Z.equal".
+Extract Inlined Constant Z.eq_dec => "Z.equal".
+(** [sumbool] is [bool], so a decision realizes like the matching test.
+    [Z_lt_dec] is reached by [classify_divisor], which decides rather than
+    tests so each branch carries its constructor's order fact. *)
+Extract Inlined Constant Z_lt_dec => "Z.lt".
+Extract Inlined Constant Z_lt_le_dec => "Z.lt".
+Extract Inlined Constant Z_le_dec => "Z.leq".
+Extract Inlined Constant Z.leb => "Z.leq".
+Extract Inlined Constant Z.ltb => "Z.lt".
+Extract Inlined Constant Z.geb => "Z.geq".
+Extract Inlined Constant Z.gtb => "Z.gt".
+Extract Inlined Constant Z.even => "(fun x -> Z.is_even x)".
+(* Extract Inlined Constant Z.odd => "(fun x -> Z.is_odd x)". *)
+(** ** Division
+
+    Truncated (C99): zarith's [Z.div]/[Z.rem] round toward zero and give the
+    remainder the dividend's sign, like Rocq's [Z.quot]/[Z.rem].
+    [ZPrimitives.quot_non_zero] is [Z.quot] with the divisor known non-zero; the
+    proof erases, so it needs no guard, with nothing left to get wrong in the
+    string. We explicitly do not provide a translation for Z.quot/rem/quotrem *)
+Extract Inlined Constant quot_non_zero => "Z.div".
+Extract Inlined Constant rem_non_zero => "Z.rem".
+(** The floor and ceiling of the same division, with the divisor's
+    non-zeroness a hypothesis rather than a guard, exactly as above. *)
+Extract Inlined Constant fdiv_non_zero => "Z.fdiv".
+Extract Inlined Constant cdiv_non_zero => "Z.cdiv".
+(** Floor modulo at a positive divisor. Rocq's [Z.modulo] is floor; zarith's
+    [Z.erem] is Euclidean, and the two agree when the divisor is positive,
+    which is the only case the sites use (a [Z.abs] of a nonzero, or a power
+    of two). *)
+Extract Inlined Constant mod_positive => "Z.erem".
+(** Divisibility test, total on both sides: [Z.divisible a b] is [b | a] with
+    [b = 0] accepted, exactly [Z.modulo a b = 0]. *)
+Extract Inlined Constant divisible => "Z.divisible".
+(** CRT solution: the one extraction here that is an expression rather than a
+    name. zarith exposes the Bezout pair only through [Z.gcdext], whose triple
+    is ordered differently, and the coefficient must be reduced before it
+    denotes one value for determinacy (which works despites the Bezout pair
+    being unspecified). *)
+Extract Inlined Constant crt_solution =>
+  "(fun m2 m1 r2 d mm -> let (_, u, _) = Z.gcdext m2 m1 in Z.erem (Z.add r2 (Z.mul (Z.mul m2 u) d)) mm)".
+
+(** ** Bits
+
+    Rocq's [Z] and zarith agree on two's complement with infinite sign
+    extension, so these map directly; KnownBits is written entirely in them.
+    A bit index is a [Z] in Rocq and an [int] in zarith, and Rocq answers a
+    negative index as if the bit were absent, so each guards the sign before
+    [Z.to_int]. *)
+Extract Inlined Constant Z.land => "Z.logand".
+Extract Inlined Constant Z.lor => "Z.logor".
+Extract Inlined Constant Z.lxor => "Z.logxor".
+Extract Inlined Constant Z.lnot => "Z.lognot".
+Extract Inlined Constant Z.ldiff => "(fun a b -> Z.logand a (Z.lognot b))".
+(** This assertions generate literate values but keeps OCaml and Rocq in sync.  *)
+Remark two_pinned : two = 2.
+Proof. reflexivity. Qed.
+Extract Inlined Constant two => "(Z.of_int 2)".
+Remark shiftl_alloc_limit_pinned : shiftl_alloc_limit = 65536.
+Proof. reflexivity. Qed.
+Remark z_to_int_limit_pinned : z_to_int_limit = 2 ^ 62 - 1.
+Proof. reflexivity. Qed.
+Extract Inlined Constant shiftl_alloc_limit => "(Z.of_int 65536)".
+Extract Inlined Constant z_to_int_limit => "(Z.of_int max_int)".
+(** [Z.div2] is the arithmetic shift, i.e. floor: [div2 (-1) = -1]. *)
+Extract Inlined Constant Z.div2 => "(fun x -> Z.shift_right x 1)".
+Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
+(** [Z.testbit] is realized only at an [InBits.t] index, through
+    [ZInBits.testbit]: this makes it efficient, and guarantees that the
+    right argument is positive, which ZArith requires. zarith's [Z.numbits]
+    is [ZInBits.numbits], and its [Z.log2] is [ZInBits.log2_positive] on a
+    positive argument: both exact, on any [Z] in memory. [Z.trailing_zeros] is
+    [max_int] at [0], which is why the argument carries [0 < m] or [m <> 0];
+    [Z.popcount] carries zarith's own precondition [0 <= x]. *)
+Extract Inlined Constant ZInBits.testbit => "Z.testbit".
+Extract Inlined Constant ZInBits.popcount => "Z.popcount".
+Extract Inlined Constant ZInBits.of_Z => "Z.to_int".
+Extract Inlined Constant ZInBits.of_Z_le => "Z.to_int".
+(** [shiftr_Z] is a definition over realized primitives; inlined, so that the
+    extraction emits no [ZPrimitives] module. *)
+Extraction Inline ZInBits.shiftr_Z.
+Extract Inlined Constant ZInBits.shiftl => "Z.shift_left".
+Extract Inlined Constant ZInBits.shiftr => "Z.shift_right".
+Extract Inlined Constant ZInBits.pow2 => "(fun k -> Z.shift_left Z.one k)".
+Remark zinbits_ones_pow2 (k : InBits.t) : ZInBits.ones k = Z.pred (ZInBits.pow2 k).
+Proof. reflexivity. Qed.
+Remark zinbits_pow2_succ_two (k : InBits.t) :
+  ZInBits.pow2_succ k = Z.shiftl 2 (InBits.to_Z k).
+Proof. rewrite ZInBits.pow2_succE, ZInBits.pow2E, Z.shiftl_mul_pow2 by apply InBits.to_Z_nonneg. ring. Qed.
+Extract Inlined Constant ZInBits.pow2_succ => "(fun k -> Z.shift_left (Z.of_int 2) k)".
+Extract Inlined Constant ZInBits.ones => "(fun k -> Z.pred (Z.shift_left Z.one k))".
+Extract Inlined Constant ZInBits.numbits => "Z.numbits".
+Extract Inlined Constant ZInBits.log2_positive => "Z.log2".
+Extract Inlined Constant ZInBits.trailing_zeros_positive => "Z.trailing_zeros".
+Extract Inlined Constant ZInBits.trailing_zeros_nonzero => "Z.trailing_zeros".
+Remark zinbits_pow2_shiftl (k : InBits.t) : ZInBits.pow2 k = Z.shiftl 1 (InBits.to_Z k).
+Proof. rewrite ZInBits.pow2E, Z.shiftl_mul_pow2 by apply InBits.to_Z_nonneg. ring. Qed.
+
+(** On the closure of [Z.compare]; same caveat about unqualified
+    [Eq]/[Lt]/[Gt] as there. *)
+(* Extract Inlined Constant CompOpp =>
+ "(function Eq -> Eq | Lt -> Gt | Gt -> Lt)". *)
