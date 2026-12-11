@@ -54,17 +54,17 @@ tags:
 #
 # ocaml/ is skipped: it is the extraction, whose .vo files dune compiles under
 # the logical name DuneExtraction.*, not RocqBottom.*, so rocqchk rejects them.
-# fast-extraction/ is its own theory, FastExtraction.*.
+# vendor/fast-extraction/ is its own theory, FastExtraction.*.
 validate: all
 	@set -e; \
 	build=_build/default; \
 	mods=$$(find $$build -name '*.vo' -not -path "$$build/ocaml/*" \
-	         -not -path "$$build/fast-extraction/*" \
+	         -not -path "$$build/vendor/*" \
 	         | sed -e "s|^$$build/||" -e 's|\.vo$$||' -e 's|/|.|g' -e 's|^|RocqBottom.|'; \
-	       find $$build/fast-extraction -name '*.vo' \
-	         | sed -e "s|^$$build/fast-extraction/||" -e 's|\.vo$$||' -e 's|^|FastExtraction.|'); \
+	       find $$build/vendor/fast-extraction -name '*.vo' \
+	         | sed -e "s|^$$build/vendor/fast-extraction/||" -e 's|\.vo$$||' -e 's|^|FastExtraction.|'); \
 	echo "Checking axiom-independence of:"; echo "$$mods" | sed 's/^/  /'; \
-	out=$$(cd $$build && rocqchk -o -Q fast-extraction FastExtraction -R . RocqBottom $$mods 2>&1); \
+	out=$$(cd $$build && rocqchk -o -Q vendor/fast-extraction FastExtraction -R . RocqBottom $$mods 2>&1); \
 	echo "$$out" | sed -n '/CONTEXT SUMMARY/,$$p'; \
 	if echo "$$out" | grep -qx '\* Axioms: <none>'; then \
 	  echo "OK: library is axiom-independent."; \

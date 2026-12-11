@@ -7,4 +7,5 @@
 
 (coq.theory
  (name FastExtraction)
+ (package rocq-fast-extraction)
  (theories Stdlib))

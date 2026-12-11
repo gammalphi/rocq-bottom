@@ -4,6 +4,10 @@
 
 (include_subdirs qualified)
 
+; vendor/: third-party dune projects, kept in sync by git subtree
+; (make check-vendor).
+(vendored_dirs vendor)
+
 (env
  (timing
   (coq
