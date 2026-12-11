@@ -494,20 +494,4 @@ Definition bitop_forward_fin_early (opZ : Z -> Z -> Z)
 
 End Private.
 
-#[local] Definition bitop_forward := Private.bitop_forward.
-#[local] Definition lor_forward := Private.lor_forward.
-#[local] Definition land_forward := Private.land_forward.
-#[local] Definition lxor_forward := Private.lxor_forward.
-#[local] Definition fwin_weff := Private.fwin_weff.
-#[local] Definition ooff := Private.ooff.
-#[local] Definition fwin_enc := Private.fwin_enc.
-#[local] Definition fwin_seg2 := Private.fwin_seg2.
-#[local] Definition fwin_seg1 := Private.fwin_seg1.
-#[local] Definition fopt_join := Private.fopt_join.
-#[local] Definition bitop_forward_decode := Private.bitop_forward_decode.
-#[local] Definition bitop_forward_q := Private.bitop_forward_q.
-#[local] Definition bitop_forward_q_early := Private.bitop_forward_q_early.
-#[local] Definition fsplit_r := Private.fsplit_r.
-#[local] Definition fsplit_fin := Private.fsplit_fin.
-#[local] Definition bitop_forward_fin := Private.bitop_forward_fin.
 #[local] Definition bitop_forward_fin_early := Private.bitop_forward_fin_early.
