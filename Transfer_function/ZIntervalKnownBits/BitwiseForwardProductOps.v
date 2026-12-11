@@ -89,7 +89,6 @@ Definition zikb_lxor := zikb_bitop_dp Z.lxor xorb BitwiseOps.interval_lxor kb_lx
 
 End Private.
 
-#[local] Definition zikb_bitop_dp := Private.zikb_bitop_dp.
 #[local] Definition zikb_lor := Private.zikb_lor.
 #[local] Definition zikb_land := Private.zikb_land.
 #[local] Definition zikb_lxor := Private.zikb_lxor.
