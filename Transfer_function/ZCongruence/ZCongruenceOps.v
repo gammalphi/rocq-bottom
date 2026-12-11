@@ -547,12 +547,8 @@ End Private.
 #[local] Definition cong_times_preimage := Private.cong_times_preimage.
 #[local] Definition cong_div_preimage_in := Private.cong_div_preimage_in.
 #[local] Definition cong_quot_preimage_nonpos := Private.cong_quot_preimage_nonpos.
-#[local] Definition scan_step := Private.scan_step.
 #[local] Definition cong_times_progression_preimage := Private.cong_times_progression_preimage.
 #[local] Definition cong_div_progression_preimage := Private.cong_div_progression_preimage.
-#[local] Definition quot_gcd_compute := Private.quot_gcd_compute.
 #[local] Definition cong_quot := Private.cong_quot.
 #[local] Definition cong_le := Private.cong_le.
-#[local] Definition may_be_true_eqb := Private.may_be_true_eqb.
-#[local] Definition may_be_false_eqb := Private.may_be_false_eqb.
 #[local] Definition cong_eqb := Private.cong_eqb.
