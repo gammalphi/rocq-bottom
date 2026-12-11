@@ -672,10 +672,6 @@ End Private.
 
 #[local] Definition impl_backward_interval_add := Private.impl_backward_interval_add.
 #[local] Definition impl_backward_interval_sub := Private.impl_backward_interval_sub.
-#[local] Definition interval_quot_solve_divisor_split := Private.interval_quot_solve_divisor_split.
-#[local] Definition interval_quot_dividend_from_divisor_half :=
-  Private.interval_quot_dividend_from_divisor_half.
-#[local] Definition interval_quot_dividend_refine := Private.interval_quot_dividend_refine.
 #[local] Definition impl_backward_interval_quot := Private.impl_backward_interval_quot.
 #[local] Definition impl_backward_interval_iand := Private.impl_backward_interval_iand.
 #[local] Definition impl_backward_interval_ior := Private.impl_backward_interval_ior.
