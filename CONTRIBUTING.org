@@ -206,6 +206,11 @@ End Private.
   public alias is legitimate when a proof has to see =f='s body (see the
   rewrite bullet below); one whose =f= has no alias is a reach-in to fix, by
   making =f= public or moving the proof.
+- *Re-export only what another file names.* An alias that no other =.v= file
+  uses — qualified, or in =extract.v='s roots and inlining directives — buys
+  nothing: the owning theory files reach the definition through =Private=,
+  and extraction does not emit it either. Drop it instead of keeping it "in
+  case".
 - *Its theory files* =Import <Ops>.Private= and use the short names. The
   =Import= comes last, after every =Require Import=: Rocq resolves a clash
   to the latest import, without warning. A theory file imports one
