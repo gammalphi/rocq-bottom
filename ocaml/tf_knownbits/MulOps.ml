@@ -181,9 +181,9 @@ module Private =
   | QFalse -> kb
   | QTop -> { must0 = (Z.logor kb.must0 m); must1 = kb.must1 }
 
-  (** val kb_mul_w : int -> must0_must1 -> must0_must1 -> must0_must1 **)
+  (** val kb_mul_wrap : int -> must0_must1 -> must0_must1 -> must0_must1 **)
 
-  let kb_mul_w w a2 a1 =
+  let kb_mul_wrap w a2 a1 =
     let o2 = mul_operand_of w a2 in
     let o1 = mul_operand_of w a1 in
     let kw = mul_width_of w in
@@ -230,7 +230,7 @@ module Private =
                (tail_start a2) (tail_start a1))
              2
          in
-         kb_or_mask (kb_mul_w w a2 a1)
+         kb_or_mask (kb_mul_wrap w a2 a1)
            (Z.lognot ((fun k -> Z.pred (Z.shift_left Z.one k)) w))
            (mul_tail a2 a1)
  end
@@ -239,3 +239,8 @@ module Private =
 
 let kb_mul =
   Private.kb_mul
+
+(** val kb_mul_wrap : int -> must0_must1 -> must0_must1 -> must0_must1 **)
+
+let kb_mul_wrap =
+  Private.kb_mul_wrap

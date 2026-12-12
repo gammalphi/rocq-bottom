@@ -85,15 +85,15 @@ Proof.
       by InBits.decide_lia.
 Qed.
 
-Lemma kb_mul_w_bits (w : InBits.t) (a2 a1 : must0_must1) :
-  clear_from (kb_mul_w w a2 a1) w /\
-  forall p, kb_testbit (kb_mul_w w a2 a1) p
+Lemma kb_mul_wrap_bits (w : InBits.t) (a2 a1 : must0_must1) :
+  clear_from (kb_mul_wrap w a2 a1) w /\
+  forall p, kb_testbit (kb_mul_wrap w a2 a1) p
             = if InBits.ltb p w
               then kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) p (tsub (tsub w InBits.one) p)
               else QFalse.
 Proof.
-  have -> : kb_mul_w w a2 a1 = kb_mul_upto w (mul_operand_of w a2) (mul_operand_of w a1) w
-    by rewrite /kb_mul_w for_up_downE.
+  have -> : kb_mul_wrap w a2 a1 = kb_mul_upto w (mul_operand_of w a2) (mul_operand_of w a1) w
+    by rewrite /kb_mul_wrap for_up_downE.
   have [Hc Hb] := kb_mul_upto_bits w (mul_operand_of w a2) (mul_operand_of w a1) w.
   split; [exact: Hc | exact: Hb].
 Qed.
@@ -307,7 +307,7 @@ Proof.
   - move/norP: Hz => [/negbTE Hz2 /negbTE Hz1].
     set w := kb_mul_width a2 a1.
     have Hw : w = kb_mul_width a2 a1 := eq_refl.
-    have [Hclear Hbits] := kb_mul_w_bits w a2 a1.
+    have [Hclear Hbits] := kb_mul_wrap_bits w a2 a1.
     have Hhigh p : (Z.lnot (ZInBits.ones w)).[p] = InBits.leb w p.
     { rewrite testbit_lnot testbit_ones.
       case: (InBits.ltP p w); case: (InBits.leP w p) => //; lia. }
@@ -318,6 +318,40 @@ Proof.
     + have [H0 H1] := Hclear k ltac:(lia).
       rewrite kb_testbit_or_mask_in //; first by rewrite Hhigh; case: (InBits.leP w k) => // ?; lia.
       exact: (tail_exact a2 a1 k Hnb2 Hnb1 Hz2 Hz1 ltac:(lia)).
+Qed.
+
+(** The kernel alone is multiplication wrapped to [w] bits: column [k] for
+    [k < w], known [0] above. *)
+Theorem kb_mul_wrap_best (w : InBits.t) (a2 a1 : nb_must0_must1) :
+  BestAbstraction (A := knownbits) (kb_mul_wrap w (`a2) (`a1))
+    (collecting_forward (fun z => z mod ZInBits.pow2 w)
+       (collecting_binary_forward Z.mul (γ[knownbits] (`a2)) (γ[knownbits] (`a1)))).
+Proof.
+  apply: is_alpha_is_best_abstraction. apply: kb_is_alpha_of_perbit => k.
+  case: a2 a1 => [a2 Hnb2] [a1 Hnb1]; cbn [proj1_sig].
+  set S2 := γ[knownbits] a2. set S1 := γ[knownbits] a1.
+  have Hmem b : b ∈ collecting_forward (fun v => v.[k])
+                  (collecting_forward (fun z => z mod ZInBits.pow2 w)
+                     (collecting_binary_forward Z.mul S2 S1))
+                <-> exists x y, x ∈ S2 /\ y ∈ S1 /\ ((x * y) mod ZInBits.pow2 w).[k] = b.
+  { unfold_set. split.
+    - move=> [v [[z [[x [y [Hx [Hy <-]]]] <-]] <-]]. by exists x, y.
+    - move=> [x [y [Hx [Hy <-]]]]. exists ((x * y) mod ZInBits.pow2 w). split => //.
+      exists (x * y). split => //. by exists x, y. }
+  have Hbit z : (z mod ZInBits.pow2 w).[k] = InBits.ltb k w && z.[k]
+    by rewrite -low_bits_mod_pow2 ZBitSeq.low_bits_spec.
+  have [_ Hbits] := kb_mul_wrap_bits w a2 a1.
+  rewrite Hbits. case: (InBits.ltP k w) => Hk.
+  - apply: (exactly_represents_set_equiv _ (column k S2 S1));
+      last exact: (kb_mul_bit_exact a2 a1 w k (tsub (tsub w InBits.one) k) Hnb2 Hnb1 ltac:(lia)).
+    apply/propset_equiv_iff => b. rewrite Hmem columnP.
+    have Ek : InBits.ltb k w = true by apply/InBits.ltP.
+    by split => -[x [y [Hx [Hy E]]]]; exists x, y; rewrite Hbit Ek in E *.
+  - have Ek : InBits.ltb k w = false by apply/InBits.ltP.
+    apply: (qv_exact_single false).
+    + apply/Hmem. exists a2.(must1), a1.(must1).
+      by rewrite Hbit Ek; split; [exact: kb_must1_member | split; [exact: kb_must1_member |]].
+    + move=> c /Hmem [x [y [_ [_ <-]]]]. by rewrite Hbit Ek.
 Qed.
 
 Theorem kb_mul_sound :

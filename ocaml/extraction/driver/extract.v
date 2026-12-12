@@ -177,6 +177,7 @@ Separate Extraction
 
   (* MulOps: multiplication on the integer known-bits domain. *)
   MulOps.kb_mul
+  MulOps.kb_mul_wrap
 
   (* ZInterval: carrier and lattice operations. Pulled by ZIntervalAPI. *)
 

@@ -9,7 +9,7 @@
    reconstruction is the improvement in Carl Friedrich Bolz-Tereick's (cfbolz)
    gist https://gist.github.com/cfbolz/763ffaf6e40f54d7cc7a346b6a082f51.
 
-   [kb_mul_w] is the unsigned [w]-bit wrapping kernel; [kb_mul] computes its
+   [kb_mul_wrap] is the unsigned [w]-bit wrapping kernel; [kb_mul] computes its
    width from the eventually-constant mask tails, so the public statement is
    on integers and has no width parameter. *)
 
@@ -61,7 +61,7 @@ Module Private.
 
 (** * Multiplication
 
-    The input masks are truncated to [w] bits. [kb_mul_w] is the unsigned
+    The input masks are truncated to [w] bits. [kb_mul_wrap] is the unsigned
     [w]-bit wrapping kernel: every result bit at position [>= w] is known
     zero. The public [kb_mul] computes a width from the eventually-constant
     tails of the two masks and sign-extends the kernel result; see
@@ -226,7 +226,7 @@ Definition kb_or_mask (kb : must0_must1) (m : Z) (q : quadrivalent)
 
 (** The unsigned [w]-bit wrapping kernel: bits above [w] are known zero.
     Column [k] reads its diagonal at [shift = w - 1 - k]. *)
-Definition kb_mul_w (w : InBits.t) (a2 a1 : must0_must1) : must0_must1 :=
+Definition kb_mul_wrap (w : InBits.t) (a2 a1 : must0_must1) : must0_must1 :=
   let o2 := mul_operand_of w a2 in
   let o1 := mul_operand_of w a1 in
   let kw := mul_width_of w in
@@ -260,8 +260,9 @@ Definition kb_mul (a2 a1 : must0_must1) : must0_must1 :=
   if orb (is_zero a2) (is_zero a1) then KnownBits.singleton 0
   else
     let w := InBits.add (InBits.add (tail_start a2) (tail_start a1)) 2%inbits in
-    kb_or_mask (kb_mul_w w a2 a1) (Z.lnot (ZInBits.ones w)) (mul_tail a2 a1).
+    kb_or_mask (kb_mul_wrap w a2 a1) (Z.lnot (ZInBits.ones w)) (mul_tail a2 a1).
 
 End Private.
 
 #[local] Definition kb_mul := Private.kb_mul.
+#[local] Definition kb_mul_wrap := Private.kb_mul_wrap.
