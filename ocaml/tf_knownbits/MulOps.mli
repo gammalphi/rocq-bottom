@@ -1,7 +1,7 @@
 open KnownBits
 open Quadrivalent
 
-type mul_width = { width : int; ones : Z.t; depth : int }
+type mul_width = { width : int; span : int; depth : int }
 
 type mul_operand = { unknown : Z.t; known1 : Z.t; unknown_rev : Z.t;
                      known1_rev : Z.t; unknown_hi : Z.t; known1_hi : 
@@ -25,6 +25,8 @@ module Private :
   val packed_col : mul_width -> Z.t -> Z.t -> int -> int
 
   val recent_columns : mul_width -> Z.t -> Z.t -> int -> int -> Z.t
+
+  val low_ltb : Z.t -> Z.t -> int -> int -> bool
 
   val fast_block : mul_width -> Z.t -> Z.t -> Z.t -> int -> int -> Z.t
 

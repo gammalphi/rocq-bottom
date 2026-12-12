@@ -15,6 +15,7 @@
 
 From Stdlib Require Import ZArith.
 From Stdlib Require Import Lia.
+From Stdlib Require ssrbool.
 From FastExtraction Require InBits.
 Import InBits.Notations.
 From FastExtraction Require Import ZPrimitives.
@@ -23,12 +24,13 @@ Require Import Quadrivalent KnownBits ZTheory.
 Open Scope Z_scope.
 
 (** The kernel width with what every column reads from it, computed once
-    per multiplication: the [w]-bit mask and [mul_depth w]. *)
+    per multiplication: the [max 1 w] bits a column extracts, positive without
+    a test, and [mul_depth w]. *)
 Record mul_width := {
   width : InBits.t;
-  ones : Z;
+  span : InBits.t;
   depth : InBits.t;
-  ones_nonneg : 0 <= ones
+  span_pos : InBits.lt InBits.zero span
 }.
 
 (** An operand truncated to the kernel width, with the [w]-bit reversals
@@ -91,15 +93,17 @@ Definition reverse_bits (w : InBits.t) (x : Z) : Z :=
 
 
 Definition mul_width_of (w : InBits.t) : mul_width :=
-  {| width := w; ones := ZInBits.ones w; depth := mul_depth w;
-     ones_nonneg := ZInBits.ones_nonneg w |}.
+  {| width := w; span := InBits.max InBits.one w; depth := mul_depth w;
+     span_pos := ltac:(lia) |}.
 
 (** One packed diagonal column: bit [i] of the column is [x_{j-i} y_i]. The
-    result is counted with popcount, hence the [w]-bit mask also makes it
-    non-negative, as [ZInBits.popcount] needs. *)
+    result is counted with popcount; extracting the shifted reversal also
+    makes it non-negative, as [ZInBits.popcount] needs. The reversal has [w]
+    bits, so extracting [max 1 w] reads the same value. *)
 Definition packed_col (kw : mul_width) (rx y : Z) (shift : InBits.t) : InBits.t :=
-  let bits := Z.land (Z.land (ZInBits.shiftr rx shift) y) kw.(ones) in
-  ZInBits.popcount bits (proj2 (Z.land_nonneg _ _) (or_intror kw.(ones_nonneg))).
+  let bits := Z.land (ZInBits.extract_positive rx shift kw.(span) kw.(span_pos)) y in
+  ZInBits.popcount bits
+    (proj2 (Z.land_nonneg _ _) (or_introl (ZInBits.extract_positive_nonneg _ _ _ _))).
 
 (** The [d] columns below the one at [shift], packed from weight [2^(d-1)]
     at the column just below to weight [1] at the [d]-th one below, in
@@ -110,16 +114,24 @@ Definition recent_columns (kw : mul_width) (rx y : Z) (shift d : InBits.t) : Z :
   InBits.for_range lo (InBits.add lo d) (fun j acc =>
     Z.double acc + InBits.to_Z (packed_col kw rx y j)) 0.
 
+(** Whether bits [off] to [off + d - 1] of [a] are below the low [d] bits of
+    [b]. At [d = 0] both are [0]: [false], decided here since
+    [extract_positive] needs [0 < d]. *)
+Definition low_ltb (a b : Z) (off d : InBits.t) : bool :=
+  (if InBits.ltb InBits.zero d as t return InBits.ltb InBits.zero d = t -> bool
+   then fun H =>
+     let Hd := ssrbool.elimT (InBits.ltP _ _) H in
+     Z.ltb (ZInBits.extract_positive a off d Hd)
+           (ZInBits.extract_positive b InBits.zero d Hd)
+   else fun _ => false) eq_refl.
+
 (** Signed block at output bit [k], reconstructed from popcounts. The
     comparison of the low [d] residue bits detects the one possible wrap
     from the omitted lower columns. [rx] is the [w]-bit reversal of [x]. *)
 Definition fast_block (kw : mul_width) (x rx y : Z) (k shift : InBits.t) : Z :=
   let d := InBits.min k kw.(depth) in
   let recent := recent_columns kw rx y shift d in
-  let mask := ZInBits.ones d in
-  let residue :=
-    Z.land (ZInBits.shiftr (Z.mul x y) (InBits.sub k d (N.le_min_l _ _))) mask in
-  let wrapped := Z.ltb residue (Z.land recent mask) in
+  let wrapped := low_ltb (Z.mul x y) recent (InBits.sub k d (N.le_min_l _ _)) d in
   ZInBits.shiftr recent d + (if wrapped then 1 else 0)
     - InBits.to_Z (packed_col kw rx y shift).
 

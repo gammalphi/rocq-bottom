@@ -1,7 +1,7 @@
 open KnownBits
 open Quadrivalent
 
-type mul_width = { width : int; ones : Z.t; depth : int }
+type mul_width = { width : int; span : int; depth : int }
 
 type mul_operand = { unknown : Z.t; known1 : Z.t; unknown_rev : Z.t;
                      known1_rev : Z.t; unknown_hi : Z.t; known1_hi : 
@@ -39,14 +39,12 @@ module Private =
   (** val mul_width_of : int -> mul_width **)
 
   let mul_width_of w =
-    { width = w; ones = ((fun k -> Z.pred (Z.shift_left Z.one k)) w); depth =
-      (mul_depth w) }
+    { width = w; span = (Int.max 1 w); depth = (mul_depth w) }
 
   (** val packed_col : mul_width -> Z.t -> Z.t -> int -> int **)
 
   let packed_col kw rx y shift =
-    let bits = Z.logand (Z.logand (Z.shift_right rx shift) y) kw.ones in
-    Z.popcount bits
+    let bits = Z.logand (Z.extract rx shift kw.span) y in Z.popcount bits
 
   (** val recent_columns : mul_width -> Z.t -> Z.t -> int -> int -> Z.t **)
 
@@ -64,14 +62,19 @@ module Private =
         (Z.of_int (packed_col kw rx y j)))
       Z.zero
 
+  (** val low_ltb : Z.t -> Z.t -> int -> int -> bool **)
+
+  let low_ltb a b off d =
+    if (fun (a:int) (b:int) -> a < b) 0 d
+    then Z.lt (Z.extract a off d) (Z.extract b 0 d)
+    else false
+
   (** val fast_block : mul_width -> Z.t -> Z.t -> Z.t -> int -> int -> Z.t **)
 
   let fast_block kw x rx y k shift =
     let d = Int.min k kw.depth in
     let recent = recent_columns kw rx y shift d in
-    let mask = (fun k -> Z.pred (Z.shift_left Z.one k)) d in
-    let residue = Z.logand (Z.shift_right (Z.mul x y) ((-) k d)) mask in
-    let wrapped = Z.lt residue (Z.logand recent mask) in
+    let wrapped = low_ltb (Z.mul x y) recent ((-) k d) d in
     Z.sub
       (Z.add (Z.shift_right recent d) (if wrapped then Z.one else Z.zero))
       (Z.of_int (packed_col kw rx y shift))

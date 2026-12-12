@@ -84,7 +84,16 @@ Lemma packed_col_col (w j s : InBits.t) (x y : Z) :
   InBits.succ (InBits.add j s) = w ->
   InBits.to_Z (packed_col (mul_width_of w) (reverse_bits w x) y s) = col j x y.
 Proof.
-  move=> Hks. rewrite /packed_col ZInBits.popcountE. cbn [ones mul_width_of].
+  move=> Hks. rewrite /packed_col ZInBits.popcountE. cbn [span mul_width_of].
+  rewrite ZInBits.extract_positiveE.
+  (* the reversal has [w] bits: the extracted [max 1 w] are the masked [w] *)
+  have -> : Z.land (Z.land (ZInBits.shiftr (reverse_bits w x) s) (ZInBits.ones (InBits.max InBits.one w))) y
+            = Z.land (Z.land (ZInBits.shiftr (reverse_bits w x) s) y) (ZInBits.ones w).
+  { apply: Z_testbit_ext => i. rewrite !testbit_land !testbit_ones (testbit_diagonal w j s) //.
+    case: (InBits.leP i j) => Hi //=.
+    have -> : InBits.ltb i (InBits.max InBits.one w) = true by apply/InBits.ltP; lia.
+    have -> : InBits.ltb i w = true by apply/InBits.ltP; lia.
+    by rewrite !andbT. }
   rewrite -/(low_bits w _).
   rewrite (popcount_zsum w (ZBitSeq.low_bits_bounds w).1 (ZBitSeq.low_bits_bounds w).2).
   have Hw : w = InBits.add (InBits.succ j) s by lia.
@@ -161,13 +170,26 @@ Proof.
 Qed.
 
 
+Lemma low_ltbE (a b : Z) (off d : InBits.t) :
+  low_ltb a b off d
+  = Z.ltb (Z.land (ZInBits.shiftr a off) (ZInBits.ones d)) (Z.land b (ZInBits.ones d)).
+Proof.
+  rewrite /low_ltb. case: (InBits.ltP InBits.zero d) => Hd.
+  - rewrite !ZInBits.extract_positiveE.
+    have -> : ZInBits.shiftr b InBits.zero = b
+      by rewrite ZInBits.shiftrE InBits.to_Z_zero Z.shiftr_0_r.
+    done.
+  - have -> : d = InBits.zero by lia.
+    by rewrite ZInBits.onesE InBits.to_Z_zero !Z.land_0_r.
+Qed.
+
 (** The popcount block is the block of [h*_k]. *)
 Theorem fast_block_hstar (w k s : InBits.t) (x y : Z) :
   InBits.succ (InBits.add k s) = w ->
   fast_block (mul_width_of w) x (reverse_bits w x) y k s = hstar k x y / ZInBits.pow2 k.
 Proof.
   move=> Hks.
-  rewrite /fast_block. cbn [depth mul_width_of].
+  rewrite /fast_block low_ltbE. cbn [depth mul_width_of].
   have -> : forall H, InBits.sub k (InBits.min k (mul_depth w)) H = tsub k (InBits.min k (mul_depth w))
     by move=> H; have := InBits.subE k (InBits.min k (mul_depth w)) H; lia.
   set d := InBits.min k (mul_depth w).
