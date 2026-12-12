@@ -98,52 +98,6 @@ Proof.
   split; [exact: Hc | exact: Hb].
 Qed.
 
-(** * The tails *)
-
-Lemma mask_start_bits (m : Z) (i : InBits.t) :
-  InBits.le (mask_start m) i -> m.[i] = (m <? 0).
-Proof.
-  set M := Z.max (Z.abs m) (Z.abs (Z.lnot m)).
-  have HM : 0 <= M by rewrite /M; lia.
-  have HN : InBits.to_Z (mask_start m) = Z.log2 (M + 1) + 1
-    by rewrite /mask_start -/M (ZInBits.numbits_pos (M + 1) ltac:(lia)).
-  move=> Hi.
-  have Hl : Z.log2 (M + 1) < InBits.to_Z i by lia.
-  have Hsmall z : 0 <= z <= M -> z.[i] = false.
-  { move=> Hz. case: (Z.eq_dec z 0) => [-> | Hz0]; first exact: testbit_0.
-    rewrite ZInBits.testbitE. apply: Z.bits_above_log2; first lia.
-    have := Z.log2_le_mono z (M + 1) ltac:(lia). lia. }
-  case: (Z.ltb_spec m 0) => Hm.
-  - have := Hsmall (Z.lnot m) ltac:(rewrite /M Z.lnot_eq_pred_opp; lia).
-    rewrite testbit_lnot. by case: (m.[i]).
-  - apply: Hsmall. rewrite /M. lia.
-Qed.
-
-Lemma tail_testbit (kb : must0_must1) (i : InBits.t) :
-  InBits.le (tail_start kb) i -> kb_testbit kb i = tail kb.
-Proof.
-  move=> Hi. rewrite /kb_testbit /qv_of_bits /tail.
-  rewrite !mask_start_bits; try (rewrite /tail_start in Hi; lia).
-  by rewrite Z.leb_antisym.
-Qed.
-
-Lemma bits_high_false (x : Z) (n : InBits.t) :
-  (forall i, InBits.le n i -> x.[i] = false) -> 0 <= x < ZInBits.pow2 n.
-Proof.
-  move=> H. suff -> : x = low_bits n x by exact: ZBitSeq.low_bits_bounds.
-  apply: Z_testbit_ext => i. rewrite ZBitSeq.low_bits_spec.
-  case: (InBits.ltP i n) => Hi //=. apply: H. lia.
-Qed.
-
-Lemma bits_high_true (x : Z) (n : InBits.t) :
-  (forall i, InBits.le n i -> x.[i] = true) -> - ZInBits.pow2 n <= x < 0.
-Proof.
-  move=> H. have := bits_high_false (Z.lnot x) n.
-  rewrite Z.lnot_eq_pred_opp. move=> Hb.
-  suff : 0 <= Z.pred (- x) < ZInBits.pow2 n by lia.
-  apply: Hb => i Hi. by rewrite -Z.lnot_eq_pred_opp testbit_lnot (H i Hi).
-Qed.
-
 Lemma column_comm (k : InBits.t) (S2 S1 : ℘ Z) : column k S2 S1 ⊆⊇ column k S1 S2.
 Proof.
   apply/propset_equiv_iff => c. rewrite !columnP.
@@ -172,24 +126,6 @@ Section Tails.
 Variables (a2 a1 : must0_must1).
 Hypotheses (Hnb2 : kb_non_bottom a2) (Hnb1 : kb_non_bottom a1).
 
-
-Lemma tail_bits (kb : must0_must1) (x : Z) (i : InBits.t) :
-  x ∈ γ[knownbits] kb -> InBits.le (tail_start kb) i -> x.[i] ∈ γ[qv] (tail kb).
-Proof. move=> /kb_gammaE Hx Hi. rewrite -(tail_testbit kb i) //. Qed.
-
-Lemma tail_nonneg (kb : must0_must1) (x : Z) :
-  tail kb = QFalse -> x ∈ γ[knownbits] kb -> 0 <= x < ZInBits.pow2 (tail_start kb).
-Proof.
-  move=> Ht Hx. apply: bits_high_false => i Hi.
-  have := tail_bits kb x i Hx Hi. rewrite Ht. by case: (x.[i]); unfold_set.
-Qed.
-
-Lemma tail_neg (kb : must0_must1) (x : Z) :
-  tail kb = QTrue -> x ∈ γ[knownbits] kb -> - ZInBits.pow2 (tail_start kb) <= x < 0.
-Proof.
-  move=> Ht Hx. apply: bits_high_true => i Hi.
-  have := tail_bits kb x i Hx Hi. rewrite Ht. by case: (x.[i]); unfold_set.
-Qed.
 
 (** Known tails: a product's high bits are its sign. *)
 Lemma known_tails_sign (k : InBits.t) (x y : Z) :
@@ -227,9 +163,9 @@ Proof using Hnb2 Hnb1.
   { case Ht1: (y.[tail_start a1]); first by exists (tail_start a1); split; [lia | exact: Ht1].
     have Hhigh i : InBits.le (tail_start a1) i -> y.[i] = false.
     { move=> Hi.
-      have Hms : InBits.le (mask_start y) (tail_start a1) by rewrite /tail_start /y; lia.
-      rewrite mask_start_bits; first lia.
-      by rewrite -(mask_start_bits y (tail_start a1)). }
+      have Hms : InBits.le (ZBitSeq.tail_start y) (tail_start a1) by rewrite /tail_start /y; lia.
+      rewrite ZBitSeq.sign_tail; first lia.
+      by rewrite -(ZBitSeq.sign_tail y (tail_start a1)). }
     have := first_trueP (fun i => y.[i]) (tail_start a1).
     case: (first_true _ _) => [t [Ht Hft] | Hnone]; first by exists t; split => //; lia.
     exfalso. apply: Hy0. apply: Z_testbit_ext => i. rewrite testbit_0.
@@ -269,9 +205,6 @@ Proof using Hnb2 Hnb1.
 Qed.
 
 End Tails.
-
-Lemma tail_non_bottom (kb : must0_must1) : kb_non_bottom kb -> tail kb <> QBottom.
-Proof. move=> Hnb. rewrite -(tail_testbit kb (tail_start kb) ltac:(lia)) //. Qed.
 
 (** A non-negative operand against a negative one: the product is negative,
     or zero when the non-negative operand can be zero. *)
@@ -413,7 +346,7 @@ Proof.
   { move: (Hsub _ H11). rewrite /collecting_binary_forward. by unfold_set. }
   have H4 : ZInBits.pow2 InBits.two = 4 := eq_refl.
   have Hb v : v ∈ γ[knownbits] kb_one_three -> 0 <= v < ZInBits.pow2 InBits.two.
-  { move/kb_gamma_impl => Hv. apply: (bits_high_false v InBits.two) => i Hi.
+  { move/kb_gamma_impl => Hv. apply: (ZBitSeq.bits_high_false_range v InBits.two) => i Hi.
     apply: (proj1 (Hv i)). apply: ZBitSeq.sign_tail.
     by have -> : ZBitSeq.tail_start (must0 kb_one_three) = InBits.two by vm_compute. }
   have := Hb p Hp. have := Hb q Hq. nia.

@@ -982,3 +982,34 @@ Proof.
   have : Z.lor v kb.(must1) < 0 by apply/Z.lor_neg; right.
   rewrite E. lia.
 Qed.
+
+(** * The tails *)
+
+Lemma tail_testbit (kb : must0_must1) (i : InBits.t) :
+  InBits.le (tail_start kb) i -> kb_testbit kb i = tail kb.
+Proof.
+  move=> Hi. rewrite /kb_testbit /qv_of_bits /tail.
+  rewrite !ZBitSeq.sign_tail; try (rewrite /tail_start in Hi; lia).
+  by rewrite Z.leb_antisym.
+Qed.
+
+Lemma tail_bits (kb : must0_must1) (x : Z) (i : InBits.t) :
+  x ∈ γ[knownbits] kb -> InBits.le (tail_start kb) i -> x.[i] ∈ γ[qv] (tail kb).
+Proof. move=> /kb_gammaE Hx Hi. rewrite -(tail_testbit kb i) //. Qed.
+
+Lemma tail_nonneg (kb : must0_must1) (x : Z) :
+  tail kb = QFalse -> x ∈ γ[knownbits] kb -> 0 <= x < ZInBits.pow2 (tail_start kb).
+Proof.
+  move=> Ht Hx. apply: ZBitSeq.bits_high_false_range => i Hi.
+  have := tail_bits kb x i Hx Hi. rewrite Ht. by case: (x.[i]); unfold_set.
+Qed.
+
+Lemma tail_neg (kb : must0_must1) (x : Z) :
+  tail kb = QTrue -> x ∈ γ[knownbits] kb -> - ZInBits.pow2 (tail_start kb) <= x < 0.
+Proof.
+  move=> Ht Hx. apply: ZBitSeq.bits_high_true_range => i Hi.
+  have := tail_bits kb x i Hx Hi. rewrite Ht. by case: (x.[i]); unfold_set.
+Qed.
+
+Lemma tail_non_bottom (kb : must0_must1) : kb_non_bottom kb -> tail kb <> QBottom.
+Proof. move=> Hnb. rewrite -(tail_testbit kb (tail_start kb) ltac:(lia)) //. Qed.

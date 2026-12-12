@@ -44,12 +44,6 @@ module Private :
 
   val kb_mul_w : int -> must0_must1 -> must0_must1 -> must0_must1
 
-  val tail : must0_must1 -> quadrivalent
-
-  val mask_start : Z.t -> int
-
-  val tail_start : must0_must1 -> int
-
   val mixed_tail : must0_must1 -> quadrivalent
 
   val mul_tail : must0_must1 -> must0_must1 -> quadrivalent

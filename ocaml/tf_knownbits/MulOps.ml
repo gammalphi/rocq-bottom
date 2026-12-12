@@ -190,21 +190,6 @@ module Private =
         (kb_mul_bit kw o2 o1 k shift))
       { must0 = Z.zero; must1 = Z.zero }
 
-  (** val tail : must0_must1 -> quadrivalent **)
-
-  let tail kb =
-    to_quadrivalent (Z.lt kb.must0 Z.zero) (Z.leq Z.zero kb.must1)
-
-  (** val mask_start : Z.t -> int **)
-
-  let mask_start m =
-    Z.numbits (Z.add (Z.max (Z.abs m) (Z.abs (Z.lognot m))) Z.one)
-
-  (** val tail_start : must0_must1 -> int **)
-
-  let tail_start kb =
-    Int.max (mask_start kb.must0) (mask_start kb.must1)
-
   (** val mixed_tail : must0_must1 -> quadrivalent **)
 
   let mixed_tail nonneg =

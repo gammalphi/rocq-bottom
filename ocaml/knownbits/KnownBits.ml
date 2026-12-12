@@ -1,3 +1,4 @@
+open Quadrivalent
 
 type must0_must1 = { must0 : Z.t; must1 : Z.t }
 
@@ -32,3 +33,15 @@ let kb_meet kb1 kb2 =
 
 let unknown_bits kb =
   Z.logxor kb.must0 kb.must1
+
+(** val tail_start : must0_must1 -> int **)
+
+let tail_start kb =
+  Int.max
+    (let x = kb.must0 in Z.numbits (if Z.lt x Z.zero then Z.lognot x else x))
+    (let x = kb.must1 in Z.numbits (if Z.lt x Z.zero then Z.lognot x else x))
+
+(** val tail : must0_must1 -> quadrivalent **)
+
+let tail kb =
+  to_quadrivalent (Z.lt kb.must0 Z.zero) (Z.leq Z.zero kb.must1)

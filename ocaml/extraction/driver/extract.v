@@ -98,6 +98,9 @@ Extraction Inline
 
 
 
+(** [ZTheory] is not extracted: its one computational definition is inlined. *)
+Extraction Inline ZTheory.ZBitSeq.tail_start.
+
 (** The solve-set interface of the backward transfer functions. Inlining
     [impl_backward_itv_solve] and the [solve_*] it is applied to turns each
     [impl_backward_interval_*] from a partial application carrying two closures

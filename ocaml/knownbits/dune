@@ -5,9 +5,9 @@
 
 (library
  (name rocqbottom_knownbits)
- (libraries zarith)
+ (libraries zarith rocqbottom_quadrivalent)
  (modules KnownBits)
- (flags (:standard -w -a)))
+ (flags (:standard -w -a -open Rocqbottom_quadrivalent)))
 
 ; Extraction writes into _build; this copies our modules into the source
 ; tree on every build. (mode promote) means `dune build` overwrites them,

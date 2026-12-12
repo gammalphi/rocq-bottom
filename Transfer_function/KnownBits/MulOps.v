@@ -224,21 +224,6 @@ Definition kb_mul_w (w : InBits.t) (a2 a1 : must0_must1) : must0_must1 :=
 
 (** * Tail classification for the unbounded public statement *)
 
-(** The eventual bit of a non-bottom value: its sign bits. *)
-Definition tail (kb : must0_must1) : quadrivalent :=
-  to_quadrivalent (kb.(must0) <? 0) (0 <=? kb.(must1)).
-
-(** [mask_start m] is a position after which the bit pattern of [m] is
-    constant: for [i >= mask_start m], [m.[i]] is [false] when
-    [0 <= m] and [true] when [m < 0]. It is deliberately an upper bound:
-    using [abs] avoids a sign case in extracted code, and a wider window is
-    harmless everywhere it is used. *)
-Definition mask_start (m : Z) : InBits.t :=
-  ZInBits.numbits (Z.max (Z.abs m) (Z.abs (Z.lnot m)) + 1).
-
-Definition tail_start (kb : must0_must1) : InBits.t :=
-  InBits.max (mask_start kb.(must0)) (mask_start kb.(must1)).
-
 (** The mixed-sign tail: zero allowed and a positive value allowed gives
     both 0 and negative products, hence unknown; otherwise the product is
     strictly negative. *)

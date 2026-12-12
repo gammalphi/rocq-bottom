@@ -7,6 +7,7 @@
 From FastExtraction Require InBits.
 From FastExtraction Require Import ZPrimitives.
 Require Import Quadrivalent.
+Require ZTheory.
 Require Import Stdlib.ZArith.ZArith.
 Open Scope Z_scope.
 
@@ -73,5 +74,15 @@ Definition kb_non_bottom (kb : must0_must1) : Prop :=
     by a xor of both arguments.  *)
 Definition unknown_bits (kb : must0_must1) : Z :=
   Z.lxor kb.(must0) kb.(must1).
+
+(** Where both masks of [kb] have become their sign: past it, every bit of
+    [kb] is the same. *)
+Definition tail_start (kb : must0_must1) : InBits.t :=
+  InBits.max (ZTheory.ZBitSeq.tail_start kb.(must0))
+             (ZTheory.ZBitSeq.tail_start kb.(must1)).
+
+(** The eventual bit of a non-bottom value: its sign bits. *)
+Definition tail (kb : must0_must1) : quadrivalent :=
+  to_quadrivalent (kb.(must0) <? 0) (0 <=? kb.(must1)).
 
 Definition nb_must0_must1 : Type := { kb : must0_must1 | kb_non_bottom kb }.

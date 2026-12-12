@@ -409,6 +409,24 @@ Module ZBitSeq.
     0 <= x < ZInBits.pow2 n -> low_bits n x = x.
   Proof. move=> Hx. rewrite low_bits_mod -ZInBits.pow2E. exact: Z.mod_small. Qed.
 
+  Lemma bits_high_false_range (x : Z) (n : InBits.t) :
+    (forall i, InBits.le n i -> x.[i] = false) -> 0 <= x < ZInBits.pow2 n.
+  Proof.
+    move=> H. suff -> : x = low_bits n x by exact: low_bits_bounds.
+    apply: Z_testbit_ext => i. rewrite low_bits_spec.
+    case: (InBits.ltP i n) => Hi //=. apply: H. lia.
+  Qed.
+
+  Lemma bits_high_true_range (x : Z) (n : InBits.t) :
+    (forall i, InBits.le n i -> x.[i] = true) -> - ZInBits.pow2 n <= x < 0.
+  Proof.
+    move=> H. have := bits_high_false_range (Z.lnot x) n.
+    rewrite Z.lnot_eq_pred_opp. move=> Hb.
+    suff : 0 <= Z.pred (- x) < ZInBits.pow2 n by lia.
+    apply: Hb => i Hi. rewrite -Z.lnot_eq_pred_opp !ZInBits.testbitE Z.lnot_spec; first exact: InBits.to_Z_nonneg.
+    by rewrite -ZInBits.testbitE (H i Hi).
+  Qed.
+
   (** Adding a multiple of [2^n] leaves the low [n] bits alone. *)
   Lemma low_bits_add_mul (n : InBits.t) (x q : Z) :
     low_bits n (x + ZInBits.pow2 n * q) = low_bits n x.
