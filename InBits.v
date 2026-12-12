@@ -252,11 +252,21 @@ Definition for_down {A} (n : t) (f : t -> A -> A) (a : A) : A :=
 Definition for_range {A} (lo hi : t) (f : t -> A -> A) (a : A) : A :=
   for_up (of_N (to_N hi - to_N lo)) (fun i => f (of_N (to_N lo + to_N i))) a.
 
+Lemma up_down_sum (n : t) (k : N) :
+  (N.succ k <= to_N n)%N -> succ (add (of_N k) (of_N (to_N n - 1 - k))) = n.
+Proof. move=> H. apply: to_N_inj => /=. lia. Qed.
+
 (** [f i (n - 1 - i)] for [i] from [0] up to [n - 1]: an index counted up
     and its mirror counted down, with no subtraction in the extracted loop
-    body beyond the one [i < n] makes exact. *)
-Definition for_up_down {A} (n : t) (f : t -> t -> A -> A) (a : A) : A :=
-  for_up n (fun i => f i (of_N (to_N n - 1 - to_N i))) a.
+    body beyond the one [i < n] makes exact. The mirror comes with
+    [i + j + 1 = n], which bounds any sum [f] forms from the two; as a
+    [sig], it erases to the bare index. *)
+Definition for_up_down {A} (n : t) (f : forall i : t, {j : t | succ (add i j) = n} -> A -> A)
+  (a : A) : A :=
+  N.peano_rect (fun m => (m <= to_N n)%N -> A) (fun _ => a)
+    (fun k g H => f (of_N k) (exist _ (of_N (to_N n - 1 - k)) (up_down_sum n k H))
+                    (g (N.le_trans _ _ _ (N.le_succ_diag_r k) H)))
+    (to_N n) (N.le_refl _).
 
 (** The first [Some] of [f (n-1)], …, [f 0], else [dflt]. *)
 Definition find_down {B} (n : t) (f : t -> option B) (dflt : B) : B :=
@@ -304,6 +314,23 @@ Lemma for_down_until_succ {A} (n : t) (stop : A -> bool) (f : t -> A -> A) (a : 
   for_down_until (succ n) stop f a
   = if stop a then a else for_down_until n stop f (f n a).
 Proof. by case: n => n; rewrite /for_down_until /succ /= N.peano_rect_succ. Qed.
+
+(** [for_up_down] by induction on the number of steps taken. *)
+Lemma for_up_down_ind {A} (n : t) (f : forall i : t, {j : t | succ (add i j) = n} -> A -> A)
+  (a : A) (P : t -> A -> Prop) :
+  P zero a ->
+  (forall i j acc, P i acc -> P (succ i) (f i j acc)) ->
+  P n (for_up_down n f a).
+Proof.
+  move=> P0 PS. rewrite /for_up_down.
+  suff : forall m (Hm : (m <= to_N n)%N),
+      P (of_N m) (N.peano_rect (fun m => (m <= to_N n)%N -> A) (fun _ => a)
+        (fun k g H => f (of_N k) (exist _ (of_N (to_N n - 1 - k)) (up_down_sum n k H))
+                        (g (N.le_trans _ _ _ (N.le_succ_diag_r k) H))) m Hm).
+  { move=> /(_ (to_N n) (N.le_refl _)). by case: n f PS. }
+  elim/N.peano_ind => [| m IH] Hm; first exact: P0.
+  rewrite N.peano_rect_succ. apply: (PS (of_N m)). exact: IH.
+Qed.
 
 Lemma for_range_add {A} (lo d : t) (f : t -> A -> A) (a : A) :
   for_range lo (add lo d) f a = for_up d (fun i => f (add lo i)) a.
