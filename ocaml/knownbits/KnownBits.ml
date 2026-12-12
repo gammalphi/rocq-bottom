@@ -7,6 +7,11 @@ type must0_must1 = { must0 : Z.t; must1 : Z.t }
 let kb_top =
   { must0 = (Z.neg Z.one); must1 = Z.zero }
 
+(** val kb_bottom : must0_must1 **)
+
+let kb_bottom =
+  { must0 = Z.zero; must1 = (Z.neg Z.one) }
+
 (** val kb_non_bottomb : must0_must1 -> bool **)
 
 let kb_non_bottomb kb =
