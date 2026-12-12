@@ -51,51 +51,37 @@ Qed.
 Definition clear_from (kb : must0_must1) (k : InBits.t) : Prop :=
   forall p, InBits.le k p -> kb.(must0).[p] = false /\ kb.(must1).[p] = false.
 
-(** The first [m] columns of the kernel. *)
-#[local] Definition kb_mul_upto (w : InBits.t) (o2 o1 : mul_operand) (m : InBits.t) : must0_must1 :=
-  InBits.for_up m (fun k acc => kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit (mul_width_of w) o2 o1 k (tsub (tsub w InBits.one) k)))
-    {| must0 := 0; must1 := 0 |}.
-
-Lemma kb_mul_upto_bits (w : InBits.t) (o2 o1 : mul_operand) (m : InBits.t) :
-  clear_from (kb_mul_upto w o2 o1 m) m /\
-  forall p, kb_testbit (kb_mul_upto w o2 o1 m) p
-            = if InBits.ltb p m then kb_mul_bit (mul_width_of w) o2 o1 p (tsub (tsub w InBits.one) p) else QFalse.
-Proof.
-  rewrite /kb_mul_upto. elim/InBits.ind: m => [| k [Hacc Hb]].
-  - rewrite InBits.for_up_zero. split => p; first by move=> _; rewrite /= !testbit_0.
-    by rewrite /kb_testbit /qv_of_bits /= !testbit_0; InBits.decide_lia.
-  - rewrite InBits.for_up_succ. set acc := InBits.for_up k _ _ in Hacc Hb *.
-    set acc' := kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit (mul_width_of w) o2 o1 k (tsub (tsub w InBits.one) k)).
-    have Hne p : p <> k -> (ZInBits.pow2 k).[p] = false
-      by move=> ?; rewrite testbit_pow2; InBits.decide_lia.
-    split.
-    { move=> p Hp. have [H0 H1] := Hacc p ltac:(lia).
-      have Hm := Hne p ltac:(lia).
-      rewrite /acc' /kb_or_mask.
-      by case: (kb_mul_bit _ _ _ _ _); cbn [must0 must1]; rewrite ?testbit_lor ?Hm ?H0 ?H1. }
-    move=> p. case: (InBits.ltP p (InBits.succ k)) => Hp.
-    + case: (InBits.eq_dec p k) => [-> | Hn].
-      * have [H0 H1] := Hacc k ltac:(lia).
-        by rewrite /acc' kb_testbit_or_mask_in // ?testbit_pow2 ?InBits.eqb_refl.
-      * rewrite /acc' kb_testbit_or_mask_out; first exact: Hne.
-        rewrite Hb. by InBits.decide_lia.
-    + have [H0 H1] := Hacc p ltac:(lia).
-      have Hm := Hne p ltac:(lia).
-      rewrite /acc' kb_testbit_or_mask_out ?Hm // Hb.
-      by InBits.decide_lia.
-Qed.
-
 Lemma kb_mul_wrap_bits (w : InBits.t) (a2 a1 : must0_must1) :
   clear_from (kb_mul_wrap w a2 a1) w /\
-  forall p, kb_testbit (kb_mul_wrap w a2 a1) p
-            = if InBits.ltb p w
-              then kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) p (tsub (tsub w InBits.one) p)
-              else QFalse.
+  forall k s (Hks : InBits.succ (InBits.add k s) = w),
+    kb_testbit (kb_mul_wrap w a2 a1) k
+    = kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) k s Hks.
 Proof.
-  have -> : kb_mul_wrap w a2 a1 = kb_mul_upto w (mul_operand_of w a2) (mul_operand_of w a1) w
-    by rewrite /kb_mul_wrap for_up_downE.
-  have [Hc Hb] := kb_mul_upto_bits w (mul_operand_of w a2) (mul_operand_of w a1) w.
-  split; [exact: Hc | exact: Hb].
+  set o2 := mul_operand_of w a2. set o1 := mul_operand_of w a1.
+  suff [Hc Hb] : clear_from (kb_mul_wrap w a2 a1) w /\
+    forall k s (Hks : InBits.succ (InBits.add k s) = w), InBits.lt k w ->
+      kb_testbit (kb_mul_wrap w a2 a1) k = kb_mul_bit (mul_width_of w) o2 o1 k s Hks.
+  { split => // k s Hks. apply: Hb. lia. }
+  apply: (InBits.for_up_down_ind w _ _ (fun i acc => clear_from acc i /\
+    forall k s (Hks : InBits.succ (InBits.add k s) = w), InBits.lt k i ->
+      kb_testbit acc k = kb_mul_bit (mul_width_of w) o2 o1 k s Hks))
+    => [| i [j H] acc [Hacc Hb]].
+  { split => [p _ | k s Hks Hk]; first by rewrite /= !testbit_0. lia. }
+  set acc' := kb_or_mask acc (ZInBits.pow2 i) (kb_mul_bit (mul_width_of w) o2 o1 i j H).
+  have Hne p : p <> i -> (ZInBits.pow2 i).[p] = false
+    by move=> ?; rewrite testbit_pow2; InBits.decide_lia.
+  split.
+  { move=> p Hp. have [H0 H1] := Hacc p ltac:(lia).
+    have Hm := Hne p ltac:(lia).
+    rewrite /acc' /kb_or_mask.
+    by case: (kb_mul_bit _ _ _ _ _ _); cbn [must0 must1]; rewrite ?testbit_lor ?Hm ?H0 ?H1. }
+  move=> k s Hks Hk. case: (InBits.eq_dec k i) => [Ek | Hn].
+  - subst k. have Es : s = j by lia. subst s.
+    have [H0 H1] := Hacc i ltac:(lia).
+    (* the two proofs are convertible: [add_checked] ignores its own *)
+    by rewrite /acc' kb_testbit_or_mask_in // ?testbit_pow2 ?InBits.eqb_refl.
+  - rewrite /acc' kb_testbit_or_mask_out; first exact: Hne.
+    apply: Hb. lia.
 Qed.
 
 Lemma column_comm (k : InBits.t) (S2 S1 : ℘ Z) : column k S2 S1 ⊆⊇ column k S1 S2.
@@ -313,8 +299,8 @@ Proof.
       case: (InBits.ltP p w); case: (InBits.leP w p) => //; lia. }
     case: (InBits.ltP k w) => Hk.
     + rewrite kb_testbit_or_mask_out; first by rewrite Hhigh; case: (InBits.leP w k) => // ?; lia.
-      rewrite Hbits. have -> : InBits.ltb k w = true by apply/InBits.ltP.
-      exact: (kb_mul_bit_exact a2 a1 w k (tsub (tsub w InBits.one) k) Hnb2 Hnb1 ltac:(lia)).
+      rewrite (Hbits k (tsub (tsub w InBits.one) k) ltac:(lia)).
+      exact: kb_mul_bit_exact.
     + have [H0 H1] := Hclear k ltac:(lia).
       rewrite kb_testbit_or_mask_in //; first by rewrite Hhigh; case: (InBits.leP w k) => // ?; lia.
       exact: (tail_exact a2 a1 k Hnb2 Hnb1 Hz2 Hz1 ltac:(lia)).
@@ -340,14 +326,16 @@ Proof.
       exists (x * y). split => //. by exists x, y. }
   have Hbit z : (z mod ZInBits.pow2 w).[k] = InBits.ltb k w && z.[k]
     by rewrite -low_bits_mod_pow2 ZBitSeq.low_bits_spec.
-  have [_ Hbits] := kb_mul_wrap_bits w a2 a1.
-  rewrite Hbits. case: (InBits.ltP k w) => Hk.
-  - apply: (exactly_represents_set_equiv _ (column k S2 S1));
-      last exact: (kb_mul_bit_exact a2 a1 w k (tsub (tsub w InBits.one) k) Hnb2 Hnb1 ltac:(lia)).
+  have [Hclear Hbits] := kb_mul_wrap_bits w a2 a1.
+  case: (InBits.ltP k w) => Hk.
+  - rewrite (Hbits k (tsub (tsub w InBits.one) k) ltac:(lia)).
+    apply: (exactly_represents_set_equiv _ (column k S2 S1)); last exact: kb_mul_bit_exact.
     apply/propset_equiv_iff => b. rewrite Hmem columnP.
     have Ek : InBits.ltb k w = true by apply/InBits.ltP.
     by split => -[x [y [Hx [Hy E]]]]; exists x, y; rewrite Hbit Ek in E *.
   - have Ek : InBits.ltb k w = false by apply/InBits.ltP.
+    have [H0 H1] := Hclear k ltac:(lia).
+    rewrite /kb_testbit /qv_of_bits H0 H1.
     apply: (qv_exact_single false).
     + apply/Hmem. exists a2.(must1), a1.(must1).
       by rewrite Hbit Ek; split; [exact: kb_must1_member | split; [exact: kb_must1_member |]].

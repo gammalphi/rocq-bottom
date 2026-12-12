@@ -19,7 +19,7 @@ From Stdlib Require ssrbool.
 From FastExtraction Require InBits.
 Import InBits.Notations.
 From FastExtraction Require Import ZPrimitives.
-Require Import Quadrivalent KnownBits ZTheory.
+Require Import base Quadrivalent KnownBits ZTheory.
 
 Open Scope Z_scope.
 
@@ -109,9 +109,11 @@ Definition packed_col (kw : mul_width) (rx y : Z) (shift : InBits.t) : InBits.t 
     at the column just below to weight [1] at the [d]-th one below, in
     Horner form. The loop runs over the columns' own shifts, so it adds
     nothing per column. *)
-Definition recent_columns (kw : mul_width) (rx y : Z) (shift d : InBits.t) : Z :=
-  let lo := InBits.succ shift in
-  InBits.for_range lo (InBits.add lo d) (fun j acc =>
+Definition recent_columns (kw : mul_width) (rx y : Z) (shift d : InBits.t)
+  (H : InBits.le (InBits.add (InBits.add shift InBits.one) d) kw.(width)) : Z :=
+  let lo := InBits.add_checked shift InBits.one kw.(width)
+              (N.le_trans _ _ _ (N.le_add_r _ (InBits.to_N d)) H) in
+  InBits.for_range lo (InBits.add_checked lo d kw.(width) H) (fun j acc =>
     Z.double acc + InBits.to_Z (packed_col kw rx y j)) 0.
 
 (** Whether bits [off] to [off + d - 1] of [a] are below the low [d] bits of
@@ -128,9 +130,15 @@ Definition low_ltb (a b : Z) (off d : InBits.t) : bool :=
 (** Signed block at output bit [k], reconstructed from popcounts. The
     comparison of the low [d] residue bits detects the one possible wrap
     from the omitted lower columns. [rx] is the [w]-bit reversal of [x]. *)
-Definition fast_block (kw : mul_width) (x rx y : Z) (k shift : InBits.t) : Z :=
+Lemma recent_columns_bound (k shift m w : InBits.t) :
+  InBits.succ (InBits.add k shift) = w ->
+  InBits.le (InBits.add (InBits.add shift InBits.one) (InBits.min k m)) w.
+Proof. lia. Qed.
+
+Definition fast_block (kw : mul_width) (x rx y : Z) (k shift : InBits.t)
+  (H : InBits.succ (InBits.add k shift) = kw.(width)) : Z :=
   let d := InBits.min k kw.(depth) in
-  let recent := recent_columns kw rx y shift d in
+  let recent := recent_columns kw rx y shift d (recent_columns_bound _ _ _ _ H) in
   let wrapped := low_ltb (Z.mul x y) recent (InBits.sub k d (N.le_min_l _ _)) d in
   ZInBits.shiftr recent d + (if wrapped then 1 else 0)
     - InBits.to_Z (packed_col kw rx y shift).
@@ -204,12 +212,12 @@ Definition kb_mul_config (a2 a1 : mul_operand) (k shift : InBits.t)
 
 (** Output bit [k]: known exactly when the two extreme blocks agree. *)
 Definition kb_mul_bit (kw : mul_width) (a2 a1 : mul_operand) (k shift : InBits.t)
-  : quadrivalent :=
+  (H : InBits.succ (InBits.add k shift) = kw.(width)) : quadrivalent :=
   match kb_mul_config a2 a1 k shift with
   | None => QTop
   | Some e =>
-      let zmin := fast_block kw e.(min2) e.(min2_rev) e.(min1) k shift in
-      let zmax := fast_block kw e.(max2) e.(max2_rev) e.(max1) k shift in
+      let zmin := fast_block kw e.(min2) e.(min2_rev) e.(min1) k shift H in
+      let zmax := fast_block kw e.(max2) e.(max2_rev) e.(max1) k shift H in
       if Z.eqb zmin zmax then Quadrivalent.singleton (ZInBits.testbit zmin InBits.zero)
       else QTop
   end.
@@ -231,7 +239,7 @@ Definition kb_mul_wrap (w : InBits.t) (a2 a1 : must0_must1) : must0_must1 :=
   let o1 := mul_operand_of w a1 in
   let kw := mul_width_of w in
   InBits.for_up_down w (fun k shift acc =>
-    kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit kw o2 o1 k shift))
+    kb_or_mask acc (ZInBits.pow2 k) (kb_mul_bit kw o2 o1 k (`shift) (proj2_sig shift)))
     {| must0 := 0; must1 := 0 |}.
 
 (** * Tail classification for the unbounded public statement *)

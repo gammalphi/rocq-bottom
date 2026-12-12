@@ -49,12 +49,6 @@ Proof.
   move=> j Hj. apply: (Hm (tsub W j)). lia.
 Qed.
 
-(** [for_up_down] is [for_up] with the mirrored index. *)
-Lemma for_up_downE {A} (n : InBits.t) (f : InBits.t -> InBits.t -> A -> A) (a : A) :
-  InBits.for_up_down n f a
-  = InBits.for_up n (fun i => f i (tsub (tsub n InBits.one) i)) a.
-Proof. reflexivity. Qed.
-
 (** [Z]'s order is decidable, hence [¬¬]-stable. The leaf the witness
     continuations bottom out at: a lemma that produces a member only through
     [¬¬] can still conclude an inequality about it. *)

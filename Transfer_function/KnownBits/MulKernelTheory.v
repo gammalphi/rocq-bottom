@@ -114,12 +114,14 @@ Qed.
 
 (** * The popcount block *)
 
-Lemma recent_columns_col (w k s d : InBits.t) (x y : Z) :
+Lemma recent_columns_col (w k s d : InBits.t) (x y : Z) H :
   InBits.succ (InBits.add k s) = w -> InBits.le d k ->
-  recent_columns (mul_width_of w) (reverse_bits w x) y s d
+  recent_columns (mul_width_of w) (reverse_bits w x) y s d H
   = isum d (fun u => col (InBits.add (tsub k d) u) x y * ZInBits.pow2 u).
 Proof.
-  move=> Hks. rewrite /recent_columns InBits.for_range_add.
+  move=> Hks. rewrite /recent_columns (InBits.add_checkedE _ d) InBits.add_checkedE. clear H.
+  have -> : InBits.add s InBits.one = InBits.succ s by lia.
+  rewrite InBits.for_range_add.
   elim/InBits.ind: d => [| d IH] Hd.
   - by rewrite InBits.for_up_zero ISum.zero_terms.
   - rewrite InBits.for_up_succ (IH ltac:(lia)).
@@ -184,11 +186,10 @@ Proof.
 Qed.
 
 (** The popcount block is the block of [h*_k]. *)
-Theorem fast_block_hstar (w k s : InBits.t) (x y : Z) :
-  InBits.succ (InBits.add k s) = w ->
-  fast_block (mul_width_of w) x (reverse_bits w x) y k s = hstar k x y / ZInBits.pow2 k.
+Theorem fast_block_hstar (w k s : InBits.t) (x y : Z)
+  (Hks : InBits.succ (InBits.add k s) = w) :
+  fast_block (mul_width_of w) x (reverse_bits w x) y k s Hks = hstar k x y / ZInBits.pow2 k.
 Proof.
-  move=> Hks.
   rewrite /fast_block low_ltbE. cbn [depth mul_width_of].
   have -> : forall H, InBits.sub k (InBits.min k (mul_depth w)) H = tsub k (InBits.min k (mul_depth w))
     by move=> H; have := InBits.subE k (InBits.min k (mul_depth w)) H; lia.
@@ -716,13 +717,13 @@ Qed.
 
 (** * One output bit of the kernel *)
 
-Theorem kb_mul_bit_exact (a2 a1 : must0_must1) (w k s : InBits.t) :
-  kb_non_bottom a2 -> kb_non_bottom a1 -> InBits.succ (InBits.add k s) = w ->
+Theorem kb_mul_bit_exact (a2 a1 : must0_must1) (w k s : InBits.t)
+  (Hnb2 : kb_non_bottom a2) (Hnb1 : kb_non_bottom a1)
+  (Hks : InBits.succ (InBits.add k s) = w) :
   ExactlyRepresents (A := qv)
-    (kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) k s)
+    (kb_mul_bit (mul_width_of w) (mul_operand_of w a2) (mul_operand_of w a1) k s Hks)
     (column k (γ[knownbits] a2) (γ[knownbits] a1)).
 Proof.
-  move=> Hnb2 Hnb1 Hks.
   have := config_cases a2 a1 w k s Hnb2 Hnb1 Hks.
   rewrite /kb_mul_bit. case E: (kb_mul_config _ _ _ _) => [e | ].
   - have [R2 R2'] := config_rev a2 a1 w k s e Hks E. rewrite -R2 -R2'.
@@ -743,10 +744,10 @@ Proof.
     have Hhi := hstar_extreme a2 a1 k true x1 y1 Hx1 Hy1 Huniq
       (singles_follow_ext a2 a1 k true _ _ _ _ Ex1 Ey1 Hsmax)
       (fun i Hi Hd => double_choice_ext k true _ _ _ _ i Hi Ex1 Ey1 (Hdmax i Hi Hd)).
-    have -> : (if fast_block (mul_width_of w) e.(min2) (reverse_bits w e.(min2)) e.(min1) k s
-                  =? fast_block (mul_width_of w) e.(max2) (reverse_bits w e.(max2)) e.(max1) k s
+    have -> : (if fast_block (mul_width_of w) e.(min2) (reverse_bits w e.(min2)) e.(min1) k s Hks
+                  =? fast_block (mul_width_of w) e.(max2) (reverse_bits w e.(max2)) e.(max1) k s Hks
                then Quadrivalent.singleton
-                      ((fast_block (mul_width_of w) e.(min2) (reverse_bits w e.(min2)) e.(min1) k s).[InBits.zero])
+                      ((fast_block (mul_width_of w) e.(min2) (reverse_bits w e.(min2)) e.(min1) k s Hks).[InBits.zero])
                else QTop)
               = block_qv k (hstar k x0 y0) (hstar k x1 y1).
     { rewrite !fast_block_hstar // testbit_block /block_qv.

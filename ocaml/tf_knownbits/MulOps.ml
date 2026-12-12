@@ -49,15 +49,9 @@ module Private =
   (** val recent_columns : mul_width -> Z.t -> Z.t -> int -> int -> Z.t **)
 
   let recent_columns kw rx y shift d =
-    let lo =
-      (fun (a:int) -> if a < max_int then a + 1 else failwith "InBits.succ: overflow")
-        shift
-    in
+    let lo = (fun a b _ -> a + b) shift 1 kw.width in
     (fun lo hi f a -> let r = ref a in for i = lo to hi - 1 do r := f i !r done; !r)
-      lo
-      ((fun (a:int) (b:int) -> if a <= max_int - b then a + b else failwith "InBits.add: overflow")
-        lo d)
-      (fun j acc ->
+      lo ((fun a b _ -> a + b) lo d kw.width) (fun j acc ->
       Z.add ((fun x -> Z.shift_left x 1) acc)
         (Z.of_int (packed_col kw rx y j)))
       Z.zero
