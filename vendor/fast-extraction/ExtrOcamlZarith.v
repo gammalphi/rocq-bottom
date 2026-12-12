@@ -178,6 +178,8 @@ Extract Inlined Constant log2_positive => "(fun x -> Z.of_int (Z.log2 x))".
     [Z.popcount] carries zarith's own precondition [0 <= x]. *)
 Extract Inlined Constant ZInBits.testbit => "Z.testbit".
 Extract Inlined Constant ZInBits.popcount => "Z.popcount".
+(** [Z.extract] raises at length [0], hence [0 < len] on [extract_positive]. *)
+Extract Inlined Constant ZInBits.extract_positive => "Z.extract".
 Extract Inlined Constant ZInBits.of_Z => "Z.to_int".
 Extract Inlined Constant ZInBits.of_Z_le => "Z.to_int".
 (** [shiftr_Z] is a definition over realized primitives; inlined, so that the

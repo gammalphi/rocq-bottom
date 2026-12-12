@@ -312,6 +312,12 @@ Definition shiftr_Z (x n : Z) (Hn : 0 <= n) : Z :=
   | right _ => shiftr x k
   end.
 
+(** Bits [off] to [off + len - 1] of [x], as a non-negative number: zarith's
+    [Z.extract], which raises at [len = 0]. *)
+Definition extract_positive (x : Z) (off len : InBits.t)
+    (Hlen : InBits.lt InBits.zero len) : Z :=
+  Z.land (shiftr x off) (ones len).
+
 Definition log2_positive (x : Z) (Hx : 0 < x) : InBits.t :=
   InBits.of_Z_unchecked (Z.log2 x) (Z.log2_nonneg x).
 
@@ -456,6 +462,14 @@ Proof.
   - rewrite shiftrE. symmetry. apply: shiftr_numbits. lia.
 Qed.
 
+Lemma extract_positiveE (x : Z) (off len : InBits.t) H :
+  extract_positive x off len H = Z.land (shiftr x off) (ones len).
+Proof. reflexivity. Qed.
+
+Lemma extract_positive_nonneg (x : Z) (off len : InBits.t) H :
+  0 <= extract_positive x off len H.
+Proof. rewrite extract_positiveE. apply/Z.land_nonneg. right. exact: ones_nonneg. Qed.
+
 Lemma log2_positiveE (x : Z) (Hx : 0 < x) :
   InBits.to_Z (log2_positive x Hx) = Z.log2 x.
 Proof. exact: InBits.of_Z_uncheckedE. Qed.
@@ -482,6 +496,7 @@ Arguments pow2_succ : simpl never.
 Arguments numbits : simpl never.
 Arguments log2_positive : simpl never.
 Arguments popcount : simpl never.
+Arguments extract_positive : simpl never.
 Arguments trailing_zeros_positive : simpl never.
 Arguments trailing_zeros_nonzero : simpl never.
 
