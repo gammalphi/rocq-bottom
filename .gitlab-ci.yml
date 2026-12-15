@@ -1,0 +1,11 @@
+# Runs on git.frama-c.com's shared Nix runners (tag nix-v2).
+
+variables:
+  NIX_CONFIG: |
+    experimental-features = nix-command flakes
+
+build:
+  tags: ["nix-v2"]
+  script:
+    - nix develop --no-write-lock-file -c bash -c 'rocq --version && dune --version'
+    - nix develop --no-write-lock-file -c make all validate
