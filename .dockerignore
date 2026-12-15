@@ -18,6 +18,8 @@ doc/
 **/*.glob
 **/*.ml
 **/*.mli
+# ...but timing/ holds hand-written OCaml, not extraction output.
+!timing/*.ml
 **/.*.aux
 **/.*.cache
 TAGS
