@@ -81,7 +81,7 @@ check-extraction: all
 	@changes=$$(git status --porcelain --untracked-files=all -- ocaml/); \
 	if [ -n "$$changes" ]; then \
 	  echo "FAIL: extraction does not regenerate the committed ocaml/:"; \
-	  echo "$$changes"; git --no-pager diff --stat -- ocaml/; exit 1; \
+	  echo "$$changes"; git --no-pager diff -- ocaml/; exit 1; \
 	fi; \
 	echo "OK: extraction regenerates the committed ocaml/."
 
