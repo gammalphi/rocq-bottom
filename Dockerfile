@@ -9,22 +9,15 @@
 #   make validate   # check the proofs rely on no axioms (no Admitted lemmas)
 #   make doc        # generate the HTML documentation into doc/
 #
-# Pinned by digest rather than the floating `9.0` tag, so that this recipe keeps
-# building the artifact as archived. 
-FROM rocq/rocq-prover:9.0@sha256:787ea5569c9bf40e03a2255224365cb2fb0ae4a446fc60565dd61b1656d1699d
+# Pinned by digest rather than the floating `9.2` tag, so that the build does
+# not change under us.
+FROM rocq/rocq-prover:9.2@sha256:33926fb3757b2b560c3844157bd64173a26b6d338a256be1ae5eec8df2019025
 USER rocq
 WORKDIR /home/rocq
 
-# Rocq 9 is driver-based: the image provides `rocq` (and `rocqchk`), but none of
-# the standalone `coqc` / `coqdep` / `coqdoc` / `coq_makefile` binaries. The dune
-# it ships (3.17) still invokes `coqc` and `coqdep`, so bridge the two with thin
-# shims onto the driver.
-RUN mkdir -p /home/rocq/bin \
- && printf '#!/bin/sh\nexec rocq c "$@"\n'   > /home/rocq/bin/coqc \
- && printf '#!/bin/sh\nexec rocq dep "$@"\n' > /home/rocq/bin/coqdep \
- && printf '#!/bin/sh\nexec rocq doc "$@"\n' > /home/rocq/bin/coqdoc \
- && chmod +x /home/rocq/bin/coqc /home/rocq/bin/coqdep /home/rocq/bin/coqdoc
-ENV PATH="/home/rocq/bin:${PATH}"
+# The build uses dune's rocq extension, which calls the `rocq` driver directly
+# but needs dune 3.21 or later.
+RUN opam install -y 'dune>=3.21'
 
 # The build is driven by dune (dune-project + dune) and the theory spans
 # subdirectories (Transfer_function/, ocaml/), so copy the whole tree.
