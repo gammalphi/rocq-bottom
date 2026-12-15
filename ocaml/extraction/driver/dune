@@ -1,4 +1,4 @@
-; The single coq.extraction of the project. Output goes to _build; the
+; The single rocq.extraction of the project. Output goes to _build; the
 ; library directories under ../.. pull their own modules out of here with
 ; (copy_files (mode promote)).
 ;
@@ -11,7 +11,7 @@
 
 (include_subdirs no)
 
-(coq.extraction
+(rocq.extraction
  (prelude extract)
  (theories FastExtraction RocqBottom Stdlib)
  (extracted_modules AbstractionCombination Backward

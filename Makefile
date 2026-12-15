@@ -15,7 +15,7 @@ debug-build:
 	dune build --display=verbose -j 1
 
 # Per-file compile-time report. Builds with --profile timing, which adds
-# -time to the coq flags via the (env (timing (coq (flags ...)))) stanza in
+# -time to the rocq flags via the (env (timing (rocq (flags ...)))) stanza in
 # dune, so rocq prints per-sentence timings. Runs single-threaded and clean
 # (dune clean first) so the per-sentence blocks attribute to files reliably,
 # then pipes through the parse_time OCaml executable for a descending table.

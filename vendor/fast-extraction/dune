@@ -5,7 +5,7 @@
 
 (include_subdirs no)
 
-(coq.theory
+(rocq.theory
  (name FastExtraction)
  (package rocq-fast-extraction)
  (theories Stdlib))

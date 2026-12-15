@@ -10,14 +10,14 @@
 
 (env
  (timing
-  (coq
+  (rocq
    (flags :standard -time))))
 
-(coq.theory
+(rocq.theory
  (name RocqBottom)
  ; ssreflect / ZArith / Lia / Utf8 live in the installed Stdlib theory.
  (theories FastExtraction Stdlib)
- ; --utf8 so coqdoc renders the unicode notation (⊑ ⊔ ⊓ ≡ γ ℘) directly.
- (coqdoc_flags (:standard --utf8))
+ ; --utf8 so rocq doc renders the unicode notation (⊑ ⊔ ⊓ ≡ γ ℘) directly.
+ (rocqdoc_flags (:standard --utf8))
  ; test2 is a scratch file, not part of the build.
  (modules :standard \ test2))

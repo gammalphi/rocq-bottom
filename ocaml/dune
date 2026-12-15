@@ -4,7 +4,7 @@
 ; stanza below, the RocqBottom theory would try to claim extraction/
 ; extract.v as one of its modules and dune would abort on directory load.
 ;
-;   extraction/driver/       the single (coq.extraction)
+;   extraction/driver/       the single (rocq.extraction)
 ;   abstractioncombination/  \
 ;   backward/                 |
 ;   quadrivalent/             |  one library per node of the Rocq module
