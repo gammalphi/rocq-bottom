@@ -6,7 +6,7 @@ maintainer: ["Matthieu Lemerre"]
 authors: ["Matthieu Lemerre"]
 license: "LGPL-2.1-only"
 depends: [
-  "dune" {>= "3.17"}
+  "dune" {>= "3.21"}
   "rocq-core"
   "rocq-stdlib"
   "odoc" {with-doc}
@@ -26,3 +26,4 @@ build: [
   ]
 ]
 dev-repo: "git+https://git.frama-c.com/gammalphi/fast-extraction.git"
+x-maintenance-intent: ["(latest)"]
