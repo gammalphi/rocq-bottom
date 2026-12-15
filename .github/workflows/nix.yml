@@ -11,4 +11,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
       - run: nix develop --no-write-lock-file -c bash -c 'rocq --version && dune --version'
-      - run: nix develop --no-write-lock-file -c make all validate
+      - run: nix develop --no-write-lock-file -c make test

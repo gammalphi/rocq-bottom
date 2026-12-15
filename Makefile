@@ -64,9 +64,9 @@ validate: all
 	       find $$build/vendor/fast-extraction -name '*.vo' \
 	         | sed -e "s|^$$build/vendor/fast-extraction/||" -e 's|\.vo$$||' -e 's|^|FastExtraction.|'); \
 	echo "Checking axiom-independence of:"; echo "$$mods" | sed 's/^/  /'; \
-	out=$$(cd $$build && rocqchk -o -Q vendor/fast-extraction FastExtraction -R . RocqBottom $$mods 2>&1); \
-	echo "$$out" | sed -n '/CONTEXT SUMMARY/,$$p'; \
-	if echo "$$out" | grep -qx '\* Axioms: <none>'; then \
+	report=$$(cd $$build && rocqchk -o -Q vendor/fast-extraction FastExtraction -R . RocqBottom $$mods 2>&1); \
+	echo "$$report" | sed -n '/CONTEXT SUMMARY/,$$p'; \
+	if echo "$$report" | grep -qx '\* Axioms: <none>'; then \
 	  echo "OK: library is axiom-independent."; \
 	else \
 	  echo "FAIL: the checked closure depends on axioms (see the Axioms list above)."; \

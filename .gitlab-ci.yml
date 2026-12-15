@@ -8,4 +8,4 @@ build:
   tags: ["nix-v2"]
   script:
     - nix develop --no-write-lock-file -c bash -c 'rocq --version && dune --version'
-    - nix develop --no-write-lock-file -c make all validate
+    - nix develop --no-write-lock-file -c make test
