@@ -1,0 +1,14 @@
+# Same build as .gitlab-ci.yml, in the same flake.
+
+name: build
+
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - run: nix develop --no-write-lock-file -c bash -c 'rocq --version && dune --version'
+      - run: nix develop --no-write-lock-file -c make all validate
