@@ -1,7 +1,7 @@
 # Convenience wrapper around the dune build (see dune-project / dune).
 # dune is the real build system; every target just forwards to it.
 
-.PHONY: all clean doc tags validate check-vendor artifact timing
+.PHONY: all clean doc tags validate check-extraction test check-vendor artifact timing
 
 # No CPU cap by default, as a slow machine could hang on it with a baffling
 # error message. This is useful during development (e.g. firstorder proofs can
@@ -74,6 +74,18 @@ validate: all
 	  echo "      switch the offending file to 'Require Import Lia'."; \
 	  exit 1; \
 	fi
+
+# dune build promotes the extracted OCaml into ocaml/: the committed copy must
+# be exactly what the build regenerates.
+check-extraction: all
+	@changes=$$(git status --porcelain --untracked-files=all -- ocaml/); \
+	if [ -n "$$changes" ]; then \
+	  echo "FAIL: extraction does not regenerate the committed ocaml/:"; \
+	  echo "$$changes"; git --no-pager diff --stat -- ocaml/; exit 1; \
+	fi; \
+	echo "OK: extraction regenerates the committed ocaml/."
+
+test: validate check-extraction
 
 # Each vendor/<d> is a git subtree: its tree must be the upstream commit
 # recorded by its last `git subtree add/pull --squash`. The upstream URL is the
