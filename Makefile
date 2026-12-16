@@ -76,14 +76,21 @@ validate: all
 	fi
 
 # dune build promotes the extracted OCaml into ocaml/: the committed copy must
-# be exactly what the build regenerates.
+# be what the build regenerates, up to layout. The extraction printer wraps
+# lines differently from one Rocq/OCaml build to the next, so files are
+# compared as sequences of whitespace-separated words.
 check-extraction: all
-	@changes=$$(git status --porcelain --untracked-files=all -- ocaml/); \
-	if [ -n "$$changes" ]; then \
+	@bad=$$(git ls-files --others --exclude-standard --deleted -- ocaml/); \
+	for f in $$(git diff --name-only -- ocaml/); do \
+	  [ -f "$$f" ] || continue; \
+	  [ "$$(git show ":$$f" | tr -s ' \t\n' '\n')" = "$$(tr -s ' \t\n' '\n' < "$$f")" ] \
+	    || bad="$$bad $$f"; \
+	done; \
+	if [ -n "$$bad" ]; then \
 	  echo "FAIL: extraction does not regenerate the committed ocaml/:"; \
-	  echo "$$changes"; git --no-pager diff -- ocaml/; exit 1; \
+	  git --no-pager diff -- $$bad; git status --short -- $$bad; exit 1; \
 	fi; \
-	echo "OK: extraction regenerates the committed ocaml/."
+	echo "OK: extraction regenerates the committed ocaml/ (up to layout)."
 
 test: validate check-extraction
 
