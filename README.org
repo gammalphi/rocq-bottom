@@ -122,7 +122,7 @@ We define it as a pair =(must0, must1)=, where at each bit index w =must0[w] = 0
 | Operation       | Forward                                                 | Backward    |
 |-----------------+---------------------------------------------------------+-------------|
 | =lor=, =land=, =lxor= | O(1), [[file:Transfer_function/KnownBits/BitwiseTheory.v][exact]]; [[file:Transfer_function/KnownBits/BitwiseTheory.v][α-complete]] on non-bottom operands          | O(1), [[file:Transfer_function/KnownBits/BackwardBitwiseTheory.v][exact]] |
-| =add=, =sub=        | O(1), [[file:Transfer_function/KnownBits/AddSubTheory.v][best]]; =add= provably neither [[file:Transfer_function/KnownBits/AddSubTheory.v][exact]] nor [[file:Transfer_function/KnownBits/AddSubTheory.v][α-complete]] | —           |
+| =add=, =sub=        | O(1), [[file:Transfer_function/KnownBits/AddSubTheory.v][best]]; =add= provably neither [[file:Transfer_function/KnownBits/AddSubTheory.v][exact]] nor [[file:Transfer_function/KnownBits/AddSubTheory.v][α-complete]] | O(w), [[file:Transfer_function/KnownBits/BackwardAddSubTheory.v][best]] on non-bottom inputs |
 | [[file:Transfer_function/KnownBits/MulOps.v][mul]]   | O(w log w), [[file:Transfer_function/KnownBits/MulTheory.v][best]]; provably neither [[file:Transfer_function/KnownBits/MulTheory.v][exact]] nor [[file:Transfer_function/KnownBits/MulTheory.v][α-complete]] | —           |
 
 =add= and =sub= are the closed forms of Vishwanathan, Shachnai, Narayana and
@@ -133,6 +133,16 @@ reconstruction of Carl Friedrich Bolz-Tereick (cfbolz)'s
 [[https://gist.github.com/cfbolz/763ffaf6e40f54d7cc7a346b6a082f51][gist]],
 extended from bit-vectors to arbitrary integers; =w= is the sum of the operands'
 bit widths.
+
+For backward addition, the masks constrain both operands and the sum in
+x + y = r. At each position, [[file:Transfer_function/KnownBits/BackwardAddSubOps.v][two carry words]] give the smallest and largest
+carry reachable from the lower bits. A downward scan determines which carries
+are consistent with the higher bits. Together these give the best known-bits
+abstraction for each operand and for the [[file:Transfer_function/KnownBits/BackwardAddSubTheory.v][sum]]. Subtraction uses the same
+calculation on y + r = x. Here =w= is the significant width of the masks,
+and O(w) counts bigint operations. The [[file:Transfer_function/KnownBits/BackwardAddSubTheory.v][precision example]] shows how
+computing =r - y= before intersecting with the mask for =x= can leave bits
+of =x= unknown even when every solution agrees on them.
 
 *** Interval × known bits
 

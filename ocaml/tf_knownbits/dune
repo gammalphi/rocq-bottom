@@ -13,11 +13,11 @@
 (library
  (name rocqbottom_tf_knownbits)
  (libraries zarith rocqbottom_quadrivalent rocqbottom_knownbits)
- (modules KnownBitsOps MulOps)
+ (modules KnownBitsOps MulOps BackwardAddSubOps)
  (flags (:standard -w -a -open Rocqbottom_quadrivalent -open Rocqbottom_knownbits)))
 
 ; Extraction writes into _build; this copies our modules into the source
 ; tree on every build. (mode promote) means `dune build` overwrites them,
 ; so a hand-edit does not survive and a proof change shows up as a plain
 ; `git diff` — git is the record of what the OCaml is supposed to be.
-(copy_files (mode promote) (files ../extraction/driver/{KnownBitsOps,MulOps}.ml*))
+(copy_files (mode promote) (files ../extraction/driver/{KnownBitsOps,MulOps,BackwardAddSubOps}.ml*))
